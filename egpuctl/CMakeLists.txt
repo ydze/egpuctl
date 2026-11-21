@@ -1,0 +1,15 @@
+# egpuctl, the C23 root helper. Warning and hardening flags come from egpuctl_build_flags in
+# the top CMakeLists.txt.
+
+add_executable(egpuctl
+    src/main.c
+    src/texts.h
+)
+
+target_link_libraries(egpuctl PRIVATE egpuctl_build_flags)
+
+target_compile_definitions(egpuctl PRIVATE
+    _GNU_SOURCE
+    "EGPUCTL_VERSION=\"${PROJECT_VERSION}${EGPUCTL_VERSION_SUFFIX}\""
+    EGPUCTL_INTERFACE_VERSION=${EGPUCTL_INTERFACE_VERSION}
+)

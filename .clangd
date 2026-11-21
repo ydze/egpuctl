@@ -1,0 +1,3 @@
+# clangd (the C/C++ language server in VS Code) takes its compile commands from the dev build.
+CompileFlags:
+    CompilationDatabase: build/dev

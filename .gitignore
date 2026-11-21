@@ -1,0 +1,5 @@
+# Build folders from CMakePresets.json: build/dev, build/sanitize, build/release
+/build/
+
+# clangd's index
+/.cache/

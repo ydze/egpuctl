@@ -1,0 +1,568 @@
+# egpuctl: Design summary for Claude Code
+
+As of 2026-11-21. The same text is kept online as the doc "egpuctl: Design summary for Claude Code".
+
+## How to use this document
+
+This is the full brief for building egpuctl and egpuctl-tray. You, Claude Code, write all of the code; the user reviews it, runs the steps that touch the hardware, and makes the decisions. It replaces the planning conversations of Oct–Nov 2026 and the original design doc, so you need neither.
+
+**Sources of truth, in this order**
+
+1. **v4**, the bash script `egpu-linklock.sh` (678 lines, SHA-256 `fb38ef3b2c7397dbc5cbae058cc28d01db67ca72bbd7b83f3c0920110ac1f2d3`). It defines what `run`, `status`, `prepare` and `undo` do: the checks, their order, the waits, the register writes and every message. Where this doc and v4 disagree about behaviour, v4 wins, apart from the deliberate changes under Feature parity.
+2. **This doc**, for everything new: the C program's structure, `help COMMAND`, JSON output, the state file, the tray, packaging and tests.
+
+In the repository, v4 is `reference/egpu-linklock-v4.sh`. This doc is `docs/DESIGN.md`, and `CLAUDE.md` points to it. `sha256sum reference/egpu-linklock-v4.sh` must print the hash above. Keep `reference/` out of the build and the package. If the file is missing, ask for it; never reconstruct v4's behaviour from this doc alone.
+
+**What exists already (Nov 21, 2026)**
+
+- `~/Projects/egpuctl` is a git repository on branch `master`, with no commits yet.
+- The user's own `README.md`, `LICENSE` and `.editorconfig`.
+
+**How to work with the user**
+
+- They were learning C by typing every line themselves and no longer have time for that. Write the code yourself; explain only what each step changed and how you checked it.
+- They come from C# and .NET, so a C# comparison is the quickest way to explain something new.
+- Work through the development steps in order. When a step is done and checked, show the user what changed; commit it and tag it `step-NN` once they agree.
+- Keep the system clean and close to stock: install nothing permanently and write nothing outside the project folder without asking. The package is the only way the programs reach the system.
+- Their machine: Manjaro, KDE Plasma 6 on Wayland at 200% scale, VS Code with Claude Code. Tools: GCC 16.2.1, CMake 4.4.4, Ninja 1.13.2, clangd 23.1.1.
+
+The original design doc is at [egpuctl: Design](https://claude.ai/artifact/5FJrusRHRbqMLtW6a2LyUb), for the user; everything in it is in this doc.
+
+## Rules for working on this machine
+
+You run on the laptop with the eGPU. A wrong register write or an early driver load can hard-reset it, and a broken GRUB or modprobe.d edit can stop it from booting. So everything that touches the real system is the user's to run.
+
+**Never do these, unless the user asks for that exact action in this session:**
+
+- Run `sudo`, `pkexec` or anything else as root. For a root step, give the user the command and ask for its output.
+- Run egpuctl's `run`, `prepare` or `undo` (`uninstall`) against the real system, with or without root, `--dry-run` included.
+- Run v4 (`egpu-linklock.sh`, or an installed `egpu-linklock` command) anywhere but inside the harness.
+- Write PCI configuration space (setpci, libpci writes) or any writable file under `/sys`; load or unload kernel modules.
+- Touch anything that uses the NVIDIA GPU before the user has locked it: `nvidia-smi`, `nvidia-settings`, `prime-run`, CUDA, Vulkan or OpenGL programs on it. They can load the driver around the lock.
+- Edit `/etc/default/grub`, `/etc/modprobe.d/`, `/boot`, systemd units or udev rules. Run `update-grub`, `grub-mkconfig`, `systemctl` with a changing verb, `modprobe` or `udevadm control`.
+- Install or remove packages (`pacman`, `makepkg -i`, AUR helpers, `pip`, `npm -g`), or push to a remote.
+- Start a tray build that can reach the real helper. Test builds point at a fake helper in the build folder (T2).
+
+**Safe to do on your own:** build; run the unit tests and the fuzzers; run the harness, which runs v4 and egpuctl against fakes inside `unshare --map-root-user` (see Testing and verification); run `egpuctl help` and `egpuctl version`. Read-only looks at the real system without root are fine too: `lspci`, reading files under `/sys` or `/proc`, `ls -l` on installed files, your own `journalctl` output.
+
+**What only the user does:** every root command (dry runs, the first real run, installing the package); plugging and powering the box; answering the open questions. Before the first real run they take a Timeshift snapshot, save their work and run it from a terminal, with v4 at hand.
+
+If the laptop resets or hangs during a test, stop. Ask for `sudo journalctl -b -1 -t egpuctl` (and `-t egpu-linklock` for v4) and don't retry until the cause is understood. Never suggest replugging the box while the driver is loaded.
+
+## Background
+
+The eGPU resets the laptop unless its PCIe link speed is locked before the NVIDIA driver loads. The bash script egpu-linklock v4 does that today; egpuctl replaces it.
+
+**Hardware and software.** ASUS Vivobook S 16 OLED (2025, model M5606WA, AMD Ryzen AI 9 HX 370), with a GIGABYTE AORUS RTX 5060 Ti AI BOX on USB4. Manjaro, kernel 7.2, NVIDIA open driver 610.57.04. The Radeon iGPU drives the desktop; games run on the eGPU through `prime-run`.
+
+**The problem.** The GPU lowers its PCIe link speed when idle and raises it when rendering starts. Over this laptop's USB4 link, that speed change resets the whole machine at once (kernel bug 221319).
+
+**The fix.** Before the driver loads, set Link Control 2 on the switch downstream port above the GPU and on the GPU itself: target speed Gen 4, hardware autonomous speed changes off. Then retrain the link. At its core it's three register writes (addresses as on this machine; the program finds them):
+
+```
+setpci -s 02:00.0 CAP_EXP+30.w=0024:002f   # Link Control 2 on the port: target 16 GT/s, no autonomous speed changes
+setpci -s 03:00.0 CAP_EXP+30.w=0024:002f   # the same on the GPU
+setpci -s 02:00.0 CAP_EXP+10.w=0020:0020   # Link Control on the port: retrain the link
+```
+
+Everything else makes that safe and visible: runtime power management off on the path, ASPM and L1 substates off, checks before and after, and loading the driver by hand with runtime D3 off.
+
+**How the driver is kept from loading on its own.** Both blocks are already on the user's system, made by the script's `prepare` (or `install` in v3 and v4):
+
+- `/etc/modprobe.d/egpu-linklock.conf` holds `install nvidia /bin/false`, and the same for `nvidia_modeset`, `nvidia_drm` and `nvidia_uvm`. It stops udev and nvidia-modprobe; the lock loads the modules with `modprobe --ignore-install`.
+- The kernel parameters `modprobe.blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm thunderbolt.clx=0` sit at the start of `GRUB_CMDLINE_LINUX_DEFAULT` in `/etc/default/grub`. `thunderbolt.clx=0` turns off USB4 low-power states.
+
+**Why the lock runs by hand.** v3 and v4 also had a boot service: a udev rule started a systemd unit whenever the GPU appeared. The box drops and reconnects once or twice while it starts, and when the driver had already loaded by then, the login screen hung. Since Oct 18 the user locks by hand after logging in, once the box has settled: `sudo ./egpu-linklock.sh run 4 none`. They deleted the service and rule files by hand.
+
+**Good to know.** `supergfxd` (ASUS GPU switching) fights over the eGPU, so v4 warns when it's enabled or running. The user shuts down before unplugging the box; sleep with the eGPU attached is untested.
+
+## Goals, constraints and non-goals
+
+**Goals**
+
+- Keep the eGPU stable exactly as v4 does: lock the GPU link at Gen 4 with autonomous speed changes off, before the NVIDIA driver loads.
+- Make it convenient. The tray shows whether the box is connected, settled and locked, and whether the driver is loaded. One click starts the lock once the box has settled.
+- Keep the system close to stock. Nothing new stays installed besides the two programs, pacman tracks every file, and run-time state lives only in `/run`.
+- Lose no feature of the script, with one deliberate exception: the boot service.
+- Stay auditable. The code is checked against the numbered requirements, and an automated comparison shows it behaves like v4.
+
+**Constraints**
+
+- Manjaro with KDE Plasma 6 on Wayland, kernel 7.2, NVIDIA open driver 610.57.04, the AI BOX on USB4.
+- Manual mode: the lock runs after login, once the box has finished reconnecting. Nothing NVIDIA loads at boot.
+- The driver blocks stay as they are: the modprobe.d install lines and the two kernel parameters.
+- Linux only.
+
+**Non-goals**
+
+- No root daemon, system D-Bus service or KAuth helper.
+- No automatic lock at boot: the boot service hung the login screen when the box reconnected after the driver had loaded.
+- No NVML in either program, because its header comes with CUDA, not with the driver. GPU numbers come from `nvidia-smi`.
+- No new kernel parameters and no change to how the driver is blocked.
+
+## Architecture
+
+Two programs, split by privilege. The tray runs as the user and only watches; the helper runs as root, does one job per call and exits.
+
+- **egpuctl** (C23, `/usr/bin/egpuctl`) runs as root: through `sudo` from a terminal, or `pkexec` from the tray. It reads sysfs and `/proc`, reads and writes PCI registers through libpci, runs a few system programs, logs to the journal, writes the state file in `/run/egpuctl/`, and exits.
+- **egpuctl-tray** (C++23, Qt 6 and KDE Frameworks 6, `/usr/bin/egpuctl-tray`) runs as the user from login. It watches udev events, a few world-readable sysfs files, the state file and `nvidia-smi`. When the user clicks Start, it runs `pkexec /usr/bin/egpuctl run GEN CLOCKS --json` and follows the run through the helper's JSON lines.
+- **What connects them:** a command line, exit codes, JSON lines on stdout and one state file, nothing else. They never share code, so a change on one side can't corrupt the other.
+- Each lock costs one password prompt, in Plasma's own polkit dialog.
+
+## egpuctl, the C23 helper
+
+egpuctl is one C23 program with v4's commands, messages and register writes, minus the boot service. It runs as root, does one job per call and exits. Every text it shows lives in `texts.h`.
+
+**Commands**
+
+| Command | What it does | Change from v4 |
+| --- | --- | --- |
+| `run GEN CLOCKS` | Locks the GPU link at GEN (1–4), then loads the driver. CLOCKS is `low`, `p0` or `none` | Writes the state file; new `--dry-run` and `--json` |
+| `status` | Driver blocks, driver, conflicting software, link state of the path, nvidia-smi numbers | The boot-service lines become the lock record from the state file; new `--json` |
+| `prepare` | Adds the modprobe.d block and the kernel parameters; rebuilds the GRUB menu only if needed | New `--dry-run` and `--json` |
+| `undo` | Removes the driver blocks and kernel parameters, plus the boot-service files of v3 and v4 if still present | `uninstall` stays as another name; pacman removes the program itself |
+| `install` | Prints why it's gone and points to `prepare` | Was: blocks, a copy in /usr/local and the boot service |
+| `help [COMMAND]`, `version` | Built-in help; the program version and interface number | `version` and help for one command are new |
+
+Two options replace v4's environment variables: `--gpu ADDRESS` (was `EGPU_GPU`) picks the GPU when there are several, and `--force` (was `EGPU_FORCE`) skips the switch-port check. ADDRESS is a full PCI address such as `0000:03:00.0`, matched by v4's pattern. `-h` and `--help` mean `help`, and `help COMMAND` explains one command, written from v4's header comment and usage text. With no command it shows the help and exits with 0, and an unknown command prints the help to stderr and exits with 1. v4 printed the help to stdout and exited with 1 in both cases; Feature parity lists the change.
+
+**What `run` does, in v4's order and with v4's messages**
+
+Checks first. It validates the arguments, requires root, stops under kernel lockdown (`[integrity]` or `[confidentiality]` in `/sys/kernel/security/lockdown`), then waits up to 10 s for udev to settle.
+
+- It stops if the driver is already loaded (`/sys/module/nvidia` exists). It explains which block is missing and when the driver loaded, from the `NVRM: loading NVIDIA` line in the kernel log.
+- It finds exactly one NVIDIA display device (vendor `0x10de`, class `0x0300xx` or `0x0302xx`), unless `--gpu` names it. Then it finds the PCI path from the GPU up to the root port: the PCI addresses in its resolved sysfs path. The port right above the GPU is the second entry.
+- It stops if the GPU is bound to a driver, if that port isn't a switch downstream port (PCIe port type 6), or if GEN is above the maximum link speed of the port or the GPU.
+- It warns if USB4 low-power states are on (`/sys/module/thunderbolt/parameters/clx` is `Y`) or the modprobe.d block is missing.
+- "Before" prints the state: the link's speed and width, then for the port and the GPU the Link Control 2 target, autonomous speed changes, ASPM and L1 substates.
+
+Then the five steps:
+
+1. **Keep the path awake.** `power/control` = `on` for every device on the path and every GPU function; a warning if a port's `power_state` isn't D0.
+2. **ASPM and L1 substates off** on every real link of the path, meaning links below a root port or downstream port. First the ASPM bits of Link Control (mask `0x0003`) on every function of the device side, then on the port. Then the enable bits of L1 PM Substates Control 1 (mask `0x0000000f`), in the same order. Each link is reported.
+3. **Lock the link.** Link Control 2 gets `0x20 | GEN` under mask `0x002f`, on the port, then the GPU. It waits for training to end: the Link Training bit (`0x0800` of Link Status), polled every 0.1 s for up to 4 s. Then it sets Retrain Link (`0x0020` of Link Control) on the port, waits 0.1 s, waits for training again and waits 0.3 s. The GPU must answer (vendor ID `0x10de`, plus Data Link Layer Link Active where the port reports it), and the speed must be at most GEN. Above GEN means the lock didn't take; below GEN is a warning.
+4. **Load the driver.** It syncs the journal, then runs `modprobe --ignore-install nvidia NVreg_DynamicPowerManagement=0x00`, then `nvidia_modeset`, `nvidia_drm` and `nvidia_uvm`; a failure of these three is only a warning. After udev settles (30 s at most) and 2 s more, it keeps the path awake again and restores Link Control 2 if the driver changed it. It turns ASPM off again if it came back, checks that the GPU still answers, and warns if the link is now above GEN.
+5. **Clocks.** Persistence mode on. `low` limits the graphics clocks to 210–1000 MHz and the power limit to the minimum, rounded up to whole watts. `p0` pins the graphics clocks from min(max, 2000) to max, and the memory clock at its max. `none` keeps the driver's defaults.
+
+Finally it records the result in the state file and syncs the journal. When stdout is a terminal, it prints v4's closing "Ready" text. Any stop prints the reason to stderr, logs it at `err`, syncs the journal and exits with 1. Nothing after a failed check loads the driver (H5).
+
+**The other commands, as v4 does them**
+
+- **status**, in v4's order: v4's "Automatic setup" section becomes the lock record from the state file, and whether it still applies. Then come the supergfxd warning, "Driver autoload blocks" (the boot blacklist in `/proc/cmdline`, the block file, the driver) and "eGPU link state" (the path, the state lines, whether the GPU answers). When the driver is loaded, it adds `nvidia-smi` numbers: link gen and width, P-state, clocks, power.
+- **prepare:** it writes `/etc/modprobe.d/egpu-linklock.conf` unless the file already has v4's exact text. It adds the parameters to `GRUB_CMDLINE_LINUX_DEFAULT` unless they're there, after a backup to `/etc/default/grub.egpu-backup`. It rebuilds the menu (`update-grub`, else `grub-mkconfig -o /boot/grub/grub.cfg`) only when `grub.cfg` lacks the parameters.
+- **undo:** it removes `/etc/systemd/system/egpu-linklock.service` and `/etc/udev/rules.d/99-egpu-linklock.rules` if present, then reloads systemd and udev. It removes the modprobe.d file and the parameters from the GRUB file, rebuilds the menu, and prints v4's warning that the resets come back. v4 also deleted its installed copy here; whether egpuctl does is an open question.
+
+**How each part is built**
+
+| In v4 | In egpuctl |
+| --- | --- |
+| `setpci` reads and masked writes | libpci, the library setpci uses: it finds the PCIe and L1 PM Substates capabilities, then reads, masks and writes the same registers at the same widths |
+| sysfs files (vendor, class, power, module) | Read and written directly |
+| `modprobe`, `udevadm`, `nvidia-smi`, `update-grub`, `systemctl`, `journalctl --sync` | Run by absolute path, through posix_spawn, with a clean environment and a time limit (S4, R1) |
+| `dmesg`, to tell when the driver loaded | Reads the kernel log directly |
+| `logger` with priorities | `syslog()` with the tag `egpuctl` and the same priorities |
+| Edits to the GRUB file and the modprobe.d file | Backup first, then the new file written whole: a temporary file, sync, then a rename (S6) |
+| Help text and every message, inside the script | `texts.h`, compiled into the program; the code uses each text by name (C6) |
+
+**Output format**, as v4's: a step is a blank line and `== Title`; a message is `  text`; a warning is `  [!] text` on stderr; a failure is a blank line and `[X] text` on stderr. In the journal the same texts read `== Title`, `text`, `WARN: text` (warning level) and `FAIL: text` (error level). Messages that name a command name egpuctl's, so v4's `install` becomes `prepare`.
+
+## Interface between the programs
+
+The two programs share a command line, exit codes, JSON lines on stdout and one state file.
+
+**Calling the helper**
+
+- The tray runs `pkexec /usr/bin/egpuctl run 4 none --json`, with GEN and CLOCKS from its settings. Only those fixed words and digits are passed.
+- pkexec asks for the password in Plasma's own dialog, every time (polkit's default for pkexec).
+- pkexec resets the environment and passes stdout and stderr through to the tray.
+- A second call while one is running is refused with `busy`, whether it comes from the tray or a terminal.
+
+**Exit codes**
+
+| Code | Meaning |
+| --- | --- |
+| 0 | Done |
+| 1 | Failed, as in v4; with `--json`, the result line says why |
+| 126 | From pkexec: the user closed the password dialog |
+| 127 | From pkexec: not authorized, or pkexec itself failed |
+
+The helper never exits with 126 or 127, so the tray can tell them apart.
+
+**JSON output (`--json`)**
+
+- One JSON object per line on stdout. The human-readable messages still go to the journal.
+- Every object carries `"v": 1` (the interface version) and an `"event"`: `step` (number, total, title), `info`, `warn`, or `result` (ok, code, text).
+- `result` is always the last line.
+- The failure codes follow v4's stopping points: `not-root`, `lockdown`, `busy`, `driver-already-loaded`, `no-gpu`, `several-gpus`, `gpu-bound`, `not-switch-port`, `gen-too-high`, `write-failed`, `gpu-lost-after-retrain`, `lock-not-taken`, `driver-load-failed`, `gpu-lost-after-load`. Add codes in the same style for the stops this list misses, such as bad arguments, an unknown `--gpu` address or no port above the GPU.
+- The field names aren't fixed yet. Settle them in step 3 and keep them, for example `{"v":1,"event":"step","n":3,"total":5,"title":"…"}` and `{"v":1,"event":"result","ok":false,"code":"gen-too-high","text":"…"}`.
+
+`status --json` prints one object with these fields:
+
+| Field | Meaning |
+| --- | --- |
+| `blocks` | Whether the boot blacklist and the modprobe.d block are active |
+| `driver_loaded` | Whether the nvidia module is loaded |
+| `conflicts` | Services that fight over the eGPU, such as supergfxd |
+| `gpu` | The GPU's PCI address, and whether it answers on the bus |
+| `path` | PCI addresses from the GPU up to the root port |
+| `link` | Current speed and width; the highest speed of the GPU and of the port above it |
+| `ports` | For that port and the GPU: target speed, autonomous speed changes, ASPM, L1 substates |
+| `lock` | The record from the state file, and whether it still applies |
+| `nvidia` | P-state, clocks and power from nvidia-smi, only when the driver is loaded |
+
+**State file**
+
+- `/run/egpuctl/state.json`, owned by root and readable by everyone. `/run` is emptied at every boot, so nothing stays behind.
+- `run` writes it at the end, on success or failure, in one piece (a temporary file, then a rename), so no reader sees half a file.
+- It holds the interface and program versions, the time, the GPU's address and its sysfs inode number, GEN, CLOCKS, the result, and the Link Control 2 values written.
+- The record applies only to the same GPU. A replug brings the GPU back with default registers and a new sysfs inode number, so a mismatch means the lock is gone. The replug test on the user's machine confirms this.
+
+**What the tray reads without root:** the state file, a few world-readable sysfs files (whether the GPU is there, its current link speed and width, whether the driver is loaded), and nvidia-smi. Reading the lock registers needs root, so the full `status` stays a terminal command, or a password-protected "Full status" in the tray.
+
+**Versioning:** `egpuctl version` prints `egpuctl 1.0.0-dev (interface 1)`, and `version --json` reports the same two values. The tray checks the interface number at start and refuses to run the helper on a mismatch. Both programs ship in one package, so a mismatch can only happen mid-update.
+
+## Security and correctness requirements
+
+Every requirement has an ID that code, tests and reviews point at. Most are checked by tests; the rest by review, the build, or on the user's machine.
+
+| ID | Requirement | Checked by |
+| --- | --- | --- |
+| S1 | Installed as `/usr/bin/egpuctl`, owned by root and writable only by root | Package check |
+| S2 | Its only inputs are its arguments and what the kernel reports in /sys and /proc: no environment variables, config files or user-writable files | Review, tests |
+| S3 | Arguments must match a fixed grammar: the commands, GEN 1–4, CLOCKS, a PCI address, the listed options. Anything else exits before any action | Tests, fuzzing |
+| S4 | Outside programs run by absolute path through posix_spawn, with a fixed minimal environment, never through a shell | Review, harness |
+| S5 | Test hooks (a fake sysfs folder, fake program paths) exist only in test builds | Test on the release build |
+| S6 | Files are written whole (temporary file, sync, rename) with fixed permissions, and a symlink in the way is never followed | Tests |
+| S7 | Built with stack protection, full RELRO, PIE and a non-executable stack | Build check |
+| S8 | Does one job and exits: no daemon, no network, no channel besides stdout and the state file | Review |
+| H1 | Before writing, it re-checks the target: the GPU's vendor ID, and that the port is the GPU's parent and a switch downstream port | Tests |
+| H2 | Every register write changes only the bits in its mask, at v4's width: 16-bit Link Control and Link Control 2, 32-bit L1 PM Substates Control 1 | Harness |
+| H3 | A register read of all ones means the device is gone: it stops writing and reports it | Tests |
+| H4 | The order of steps and every wait match v4 | Harness, review |
+| H5 | The driver loads only after the lock is verified; any earlier failure loads nothing | Tests |
+| H6 | `--dry-run` reads what `run` reads, changes nothing, and prints each planned write with device, register, old value and new value | Tests |
+| H7 | One run at a time, through an exclusive lock in /run/egpuctl; a second call gets `busy` | Tests |
+| R1 | Every wait and every outside program has a time limit. A program that can't be killed, because it is stuck in the driver, is abandoned and reported | Tests with a hanging program |
+| R2 | It ignores SIGPIPE: if the tray disappears mid-run, the run finishes and still logs to the journal | Tests |
+| R3 | Ctrl+C and termination signals are held from the first Link Control 2 write until the GPU is checked after the retrain | Tests |
+| R4 | The journal is synced before the retrain, before loading the driver and at the end, so a reset still leaves a trace | Harness |
+| R5 | Each message keeps v4's wording and goes to the terminal, the journal and, with `--json`, the JSON output | Harness |
+| C1 | C23. Warnings are errors in test builds, but not in the PKGBUILD build, so a newer compiler can't break the install | Build |
+| C2 | No variable-length arrays and no recursion. Every buffer has a fixed size, and a truncated string is an error | Review, analyzer |
+| C3 | Every function that can fail returns a result the caller must use (`[[nodiscard]]`) | Compiler |
+| C4 | Register offsets and masks are named constants in one header, each with its name from the PCIe specification | Review |
+| C5 | Clean under GCC's analyzer, clang-tidy and the sanitizers in every test scenario; the text parsers survive fuzzing | Analyzers, fuzzing |
+| C6 | Every text the program shows lives in texts.h, one named constant each; the code never spells out a message itself | Review; the compiler checks every placeholder |
+| T1 | The tray refuses to run as root | Test |
+| T2 | The tray starts the helper only through pkexec, by absolute path, with fixed arguments | Review |
+| T3 | The tray writes only in the user's home folder: its settings and its autostart entry | Review |
+
+R3 and the extra journal sync before the retrain in R4 are deliberate changes from v4; Feature parity lists them.
+
+## egpuctl-tray, the C++23/Qt6 tray
+
+egpuctl-tray sits in Plasma's system tray and shows the eGPU's state at a glance. When the user clicks Start, it runs the helper through pkexec. It runs as the user and holds no privileges. It comes second: its own step list starts once the helper has passed the week of cold boots.
+
+**States**
+
+| State | When | What the user sees |
+| --- | --- | --- |
+| No box | The GPU isn't on the PCI bus: box off, unplugged or not authorized | Quiet icon, folded into the tray's hidden items |
+| Box starting | The GPU appeared, or the box reconnected, within the settle time | Waiting icon and a countdown in the tooltip |
+| Ready | Box present and settled, driver not loaded | Icon asks for attention; Start is enabled |
+| Locking | The helper is running | Progress from the helper's steps |
+| Locked | The state file says the lock worked, for this same GPU, and the driver is loaded | Normal icon; Gen, temperature and power in the tooltip |
+| Not responding | Locked, but nvidia-smi has stopped answering | Warning icon and a notification |
+| Lock lost | The GPU disappeared or came back since the lock | Critical notification: don't use the eGPU, reboot |
+| Driver loaded, no lock | The driver is loaded but no lock was recorded | Warning, with v4's explanation of which block is missing |
+| Failed | The last run stopped with an error | The reason and the next step, from the result code |
+
+The main path runs No box, Box starting, Ready, Locking, Locked. Closing the password dialog (exit 126) returns from Locking to Ready. Lock lost needs a reboot before the eGPU is used again.
+
+Lock lost is the dangerous case. If the box reconnects while the driver is loaded, the driver can take the returning GPU without a lock, which is the setup that used to reset the laptop.
+
+**Knowing when the box has settled.** The box drops and reconnects once or twice while it starts. So Ready means the GPU is present and no USB4 or PCI event has touched the eGPU path for the settle time: 20 s by default, adjustable. Events come from udev through libudev, which is part of systemd. At start-up the tray reads the current state from sysfs.
+
+**GPU numbers.** Only once the driver is loaded, one long-running `nvidia-smi --query-gpu=… --loop=2` process reports every 2 s: P-state, clocks, power, temperature, utilization, memory use, and link speed and width. If it prints nothing for 10 s, the tray switches to Not responding and stops waiting for that process. Nothing NVIDIA is touched before the driver loads.
+
+**Menu and window**
+
+- Menu: Start eGPU, Details, Full status (asks for the password), Settings, Quit.
+- Details window: box and GPU, the PCI path, link speed now, the lock record, live numbers, and the last run's steps and warnings.
+- Settings: GEN and CLOCKS for Start (default 4 and none), the settle time, and Start at login.
+- Notifications go through KDE's own system, so System Settings controls them: box ready, lock done, lock failed, lock lost, not responding.
+
+**How it's written**
+
+- One thread. QProcess for pkexec and nvidia-smi, QSocketNotifier for udev, QTimer, QFileSystemWatcher for the state file. No blocking calls: no `waitForFinished()`, no dialog `exec()`.
+- The state logic is a plain class fed with events and a clock, so tests can replay a box start-up with drops, without hardware.
+- KStatusNotifierItem for the tray icon and its Plasma states; KNotification for notifications. The tray must survive a Plasma restart.
+- No exception leaves a slot; core logic returns `std::expected`. Qt types wherever code touches Qt, standard types inside the core.
+- Each QObject has one owner: its Qt parent or a `std::unique_ptr`. Every signal connection to a lambda names a context object.
+- Every text it shows lives in one file, as in the helper.
+- Settings live in `~/.config`. Start at login writes or removes `~/.config/autostart/egpuctl-tray.desktop`.
+- At start it checks `egpuctl version --json` for interface 1 and refuses to run the helper on a mismatch.
+- The desktop runs at 200% scale, so icons are SVG.
+- Release builds only ever start `/usr/bin/egpuctl` (T2). Test builds may point at a helper in the build folder.
+
+## Repository and build
+
+One CMake project builds both programs; the user's folder names, `egpuctl/` and `egpuctl-tray/`, replace the original design's `helper/` and `tray/`.
+
+**Layout**
+
+```
+~/Projects/egpuctl/        the repository
+  CLAUDE.md                points Claude Code at docs/DESIGN.md
+  CMakeLists.txt  CMakePresets.json  .clangd  .editorconfig  .gitignore
+  README.md  LICENSE  CHANGELOG.md
+  docs/DESIGN.md           this brief
+  egpuctl/                 the C23 helper
+    CMakeLists.txt
+    src/texts.h            every text egpuctl shows
+  egpuctl-tray/            the C++23 tray
+    src/
+  tests/                   unit tests, the comparison harness, fuzz targets, fake sysfs scenarios
+  packaging/               PKGBUILD, egpuctl-tray.desktop, egpuctl-tray.notifyrc
+  reference/               v4, read only: never built or installed
+```
+
+The helper builds to `build/<preset>/egpuctl/egpuctl`. During development the user runs it as `sudo ./build/dev/egpuctl/egpuctl run 4 none` from the project folder, the way they run v4 now.
+
+**The top CMakeLists.txt** (step 1's target; the user's file already has the first three items and the warning flags)
+
+- `cmake_minimum_required(VERSION 3.25)`, then `project(egpuctl VERSION 1.0.0 DESCRIPTION "Locks the eGPU's PCIe link speed before the NVIDIA driver loads" LANGUAGES C)`. CXX joins when the tray arrives.
+- Exactly C23: `CMAKE_C_STANDARD 23`, `CMAKE_C_STANDARD_REQUIRED ON`, `CMAKE_C_EXTENSIONS OFF`, so `-std=c23`, not GCC 16's default gnu23. The tray gets C++23 the same way. `CMAKE_EXPORT_COMPILE_COMMANDS ON` writes compile_commands.json.
+- `option(EGPUCTL_WERROR "Treat compiler warnings as errors" OFF)`, off by default for package builds (C1).
+- An INTERFACE library, `egpuctl_build_flags`, carries the flags; each program links it PRIVATE. Its compile options: `-Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conversion -Wformat=2 -Wvla -Wmissing-prototypes -Wimplicit-fallthrough -Wundef -Wcast-qual -Wwrite-strings -fstack-protector-strong`, plus `$<$<BOOL:${EGPUCTL_WERROR}>:-Werror>`.
+- Its link options: `-Wl,-z,relro,-z,now` and `-Wl,-z,noexecstack`. PIE comes from `include(CheckPIESupported)`, `check_pie_supported()` and `CMAKE_POSITION_INDEPENDENT_CODE ON`, set before the targets are created. Together they meet S7. Check the result with `readelf -d` (BIND_NOW, `FLAGS_1: NOW PIE`) and `file` ("pie executable").
+- `set(EGPUCTL_VERSION_SUFFIX "-dev")`, empty for a release, and `set(EGPUCTL_INTERFACE_VERSION 1)`.
+- When the C++ tray links the same flags target, wrap the C-only flags, such as `-Wmissing-prototypes`, in `$<$<COMPILE_LANGUAGE:C>:…>`.
+
+**egpuctl/CMakeLists.txt:** `add_executable(egpuctl …)` with its sources and headers, `src/texts.h` included. Then `target_link_libraries(egpuctl PRIVATE egpuctl_build_flags)`, and `target_compile_definitions` with `_GNU_SOURCE`, `EGPUCTL_VERSION="${PROJECT_VERSION}${EGPUCTL_VERSION_SUFFIX}"` and `EGPUCTL_INTERFACE_VERSION=${EGPUCTL_INTERFACE_VERSION}`. libpci joins in step 7.
+
+**CMakePresets.json** (version 6):
+
+| Preset | Settings |
+| --- | --- |
+| `base` (hidden) | Generator Ninja; `binaryDir` = `${sourceDir}/build/${presetName}` |
+| `dev` | Inherits base; `CMAKE_BUILD_TYPE` Debug, `EGPUCTL_WERROR` ON |
+| `sanitize` | Inherits dev; `CMAKE_C_FLAGS` = `-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer`, `CMAKE_EXE_LINKER_FLAGS` = `-fsanitize=address,undefined` |
+| `release` | Inherits base; `CMAKE_BUILD_TYPE` Release |
+
+Build presets have the same three names, so it's `cmake --preset dev` and then `cmake --build --preset dev`. Release builds through makepkg also take makepkg's flags, which carry Manjaro's own hardening. Test builds add GCC's analyzer, clang-tidy, and clazy for the tray (step 4 and step 15).
+
+**.clangd** points the editor at `build/dev`: `CompileFlags:` with `CompilationDatabase: build/dev`. VS Code's clangd extension reads it.
+
+**texts.h** (C6, S2)
+
+- Every text is a `#define` string literal, so `-Wformat` checks each placeholder against the values printed with it. The texts are compiled in, never read from a file at run time: a program running as root takes no instructions from files (S2).
+- Names: `TXT_HELP…` for help texts, `TXT_…` for the rest, grouped by command. An include guard, `EGPUCTL_TEXTS_H`.
+- No text ends with a line break; the code that prints it adds one. A text over several lines ends each line with `\n`, and each line of the `#define` with `\`.
+- Command names the program matches (`run`, `status`, …) aren't texts; they stay in the code.
+- `TXT_VERSION` is `"egpuctl %s (interface %d)"`. The general help reads:
+
+```
+egpuctl - keeps the NVIDIA eGPU stable on this AMD laptop by locking its PCIe link
+speed before the NVIDIA driver loads.
+
+  sudo egpuctl run GEN CLOCKS   lock the link and load the driver
+  sudo egpuctl status           show the driver blocks, the link state and the lock
+  sudo egpuctl prepare          block automatic loading of the driver, then reboot
+  sudo egpuctl undo             remove those blocks again (the resets come back!)
+  egpuctl help [COMMAND]        show this, or what one command does
+  egpuctl version               show the program and interface version
+```
+
+**Code conventions**
+
+- Headers declare, `.c` files define; anything used in one file only is `static`.
+- Register offsets and masks are named constants in one header, with their PCIe names (C4).
+- Every function that can fail is `[[nodiscard]]` and returns a result (C3). No VLAs, no recursion, fixed-size buffers, truncation is an error (C2).
+- Test hooks, such as a fake sysfs root and fake program paths, compile in only for test builds, behind a definition that only the test presets set (S5).
+- Comments say why, briefly. The user reads the code to review it.
+
+**Dependencies:** pciutils (libpci), qt6-base, kstatusnotifieritem, knotifications, systemd-libs (libudev), nvidia-utils (nvidia-smi) and polkit (pkexec). All are already installed.
+
+## Packaging
+
+A PKGBUILD in `packaging/` makes both programs one pacman package, `egpuctl`. pacman then tracks every installed file, and `pacman -R egpuctl` removes them all. The first package (step 16) holds the helper alone; the tray's files join when the tray is done.
+
+**PKGBUILD**
+
+- Depends on pciutils, qt6-base, kstatusnotifieritem, knotifications, systemd-libs, nvidia-utils and polkit, all already installed.
+- `makepkg -sri` installs the build tools only for the build and removes them afterwards, then installs the package. CMake and Ninja are already installed here, so nothing changes for them.
+- `check()` runs the unit tests and the comparison harness, so a package that fails them isn't built.
+- The release build uses makepkg's flags, so `EGPUCTL_WERROR` stays off (C1).
+
+**Installed files**
+
+| Path | Purpose |
+| --- | --- |
+| `/usr/bin/egpuctl` | The helper, owned by root, mode 0755 (S1) |
+| `/usr/bin/egpuctl-tray` | The tray |
+| `/usr/share/applications/egpuctl-tray.desktop` | Its entry in the app menu |
+| `/usr/share/knotifications6/egpuctl-tray.notifyrc` | Its notification events, so System Settings can configure them |
+| `/usr/share/icons/hicolor/scalable/apps/egpuctl-tray.svg` | The app icon; the state icons are built into the program |
+| `/usr/share/doc/egpuctl/` | README and change log |
+
+**Outside the package**
+
+- `/run/egpuctl/`: the state file and the run lock, gone at every reboot.
+- `/etc/modprobe.d/egpu-linklock.conf` and the GRUB line: made by `prepare` (already on the system), removed by `undo`. The file keeps v4's name, so both versions see the same block.
+- `~/.config`: the tray's settings and, if the user turns it on, its autostart entry.
+
+**Removing everything:** `sudo egpuctl undo` removes the driver blocks and kernel parameters, then `sudo pacman -R egpuctl` removes the programs. Settings in `~/.config` stay until the user deletes them.
+
+## Testing and verification
+
+Nothing reaches the real system before it passes every check in the build folder, and nothing replaces v4 before it passes the checks on the user's machine.
+
+**Before each step is called done**
+
+- **Unit tests:** register values and masks, every text parser (sysfs values, kernel log lines, nvidia-smi output, the GRUB line), the argument grammar. For the tray, its state logic replays event sequences: a box start-up with two drops, a replug while locked, nvidia-smi going quiet.
+- **Comparison harness.** It runs v4's scenarios in a simulated laptop and compares v4 with egpuctl: output, exit code, outside programs called, final PCI registers, power settings, loaded modules and files written. The rule: identical to v4, except for the deliberate changes under Feature parity.
+    - The scenarios: normal runs, a driver that undoes the lock, a lock the hardware ignores, a GPU that dies after the retrain, every "driver already loaded" case, failed module loads, bad arguments, status, prepare and undo. The earlier harness ran 30 of them.
+    - New scenarios for egpuctl's new parts: dry run, JSON, busy, held signals, hanging programs, and a GPU that vanishes mid-run.
+    - The earlier harness is gone; it lived in a planning session's sandbox. Rebuild it. v4 is ready for it: `EGPU_SYSFS`, `EGPU_PROC`, `EGPU_GRUB_FILE`, `EGPU_GRUB_CFG`, `EGPU_MODCONF`, `EGPU_BIN`, `EGPU_UNIT` and `EGPU_RULE` point it at fake files. Fake `setpci`, `modprobe`, `udevadm`, `nvidia-smi`, `update-grub`, `grub-mkconfig`, `systemctl`, `journalctl`, `logger` and `dmesg` go first on `PATH`.
+    - v4's fake `setpci` and egpuctl's test register layer share one register file per fake device, so both see the same registers.
+    - Run v4 and the test builds inside `unshare --map-root-user`. That gives them root's user ID without root's power, so a missing fake fails instead of touching the real system. If that command doesn't work on this kernel, stop and ask the user.
+- **Sanitizers:** every test also runs under AddressSanitizer and UBSan, through the `sanitize` preset.
+- **Static analysis:** GCC's analyzer on the helper, clang-tidy on both, clazy on the tray.
+- **Fuzzing:** the argument grammar and every text parser.
+- **Release build:** no test hooks (S5), the hardening flags (S7), the file owners and modes in the package (S1).
+
+Most of the tray, its state logic included, can be tested without a desktop. The tray icon and notifications are checked on the user's desktop.
+
+**On the user's machine, in this order (the user runs each command)**
+
+1. Build with `makepkg -sri`; its `check()` runs the tests again with the user's compilers.
+2. Compare `sudo egpuctl status` with v4's `status`: the same facts, read-only.
+3. After the box has settled, the user runs `sudo egpuctl run 4 none --dry-run` and pastes the output. Check every planned write against v4's rules.
+4. First real run, at a quiet moment: a fresh Timeshift snapshot, nothing unsaved, from a terminal. Then `status` and a short game.
+5. A week of normal use with cold boots, locking from the terminal first, then from the tray.
+6. One replug with the driver not loaded: the tray must wait for the box to settle, and the GPU's sysfs inode number must change.
+
+v4 stays at hand the whole time. Never replug while the driver is loaded.
+
+**Done when**
+
+- [ ] The harness shows v4's results in every scenario, apart from the listed changes
+- [ ] All tests pass under the sanitizers; the analyzers and clazy report nothing
+- [ ] Fuzzing finds no crash
+- [ ] The dry run on the user's machine plans exactly v4's writes
+- [ ] The first real run locks at Gen 4, loads the driver, and a game runs
+- [ ] Five cold boots, each locked from the tray without a problem
+- [ ] The replug test passes
+- [ ] The tray starts at login and survives a Plasma restart
+
+## Development plan
+
+The helper comes first, in 16 small steps. Step 1 is about half done. Each step ends with something that builds and runs, and nothing before step 9 needs root. One commit per step, tagged `step-01` to `step-16`.
+
+**Foundations: nothing touches the system**
+
+- [ ] **1. Project setup:** CMake, presets, warnings and hardening, `texts.h`, `help` and `version`, git.
+    - Done already, most likely (check the files): the repository, `.gitignore`, `.editorconfig`, the user's README and LICENSE, and a CMake build with C23, compile_commands.json, the warning flags and the `EGPUCTL_WERROR` switch.
+    - Left: the hardening flags and PIE, the version suffix, the interface version and the compile definitions, `CMakePresets.json`, `.clangd`, `texts.h`, and the real `main.c`. In `main.c`, `help`, `--help`, `-h` or no command prints the help and exits with 0; `version` prints the version line; `run`, `status`, `prepare`, `undo`, `uninstall` and `install` say they aren't written yet and exit with 1; an unknown command prints the help to stderr and exits with 1.
+    - The user's README is theirs: add to it only with their OK.
+    - Check: `version` prints `egpuctl 1.0.0-dev (interface 1)`; `status` exits with 1; the dev, sanitize and release presets build; `file` says "pie executable" and `readelf -d` shows BIND_NOW. Then the first commit and the tag.
+- [ ] **2. Command skeleton:** the command table, the argument grammar (S3), the help texts (general, and one per command, written from v4's header comment and usage text), exit codes.
+- [ ] **3. Messages and errors:** v4's log, step, warn and fail output, the journal through `syslog()`, JSON lines, result codes. Fix the JSON field names here.
+- [ ] **4. Tests:** CTest, unit tests for the grammar and the messages, the sanitizer preset.
+
+**Reading the system: read-only, safe on the user's machine**
+
+- [ ] **5. Reading sysfs:** small files read safely, numbers parsed, the fake sysfs folder for tests (S5). Start the harness's fake system here and grow it with each step.
+- [ ] **6. Finding the eGPU:** the GPU, its functions, and the PCI path up to the root port.
+- [ ] **7. PCI registers through libpci:** capabilities, reading and decoding registers, named constants (C4).
+- [ ] **8. Running other programs:** absolute paths, a clean environment, time limits, abandoning a stuck program (R1).
+- [ ] **9. `status`:** the first complete command. The user runs it with sudo and compares it with v4's.
+
+**Changing the system: carefully**
+
+- [ ] **10. `prepare` and `undo`:** files written whole, backups, the GRUB line, all tested on a fake root.
+- [ ] **11. `run`, planning:** every check and `--dry-run` (H6), then the dry run on the user's machine, run by the user.
+- [ ] **12. `run`, the lock:** keep awake, ASPM and L1 substates off, lock, retrain and verify, held signals (R3), journal syncs (R4).
+- [ ] **13. `run`, the driver:** module loading, the checks after it, clocks, the state file, the run lock (H7).
+- [ ] **14. Comparison harness:** v4's scenarios against the C program, every difference fixed or listed.
+- [ ] **15. Hardening pass:** the analyzer, clang-tidy, fuzzing, release-build checks (S5, S7).
+- [ ] **16. Package:** the PKGBUILD, then the checks on the user's machine from Testing and verification.
+
+**The tray** gets its own list once the helper has passed the week of cold boots. A draft order, to agree with the user then:
+
+1. CMake for C++23, Qt 6, KF6 and libudev; the state logic as a plain class, with replay tests.
+2. Watching: the udev monitor, the sysfs reads at start, the state file, the settle timer.
+3. The tray icon and menu for every state; the texts file.
+4. Start: the pkexec runner, JSON line parsing, exit codes 126 and 127, the interface check.
+5. The nvidia-smi monitor and Not responding.
+6. The details window, Full status, Settings and Start at login.
+7. Notifications, the package files, and the checks for login and a Plasma restart.
+
+## Feature parity with v4
+
+egpuctl keeps everything v4 does, except the boot service and what existed only for it. The rows marked Changed are the deliberate differences the comparison harness allows.
+
+| v4 feature | In egpuctl | Notes |
+| --- | --- | --- |
+| `run GEN CLOCKS`: checks, five steps, messages, waits | Kept | Same register writes and order |
+| Journal sync before loading the driver and at the end | Changed | Also before the retrain (R4) |
+| Ctrl+C stops a run anywhere | Changed | Held during the lock itself (R3) |
+| — | New | `--dry-run`, `--json`, the state file, `busy`, `version` |
+| `status` | Kept | The boot-service lines become the lock record |
+| `prepare`, with a GRUB rebuild only when needed and a backup of the GRUB file | Kept | |
+| `uninstall` / `undo` | Changed | Removes the blocks, the kernel parameters and leftovers of v3 and v4; pacman removes the program |
+| `install [GEN]`: blocks, copy to /usr/local, boot service, udev rule | Dropped | Prints why. Blocks: `prepare`. Program: the package |
+| Output for systemd (`<4>` and `<3>` prefixes) | Dropped | Only the boot service used it |
+| `help`, `-h`, `--help` | Changed | Adds `help COMMAND`; no command exits with 0, and an unknown one prints the help to stderr (v4: stdout, exit 1); texts in texts.h |
+| `EGPU_GPU`, `EGPU_FORCE` | Changed | Now `--gpu ADDRESS` and `--force` |
+| `EGPU_SYSFS` and the other test variables | Changed | Test builds only (S5) |
+| Check that setpci exists | Dropped | libpci is linked in |
+| Kernel lockdown check, CLx and supergfxd warnings, "driver already loaded" explanations | Kept | |
+| Journal tag `egpu-linklock` and the reset hints after a run | Changed | Now `egpuctl`, like the program |
+| Program name egpu-linklock | Changed | Now egpuctl; the tray is egpuctl-tray |
+| Commands named inside messages ("run '… install'") | Changed | egpuctl's own commands; `install` becomes `prepare` |
+| Messages written inside the script's code | Changed | Every text in texts.h (C6) |
+
+## Rollout and rollback
+
+v4 stays the user's working tool until egpuctl has passed four gates, and going back is always one command. A stage starts only when the gate before it is passed. A failed gate means a fix and a repeat of that stage, with v4 still in use.
+
+1. **Build:** the C23 helper, tests, harness and analyzers, all against fakes. Gate: the harness matches v4 and every check is clean.
+2. **The user's machine:** `status`, the dry run, the first real run. Gate: the dry run plans exactly v4's writes, and the first run locks at Gen 4.
+3. **Daily use:** locking from the terminal through cold boots, with v4 as the fallback. Gate: a week of cold boots without a problem.
+4. **Tray:** build it, test it on Plasma, lock from the tray. Gate: every Done-when box ticked.
+5. **v4 retired**, kept as an archive.
+
+**Going back to v4**
+
+- Both versions use the same driver blocks and kernel parameters, so switching changes no setup. The user just runs `sudo ./egpu-linklock.sh run 4 none` instead.
+- Running both in one boot is safe: whichever runs second finds the driver loaded and stops.
+- To remove the new programs: `sudo pacman -R egpuctl`. Skip `undo` when going back to v4, since v4 needs the same blocks.
+- After a reset during testing, `sudo journalctl -b -1 -t egpuctl` shows how far the run got. The Timeshift snapshot from the first real run covers anything else.
+- The user keeps v4 where it is until the tray gate is passed, and after that as an archive.
+
+## Open questions and settled decisions
+
+Four questions are still open; ask the user when the step that needs the answer comes up.
+
+- [ ] v4 deleted its installed copy in `uninstall`. Should egpuctl's `undo` also remove the script's copy under `/usr/local`? It's the user's fallback until the rollout is done. (Step 10.)
+- [ ] Should the package carry the modprobe.d block, so pacman tracks it, instead of `prepare` writing it to /etc? (Step 16.)
+- [ ] Should the repository get a remote, for example on the user's GitHub, so each step is a commit they can review there? Nothing is pushed until they say so.
+- [ ] Later: should the tray offer "lock when the box is ready"? It would still ask for the password. Skipping the password needs a polkit rule (one more system file), and then memory safety in argument handling becomes a security matter (S3, C5).
+
+**Settled**
+
+| Decision | Settled on |
+| --- | --- |
+| Claude Code writes all the code; the user reviews and runs the hardware steps | Nov 21 |
+| Folder names `egpuctl/` and `egpuctl-tray/` in the repository | Nov 14 |
+| Program names egpuctl and egpuctl-tray, renamed from egpu-linklock and egpu-tray | Oct 23 |
+| Every text in texts.h, as `#define` literals the compiler checks, compiled in | Oct 23 |
+| Start uses Gen 4 with clocks `none`, as the user runs it now | Oct 2026 |
+| The box counts as settled after 20 s without a USB4 or PCI event, adjustable | Oct 2026 |
+| Manual mode: no boot service, no lock at boot | Oct 18 |
+| No NVML: its header comes with CUDA, not the driver; GPU numbers come from nvidia-smi | Oct 2026 |
+| A root helper started by pkexec, not a daemon, D-Bus service or KAuth helper | Oct 2026 |
+| KStatusNotifierItem and KNotification for the tray | Oct 2026 |
+| One pacman package through a PKGBUILD | Oct 2026 |
