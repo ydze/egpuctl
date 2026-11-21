@@ -13,7 +13,7 @@
 #ifndef EGPUCTL_TEXTS_H
 #define EGPUCTL_TEXTS_H
 
-// ---- help and version
+// ---- help: the overview, then one text per command that starts with its synopsis
 
 #define TXT_HELP \
     "egpuctl - keeps the NVIDIA eGPU stable on this AMD laptop by locking its PCIe link\n" \
@@ -26,8 +26,122 @@
     "  egpuctl help [COMMAND]        show this, or what one command does\n" \
     "  egpuctl version               show the program and interface version"
 
+#define TXT_HELP_RUN \
+    "sudo egpuctl run GEN CLOCKS [--dry-run] [--json] [--gpu ADDRESS] [--force]\n" \
+    "\n" \
+    "Locks the eGPU's PCIe link, then loads the NVIDIA driver by hand. Run it after\n" \
+    "logging in, once the box has settled. In this order, it:\n" \
+    "  1. keeps every port on the eGPU path out of runtime suspend\n" \
+    "  2. turns off ASPM and L1 substates on the eGPU's PCIe links\n" \
+    "  3. locks the GPU link to one PCIe speed and disables autonomous speed changes\n" \
+    "     (Link Control 2), retrains it, and checks the GPU still answers\n" \
+    "  4. loads the driver with runtime D3 off and re-checks that nothing was undone\n" \
+    "  5. optionally limits clocks/power (\"low\") or pins the GPU in P0 (\"p0\")\n" \
+    "If a check before step 4 fails, it stops without loading the driver. Every\n" \
+    "message also goes to the journal (journalctl -t egpuctl).\n" \
+    "\n" \
+    "  GEN    = 1, 2, 3 or 4  (PCIe generation for the GPU link)\n" \
+    "  CLOCKS = low  (clocks 210-1000 MHz + minimum power limit)\n" \
+    "           p0   (GPU pinned at high clocks, no P-state changes)\n" \
+    "           none (driver defaults)\n" \
+    "\n" \
+    "  --dry-run       do every check and show each planned register write, with its\n" \
+    "                  old and new value, but change nothing\n" \
+    "  --json          print JSON lines instead of text (for egpuctl-tray)\n" \
+    "  --gpu ADDRESS   pick the GPU if there are several, such as 0000:03:00.0\n" \
+    "  --force         skip the check that the port above the GPU is a switch port"
+
+#define TXT_HELP_STATUS \
+    "sudo egpuctl status [--json] [--gpu ADDRESS]\n" \
+    "\n" \
+    "Shows the eGPU's state and changes nothing:\n" \
+    "  - the last lock, from /run/egpuctl/state.json, and whether it still applies\n" \
+    "  - a warning if supergfxd (ASUS GPU switching) is enabled or running\n" \
+    "  - the driver autoload blocks: the boot blacklist, the block file in\n" \
+    "    /etc/modprobe.d, and whether the NVIDIA driver is loaded\n" \
+    "  - the PCI path from the GPU to the laptop, the link speed and width, and for\n" \
+    "    the port above the GPU and the GPU itself: target speed, autonomous speed\n" \
+    "    changes, ASPM and L1 substates\n" \
+    "  - whether the GPU answers on the bus\n" \
+    "  - with the driver loaded: link, P-state, clocks and power from nvidia-smi\n" \
+    "\n" \
+    "  --json          print one JSON object instead of text\n" \
+    "  --gpu ADDRESS   pick the GPU if there are several, such as 0000:03:00.0"
+
+#define TXT_HELP_PREPARE \
+    "sudo egpuctl prepare [--dry-run] [--json]\n" \
+    "\n" \
+    "Blocks automatic loading of the NVIDIA driver, so the eGPU stays untouched until\n" \
+    "'egpuctl run' loads the driver on purpose. Reboot afterwards. It sets up:\n" \
+    "  - /etc/modprobe.d/egpu-linklock.conf, which makes every automatic attempt to\n" \
+    "    load the driver fail (udev, and apps that load it through nvidia-modprobe)\n" \
+    "  - kernel parameters in /etc/default/grub: a boot blacklist for the driver, and\n" \
+    "    USB4 low-power states (CLx) off\n" \
+    "Before it changes /etc/default/grub, it saves a copy as grub.egpu-backup next to\n" \
+    "it. It rebuilds the GRUB menu only if the menu lacks the parameters, and it\n" \
+    "leaves alone what is already in place.\n" \
+    "\n" \
+    "  --dry-run   show what would change, but change nothing\n" \
+    "  --json      print JSON lines instead of text"
+
+#define TXT_HELP_UNDO \
+    "sudo egpuctl undo\n" \
+    "sudo egpuctl uninstall   (the same, under v4's name)\n" \
+    "\n" \
+    "Removes the driver autoload blocks that 'egpuctl prepare' set up, the file\n" \
+    "/etc/modprobe.d/egpu-linklock.conf and the kernel parameters, then rebuilds the\n" \
+    "GRUB menu. If egpu-linklock v3 or v4 left its boot service behind, it removes\n" \
+    "that too. Reboot afterwards.\n" \
+    "\n" \
+    "Without the link lock, the NVIDIA driver loads at boot as before, and rendering\n" \
+    "on the eGPU will reset the laptop again.\n" \
+    "\n" \
+    "egpuctl itself comes with its package: 'sudo pacman -R egpuctl' removes it."
+
+// The text after the synopsis is what the install command prints (TXT_INSTALL_GONE, below).
+#define TXT_HELP_INSTALL \
+    "sudo egpuctl install\n" \
+    "\n" \
+    TXT_INSTALL_GONE
+
+#define TXT_HELP_HELP \
+    "egpuctl help [COMMAND]\n" \
+    "\n" \
+    "Shows the overview, or what COMMAND does: run, status, prepare, undo, install,\n" \
+    "help or version. 'egpuctl COMMAND --help' (or -h) does the same."
+
+#define TXT_HELP_VERSION \
+    "egpuctl version [--json]\n" \
+    "\n" \
+    "Shows the program version and the interface version. egpuctl-tray checks the\n" \
+    "interface version and runs only an egpuctl that has the one it expects.\n" \
+    "\n" \
+    "  --json   print one JSON object instead of text"
+
+// ---- version
+
 // %s: the program version, such as "1.0.0-dev"; %d: the interface version
 #define TXT_VERSION "egpuctl %s (interface %d)"
+
+// ---- install
+
+#define TXT_INSTALL_GONE \
+    "'install' is gone. In egpu-linklock v3 and v4, it set up a boot service that\n" \
+    "locked the link whenever the eGPU appeared. That hung the login screen when the\n" \
+    "box reconnected after the driver had loaded, so with egpuctl you lock by hand:\n" \
+    "  sudo egpuctl prepare      once: block automatic driver loading, then reboot\n" \
+    "  sudo egpuctl run 4 none   after each login, once the box has settled\n" \
+    "The program itself comes with the egpuctl package."
+
+// ---- arguments (S3): args.c checks them, main.c reports what is wrong
+
+#define TXT_ARGS_GEN "GEN must be 1, 2, 3 or 4"
+#define TXT_ARGS_CLOCKS "CLOCKS must be low, p0 or none"
+#define TXT_ARGS_GPU "--gpu needs a full PCI address, such as 0000:03:00.0"
+// %s: the command as typed; %s: the argument, as args_show() shows it
+#define TXT_ARGS_UNEXPECTED "egpuctl %s doesn't take '%s'"
+// %s: the option
+#define TXT_ARGS_REPEATED "%s is given twice"
 
 // ---- commands that aren't written yet
 

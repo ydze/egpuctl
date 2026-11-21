@@ -3,6 +3,9 @@
 
 add_executable(egpuctl
     src/main.c
+    src/args.c
+    src/args.h
+    src/exit_codes.h
     src/texts.h
 )
 
