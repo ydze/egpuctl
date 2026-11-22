@@ -19,7 +19,9 @@
 //   {"v":1,"event":"result","ok":false,"code":"gen-too-high","text":"..."}
 //
 // "v" is the interface version. The result line always comes last, on success too
-// ("ok":true,"code":"done"), and a command that reports data adds its own members to it.
+// ("ok":true,"code":"done"), and a command that reports data adds its own members to it. Once
+// the result is out (the result line, or the failure on the terminal), any later message goes
+// to the journal only.
 
 #ifndef EGPUCTL_OUTPUT_H
 #define EGPUCTL_OUTPUT_H
@@ -79,7 +81,8 @@ void output_info(const char *format, ...);
 [[gnu::format(printf, 1, 2)]]
 void output_warn(const char *format, ...);
 
-// A failure: the message, then the journal is synced and egpuctl exits with 1.
+// A failure: the message, then the journal is synced as v4's flush_logs() does it (journalctl
+// --sync, then sync) and egpuctl exits with 1.
 [[noreturn, gnu::format(printf, 2, 3)]]
 void output_fail(enum result_code code, const char *format, ...);
 

@@ -4,15 +4,15 @@ discover() does.
 Builds fake systems: this laptop with and without the box, other devices in the way, several
 GPUs, other ways to connect a GPU, and odd sysfs entries. On each, egpu_driver prints what it
 found (the GPU, the port above it, its functions and the PCI path), or stops with v4's
-message, which is checked on the terminal, as JSON and in the journal. An ADDRESS stands for
---gpu's.
+message, which is checked on the terminal, as JSON and in the journal, with the journal's sync.
+An ADDRESS stands for --gpu's.
 """
 import os
 import sys
 import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from testlib import check, finish, result  # noqa: E402
+from testlib import SYNC, check, finish, result  # noqa: E402
 import fakesys  # noqa: E402
 from fakesys import (AMD, AUDIO, BRIDGE, DISPLAY, GPU, GPU_AUDIO, INTEL, NVIDIA,  # noqa: E402
                      PORT, ROOT_PORT, SWITCH, USB, VGA)
@@ -52,14 +52,14 @@ def scenario(name, build, address=None, out=None, fails=None):
         build(system)
         args = [address] if address else []
         if fails is None:
-            check(name, [driver, "text"] + args, 0, out, root=system.root)
+            check(name, [driver, "text"] + args, 0, out, root=system.root, calls=[])
             return
         code, message = fails
         journal = [f"egpuctl user.err FAIL: {message}"]
         check(name, [driver, "text"] + args, 1, err=f"\n[X] {message}\n".encode(),
-              journal=journal, root=system.root)
+              journal=journal, root=system.root, calls=SYNC)
         check(f"{name}, as JSON", [driver, "json"] + args, 1, result(False, code, message),
-              journal=journal, root=system.root)
+              journal=journal, root=system.root, calls=SYNC)
 
 
 def bus_link(system, address):

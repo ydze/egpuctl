@@ -205,6 +205,17 @@
 #define TXT_PCIE_LIBPCI_FAILED "libpci failed: %s"
 #define TXT_PCIE_OUT_OF_MEMORY "out of memory"
 
+// ---- other programs (program.c): what egpuctl must report of them, as warnings (R1)
+
+// %s: the program, such as "modprobe"; %s: why, in the C library's words
+#define TXT_PROGRAM_NOT_STARTED "%s could not be started: %s"
+// %s: the program; %u: its time limit in seconds
+#define TXT_PROGRAM_TIMED_OUT "%s did not finish within %u s and was stopped"
+// %s: the program; %u: its time limit in seconds
+#define TXT_PROGRAM_ABANDONED \
+    "%s did not finish within %u s and could not be stopped: it is waiting in the kernel, " \
+    "so it was left running"
+
 // ---- output (output.c)
 
 // Ends a message that was too long for its buffer, so the cut shows (C2)

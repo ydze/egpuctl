@@ -1,8 +1,10 @@
 // output_driver.c - prints each kind of message through output.c, for check_output.py.
 //
-//   output_driver text|json done|data|fail
+//   output_driver text|json done|data|fail|late
 //
-// Prints every kind of message once, a few awkward ones, then ends the chosen way.
+// Prints every kind of message once, a few awkward ones, then ends the chosen way: done, done
+// with data, failed, or done and then more messages and a failure, which must all go to the
+// journal only.
 
 #include <stdio.h>
 #include <string.h>
@@ -38,6 +40,13 @@ int main(int argc, char *argv[])
         json_add_bool(json, "flag", true);
         output_done_end();
         return 0;
+    }
+    if (strcmp(argv[2], "late") == 0) {
+        output_done("Setup finished: Gen%d lock, clocks=%s", 4, "none");
+        output_step(2, 5, "a step after the result");
+        output_info("an info after the result");
+        output_warn("a warning after the result");
+        output_fail(RESULT_LOCK_NOT_TAKEN, "a failure after the result");
     }
     output_fail(RESULT_GEN_TOO_HIGH, "Gen%d is above what this link supports", 4);
 }

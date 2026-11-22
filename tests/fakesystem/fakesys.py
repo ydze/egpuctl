@@ -1,17 +1,28 @@
 """The fake system the tests run on: the parts of /sys and /proc that egpuctl and v4 read,
-laid out like the real kernel's. run.sh mounts it over the real paths.
+laid out like the real kernel's, and a fake for every program egpuctl runs. run.sh mounts them
+over the real paths.
 
     system = FakeSystem(folder)       # a system with no PCI devices
     laptop(system, driver=False)      # this laptop with the eGPU connected
 
 Each PCI device has a config file, its configuration space, which egpuctl reads through libpci
-(since step 7). The harness grows this with each development step: programs in step 8, the
-files prepare and undo change in step 10.
+(since step 7). Each program in /usr/bin that egpuctl runs has a fake (since step 8), which
+records its calls (calls()) and does what its test says (add_program()). The harness grows
+this with each development step: the files prepare and undo change in step 10.
 """
 import dataclasses
 import os
+import shlex
+import shutil
 
 MARKER = ".egpuctl-fake"   # run.sh checks for it after mounting /sys
+HERE = os.path.dirname(os.path.abspath(__file__))
+PROGRAM_SH = os.path.join(HERE, "program.sh")   # what every fake program does
+STUCK_PY = os.path.join(HERE, "stuck.py")       # a program stuck in the kernel
+
+# The programs egpuctl runs (program.c), each faked at its path in /usr/bin
+PROGRAMS = ("journalctl", "sync", "modprobe", "udevadm", "nvidia-smi", "systemctl",
+            "update-grub", "grub-mkconfig")
 CMDLINE = ("BOOT_IMAGE=/boot/vmlinuz-7.2-x86_64 root=UUID=00000000-0000-0000-0000-000000000000 rw"
            " modprobe.blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm thunderbolt.clx=0"
            " quiet splash")
@@ -128,15 +139,96 @@ def config_space(vendor, device, class_, pcie=None, exp_at=EXP_AT, l1pm_at=L1PM_
     return config
 
 
+@dataclasses.dataclass
+class Call:
+    """One call of a fake program, as program.sh recorded it"""
+    name: str        # the fake's name, such as "modprobe"
+    path: str        # the path it was started as
+    args: list       # its arguments, after its name
+    env: list        # its environment: "NAME=value" strings, in order
+    cwd: str
+    fds: dict        # its open files, number -> what it is; not bash's own script (255)
+    blocked: int     # its blocked and ignored signals, as bit masks (bit 0 is signal 1)
+    ignored: int
+    pid: int
+    group: int       # its process group
+    session: int
+
+
+def _text(call, what):
+    """One file of a recorded call, or "" if it wasn't written"""
+    try:
+        with open(os.path.join(call, what), "rb") as f:
+            return f.read().decode("utf-8", "surrogateescape")
+    except FileNotFoundError:
+        return ""
+
+
+def calls(root):
+    """The calls the fake programs recorded in the fake system at ROOT, in order"""
+    folder = os.path.join(root, "calls")
+    found = []
+    for n in sorted(int(name) for name in os.listdir(folder)):
+        call = os.path.join(folder, str(n))
+        signals = dict(line.split() for line in _text(call, "signals").splitlines())
+        stat = _text(call, "stat")
+        ids = stat.rsplit(")", 1)[-1].split()   # after the name: state, parent, group, session
+        fds = {}
+        for line in _text(call, "fds").splitlines():
+            number, _, target = line.partition(" ")
+            if target and number != "255":       # no target: it closed before find read it
+                fds[int(number)] = target
+        found.append(Call(
+            name=_text(call, "name"),
+            path=_text(call, "path"),
+            args=_text(call, "args").split("\0")[:-1],
+            env=_text(call, "environ").split("\0")[:-1],
+            cwd=_text(call, "cwd").rstrip("\n"),
+            fds=fds,
+            blocked=int(signals.get("SigBlk:", "0"), 16),
+            ignored=int(signals.get("SigIgn:", "0"), 16),
+            pid=int(stat.split(" ", 1)[0] or 0),
+            group=int(ids[2]) if len(ids) > 3 else 0,
+            session=int(ids[3]) if len(ids) > 3 else 0))
+    return found
+
+
+def forget_calls(root):
+    """Forgets the calls recorded in the fake system at ROOT, so the next run's are its own"""
+    folder = os.path.join(root, "calls")
+    shutil.rmtree(folder)
+    os.mkdir(folder)
+
+
 class FakeSystem:
     def __init__(self, folder):
-        self.root = folder
-        self.sys = os.path.join(folder, "sys")
+        self.root = os.path.abspath(folder)
+        self.sys = os.path.join(self.root, "sys")
         self.devices = {}   # PCI address -> its folder, relative to sys
         write(os.path.join(self.sys, MARKER), "")
         os.makedirs(os.path.join(self.sys, "bus", "pci", "devices"))
         self.set_cmdline(CMDLINE)
         self.set_lockdown("none")
+        os.makedirs(os.path.join(self.root, "calls"))
+        for name in PROGRAMS:
+            self.add_program(name)
+
+    def add_program(self, name, script=None, installed=True):
+        """The fake program NAME, ROOT/usr/bin/NAME, which run.sh mounts over /usr/bin/NAME. It
+        records each call (calls()), then runs SCRIPT, bash code, and exits with 0 unless SCRIPT
+        exits otherwise. A fake that isn't INSTALLED can't be executed, as if the real program
+        were missing, and records nothing."""
+        path = os.path.join(self.root, "usr", "bin", name)
+        write(path, "#!/usr/bin/bash\n"
+                    f"# A fake {name} (fakesys.py): run.sh mounts it over /usr/bin/{name}.\n"
+                    f"fake_root={shlex.quote(self.root)} fake_name={shlex.quote(name)}\n"
+                    f"source {shlex.quote(PROGRAM_SH)}\n")
+        os.chmod(path, 0o755 if installed else 0o644)
+        script_path = os.path.join(self.root, "programs", f"{name}.sh")
+        if script is not None:
+            write(script_path, script)
+        elif os.path.exists(script_path):
+            os.remove(script_path)
 
     def set_cmdline(self, text):
         write(os.path.join(self.root, "proc", "cmdline"), text + "\n")

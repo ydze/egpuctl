@@ -1,13 +1,15 @@
 """check_output.py OUTPUT_DRIVER: v4's messages through output.c (R5).
 
-output_driver prints every kind of message once in text mode and in JSON mode, and ends
-three ways. Its stdout, stderr and journal are compared byte for byte.
+output_driver prints every kind of message once in text mode and in JSON mode, and ends four
+ways. Its stdout, stderr and journal are compared byte for byte, and the programs it called:
+a failure syncs the journal, as v4's flush_logs() does. Once the result is out, more messages,
+even a failure, go to the journal only.
 """
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from testlib import check, check_json_lines, finish, result, run  # noqa: E402
+from testlib import SYNC, check, check_json_lines, finish, result, run  # noqa: E402
 
 driver = sys.argv[1]
 
@@ -42,20 +44,30 @@ journal = ["egpuctl user.notice == Checks",
            "egpuctl user.warning WARN: a control code \x01 and UTF-8 \u00e4",
            f"egpuctl user.notice {cut}"]
 failed = "egpuctl user.err FAIL: Gen4 is above what this link supports"
+late = ["egpuctl user.notice == 2/5 a step after the result",
+        "egpuctl user.notice an info after the result",
+        "egpuctl user.warning WARN: a warning after the result",
+        "egpuctl user.err FAIL: a failure after the result"]
 
 print("== text mode")
-check("done", [driver, "text", "done"], 0, text_out, text_err, journal)
-check("done with data", [driver, "text", "data"], 0, text_out, text_err, journal)
+check("done", [driver, "text", "done"], 0, text_out, text_err, journal, calls=[])
+check("done with data", [driver, "text", "data"], 0, text_out, text_err, journal, calls=[])
 check("failure", [driver, "text", "fail"], 1, text_out,
-      text_err + b"\n[X] Gen4 is above what this link supports\n", journal + [failed])
+      text_err + b"\n[X] Gen4 is above what this link supports\n", journal + [failed],
+      calls=SYNC)
+check("messages after the result", [driver, "text", "late"], 1, text_out, text_err,
+      journal + late, calls=SYNC)
 
 print("== JSON mode")
-for ending, rc, last, extra in (
-        ("done", 0, result(True, "done", "Setup finished: Gen4 lock, clocks=none"), []),
-        ("data", 0, result(True, "done", "with data", number=7, flag=True), []),
+done = result(True, "done", "Setup finished: Gen4 lock, clocks=none")
+for ending, rc, last, extra, calls in (
+        ("done", 0, done, [], []),
+        ("data", 0, result(True, "done", "with data", number=7, flag=True), [], []),
         ("fail", 1, result(False, "gen-too-high", "Gen4 is above what this link supports"),
-         [failed])):
-    check(ending, [driver, "json", ending], rc, json_out + last, b"", journal + extra)
+         [failed], SYNC),
+        ("late", 1, done, late, SYNC)):
+    check(ending, [driver, "json", ending], rc, json_out + last, b"", journal + extra,
+          calls=calls)
     check_json_lines(ending, run([driver, "json", ending])[1])
 
 finish()

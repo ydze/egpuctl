@@ -1,8 +1,9 @@
 """check_cli.py EGPUCTL DESIGN_MD: egpuctl as the user and the tray see it.
 
 Help, version, unknown commands, install, the commands not written yet, grammar errors on the
-terminal and as JSON, the journal, and R2 (a reader that went away). Every run goes through the
-fake journal. egpuctl is started only with help, version, status, install and unknown
+terminal and as JSON, the journal, the programs called (a failure syncs the journal, as v4's
+flush_logs() does), and R2 (a reader that went away). Every run goes through the fake journal
+and the fake programs. egpuctl is started only with help, version, status, install and unknown
 commands, never with run, prepare, undo or uninstall first (CLAUDE.md); unit/test_args.c
 covers their grammar.
 """
@@ -11,7 +12,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from testlib import check, check_json_lines, fail, finish, ok, result, run  # noqa: E402
+from testlib import SYNC, check, check_json_lines, fail, finish, ok, result, run  # noqa: E402
 
 egpuctl, design = sys.argv[1], sys.argv[2]
 
@@ -38,18 +39,18 @@ def logged(message):
 
 print("== help")
 for args in ([], ["help"], ["-h"], ["--help"]):
-    check(" ".join(args) or "no command", [egpuctl] + args, 0, overview)
+    check(" ".join(args) or "no command", [egpuctl] + args, 0, overview, calls=[])
 
 helps = {}
 for topic, synopsis in SYNOPSIS.items():
-    rc, out, err, journal = run([egpuctl, "help", topic])
+    rc, out, err, journal, calls = run([egpuctl, "help", topic])
     helps[topic] = out
     text = out.decode("ascii", "replace")
     lines = text.split("\n")[:-1]
     widest = max((len(line) for line in lines), default=0)
     problems = []
-    if (rc, err, journal) != (0, b"", []):
-        problems.append(f"exit {rc}, stderr {err!r:.100}, journal {journal}")
+    if (rc, err, journal, calls) != (0, b"", [], []):
+        problems.append(f"exit {rc}, stderr {err!r:.100}, journal {journal}, calls {calls}")
     if not lines or lines[0] != synopsis:
         problems.append(f"first line {lines[:1]}")
     if not text.endswith("\n") or text.endswith("\n\n"):
@@ -74,35 +75,36 @@ for args, topic in ((["-h", "run"], "run"), (["--help", "prepare"], "prepare"),
                     (["status", "--help"], "status"), (["status", "--force", "-h"], "status"),
                     (["version", "-h"], "version"), (["version", "--json", "--help"], "version"),
                     (["install", "--help"], "install")):
-    check(" ".join(args), [egpuctl] + args, 0, helps[topic])
+    check(" ".join(args), [egpuctl] + args, 0, helps[topic], calls=[])
 
 print("== version")
-check("version", [egpuctl, "version"], 0, b"egpuctl 1.0.0-dev (interface 1)\n")
+check("version", [egpuctl, "version"], 0, b"egpuctl 1.0.0-dev (interface 1)\n", calls=[])
 check("version --json", [egpuctl, "version", "--json"], 0,
-      result(True, "done", "egpuctl 1.0.0-dev (interface 1)", version="1.0.0-dev", interface=1))
+      result(True, "done", "egpuctl 1.0.0-dev (interface 1)", version="1.0.0-dev", interface=1),
+      calls=[])
 
 print("== unknown commands: the overview on stderr, nothing in the journal (as in v4)")
-check("unknown command", [egpuctl, "frobnicate"], 1, err=overview)
-check("empty command", [egpuctl, ""], 1, err=overview)
-check("help with an unknown topic", [egpuctl, "help", "frobnicate"], 1, err=overview)
-check("--json before the command", [egpuctl, "--json", "version"], 1, err=overview)
+check("unknown command", [egpuctl, "frobnicate"], 1, err=overview, calls=[])
+check("empty command", [egpuctl, ""], 1, err=overview, calls=[])
+check("help with an unknown topic", [egpuctl, "help", "frobnicate"], 1, err=overview, calls=[])
+check("--json before the command", [egpuctl, "--json", "version"], 1, err=overview, calls=[])
 
 print("== install: its explanation, not a failure message")
 synopsis_and_text = helps["install"].split(b"\n", 2)   # the synopsis, an empty line, the text
 check("install", [egpuctl, "install"], 1,
       err=synopsis_and_text[2] if len(synopsis_and_text) == 3
-      else b"(help install printed no text)")
+      else b"(help install printed no text)", calls=[])
 
-print("== commands not written yet: v4's failure line, and the journal")
+print("== commands not written yet: v4's failure line, the journal, and its sync")
 message = "'status' is not written yet"
 check("status", [egpuctl, "status"], 1, err=f"\n[X] {message}\n".encode(),
-      journal=logged(message))
+      journal=logged(message), calls=SYNC)
 check("status --gpu ADDRESS", [egpuctl, "status", "--gpu", "0000:03:00.0"], 1,
-      err=f"\n[X] {message}\n".encode(), journal=logged(message))
+      err=f"\n[X] {message}\n".encode(), journal=logged(message), calls=SYNC)
 check("status --json", [egpuctl, "status", "--json"], 1,
-      result(False, "not-written-yet", message), journal=logged(message))
+      result(False, "not-written-yet", message), journal=logged(message), calls=SYNC)
 
-print("== grammar errors on the terminal: the help, then [X], and the journal")
+print("== grammar errors on the terminal: the help, then [X], the journal and its sync")
 for args, topic, message in (
         (["status", "--force"], "status", "egpuctl status doesn't take '--force'"),
         (["status", "--gpu"], "status", "--gpu needs a full PCI address, such as 0000:03:00.0"),
@@ -115,9 +117,9 @@ for args, topic, message in (
         (["help", "--json"], "help", "egpuctl help doesn't take '--json'"),
         (["install", "4"], "install", "egpuctl install doesn't take '4'")):
     check(" ".join(args)[:40], [egpuctl] + args, 1,
-          err=helps[topic] + f"\n[X] {message}\n".encode(), journal=logged(message))
+          err=helps[topic] + f"\n[X] {message}\n".encode(), journal=logged(message), calls=SYNC)
 
-print("== grammar errors with --json: only the result line, and the journal")
+print("== grammar errors with --json: only the result line, the journal and its sync")
 for args, message in (
         (["status", "--json", "--force"], "egpuctl status doesn't take '--force'"),
         (["status", "--force", "--json"], "egpuctl status doesn't take '--force'"),
@@ -126,25 +128,25 @@ for args, message in (
         (["version", "--json", "extra"], "egpuctl version doesn't take 'extra'"),
         (["status", "--json", 'a"b\\c'], "egpuctl status doesn't take 'a\"b\\c'")):
     check(" ".join(args), [egpuctl] + args, 1, result(False, "bad-arguments", message),
-          journal=logged(message))
+          journal=logged(message), calls=SYNC)
 for args in (["version", "--json"], ["status", "--json"], ["status", "--json", "--force"]):
     check_json_lines(" ".join(args), run([egpuctl] + args)[1])
 
-print("== R2: nobody reads stdout; egpuctl isn't killed by SIGPIPE and still logs")
-for args, want_rc, want_journal in (
-        (["help"], 0, []),
-        (["version", "--json"], 0, []),
-        (["status", "--json"], 1, logged("'status' is not written yet"))):
+print("== R2: nobody reads stdout; egpuctl isn't killed by SIGPIPE, and still logs and syncs")
+for args, want_rc, want_journal, want_calls in (
+        (["help"], 0, [], []),
+        (["version", "--json"], 0, [], []),
+        (["status", "--json"], 1, logged("'status' is not written yet"), SYNC)):
     read_end, write_end = os.pipe()
     os.close(read_end)
     try:
-        rc, _, err, journal = run([egpuctl] + args, stdout=write_end)
+        rc, _, err, journal, calls = run([egpuctl] + args, stdout=write_end)
     finally:
         os.close(write_end)
-    if (rc, err, journal) == (want_rc, b"", want_journal):
-        ok(f"{' '.join(args)} into a closed pipe: exit {rc}, journal as expected")
+    if (rc, err, journal, calls) == (want_rc, b"", want_journal, want_calls):
+        ok(f"{' '.join(args)} into a closed pipe: exit {rc}, journal and calls as expected")
     else:
         fail(f"{' '.join(args)} into a closed pipe",
-             f"exit {rc}, stderr {err!r:.200}, journal {journal}")
+             f"exit {rc}, stderr {err!r:.200}, journal {journal}, calls {calls}")
 
 finish()

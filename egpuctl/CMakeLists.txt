@@ -19,6 +19,8 @@ add_library(egpuctl_core STATIC
     src/pcie.c
     src/pcie.h
     src/pcie_regs.h
+    src/program.c
+    src/program.h
     src/sysfs.c
     src/sysfs.h
     src/texts.h

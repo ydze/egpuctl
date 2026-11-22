@@ -28,12 +28,13 @@ def scenario(name, build, queries):
         command = [driver]
         for query, path, _ in queries:
             command += [query, path]
-        rc, out, err, journal = run(command, system.root)
+        rc, out, err, journal, calls = run(command, system.root)
     lines = out.decode("ascii", "replace").splitlines()
     wrong = [f"{q} {p}: got {g!r}, want {w!r}"
              for (q, p, w), g in zip(queries, lines + [None] * len(queries)) if g != w]
-    if rc != 0 or err or journal or wrong:
-        fail(name, "\n".join([f"exit {rc}, stderr {err!r:.200}, journal {journal}"] + wrong))
+    if rc != 0 or err or journal or calls or wrong:
+        fail(name, "\n".join([f"exit {rc}, stderr {err!r:.200}, journal {journal}, "
+                              f"calls {calls}"] + wrong))
     else:
         ok(f"{name}: {len(queries)} values as expected")
 

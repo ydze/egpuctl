@@ -13,6 +13,8 @@ import fakesys  # noqa: E402
 
 RUN = os.path.join(HERE, "fakesystem", "run.sh")
 SEVERITY = ["emerg", "alert", "crit", "err", "warning", "notice", "info", "debug"]
+# The programs egpuctl runs when it fails, as v4's flush_logs(): (name, arguments)
+SYNC = [("journalctl", ["--sync"]), ("sync", [])]
 # What glibc's syslog() sends: "<PRI>Mmm dd hh:mm:ss TAG[PID]: TEXT"
 SYSLOG = re.compile(r"<(\d+)>\w{3} [ \d]\d \d\d:\d\d:\d\d ([^\[: ]+)(?:\[\d+\])?: (.*)", re.S)
 
@@ -38,11 +40,13 @@ def finish():
 
 def run(command, root=None, stdout=subprocess.PIPE):
     """Runs COMMAND on the fake system in folder ROOT (see fakesys.py), or on an empty one.
-    Returns (exit code, stdout, stderr, journal), the journal as a list of
-    "TAG FACILITY.SEVERITY TEXT" strings, such as "egpuctl user.err FAIL: ..."."""
+    Returns (exit code, stdout, stderr, journal, calls): the journal as a list of
+    "TAG FACILITY.SEVERITY TEXT" strings, such as "egpuctl user.err FAIL: ...", and the
+    programs this run called as (name, arguments) pairs, such as ("journalctl", ["--sync"])."""
     with tempfile.TemporaryDirectory(dir=os.getcwd()) as tmp:
         if root is None:
             root = fakesys.FakeSystem(os.path.join(tmp, "root")).root
+        fakesys.forget_calls(root)
         log = os.path.join(tmp, "journal.log")
         p = subprocess.run(["bash", RUN, root, log] + command, stdout=stdout,
                            stderr=subprocess.PIPE, cwd=tmp)
@@ -60,18 +64,23 @@ def run(command, root=None, stdout=subprocess.PIPE):
                     pri = int(m.group(1))
                     facility = "user" if pri >> 3 == 1 else str(pri >> 3)
                     journal.append(f"{m.group(2)} {facility}.{SEVERITY[pri & 7]} {m.group(3)}")
-    return p.returncode, p.stdout or b"", p.stderr, journal
+        calls = [(call.name, call.args) for call in fakesys.calls(root)]
+    return p.returncode, p.stdout or b"", p.stderr, journal, calls
 
 
-def check(name, command, rc, out=b"", err=b"", journal=(), root=None):
-    """Runs COMMAND and expects exactly this exit code, stdout, stderr and journal."""
-    got = run(command, root)
-    want = (rc, out, err, list(journal))
+def check(name, command, rc, out=b"", err=b"", journal=(), root=None, calls=None):
+    """Runs COMMAND and expects exactly this exit code, stdout, stderr and journal, and if CALLS
+    is given, exactly these programs called, as (name, arguments) pairs."""
+    labels = ["exit", "stdout", "stderr", "journal", "calls"]
+    got = list(run(command, root))
+    want = [rc, out, err, list(journal), calls]
+    if calls is None:
+        del labels[-1], got[-1], want[-1]
     if got == want:
-        ok(f"{name}: exit {rc}, stdout, stderr and journal exact")
+        ok(f"{name}: exit {rc}, {', '.join(labels[1:])} exact")
         return
     detail = []
-    for label, g, w in zip(("exit", "stdout", "stderr", "journal"), got, want):
+    for label, g, w in zip(labels, got, want):
         if g != w:
             detail.append(f"{label}: got  {g!r:.400}")
             detail.append(f"{label}: want {w!r:.400}")

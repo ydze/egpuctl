@@ -12,9 +12,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <syslog.h>
-#include <unistd.h>
 
 #include "exit_codes.h"
+#include "program.h"
 #include "texts.h"
 
 // The longest message, with its NUL. A longer one is cut and marked, so a cut is never
@@ -24,10 +24,19 @@ static_assert(JSON_SIZE >= 6 * MESSAGE_SIZE + 512, "a message must always fit a 
 static_assert(sizeof TXT_OUTPUT_CUT < MESSAGE_SIZE);
 static_assert(sizeof TXT_OUTPUT_BAD_MESSAGE <= MESSAGE_SIZE);
 
+// Time limits for syncing the journal (R1), in seconds. journalctl --sync takes a moment; sync
+// waits for every disk, and a slow USB stick full of new files can take a while.
+static constexpr unsigned JOURNAL_SYNC_LIMIT = 10;
+static constexpr unsigned SYNC_LIMIT = 60;
+
 static bool json_mode;
 static char message[MESSAGE_SIZE];
 static struct json line;          // a step, info, warn or failure line
 static struct json done_line;     // the success line, which a command may fill with data
+
+// The command's result is out: the result line, or the failure on the terminal. Any message
+// after it goes to the journal only, so the result line stays the last line.
+static bool finished;
 
 const char *result_name(enum result_code code)
 {
@@ -141,11 +150,16 @@ static void print_result_line(struct json *json, enum result_code code)
     print_json(json);
 }
 
-// Gets the journal onto the disk, so a reset still leaves a trace (R4). For now only sync();
-// step 8 puts "journalctl --sync" before it, as v4 does, once programs can be run safely.
+// Gets the journal onto the disk, so a reset still leaves a trace (R4), as v4's flush_logs()
+// does: journalctl --sync, then sync. As in v4, how they end doesn't matter, but program_run()
+// reports one that couldn't start or ran past its time limit.
 static void sync_journal(void)
 {
-    sync();
+    static struct program_result result;   // static: it's over 8 KB
+    (void)program_run(PROGRAM_JOURNALCTL, (const char *const[]){ "--sync", nullptr },
+                      PROGRAM_DISCARD, JOURNAL_SYNC_LIMIT, &result);
+    (void)program_run(PROGRAM_SYNC, (const char *const[]){ nullptr }, PROGRAM_DISCARD,
+                      SYNC_LIMIT, &result);
 }
 
 void output_step(unsigned n, unsigned total, const char *format, ...)
@@ -155,7 +169,9 @@ void output_step(unsigned n, unsigned total, const char *format, ...)
     const char *title = format_message(format, ap);
     va_end(ap);
 
-    if (json_mode) {
+    if (finished) {
+        // the journal only
+    } else if (json_mode) {
         json_start(&line, "step");
         json_add_int(&line, "n", n);
         json_add_int(&line, "total", total);
@@ -181,7 +197,9 @@ void output_info(const char *format, ...)
     const char *text = format_message(format, ap);
     va_end(ap);
 
-    if (json_mode) {
+    if (finished) {
+        // the journal only
+    } else if (json_mode) {
         json_start(&line, "info");
         json_add_string(&line, "text", text);
         print_event_line(&line);
@@ -198,7 +216,9 @@ void output_warn(const char *format, ...)
     const char *text = format_message(format, ap);
     va_end(ap);
 
-    if (json_mode) {
+    if (finished) {
+        // the journal only
+    } else if (json_mode) {
         json_start(&line, "warn");
         json_add_string(&line, "text", text);
         print_event_line(&line);
@@ -215,13 +235,16 @@ void output_fail(enum result_code code, const char *format, ...)
     const char *text = format_message(format, ap);
     va_end(ap);
 
-    if (json_mode) {
+    if (finished) {
+        // the journal only
+    } else if (json_mode) {
         json_start_result(&line, code, text);
         print_result_line(&line, code);
     } else {
         (void)fprintf(stderr, "\n[X] %s\n", text);
     }
     syslog(LOG_ERR, "FAIL: %s", text);
+    finished = true;   // so a warning while syncing goes to the journal only
     sync_journal();
     exit(EXIT_FAILED);
 }
@@ -246,7 +269,8 @@ struct json *output_done_begin(const char *format, ...)
 
 void output_done_end(void)
 {
-    if (json_mode) {
+    if (json_mode && !finished) {
         print_result_line(&done_line, RESULT_DONE);
     }
+    finished = true;
 }

@@ -1,6 +1,6 @@
 # egpuctl: Design summary for Claude Code
 
-As of 2026-11-22, after development step 7. The doc online, "egpuctl: Design summary for Claude Code", has the text of 2026-11-21, before the decisions of steps 1 to 5.
+As of 2026-11-22, after development step 8. The doc online, "egpuctl: Design summary for Claude Code", has the text of 2026-11-21, before the decisions of steps 1 to 5.
 
 ## How to use this document
 
@@ -15,9 +15,9 @@ In the repository, v4 is `reference/egpu-linklock-v4.sh`. This doc is `docs/DESI
 
 **What exists already (Nov 22, 2026)**
 
-- `~/Projects/egpuctl` is a git repository on branch `master`. It starts with a commit GitHub made (LICENSE and README) and has the remote `origin`, github.com/ydze/egpuctl. Steps 1 to 7 are committed and tagged `step-01` to `step-07`. Nothing has been pushed.
+- `~/Projects/egpuctl` is a git repository on branch `master`. It starts with a commit GitHub made (LICENSE and README) and has the remote `origin`, github.com/ydze/egpuctl. Steps 1 to 8 are committed and tagged `step-01` to `step-08`. Nothing has been pushed.
 - The user's own `README.md`, `LICENSE` and `.editorconfig`. Their Claude Code settings, `.claude/settings.local.json`, stay out of git; their global gitignore covers them.
-- The next step is 8, running other programs.
+- The next step is 9, `status`.
 
 **How to work with the user**
 
@@ -171,7 +171,7 @@ Finally it records the result in the state file and syncs the journal. When stdo
 | --- | --- |
 | `setpci` reads and masked writes | libpci, the library setpci uses: it finds the PCIe and L1 PM Substates capabilities, then reads, masks and writes the same registers at the same widths |
 | sysfs files (vendor, class, power, module) | Read and written directly (`sysfs.c`). A value is read whole into a fixed buffer, and one that doesn't fit is an error, never a cut value. Only regular files are read, a link at the end of a path isn't followed, and a FIFO can't make a read hang. The parsers accept exactly what the kernel writes, such as `0x10de` in lowercase hex; lockdown uses v4's test, `[integrity]` or `[confidentiality]` anywhere in the file |
-| `modprobe`, `udevadm`, `nvidia-smi`, `update-grub`, `systemctl`, `journalctl --sync` | Run by absolute path, through posix_spawn, with a clean environment and a time limit (S4, R1) |
+| `modprobe`, `udevadm`, `nvidia-smi`, `update-grub`, `systemctl`, `journalctl --sync`, `sync` | Run by absolute path, through posix_spawn (glibc's `pidfd_spawn`), with a fixed environment and a time limit (S4, R1), as under "Running other programs" |
 | `dmesg`, to tell when the driver loaded | Reads the kernel log directly |
 | `logger` with priorities | `syslog()` with the tag `egpuctl` and the same priorities |
 | Edits to the GRUB file and the modprobe.d file | Backup first, then the new file written whole: a temporary file, sync, then a rename (S6) |
@@ -194,6 +194,19 @@ Finally it records the result in the state file and syncs the journal. When stdo
 - libpci's warnings are dropped: a failed read already shows as all ones, and stderr stays clean for `--json`. Its errors, in practice only running out of memory, fail with the code `pci-error`.
 - libpci and the environment: `pci_alloc()` reads `XDG_CACHE_HOME`, only to name the cache file for DNS lookups of device names, and libpci uses libudev only for name lookups too. egpuctl never looks up names, so neither touches what it does; S2 under the requirements has the rest.
 
+**Running other programs**, as `program.c` does it since step 8:
+
+- egpuctl runs only the programs in one table, each by its absolute path in `/usr/bin` (on Manjaro `/bin`, `/sbin` and `/usr/sbin` lead there): `journalctl`, `sync`, `modprobe`, `udevadm`, `nvidia-smi`, `systemctl`, `update-grub` and `grub-mkconfig`. The first argument is the program's name, as a shell passes it: `/usr/bin/modprobe` is a link to kmod, which acts by that name. `program_installed()` tells whether one is there as v4's `command -v` did: a regular file egpuctl may execute.
+- `sync` is a program here, as in v4's `flush_logs()`, not a call to `sync()`: a sync that hangs on a disk then has a time limit like everything else (R1), and the tests never flush the real disks.
+- They start through glibc's `pidfd_spawn()`, `posix_spawn()` that returns a file descriptor for the new process (a pidfd) instead of its number. egpuctl waits for the process and signals it through that descriptor, which can never reach another process that got the number later. Never through a shell, never by a PATH search; the `hardening` test checks that egpuctl imports nothing else that starts programs (S4).
+- Every program starts the same way, whatever egpuctl was started with: exactly the arguments it's given; the environment `PATH=/usr/bin` and `LC_ALL=C`, nothing else (PATH for the scripts: update-grub runs grub-mkconfig, which runs many more); the folder `/`; stdin `/dev/null`; no signal blocked or ignored (egpuctl itself ignores SIGPIPE, R2); no other file open; and a session of its own, so it has no terminal, and egpuctl can stop it together with whatever it starts.
+- Output, as v4 redirected it: discarded (`>/dev/null 2>&1`), stdout alone (`$(cmd 2>/dev/null)`), or stdout and stderr in the order written (`$(cmd 2>&1)`). egpuctl keeps up to 8 KB, as bash's `$(...)` gives it: NUL bytes dropped, trailing line breaks removed. More is read to the end and dropped, and the result says it was cut (C2). A program gets at most 8 arguments, 1 KB in all.
+- Every run has a time limit in seconds, set by the caller (R1). At the limit, the program's process group gets SIGTERM, and SIGCONT so that a stopped program can act on it; 2 s later SIGKILL. A program still there 2 s after that is waiting in the kernel, where no signal reaches it, as modprobe does when a driver hangs while loading: egpuctl stops waiting for it, leaves it running and goes on. When a program ends, whatever it left running in its group is killed, so nothing runs on without a limit and egpuctl never waits for it.
+- `program_run()` reports as a warning a program that couldn't start, ran past its limit and was stopped, or couldn't be stopped: "modprobe did not finish within 60 s and could not be stopped: it is waiting in the kernel, so it was left running". How a program ended by itself, its exit code or a signal, is for the caller to judge. It never stops egpuctl, so `output_fail()` can use it.
+- It sets SIGCHLD back to its default first: had whoever started egpuctl ignored it, the kernel would reap each program at once, and egpuctl couldn't learn how it ended.
+- In a session of its own, a program doesn't get Ctrl+C from the terminal: Ctrl+C stops egpuctl, and the program it was waiting for runs on without it. v4's Ctrl+C reached both. How a run reacts to Ctrl+C while a program runs is settled with R3 in step 12.
+- Its first user is the journal's sync, `journalctl --sync` (10 s) then `sync` (60 s). The other programs come with their commands, each call with its own limit.
+
 **Output format**, as v4's: a step is a blank line and `== Title`; a message is `  text`; a warning is `  [!] text` on stderr; a failure is a blank line and `[X] text` on stderr. In the journal the same texts read `== Title`, `text`, `WARN: text` (warning level) and `FAIL: text` (error level). Messages that name a command name egpuctl's, so v4's `install` becomes `prepare`.
 
 How `output.c` does it, since step 3:
@@ -202,7 +215,8 @@ How `output.c` does it, since step 3:
 - The journal gets tag `egpuctl`, facility user, with the PID. Steps and messages go at notice, which was logger's default for v4.
 - stdout is line-buffered and SIGPIPE is ignored, so a run finishes even when its reader is gone (R2). Write errors on stdout and stderr are ignored on purpose, since the journal keeps the record.
 - A message is formatted into a 2048-byte buffer. A longer one is cut and ends with " [message cut]", so a cut is never silent (C2).
-- A failure prints, logs, syncs the journal and exits with 1. Until step 8 brings `journalctl --sync`, the sync is only `sync()`.
+- A failure prints, logs, syncs the journal as v4's `flush_logs()` does, `journalctl --sync` then `sync` (since step 8), and exits with 1.
+- Once the result is out, the result line or the failure on the terminal, any later message goes to the journal only, so the result line stays the last line. A warning from the journal's sync after a failure lands there.
 
 ## Interface between the programs
 
@@ -239,7 +253,7 @@ The helper never exits with 126 or 127, so the tray can tell them apart.
 ```
 
 - In a step, `n` 0 means a step without a number, such as "Checks", and `total` 0 a command without numbered steps.
-- `result` is always the last line, on success too: `"ok":true,"code":"done"`. A command that reports data adds its members to its result line. `version --json` prints `{"v":1,"event":"result","ok":true,"code":"done","text":"egpuctl 1.0.0-dev (interface 1)","version":"1.0.0-dev","interface":1}`, and `status --json` adds the fields below.
+- `result` is always the last line, on success too: `"ok":true,"code":"done"`. Nothing follows it; a message after it goes to the journal only. A command that reports data adds its members to its result line. `version --json` prints `{"v":1,"event":"result","ok":true,"code":"done","text":"egpuctl 1.0.0-dev (interface 1)","version":"1.0.0-dev","interface":1}`, and `status --json` adds the fields below.
 - With `--json`, even a wrong command line ends in a result line, as long as the command takes `--json`.
 - Strings are escaped so every line is valid JSON in plain ASCII: control codes as `\u00XX`, and any byte outside ASCII as `\ufffd`. A line is built in a fixed 16 KB buffer that always holds a whole message, and a line that doesn't fit is never printed cut.
 - The codes follow v4's stopping points (`output.h` quotes v4's message for each). A name never changes once released; new ones may be added.
@@ -283,7 +297,7 @@ Every requirement has an ID that code, tests and reviews point at. Most are chec
 | S1 | Installed as `/usr/bin/egpuctl`, owned by root and writable only by root | Package check |
 | S2 | Its only inputs are its arguments and what the kernel reports in /sys and /proc: no environment variables, config files or user-writable files | Review, tests |
 | S3 | Arguments must match a fixed grammar: the commands, GEN 1–4, CLOCKS, a PCI address, the listed options. Anything else exits before any action | Tests, fuzzing |
-| S4 | Outside programs run by absolute path through posix_spawn, with a fixed minimal environment, never through a shell | Review, harness |
+| S4 | Outside programs run by absolute path through posix_spawn, with a fixed minimal environment, never through a shell | Review, tests, harness |
 | S5 | No build has test hooks: the tests mount their fakes over the real paths, and the program reads no environment variable (settled in step 5) | Test: no build imports getenv |
 | S6 | Files are written whole (temporary file, sync, rename) with fixed permissions, and a symlink in the way is never followed | Tests |
 | S7 | Built with stack protection, full RELRO, PIE and a non-executable stack | Build check |
@@ -382,13 +396,15 @@ One CMake project builds both programs; the user's folder names, `egpuctl/` and 
     src/egpu.c, egpu.h     finding the eGPU: the GPU, its functions and its PCI path
     src/pcie.c, pcie.h     PCI registers through libpci, and v4's words for them
     src/pcie_regs.h        the register offsets and field masks, by their PCIe names (C4)
+    src/program.c, program.h  other programs: absolute paths, a fixed environment, time limits
     src/exit_codes.h       the exit codes
     src/texts.h            every text egpuctl shows
   egpuctl-tray/            the C++23 tray
     src/
   tests/                   CTest: unit tests, checks of the program, later the harness
     unit/                  the unit tests in C, and small driver programs for the checks
-    fakesystem/            the fake system the tests run on: run.sh, fakesys.py, listener.py
+    fakesystem/            the fake system the tests run on: run.sh, fakesys.py, listener.py,
+                           program.sh (every fake program), stuck.py (one stuck in the kernel)
   tools/check.sh           every check a step must pass
   packaging/               PKGBUILD, egpuctl-tray.desktop, egpuctl-tray.notifyrc
   reference/               v4, read only: never built or installed
@@ -501,17 +517,19 @@ Nothing reaches the real system before it passes every check in the build folder
     - The scenarios: normal runs, a driver that undoes the lock, a lock the hardware ignores, a GPU that dies after the retrain, every "driver already loaded" case, failed module loads, bad arguments, status, prepare and undo. The earlier harness ran 30 of them.
     - New scenarios for egpuctl's new parts: dry run, JSON, busy, held signals, hanging programs, and a GPU that vanishes mid-run.
     - The earlier harness is gone; it lived in a planning session's sandbox. Rebuild it in step 14 on the fake system below.
-    - v4 and egpuctl both run on the fake system unchanged. Because the fakes sit at the real paths, v4 needs neither its `EGPU_*` variables nor anything first on `PATH`. Fake `setpci`, `modprobe`, `udevadm`, `nvidia-smi`, `update-grub`, `grub-mkconfig`, `systemctl`, `journalctl`, `logger` and `dmesg` are mounted over the real programs.
+    - v4 and egpuctl both run on the fake system unchanged. Because the fakes sit at the real paths, v4 needs neither its `EGPU_*` variables nor anything first on `PATH`. Fake `setpci`, `modprobe`, `udevadm`, `nvidia-smi`, `update-grub`, `grub-mkconfig`, `systemctl`, `journalctl`, `sync`, `logger` and `dmesg` are mounted over the real programs; those egpuctl runs are faked since step 8.
     - Each fake device has one `config` file of PCI registers in the fake /sys. v4's fake `setpci` and egpuctl, through libpci, both read and write it.
     - A simulator process in the harness plays the hardware's part during a run: the retrain, a lock the hardware ignores, a GPU that dies. It replaces the test register layer inside egpuctl that an earlier plan had (settled in step 5).
     - Everything runs inside `unshare --map-root-user --mount`: root's user ID without root's power, so a missing fake fails instead of touching the real system. Both work on this kernel; `unshare` was checked in step 3 and the mounts in step 5.
 - **The fake system** (`tests/fakesystem/`, since step 5):
-    - `run.sh ROOT OUT COMMAND` runs COMMAND in its own user and mount namespace, with ROOT/sys mounted over /sys and ROOT/proc/cmdline over /proc/cmdline. /dev/log leads to a test socket, whose messages land in OUT.
-    - It checks, by inode, that each fake is really in place, and otherwise refuses to run anything (exit 125).
+    - `run.sh ROOT OUT COMMAND` runs COMMAND in its own user and mount namespace, with ROOT/sys mounted over /sys, ROOT/proc/cmdline over /proc/cmdline and each fake program ROOT/usr/bin/NAME over /usr/bin/NAME. /dev/log leads to a test socket, whose messages land in OUT.
+    - It checks, by device and inode, that each fake is really in place, and otherwise refuses to run anything (exit 125).
     - `fakesys.py` builds the trees: PCI devices with their /sys/devices folders, the /sys/bus/pci/devices links and the driver links, modules and their parameters, lockdown, the kernel command line. `laptop()` is the user's machine, below.
     - Since step 7 each fake device has a `config` file, its configuration space: the header, and for a PCI Express device power management, MSI and PCI Express capabilities, then AER and, if it has one, L1 PM Substates. `Pcie` describes a device's link registers; the tests can patch any byte, cut the file short or remove it.
-    - Every test that starts a program runs it there, on an empty fake system by default, so no test reads the real /sys or writes to the real journal.
-    - It grows with the steps: programs (8), the /etc and /boot files (10), a tmpfs on /run (13) and the simulator (14).
+    - Since step 8 every fake system has a fake for each program egpuctl runs: a small bash script that sources `program.sh`. It records each call in ROOT/calls (the path it was started as, its arguments, environment and folder, its open files, blocked and ignored signals, and its process, group and session IDs), then runs the test's own bash script for that program. A fake that isn't installed can't be executed, as if the real program were missing. A link in /usr/bin, such as `modprobe -> kmod`, is followed, so the fake stands in for its target too.
+    - `stuck.py` is a program stuck in the kernel: it waits on a FUSE file system whose server, in a session of its own, never answers, so no signal ends it until the server lets go, once egpuctl has gone. It mounts FUSE only inside the test's namespace, and only if the kernel already has it (it does here); it never loads a module.
+    - Every test that starts a program runs it there, on an empty fake system by default, so no test reads the real /sys, writes to the real journal or runs a real system program. The unit tests in C run nothing outside themselves, so they run directly.
+    - It grows with the steps: the /etc and /boot files (10), a tmpfs on /run (13) and the simulator (14).
 - **The user's laptop**, as read from sysfs on Nov 22 (cached attributes only):
     - The eGPU path: root port 0000:00:01.1 (1022:150a), then the box's switch with upstream port 0000:01:00.0 and downstream ports 0000:02:00.0 to 0000:02:03.0 (8086:5786), then GPU 0000:03:00.0 (10de:2d04, class 0x030000) and its audio function 0000:03:00.1 (10de:22eb, class 0x040300).
     - The iGPU is 0000:63:00.0 (1002:150e). Its class is 0x038000, so v4's filter skips it.
@@ -519,17 +537,18 @@ Nothing reaches the real system before it passes every check in the build folder
     - Its registers, as v4 logged them (`journalctl -t egpu-linklock`, Nov 22): the link at 16GT/s (Gen4) x4, the GPU's max Gen5 and the port's Gen4; Link Control 2 on the port targets Gen4 and on the GPU Gen5, both with autonomous speed changes on, until the lock sets Gen4 with them off on both. ASPM is off everywhere, and no device on the path has L1 PM Substates. The fake laptop's widths, and the link from the root port to the box (a PCIe tunnel through USB4), are assumed.
 - **The tests so far** (CTest):
     - `args`, `egpu`, `json`, `pcie` and `sysfs`: unit tests in C. `pcie` also checks the register constants against libpci's, and v4's words for every value of every field.
-    - `output`: v4's messages on the terminal, as JSON and in the journal, compared byte for byte.
-    - `cli`: the program as the user and the tray see it.
+    - `output`: v4's messages on the terminal, as JSON and in the journal, compared byte for byte, and the journal's sync after a failure. Messages after the result, a failure even, go to the journal only.
+    - `cli`: the program as the user and the tray see it, and the programs it runs: a failure syncs the journal, as in v4.
     - `fakesys`: sysfs.c reading the fake laptop through the real paths.
-    - `discover`: egpu.c finding the eGPU on fake systems (no box, other devices, several GPUs, `--gpu`, other ways to connect a GPU, odd sysfs entries), with v4's messages on the terminal, as JSON and in the journal.
-    - `registers`: pcie.c reading registers through libpci on fake systems, and v4's words for them. On the fake laptop the words, put into v4's lines, are exactly what v4 logged on the user's machine. Then every word v4 has, and configuration spaces that are short, missing or all ones, or whose capabilities loop or lie where none can be. libpci must print nothing, log nothing and leave no file open.
-    - `hardening`: S7, plus S2 and S5: no build imports getenv.
+    - `discover`: egpu.c finding the eGPU on fake systems (no box, other devices, several GPUs, `--gpu`, other ways to connect a GPU, odd sysfs entries), with v4's messages on the terminal, as JSON and in the journal, and the journal's sync.
+    - `registers`: pcie.c reading registers through libpci on fake systems, and v4's words for them. On the fake laptop the words, put into v4's lines, are exactly what v4 logged on the user's machine. Then every word v4 has, and configuration spaces that are short, missing or all ones, or whose capabilities loop or lie where none can be. libpci must print nothing, log nothing, run no program and leave no file open.
+    - `programs`: program.c running the fake programs. Every program egpuctl runs has a fake, and each runs from its path. What a program starts with, from a caller as awkward as can be (stdin closed, a file open across exec, signals ignored and blocked). Its output in each mode, cut, with NUL bytes and line breaks; exit codes, signals, a missing program, too many arguments, and what a program leaves running. Then the time limits: a program that ends at SIGTERM, one that ignores it, a stopped one, and one stuck in the kernel. It takes about 13 s, most of it the waits.
+    - `hardening`: S7, plus S2 and S5: no build imports getenv; and S4: programs start only through pidfd_spawn.
     - The Python checks run with `python3 -I -B`.
 - **`./tools/check.sh`** runs every check a step must pass: the analyze build from clean, then the dev, sanitize and release workflows. Logs go to `build/logs/`, and it ends with one line per check.
 - **Sanitizers:** every test also runs under AddressSanitizer and UBSan, through the `sanitize` preset.
 - **Static analysis:** GCC's analyzer on the helper, clang-tidy on both (the analyze preset), clazy on the tray.
-- **Fuzzing:** the argument grammar and every text parser. Until step 15 moves fuzz targets into `tests/`, each step fuzzes its parsers with scratch targets. So far: the grammar, the JSON writer, the sysfs parsers, the PCI path parser, and the register reader: 10,000 random and hostile configuration spaces through the sanitize build, compared register by register with a model of libpci's capability walk and pcie.c's rules.
+- **Fuzzing:** the argument grammar and every text parser. Until step 15 moves fuzz targets into `tests/`, each step fuzzes its parsers with scratch targets. So far: the grammar, the JSON writer, the sysfs parsers, the PCI path parser, and the register reader: 10,000 random and hostile configuration spaces through the sanitize build, compared register by register with a model of libpci's capability walk and pcie.c's rules. Step 8 added no parser: what egpuctl reads from a program's output comes with the commands that read it.
 - **Release build:** the hardening flags (S7), no environment reads (S5), the file owners and modes in the package (S1).
 
 Most of the tray, its state logic included, can be tested without a desktop. The tray icon and notifications are checked on the user's desktop.
@@ -558,7 +577,7 @@ v4 stays at hand the whole time. Never replug while the driver is loaded.
 
 ## Development plan
 
-The helper comes first, in 16 small steps; steps 1 to 7 are done. Each step ends with something that builds and runs, and nothing before step 9 needs root. One commit per step, tagged `step-01` to `step-16`.
+The helper comes first, in 16 small steps; steps 1 to 8 are done. Each step ends with something that builds and runs, and nothing before step 9 needs root. One commit per step, tagged `step-01` to `step-16`.
 
 **Foundations: nothing touches the system**
 
@@ -573,7 +592,7 @@ The helper comes first, in 16 small steps; steps 1 to 7 are done. Each step ends
 - [x] **5. Reading sysfs:** small files read safely, numbers parsed, the fake sysfs folder for tests (S5). Start the harness's fake system here and grow it with each step. Done Nov 22 (`step-05`), with the fake system mounted over the real paths and no test hooks (Testing and verification).
 - [x] **6. Finding the eGPU:** the GPU, its functions, and the PCI path up to the root port. Done Nov 22 (`step-06`); how it works is under "Finding the eGPU".
 - [x] **7. PCI registers through libpci:** capabilities, reading and decoding registers, named constants (C4). Done Nov 22 (`step-07`); how it works is under "PCI registers".
-- [ ] **8. Running other programs:** absolute paths, a clean environment, time limits, abandoning a stuck program (R1).
+- [x] **8. Running other programs:** absolute paths, a clean environment, time limits, abandoning a stuck program (R1). Done Nov 22 (`step-08`); how it works is under "Running other programs". The journal's sync after a failure is its first user, and the fake system fakes every program egpuctl runs.
 - [ ] **9. `status`:** the first complete command. The user runs it with sudo and compares it with v4's.
 
 **Changing the system: carefully**
@@ -604,6 +623,7 @@ egpuctl keeps everything v4 does, except the boot service and what existed only 
 | --- | --- | --- |
 | `run GEN CLOCKS`: checks, five steps, messages, waits | Kept | Same register writes and order |
 | Journal sync before loading the driver and at the end | Changed | Also before the retrain (R4) |
+| Outside programs: no time limit, the script's environment, the terminal's session | Changed | Each has a time limit: then SIGTERM, then SIGKILL, and one stuck in the kernel is left running and reported (R1). A fixed environment and a session of its own (S4) |
 | Ctrl+C stops a run anywhere | Changed | Held during the lock itself (R3) |
 | — | New | `--dry-run`, `--json`, the state file, `busy`, `version` |
 | `status` | Kept | The boot-service lines become the lock record |
@@ -671,6 +691,8 @@ Four questions are still open; ask the user when the step that needs the answer 
 | L1 substates through Control 1 (`ECAP_L1PM+08.l`), not v4's Capabilities register (`+04.l`) | Nov 22 |
 | How egpuctl reads PCI registers (under "PCI registers"), and the code `pci-error` | Nov 22 |
 | `clearenv()` first thing in `main()`, in step 15, so no library reads the environment (S2) | Nov 22 |
+| How egpuctl runs other programs (under "Running other programs"), `sync` among them as in v4 | Nov 22 |
+| Once the result is out, later messages go to the journal only | Nov 22 |
 | Folder names `egpuctl/` and `egpuctl-tray/` in the repository | Nov 14 |
 | Program names egpuctl and egpuctl-tray, renamed from egpu-linklock and egpu-tray | Oct 23 |
 | Every text in texts.h, as `#define` literals the compiler checks, compiled in | Oct 23 |

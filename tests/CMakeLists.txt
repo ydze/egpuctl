@@ -10,11 +10,15 @@
 #   discover                 finding the eGPU (egpu.c) on fake systems, as v4's discover()
 #   registers                PCI registers through pcie.c and libpci on fake systems, and v4's
 #                            words for them
-#   hardening                S7 on the built program, and S2/S5: it never reads the environment
+#   programs                 other programs through program.c: their paths, what they start
+#                            with (S4), their output, and time limits, a stuck program too (R1)
+#   hardening                S7 on the built program, S2/S5: it never reads the environment,
+#                            and S4: it runs programs only through pidfd_spawn()
 #
 # Every test that starts a program runs it on a fake system (fakesystem/run.sh): a private
-# user and mount namespace with a fake /sys, /proc/cmdline and journal mounted over the real
-# ones, so no test reads the real system or writes to the real journal.
+# user and mount namespace with a fake /sys, /proc/cmdline, journal and system programs mounted
+# over the real ones, so no test reads the real system, writes to the real journal or runs a
+# real system program.
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
@@ -24,7 +28,7 @@ foreach(name IN ITEMS args egpu json pcie sysfs)
     add_test(NAME ${name} COMMAND test_${name})
 endforeach()
 
-foreach(name IN ITEMS egpu output pcie sysfs)
+foreach(name IN ITEMS egpu output pcie program sysfs)
     add_executable(${name}_driver unit/${name}_driver.c)
     target_link_libraries(${name}_driver PRIVATE egpuctl_core egpuctl_build_flags)
 endforeach()
@@ -48,6 +52,10 @@ add_test(NAME discover
 add_test(NAME registers
     COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_registers.py
             $<TARGET_FILE:pcie_driver>)
+
+add_test(NAME programs
+    COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_programs.py
+            $<TARGET_FILE:program_driver>)
 
 add_test(NAME hardening
     COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_hardening.py

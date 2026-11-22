@@ -5,7 +5,7 @@ every register egpuctl uses from it, through libpci and the real /sys paths, and
 into v4's words; this checks both, line by line. On this laptop the words must give exactly
 the lines v4 logged on the user's machine. Then every word v4 has, and configuration spaces
 that are short, missing, all ones, or have capabilities that loop or point where no capability
-can be. libpci must print nothing, log nothing, and keep no file open.
+can be. libpci must print nothing, log nothing, run no program and keep no file open.
 """
 import os
 import sys
@@ -60,15 +60,16 @@ def scenario(name, build, devices):
     with tempfile.TemporaryDirectory(dir=os.getcwd()) as folder:
         system = fakesys.FakeSystem(os.path.join(folder, "root"))
         build(system)
-        rc, out, err, journal = run([driver] + [address for address, _, _ in devices],
-                                    system.root)
+        rc, out, err, journal, calls = run([driver] + [address for address, _, _ in devices],
+                                           system.root)
     lines = out.decode("ascii", "replace").splitlines()
     wrong = [f"got {g!r}, want {w!r}" for g, w in zip(lines + [None] * len(want), want)
              if g != w]
     if len(lines) > len(want):
         wrong.append(f"and {len(lines) - len(want)} more line(s): {lines[len(want)]!r} ...")
-    if rc != 0 or err or journal or wrong:
-        fail(name, "\n".join([f"exit {rc}, stderr {err!r:.200}, journal {journal}"] + wrong[:8]))
+    if rc != 0 or err or journal or calls or wrong:
+        fail(name, "\n".join([f"exit {rc}, stderr {err!r:.200}, journal {journal}, "
+                              f"calls {calls}"] + wrong[:8]))
     else:
         ok(f"{name}: {len(devices)} device(s), {len(want)} lines as expected")
     printed = {}
