@@ -75,6 +75,11 @@ enum egpu_result {
 // Stops egpuctl with v4's message for why egpu_find() found no eGPU.
 [[noreturn]] void egpu_fail(enum egpu_result result, const struct egpu *egpu);
 
+// v4's funcs_of(): every function of the device at ADDRESS that is on the bus, the device
+// itself included, in order, into FUNCTIONS. Gives how many.
+[[nodiscard]] size_t egpu_functions(const char address[static PCI_ADDRESS_SIZE],
+                                    char functions[static EGPU_FUNCTIONS_MAX][PCI_ADDRESS_SIZE]);
+
 // The PCI devices at the end of a resolved sysfs path, the last one first, up to the first
 // part that isn't a PCI address: ".../pci0000:00/0000:00:01.1/0000:01:00.0" gives 0000:01:00.0
 // and 0000:00:01.1. Fills egpu->path and egpu->path_length. False if there are more than

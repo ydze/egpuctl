@@ -7,7 +7,8 @@
 // done afresh, as v4 ran setpci for each one: libpci looks for the capability again, then
 // reads the register. So a device that went away reads as unreadable, never as an old value.
 //
-// egpuctl only reads registers so far; libpci is opened read-only.
+// egpuctl only reads registers so far; libpci is opened read-only. A dry run of run shows the
+// writes it would make, in setpci's notation (pcie_write_text()).
 
 #ifndef EGPUCTL_PCIE_H
 #define EGPUCTL_PCIE_H
@@ -28,6 +29,7 @@ enum pcie_reg {
     PCIE_REG_LINK_CONTROL_2,      // Link Control 2 [CAP_EXP+30.w]
     PCIE_REG_L1SS_CONTROL_1,      // L1 PM Substates Control 1 [ECAP_L1PM+08.l]
 };
+constexpr unsigned PCIE_REG_COUNT = PCIE_REG_L1SS_CONTROL_1 + 1;
 
 enum pcie_status {
     PCIE_OK,
@@ -49,10 +51,23 @@ void pcie_close(void);
 // The field MASK of VALUE, shifted down (see pcie_regs.h)
 [[nodiscard]] unsigned pcie_field(uint32_t value, uint32_t mask);
 
-// ---- v4's words for register values
-
 // Every text below fits, with its NUL.
 constexpr size_t PCIE_TEXT_SIZE = 64;
+
+// ---- writes, as v4 asked setpci for them: REG=VALUE:MASK changes only the bits in MASK (H2)
+
+// What such a write leaves in a register that holds OLD: the bits in MASK from VALUE, the
+// others as they were
+[[nodiscard]] uint32_t pcie_masked(uint32_t old, uint32_t value, uint32_t mask);
+
+// VALUE of REG in hex, as setpci shows it: 4 digits for a 16-bit register, 8 for a 32-bit one
+void pcie_hex(char text[static PCIE_TEXT_SIZE], enum pcie_reg reg, uint32_t value);
+
+// The write in setpci's notation, as v4 passed it: "CAP_EXP+30.w=0024:002f"
+void pcie_write_text(char text[static PCIE_TEXT_SIZE], enum pcie_reg reg, uint32_t value,
+                     uint32_t mask);
+
+// ---- v4's words for register values
 
 // A link speed, as v4's gen_name(): "16GT/s (Gen4)", or "unknown (6)" for one without a name
 void pcie_speed_text(char text[static PCIE_TEXT_SIZE], unsigned speed);

@@ -305,11 +305,18 @@
 #define TXT_GRUB_NO_TOOL "Neither update-grub nor grub-mkconfig found"
 #define TXT_GRUB_UPDATE_FAILED "Updating GRUB failed"
 
+// ---- dry runs (prepare and run): every step's title ends in TXT_DRY_RUN_STEP, and the result
+// is TXT_DRY_RUN_DONE, on the terminal after v4's "== "
+
+#define TXT_DRY_RUN_STEP " (dry run)"
+#define TXT_DRY_RUN_DONE "Dry run: nothing was changed."
+#define TXT_DRY_RUN_CLOSING "== " TXT_DRY_RUN_DONE
+
 // ---- prepare (blocks.c), v4's cmd_prepare() and apply_blocks(). Its dry run says "Would ..."
 // where prepare changes something.
 
 #define TXT_PREPARE_STEP "Blocking automatic loading of the NVIDIA driver"
-#define TXT_PREPARE_STEP_DRY TXT_PREPARE_STEP " (dry run)"
+#define TXT_PREPARE_STEP_DRY TXT_PREPARE_STEP TXT_DRY_RUN_STEP
 // %s: the block file
 #define TXT_PREPARE_BLOCK_IN_PLACE "Block for apps / nvidia-modprobe: already in place (%s)"
 // %s: the block file
@@ -336,9 +343,6 @@
 #define TXT_PREPARE_CLOSING \
     "== " TXT_PREPARE_DONE " After the reboot the eGPU stays unused until you run:\n" \
     "       sudo egpuctl run 4 none"
-// The same for a dry run
-#define TXT_PREPARE_DRY_DONE "Dry run: nothing was changed."
-#define TXT_PREPARE_DRY_CLOSING "== " TXT_PREPARE_DRY_DONE
 
 // ---- undo (blocks.c), v4's cmd_uninstall() and remove_blocks()
 
@@ -360,6 +364,97 @@
 #define TXT_UNDO_CLOSING \
     "== " TXT_UNDO_DONE " Note: without the link lock, the NVIDIA\n" \
     "   driver loads at boot as before, and rendering on the eGPU will reset the laptop again."
+
+// ---- run (run.c), v4's cmd_run(): its checks, then five steps. Where v4 named its own
+// commands, these name egpuctl's: prepare for v4's install, egpuctl's journal tag for v4's.
+
+// The steps. %s: the speed to lock at, such as "16GT/s (Gen4)"; %s: CLOCKS
+#define TXT_RUN_STEP_CHECKS "Checks"
+#define TXT_RUN_STEP_BEFORE "Before"
+#define TXT_RUN_STEP_AWAKE "Keeping the eGPU path awake (no runtime suspend)"
+#define TXT_RUN_STEP_ASPM "Turning off ASPM and L1 substates on the eGPU links"
+#define TXT_RUN_STEP_LOCK "Locking the GPU link to %s"
+#define TXT_RUN_STEP_DRIVER "Loading the NVIDIA driver with runtime D3 off"
+#define TXT_RUN_STEP_CLOCKS "Clocks: %s"
+
+// The driver is loaded already: v4's explain_loaded(), one failure for each block that is
+// missing, then one for both in place. %s: TXT_RUN_LOADED_AT, or "" if the kernel log doesn't
+// say when it loaded.
+#define TXT_RUN_LOADED_NO_BLOCK \
+    "The NVIDIA driver is already loaded%s.\n" \
+    "    The boot blacklist only stops automatic loading. Apps that use the NVIDIA libraries " \
+    "load\n" \
+    "    the driver through NVIDIA's helper (nvidia-modprobe), and that ignores the blacklist.\n" \
+    "    Fix: run 'sudo egpuctl prepare', which blocks that too, then reboot."
+#define TXT_RUN_LOADED_NO_BLACKLIST \
+    "The NVIDIA driver is already loaded%s.\n" \
+    "    The boot parameters are not active in this boot (they are missing from /proc/cmdline).\n" \
+    "    Check that 'update-grub' finished without errors ('sudo egpuctl prepare' runs it " \
+    "again),\n" \
+    "    then reboot."
+#define TXT_RUN_LOADED \
+    "The NVIDIA driver is already loaded%s, so the link can't be changed safely.\n" \
+    "    If you already set up the eGPU in this boot, there is nothing to do: " \
+    "'sudo egpuctl status'\n" \
+    "    shows the state. Otherwise send the output of:\n" \
+    "        journalctl -b -o short-monotonic | grep -m8 -iE 'nvidia|NVRM|egpuctl'"
+// %lld: when the driver loaded, in seconds after boot
+#define TXT_RUN_LOADED_AT " (it was loaded %lld s after boot)"
+
+// %s: the driver, as the GPU's driver link names it
+#define TXT_RUN_GPU_BOUND \
+    "The GPU is already bound to the '%s' driver. Run 'sudo egpuctl prepare', reboot, then " \
+    "try again."
+// %s: the port above the GPU
+#define TXT_RUN_PORT_UNREADABLE "Cannot read the PCIe capability of %s"
+// %s: the port; %s: its Device/Port Type, in v4's words
+#define TXT_RUN_NOT_SWITCH_PORT "%s above the GPU is a %s, not an eGPU switch port. Stopping."
+#define TXT_RUN_CLX_ON \
+    "USB4 low-power states (CLx) are still enabled; 'sudo egpuctl prepare' + reboot turns " \
+    "them off"
+#define TXT_RUN_NOT_BLOCKED \
+    "Driver autoload is not fully blocked; run 'sudo egpuctl prepare' and reboot"
+// %s: the GPU; %s: its functions, with a space between
+#define TXT_RUN_GPU "GPU %s (functions: %s)"
+// %u: GEN
+#define TXT_RUN_GEN_TOO_HIGH "Gen%u is above what this link supports"
+
+// The lock's writes in step 3, which stop the run when they fail. %s: the device
+#define TXT_RUN_LNKCTL2_FAILED "Could not write Link Control 2 on %s"
+#define TXT_RUN_RETRAIN_FAILED "Could not trigger link retraining on %s"
+
+#define TXT_RUN_SMI_MISSING "nvidia-smi not found; clocks untouched"
+
+// A register that can't be read isn't written (H3), and a warning says why, as v4's wr()
+// warned before it went on or stopped. %s: the device; %s: the write, in setpci's notation;
+// %s: TXT_RUN_NOT_ANSWERING or TXT_RUN_NO_REGISTER
+#define TXT_RUN_CANNOT_WRITE "Cannot write %s %s: %s"
+#define TXT_RUN_NOT_ANSWERING "it doesn't answer"
+#define TXT_RUN_NO_REGISTER "it doesn't have that register"
+
+// A dry run's plan. A write: %s: the device; %s: the write, in setpci's notation, such as
+// "CAP_EXP+30.w=0024:002f", or the file and what goes into it, "power/control=on"; %s: what
+// is there now; %s: what the write leaves there; %s: TXT_RUN_NO_CHANGE or ""
+#define TXT_RUN_WOULD_WRITE "Would write %s %s: %s -> %s%s"
+#define TXT_RUN_NO_CHANGE " (no change)"
+// Stands in for what a file holds when it can't be read
+#define TXT_RUN_UNREADABLE "unreadable"
+// %s: the program and its arguments
+#define TXT_RUN_WOULD_RUN "Would run %s"
+// What the run checks after a step's writes, which a dry run can't. %s: the speed to lock at
+#define TXT_RUN_WOULD_CHECK_LOCK \
+    "Would then wait for the link to train and check that the GPU answers, at %s or below"
+#define TXT_RUN_WOULD_CHECK_DRIVER \
+    "Would then keep the path awake, restore the lock and turn ASPM off again where the " \
+    "driver changed them, and check that the GPU still answers"
+// What step 5 would do with the clocks, whose values it learns from nvidia-smi only then.
+// %u: the lowest graphics clock p0 pins, in MHz, unless the maximum is lower
+#define TXT_RUN_WOULD_KEEP_CLOCKS "Would leave clocks and power at driver defaults"
+#define TXT_RUN_WOULD_MIN_POWER \
+    "Would set the power limit to its minimum, rounded up to whole watts"
+#define TXT_RUN_WOULD_PIN_CLOCKS \
+    "Would pin the GPU clocks from the lower of their maximum and %u MHz up to their " \
+    "maximum, and the memory clock at its maximum"
 
 // ---- other programs (program.c): what egpuctl must report of them, as warnings (R1)
 

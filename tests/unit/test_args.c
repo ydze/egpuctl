@@ -304,6 +304,15 @@ int main(void)
     PARSE(ARGV("install"), .command = COMMAND_INSTALL, .info = "install");
     PARSE(ARGV("install", "4"), .error = ARGS_UNEXPECTED, .info = "install", .bad_arg = "4");
 
+    // CLOCKS as typed, and back
+    CHECK(strcmp(args_clocks_name(CLOCKS_NONE), "none") == 0);
+    CHECK(strcmp(args_clocks_name(CLOCKS_LOW), "low") == 0);
+    CHECK(strcmp(args_clocks_name(CLOCKS_P0), "p0") == 0);
+    for (int i = CLOCKS_NONE; i <= CLOCKS_P0; i++) {
+        enum clocks parsed = CLOCKS_NONE;
+        CHECK(args_parse_clocks(args_clocks_name((enum clocks)i), &parsed) && (int)parsed == i);
+    }
+
     // argc 0: no argv[0] at all
     {
         char *argv[] = { nullptr };

@@ -3,9 +3,10 @@
 #
 # Runs COMMAND in a private user and mount namespace (unshare --map-root-user --mount) on a
 # fake system: ROOT/run is mounted over /run, ROOT/sys over /sys, ROOT/proc/cmdline over
-# /proc/cmdline, the folders prepare and undo change (ROOT/etc/modprobe.d, ROOT/etc/default,
-# ROOT/etc/systemd/system, ROOT/etc/udev/rules.d, ROOT/usr/local/sbin and ROOT/boot) over the
-# real ones, and each fake program ROOT/usr/bin/NAME over /usr/bin/NAME (see fakesys.py).
+# /proc/cmdline, ROOT/dev/kmsg over /dev/kmsg, the kernel log, the folders prepare and undo
+# change (ROOT/etc/modprobe.d, ROOT/etc/default, ROOT/etc/systemd/system, ROOT/etc/udev/rules.d,
+# ROOT/usr/local/sbin and ROOT/boot) over the real ones, and each fake program ROOT/usr/bin/NAME
+# over /usr/bin/NAME (see fakesys.py).
 # /dev/log leads to listener.py instead of the journal, so every syslog() message lands in OUT,
 # one JSON string per line. Nothing real is read, written or run. If any fake isn't in place,
 # COMMAND doesn't run and run.sh exits with 125. Otherwise it exits with COMMAND's exit code.
@@ -26,7 +27,8 @@ for folder in "${folders[@]}" usr/bin; do
         exit 125
     fi
 done
-if [[ ! -e $root/sys/.egpuctl-fake || ! -f $root/proc/cmdline ]]; then
+if [[ ! -e $root/sys/.egpuctl-fake || ! -f $root/proc/cmdline || ! -e $root/dev/kmsg
+      || -d $root/dev/kmsg ]]; then
     echo "run.sh: $root is not a fake system" >&2
     exit 125
 fi
@@ -49,6 +51,7 @@ unshare --map-root-user --mount bash -uo pipefail -c '
         mount --bind "$root/$folder" "/$folder" || fail "can'\''t mount /$folder"
     done
     mount --bind "$root/proc/cmdline" /proc/cmdline || fail "can'\''t mount /proc/cmdline"
+    mount --bind "$root/dev/kmsg" /dev/kmsg || fail "can'\''t mount /dev/kmsg"
     # A link such as /usr/bin/modprobe -> kmod is followed: the fake stands in for kmod too.
     fakes=("$root"/usr/bin/*)
     for fake in "${fakes[@]}"; do
@@ -66,6 +69,8 @@ unshare --map-root-user --mount bash -uo pipefail -c '
     [[ -e /sys/.egpuctl-fake ]] || fail "/sys isn'\''t the fake"
     [[ $(stat -c %d:%i /proc/cmdline) == "$(stat -c %d:%i "$root/proc/cmdline")" ]] \
         || fail "/proc/cmdline isn'\''t the fake"
+    [[ $(stat -c %d:%i /dev/kmsg) == "$(stat -c %d:%i "$root/dev/kmsg")" ]] \
+        || fail "/dev/kmsg isn'\''t the fake"
     real=("${fakes[@]/#"$root"/}")   # /usr/bin/NAME for each ROOT/usr/bin/NAME
     [[ $(stat -Lc %d:%i "${real[@]}") == "$(stat -c %d:%i "${fakes[@]}")" ]] \
         || fail "a program in /usr/bin isn'\''t its fake"

@@ -167,8 +167,8 @@ void blocks_prepare(const struct args *args)
     add_params(dry_run);
     update_menu(dry_run);
     if (dry_run) {
-        output_closing(TXT_PREPARE_DRY_CLOSING);
-        output_done(TXT_PREPARE_DRY_DONE);
+        output_closing(TXT_DRY_RUN_CLOSING);
+        output_done(TXT_DRY_RUN_DONE);
     } else {
         output_closing(TXT_PREPARE_CLOSING);
         output_done(TXT_PREPARE_DONE);

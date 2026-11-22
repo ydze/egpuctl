@@ -22,6 +22,8 @@ add_library(egpuctl_core STATIC
     src/host.h
     src/json.c
     src/json.h
+    src/kmsg.c
+    src/kmsg.h
     src/link.c
     src/link.h
     src/nvidia.c
@@ -35,6 +37,8 @@ add_library(egpuctl_core STATIC
     src/program.h
     src/record.c
     src/record.h
+    src/run.c
+    src/run.h
     src/status.c
     src/status.h
     src/sysfs.c

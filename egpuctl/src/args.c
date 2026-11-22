@@ -90,6 +90,11 @@ bool args_parse_clocks(const char *arg, enum clocks *clocks)
     return false;
 }
 
+const char *args_clocks_name(enum clocks clocks)
+{
+    return clocks_names[clocks];
+}
+
 static bool is_lower_hex(char c)
 {
     return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');

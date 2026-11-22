@@ -39,7 +39,7 @@ static const struct reg_info {
     [PCIE_REG_L1SS_CONTROL_1] = { IN_L1_PM_SUBSTATES, PCIE_L1_PM_SUBSTATES_CONTROL_1, 4,
                                   "ECAP_L1PM+08.l" },
 };
-static_assert(ARRAY_SIZE(registers) == PCIE_REG_L1SS_CONTROL_1 + 1, "a row for every register");
+static_assert(ARRAY_SIZE(registers) == PCIE_REG_COUNT, "a row for every register");
 
 static struct pci_access *libpci;   // opened by the first read
 
@@ -202,11 +202,10 @@ unsigned pcie_field(uint32_t value, uint32_t mask)
     return (value & mask) >> stdc_trailing_zeros(mask);
 }
 
-// ---- v4's words for register values
-
-// Every text fits PCIE_TEXT_SIZE. The numbers in them come from fields of 6 bits at most, so
-// the longest is "target 2.5GT/s (Gen1), autonomous speed changes OFF", 51 characters, and
-// test_pcie puts every value of every field into words.
+// Every text fits PCIE_TEXT_SIZE. The numbers in v4's words come from fields of 6 bits at most,
+// so the longest is "target 2.5GT/s (Gen1), autonomous speed changes OFF", 51 characters, and
+// test_pcie puts every value of every field into words. The longest write is
+// "ECAP_L1PM+08.l=ffffffff:ffffffff", 32.
 [[gnu::format(printf, 2, 3)]]
 static void put(char text[static PCIE_TEXT_SIZE], const char *format, ...)
 {
@@ -215,6 +214,32 @@ static void put(char text[static PCIE_TEXT_SIZE], const char *format, ...)
     (void)vsnprintf(text, PCIE_TEXT_SIZE, format, ap);
     va_end(ap);
 }
+
+// ---- writes
+
+uint32_t pcie_masked(uint32_t old, uint32_t value, uint32_t mask)
+{
+    return (old & ~mask) | (value & mask);
+}
+
+// Two hex digits for each byte of REG
+[[nodiscard]] static int digits(enum pcie_reg reg)
+{
+    return (int)registers[reg].width * 2;
+}
+
+void pcie_hex(char text[static PCIE_TEXT_SIZE], enum pcie_reg reg, uint32_t value)
+{
+    put(text, "%0*x", digits(reg), value);
+}
+
+void pcie_write_text(char text[static PCIE_TEXT_SIZE], enum pcie_reg reg, uint32_t value,
+                     uint32_t mask)
+{
+    put(text, "%s=%0*x:%0*x", registers[reg].name, digits(reg), value, digits(reg), mask);
+}
+
+// ---- v4's words for register values
 
 void pcie_speed_text(char text[static PCIE_TEXT_SIZE], unsigned speed)
 {

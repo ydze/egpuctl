@@ -108,6 +108,37 @@ int main(void)
     CHECK(pcie_field(0xffffffff, 0xffffffff) == 0xffffffff);
     CHECK(pcie_field(0x12345678, 0) == 0);
 
+    // Masked writes, as setpci makes them: the bits in the mask from the value, the rest kept
+    CHECK(pcie_masked(0x0004, 0x0024, 0x002f) == 0x0024);
+    CHECK(pcie_masked(0x1045, 0x0024, 0x002f) == 0x1064);
+    CHECK(pcie_masked(0xffc0, 0x0024, 0x002f) == 0xffe4);
+    CHECK(pcie_masked(0x0043, 0x0000, 0x0003) == 0x0040);
+    CHECK(pcie_masked(0x0042, 0x0020, 0x0020) == 0x0062);
+    CHECK(pcie_masked(0x0040, 0xffff, 0x0000) == 0x0040);
+    CHECK(pcie_masked(0x4000001f, 0x00000000, 0x0000000f) == 0x40000010);
+    CHECK(pcie_masked(0xffffffff, 0x00000000, 0xffffffff) == 0x00000000);
+    CHECK(pcie_masked(0x12345678, 0xffffffff, 0x00ff00ff) == 0x12ff56ff);
+
+    // Values and writes in setpci's notation, as v4 wrote them
+    pcie_hex(text, PCIE_REG_LINK_CONTROL_2, 0x24);
+    CHECK(strcmp(text, "0024") == 0);
+    pcie_hex(text, PCIE_REG_LINK_CONTROL, 0xffff);
+    CHECK(strcmp(text, "ffff") == 0);
+    pcie_hex(text, PCIE_REG_L1SS_CONTROL_1, 0xf);
+    CHECK(strcmp(text, "0000000f") == 0);
+    pcie_hex(text, PCIE_REG_LINK_CAPABILITIES, 0xffffffff);
+    CHECK(strcmp(text, "ffffffff") == 0);
+    pcie_write_text(text, PCIE_REG_LINK_CONTROL_2, 0x24, 0x2f);
+    CHECK(strcmp(text, "CAP_EXP+30.w=0024:002f") == 0);
+    pcie_write_text(text, PCIE_REG_LINK_CONTROL, 0x20, 0x20);
+    CHECK(strcmp(text, "CAP_EXP+10.w=0020:0020") == 0);
+    pcie_write_text(text, PCIE_REG_LINK_CONTROL, 0, 3);
+    CHECK(strcmp(text, "CAP_EXP+10.w=0000:0003") == 0);
+    pcie_write_text(text, PCIE_REG_L1SS_CONTROL_1, 0, 0xf);
+    CHECK(strcmp(text, "ECAP_L1PM+08.l=00000000:0000000f") == 0);
+    pcie_write_text(text, PCIE_REG_L1SS_CONTROL_1, 0xffffffff, 0xffffffff);
+    CHECK(strcmp(text, "ECAP_L1PM+08.l=ffffffff:ffffffff") == 0);
+
     // setpci's names, as v4 wrote them
     CHECK(strcmp(pcie_reg_name(PCIE_REG_VENDOR_ID), "VENDOR_ID.w") == 0);
     CHECK(strcmp(pcie_reg_name(PCIE_REG_CAPABILITIES), "CAP_EXP+02.w") == 0);

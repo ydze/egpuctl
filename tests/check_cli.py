@@ -5,7 +5,7 @@ journal, the programs called (a failure syncs the journal, as v4's flush_logs() 
 (a reader that went away). Every run goes through the fake journal and the fake programs.
 egpuctl is started here only with help, version, status, install and unknown commands;
 unit/test_args.c covers the grammar of run, prepare and undo. check_status.py tests status
-itself, and check_blocks.py prepare and undo, on fake systems.
+itself, check_blocks.py prepare and undo, and check_run.py run, on fake systems.
 """
 import os
 import re

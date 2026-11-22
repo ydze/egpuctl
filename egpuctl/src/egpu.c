@@ -91,21 +91,23 @@ static void add_gpu(struct egpu *egpu, const char address[static PCI_ADDRESS_SIZ
     return EGPU_FOUND;
 }
 
-// v4's funcs_of(): every function of the GPU's device on the bus. v4 matched the glob
-// DDDD:BB:DD.* in /sys/bus/pci/devices, and the kernel numbers functions 0 to 7, so these are
-// the same addresses, in the same order.
-static void find_functions(struct egpu *egpu)
+// v4 matched the glob DDDD:BB:DD.* in /sys/bus/pci/devices, and the kernel numbers functions
+// 0 to 7, so these are the same addresses, in the same order.
+size_t egpu_functions(const char address[static PCI_ADDRESS_SIZE],
+                      char functions[static EGPU_FUNCTIONS_MAX][PCI_ADDRESS_SIZE])
 {
+    size_t count = 0;
     for (unsigned function = 0; function < EGPU_FUNCTIONS_MAX; function++) {
-        char address[PCI_ADDRESS_SIZE];
-        memcpy(address, egpu->gpu, sizeof address);
-        address[sizeof address - 2] = (char)('0' + function);
+        char candidate[PCI_ADDRESS_SIZE];
+        memcpy(candidate, address, sizeof candidate);
+        candidate[sizeof candidate - 2] = (char)('0' + function);
         char path[SYSFS_PATH_SIZE];
-        if (sysfs_path(path, "%s/%s", DEVICES, address)
+        if (sysfs_path(path, "%s/%s", DEVICES, candidate)
             && sysfs_kind(path, true) == SYSFS_DIRECTORY) {
-            memcpy(egpu->functions[egpu->function_count++], address, sizeof address);
+            memcpy(functions[count++], candidate, sizeof candidate);
         }
     }
+    return count;
 }
 
 enum egpu_result egpu_find(const char address[static PCI_ADDRESS_SIZE], struct egpu *egpu)
@@ -129,7 +131,7 @@ enum egpu_result egpu_find(const char address[static PCI_ADDRESS_SIZE], struct e
         || sysfs_kind(device, true) != SYSFS_DIRECTORY) {
         return EGPU_NOT_FOUND;
     }
-    find_functions(egpu);
+    egpu->function_count = egpu_functions(egpu->gpu, egpu->functions);
 
     // v4: readlink -f, then the PCI addresses from the end of that path. A device's folder is
     // named by its address, so the path must end with the GPU; anything else isn't its path.

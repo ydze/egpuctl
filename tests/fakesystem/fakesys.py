@@ -11,7 +11,8 @@ records its calls (calls()) and does what its test says (add_program()). Since s
 a fake /run, for the lock record, and /etc/modprobe.d, with v4's block file. Since step 10 there
 are the other folders prepare and undo change: /etc/default with the GRUB file, /boot with the
 GRUB menu, which the fake update-grub and grub-mkconfig rebuild, the folders of v4's boot
-service, and /usr/local/sbin; snapshot() tells what is in them.
+service, and /usr/local/sbin; snapshot() tells what is in them. Since step 11 there is a fake
+/dev/kmsg, the kernel log (set_kernel_log()), and set_pcie() changes a device's link registers.
 """
 import dataclasses
 import json
@@ -53,6 +54,36 @@ V4_BLOCK = (
 # Where /dev/log leads on this machine, into /run: run.sh mounts the test's journal socket
 # there, over an empty file in the fake /run.
 JOURNAL_SOCKET = os.path.join("systemd", "journal", "dev-log")
+
+# ---- the kernel log, /dev/kmsg: one line per record, "PRIORITY,SEQUENCE,MICROSECONDS,FLAGS;"
+# and the message, then the record's dictionary, lines that start with a space. The real one
+# gives one record per read(); the fake is a regular file, which a read() may split anywhere.
+
+# The NVIDIA driver's first message, which v4's grep looked for, and when it loads in laptop()
+NVRM = ("NVRM: loading NVIDIA UNIX Open Kernel Module for x86_64  610.57.04  Release Build  "
+        "(builduser@manjaro)  Sat Oct 24 10:00:00 UTC 2026")
+DRIVER_LOADED_AT = 9.512345   # seconds after boot
+
+
+def kernel_log(*records):
+    """A kernel log of RECORDS, as /dev/kmsg gives it: (seconds after boot, message) pairs,
+    or with a third member, the record's dictionary lines"""
+    lines = []
+    for seq, (seconds, message, *dictionary) in enumerate(records):
+        lines.append(f"6,{seq},{round(seconds * 1e6)},-;{message}\n")
+        lines += [f" {line}\n" for line in (dictionary[0] if dictionary else ())]
+    return "".join(lines)
+
+
+# The start of this laptop's kernel log, as every fake system has it
+BOOT_LOG = (
+    (0.0, "Linux version 7.2.9-1-MANJARO (builduser@manjaro) (gcc (GCC) 16.2.1) #1 SMP "
+          "PREEMPT_DYNAMIC"),
+    (0.0, f"Command line: {CMDLINE}"),
+    (0.412345, "pci 0000:00:01.1: [1022:150a] type 01 class 0x060400 PCIe Root Port",
+     ("SUBSYSTEM=pci", "DEVICE=+pci:0000:00:01.1")),
+    (2.345678, "thunderbolt 0-2: new device found, vendor=0x47 device=0x6"),
+)
 
 
 def grub_file(params=True):
@@ -333,10 +364,13 @@ class FakeSystem:
         self.run = os.path.join(self.root, "run")
         self.modprobe_d = os.path.join(self.root, "etc", "modprobe.d")
         self.devices = {}   # PCI address -> its folder, relative to sys
+        self.pcie = {}      # PCI address -> its Pcie, if add_device() made its config from one
+        self.ids = {}       # PCI address -> its vendor, device and class
         write(os.path.join(self.sys, MARKER), "")
         os.makedirs(os.path.join(self.sys, "bus", "pci", "devices"))
         self.set_cmdline(CMDLINE)
         self.set_lockdown("none")
+        self.set_kernel_log(kernel_log(*BOOT_LOG))
         write(os.path.join(self.run, JOURNAL_SOCKET), "")
         for changed in CHANGED:
             os.makedirs(os.path.join(self.root, changed), exist_ok=True)
@@ -470,6 +504,10 @@ class FakeSystem:
     def set_cmdline(self, text):
         write(os.path.join(self.root, "proc", "cmdline"), text + "\n")
 
+    def set_kernel_log(self, data):
+        """/dev/kmsg with DATA, text or bytes, such as kernel_log() gives"""
+        self.set_file("/dev/kmsg", data)
+
     def set_lockdown(self, mode):
         """mode: none, integrity or confidentiality, written as the kernel does"""
         levels = " ".join(f"[{m}]" if m == mode else m
@@ -494,6 +532,9 @@ class FakeSystem:
         below = self.devices[parent] if parent else os.path.join("devices", "pci0000:00")
         folder = os.path.join(below, address)
         self.devices[address] = folder
+        self.ids[address] = (vendor, device, class_)
+        if config is None and pcie is not None:
+            self.pcie[address] = pcie
         path = os.path.join(self.sys, folder)
         write(os.path.join(path, "vendor"), f"0x{vendor:04x}\n")
         write(os.path.join(path, "device"), f"0x{device:04x}\n")
@@ -523,6 +564,20 @@ class FakeSystem:
             os.remove(self.config_path(address))
         else:
             write_bytes(self.config_path(address), data)
+
+    def set_pcie(self, address, **changes):
+        """Changes the link registers of the PCI Express device at ADDRESS, such as aspm=2 or
+        l1ss=0xf, and makes its config file again. self.pcie keeps what it holds."""
+        self.pcie[address] = dataclasses.replace(self.pcie[address], **changes)
+        self.set_config(address, config_space(*self.ids[address], self.pcie[address]).data)
+
+    def set_power_control(self, address, value):
+        """The device's power/control with VALUE, such as "on", or None for none there"""
+        path = os.path.join(self.sys, self.devices[address], "power", "control")
+        if value is None:
+            os.remove(path)
+        else:
+            write(path, f"{value}\n")
 
     def bind(self, address, driver):
         """Binds the device to DRIVER: the link /sys/bus/pci/devices/ADDRESS/driver"""
@@ -557,8 +612,8 @@ GPU_LINK = dict(max_speed=5, max_width=8, speed=4, width=4)
 
 def laptop(system, box=True, driver=False, clx=False, locked=False):
     """This laptop. BOX: the eGPU box is connected. DRIVER: the NVIDIA driver is loaded and
-    bound to the GPU. CLX: thunderbolt's clx parameter (USB4 low-power states). LOCKED: the
-    GPU link is locked at Gen4, as v4 leaves it."""
+    bound to the GPU, and the kernel log says when it loaded. CLX: thunderbolt's clx parameter
+    (USB4 low-power states). LOCKED: the GPU link is locked at Gen4, as v4 leaves it."""
     system.add_device(ROOT_PORT, None, AMD, 0x150a, BRIDGE, driver="pcieport",
                       pcie=Pcie(TYPE_ROOT_PORT, dll_reporting=True, dll_active=box, **TUNNEL))
     inside = dict(max_speed=4, max_width=16, speed=4, width=16, target=4)
@@ -589,4 +644,5 @@ def laptop(system, box=True, driver=False, clx=False, locked=False):
             system.load_module(module)
         if box:
             system.bind(GPU, "nvidia")
+        system.set_kernel_log(kernel_log(*BOOT_LOG, (DRIVER_LOADED_AT, NVRM)))
     return system
