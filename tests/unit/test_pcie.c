@@ -1,0 +1,190 @@
+// test_pcie.c - unit tests for the parts of pcie.c that don't read a device: the register
+// constants against libpci's own (C4), fields, register names, and v4's words for every value
+// each field can hold. check_registers.py reads registers on fake systems.
+
+#include <stdio.h>
+#include <string.h>
+
+#include <pci/header.h>   // libpci's names for the same registers, written independently
+
+#include "check.h"
+#include "pcie.h"
+#include "pcie_regs.h"
+
+// ---- pcie_regs.h agrees with libpci, whose header setpci's names come from. The compiler
+// checks these; a mismatch stops the build.
+
+static_assert(PCIE_VENDOR_ID == PCI_VENDOR_ID);
+static_assert(PCIE_CAP_ID_PCI_EXPRESS == PCI_CAP_ID_EXP);
+static_assert(PCIE_EXT_CAP_ID_L1_PM_SUBSTATES == PCI_EXT_CAP_ID_L1PM);
+static_assert(PCIE_CAPABILITIES == PCI_EXP_FLAGS);
+static_assert(PCIE_CAPABILITIES_PORT_TYPE == PCI_EXP_FLAGS_TYPE);
+static_assert(PCIE_PORT_TYPE_ENDPOINT == PCI_EXP_TYPE_ENDPOINT);
+static_assert(PCIE_PORT_TYPE_LEGACY_ENDPOINT == PCI_EXP_TYPE_LEG_END);
+static_assert(PCIE_PORT_TYPE_ROOT_PORT == PCI_EXP_TYPE_ROOT_PORT);
+static_assert(PCIE_PORT_TYPE_UPSTREAM == PCI_EXP_TYPE_UPSTREAM);
+static_assert(PCIE_PORT_TYPE_DOWNSTREAM == PCI_EXP_TYPE_DOWNSTREAM);
+static_assert(PCIE_LINK_CAPABILITIES == PCI_EXP_LNKCAP);
+static_assert(PCIE_LINK_CAPABILITIES_MAX_LINK_SPEED == PCI_EXP_LNKCAP_SPEED);
+static_assert(PCIE_LINK_CAPABILITIES_DLL_ACTIVE_REPORTING == PCI_EXP_LNKCAP_DLLA);
+static_assert(PCIE_LINK_CONTROL == PCI_EXP_LNKCTL);
+static_assert(PCIE_LINK_CONTROL_ASPM_CONTROL == PCI_EXP_LNKCTL_ASPM);
+static_assert(PCIE_LINK_CONTROL_RETRAIN_LINK == PCI_EXP_LNKCTL_RETRAIN);
+static_assert(PCIE_LINK_STATUS == PCI_EXP_LNKSTA);
+static_assert(PCIE_LINK_STATUS_CURRENT_LINK_SPEED == PCI_EXP_LNKSTA_SPEED);
+static_assert(PCIE_LINK_STATUS_NEGOTIATED_LINK_WIDTH == PCI_EXP_LNKSTA_WIDTH);
+static_assert(PCIE_LINK_STATUS_LINK_TRAINING == PCI_EXP_LNKSTA_TRAIN);
+static_assert(PCIE_LINK_STATUS_DLL_LINK_ACTIVE == PCI_EXP_LNKSTA_DL_ACT);
+static_assert(PCIE_LINK_CONTROL_2 == PCI_EXP_LNKCTL2);
+static_assert(PCIE_LINK_CONTROL_2_TARGET_LINK_SPEED == PCI_EXP_LNKCTL2_SPEED(0xffff));
+static_assert(PCIE_LINK_CONTROL_2_HW_AUTONOMOUS_SPEED_DISABLE == PCI_EXP_LNKCTL2_SPEED_DIS);
+static_assert(PCIE_L1_PM_SUBSTATES_CONTROL_1 == PCI_L1PM_SUBSTAT_CTL1);
+static_assert(PCIE_L1_PM_SUBSTATES_PCI_PM_L1_2_ENABLE == PCI_L1PM_SUBSTAT_CTL1_PM_L12);
+static_assert(PCIE_L1_PM_SUBSTATES_PCI_PM_L1_1_ENABLE == PCI_L1PM_SUBSTAT_CTL1_PM_L11);
+static_assert(PCIE_L1_PM_SUBSTATES_ASPM_L1_2_ENABLE == PCI_L1PM_SUBSTAT_CTL1_ASPM_L12);
+static_assert(PCIE_L1_PM_SUBSTATES_ASPM_L1_1_ENABLE == PCI_L1PM_SUBSTAT_CTL1_ASPM_L11);
+static_assert(PCIE_L1_PM_SUBSTATES_ENABLES == 0x0000000f);   // v4's mask
+
+// ---- v4's words, as its functions write them (reference/egpu-linklock-v4.sh)
+
+// gen_name()
+static const char *const v4_speeds[] = {
+    [1] = "2.5GT/s (Gen1)", [2] = "5GT/s (Gen2)", [3] = "8GT/s (Gen3)", [4] = "16GT/s (Gen4)",
+    [5] = "32GT/s (Gen5)",
+};
+
+// type_name()
+static const char *const v4_types[] = {
+    [0] = "endpoint", [1] = "legacy endpoint", [4] = "root port", [5] = "switch upstream port",
+    [6] = "switch downstream port",
+};
+
+// aspm_line()
+static const char *const v4_aspm[] = { "ASPM off", "ASPM L0s", "ASPM L1", "ASPM L0s+L1" };
+
+// The texts pcie.c writes, and what they must be. WANT is larger, so a text that pcie.c had to
+// cut can't match a WANT cut the same way.
+static char text[PCIE_TEXT_SIZE];
+static char want[2 * PCIE_TEXT_SIZE];
+static char speed[PCIE_TEXT_SIZE];
+static size_t longest;   // the longest text seen
+
+// v4's gen_name() for a value, into SPEED
+static void v4_speed(unsigned value)
+{
+    if (value < sizeof v4_speeds / sizeof v4_speeds[0] && v4_speeds[value] != nullptr) {
+        (void)snprintf(speed, sizeof speed, "%s", v4_speeds[value]);
+    } else {
+        (void)snprintf(speed, sizeof speed, "unknown (%u)", value);
+    }
+}
+
+// TEXT must be WANT. Also keeps the longest text seen.
+static void same(int line, const char *what, uint32_t value)
+{
+    const size_t length = strlen(text);
+    longest = length > longest ? length : longest;
+    if (!check_that(strcmp(text, want) == 0, line, what)) {
+        printf("  0x%08x: got [%s], want [%s]\n", value, text, want);
+    }
+}
+
+// Every bit outside MASK, which a text mustn't depend on
+static uint32_t noise(uint32_t mask)
+{
+    return ~mask;
+}
+
+int main(void)
+{
+    // Fields
+    CHECK(pcie_field(0x0062, PCIE_CAPABILITIES_PORT_TYPE) == 6);
+    CHECK(pcie_field(0x3044, PCIE_LINK_STATUS_NEGOTIATED_LINK_WIDTH) == 4);
+    CHECK(pcie_field(0x3044, PCIE_LINK_STATUS_CURRENT_LINK_SPEED) == 4);
+    CHECK(pcie_field(0x3044, PCIE_LINK_STATUS_DLL_LINK_ACTIVE) == 1);
+    CHECK(pcie_field(0xffffffff, PCIE_LINK_CAPABILITIES_DLL_ACTIVE_REPORTING) == 1);
+    CHECK(pcie_field(0xffffffff, 0x80000000) == 1);
+    CHECK(pcie_field(0xffffffff, 0xffffffff) == 0xffffffff);
+    CHECK(pcie_field(0x12345678, 0) == 0);
+
+    // setpci's names, as v4 wrote them
+    CHECK(strcmp(pcie_reg_name(PCIE_REG_VENDOR_ID), "VENDOR_ID.w") == 0);
+    CHECK(strcmp(pcie_reg_name(PCIE_REG_CAPABILITIES), "CAP_EXP+02.w") == 0);
+    CHECK(strcmp(pcie_reg_name(PCIE_REG_LINK_CAPABILITIES), "CAP_EXP+0c.l") == 0);
+    CHECK(strcmp(pcie_reg_name(PCIE_REG_LINK_CONTROL), "CAP_EXP+10.w") == 0);
+    CHECK(strcmp(pcie_reg_name(PCIE_REG_LINK_STATUS), "CAP_EXP+12.w") == 0);
+    CHECK(strcmp(pcie_reg_name(PCIE_REG_LINK_CONTROL_2), "CAP_EXP+30.w") == 0);
+    CHECK(strcmp(pcie_reg_name(PCIE_REG_L1SS_CONTROL_1), "ECAP_L1PM+08.l") == 0);
+
+    // gen_name(): every speed a 4-bit field holds, 0 for one that couldn't be read, and more
+    for (unsigned value = 0; value < 64; value++) {
+        pcie_speed_text(text, value);
+        v4_speed(value);
+        memcpy(want, speed, sizeof speed);
+        same(__LINE__, "pcie_speed_text", value);
+    }
+    pcie_speed_text(text, 4294967295u);
+    memcpy(want, "unknown (4294967295)", sizeof "unknown (4294967295)");
+    same(__LINE__, "pcie_speed_text", 4294967295u);
+
+    // type_name(): every Device/Port Type
+    for (unsigned value = 0; value < 64; value++) {
+        pcie_type_text(text, value);
+        if (value < sizeof v4_types / sizeof v4_types[0] && v4_types[value] != nullptr) {
+            (void)snprintf(want, sizeof want, "%s", v4_types[value]);
+        } else {
+            (void)snprintf(want, sizeof want, "port type %u", value);
+        }
+        same(__LINE__, "pcie_type_text", value);
+    }
+
+    // link_line(): every speed and width, with every other bit of Link Status clear and set
+    for (uint32_t value = 0; value < 0x400; value++) {
+        v4_speed(value & 0xfu);
+        (void)snprintf(want, sizeof want, "%s x%u", speed, value >> 4u);
+        pcie_link_text(text, value);
+        same(__LINE__, "pcie_link_text", value);
+        pcie_link_text(text, value | noise(0x03ff));
+        same(__LINE__, "pcie_link_text, other bits set", value | noise(0x03ff));
+    }
+
+    // lnkctl2_line(): every target speed, with autonomous speed changes on and off
+    for (uint32_t value = 0; value < 0x40; value++) {
+        v4_speed(value & 0xfu);
+        (void)snprintf(want, sizeof want, "target %s, autonomous speed changes %s", speed,
+                       (value & 0x20u) != 0 ? "OFF" : "on");
+        pcie_lnkctl2_text(text, value);
+        same(__LINE__, "pcie_lnkctl2_text", value);
+        pcie_lnkctl2_text(text, value | noise(0x002f));
+        same(__LINE__, "pcie_lnkctl2_text, other bits set", value | noise(0x002f));
+    }
+
+    // aspm_line(): every ASPM Control value
+    for (uint32_t value = 0; value < 4; value++) {
+        (void)snprintf(want, sizeof want, "%s", v4_aspm[value]);
+        pcie_aspm_text(text, value);
+        same(__LINE__, "pcie_aspm_text", value);
+        pcie_aspm_text(text, value | noise(0x0003));
+        same(__LINE__, "pcie_aspm_text, other bits set", value | noise(0x0003));
+    }
+
+    // l1ss_line(): every combination of the four enable bits
+    for (uint32_t value = 0; value < 16; value++) {
+        if (value == 0) {
+            (void)snprintf(want, sizeof want, "L1 substates off");
+        } else {
+            (void)snprintf(want, sizeof want, "L1 substates ON (0x%x)", value);
+        }
+        pcie_l1ss_text(text, value);
+        same(__LINE__, "pcie_l1ss_text", value);
+        pcie_l1ss_text(text, value | noise(0x000f));
+        same(__LINE__, "pcie_l1ss_text, other bits set", value | noise(0x000f));
+    }
+
+    // Everything fit, with room to spare
+    printf("longest text: %zu characters\n", longest);
+    CHECK(longest == strlen("target 2.5GT/s (Gen1), autonomous speed changes OFF"));
+    CHECK(longest < PCIE_TEXT_SIZE - 1);
+
+    return check_summary();
+}

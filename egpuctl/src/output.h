@@ -58,6 +58,8 @@ enum result_code {
     RESULT_FILE_REMOVE_FAILED,       // file-remove-failed: "Could not remove ..."
     RESULT_NO_GRUB_TOOL,             // no-grub-tool: "Neither update-grub nor grub-mkconfig found"
     RESULT_GRUB_UPDATE_FAILED,       // grub-update-failed: "Updating GRUB failed"
+    RESULT_PCI_ERROR,                // pci-error: libpci stopped with an error (out of memory),
+                                     // new in egpuctl
     RESULT_NOT_WRITTEN_YET,          // not-written-yet: the command isn't written yet (development)
 };
 

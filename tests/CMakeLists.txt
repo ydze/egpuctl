@@ -1,12 +1,15 @@
 # egpuctl's tests. Run them with "ctest --preset dev" (or sanitize, release) after a build,
 # or all at once with "cmake --workflow --preset dev".
 #
-#   args, egpu, json, sysfs  unit tests in C, linked with the helper's own code
+#   args, egpu, json, pcie,  unit tests in C, linked with the helper's own code; pcie also
+#   sysfs                    checks the register constants against libpci's
 #   output                   v4's messages: output_driver prints every kind, check_output.py
 #                            compares the terminal, the JSON lines and the journal
 #   cli                      egpuctl as the user and the tray see it: help, version, errors, JSON
 #   fakesys                  sysfs.c reading this laptop's fake system through the real paths
 #   discover                 finding the eGPU (egpu.c) on fake systems, as v4's discover()
+#   registers                PCI registers through pcie.c and libpci on fake systems, and v4's
+#                            words for them
 #   hardening                S7 on the built program, and S2/S5: it never reads the environment
 #
 # Every test that starts a program runs it on a fake system (fakesystem/run.sh): a private
@@ -15,13 +18,13 @@
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
-foreach(name IN ITEMS args egpu json sysfs)
+foreach(name IN ITEMS args egpu json pcie sysfs)
     add_executable(test_${name} unit/test_${name}.c unit/check.h)
     target_link_libraries(test_${name} PRIVATE egpuctl_core egpuctl_build_flags)
     add_test(NAME ${name} COMMAND test_${name})
 endforeach()
 
-foreach(name IN ITEMS egpu output sysfs)
+foreach(name IN ITEMS egpu output pcie sysfs)
     add_executable(${name}_driver unit/${name}_driver.c)
     target_link_libraries(${name}_driver PRIVATE egpuctl_core egpuctl_build_flags)
 endforeach()
@@ -41,6 +44,10 @@ add_test(NAME fakesys
 add_test(NAME discover
     COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_discover.py
             $<TARGET_FILE:egpu_driver>)
+
+add_test(NAME registers
+    COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_registers.py
+            $<TARGET_FILE:pcie_driver>)
 
 add_test(NAME hardening
     COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_hardening.py

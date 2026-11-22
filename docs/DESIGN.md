@@ -1,6 +1,6 @@
 # egpuctl: Design summary for Claude Code
 
-As of 2026-11-22, after development step 6. The doc online, "egpuctl: Design summary for Claude Code", has the text of 2026-11-21, before the decisions of steps 1 to 5.
+As of 2026-11-22, after development step 7. The doc online, "egpuctl: Design summary for Claude Code", has the text of 2026-11-21, before the decisions of steps 1 to 5.
 
 ## How to use this document
 
@@ -15,9 +15,9 @@ In the repository, v4 is `reference/egpu-linklock-v4.sh`. This doc is `docs/DESI
 
 **What exists already (Nov 22, 2026)**
 
-- `~/Projects/egpuctl` is a git repository on branch `master`. It starts with a commit GitHub made (LICENSE and README) and has the remote `origin`, github.com/ydze/egpuctl. Steps 1 to 6 are committed and tagged `step-01` to `step-06`. Nothing has been pushed.
+- `~/Projects/egpuctl` is a git repository on branch `master`. It starts with a commit GitHub made (LICENSE and README) and has the remote `origin`, github.com/ydze/egpuctl. Steps 1 to 7 are committed and tagged `step-01` to `step-07`. Nothing has been pushed.
 - The user's own `README.md`, `LICENSE` and `.editorconfig`. Their Claude Code settings, `.claude/settings.local.json`, stay out of git; their global gitignore covers them.
-- The next step is 7, PCI registers through libpci.
+- The next step is 8, running other programs.
 
 **How to work with the user**
 
@@ -152,7 +152,7 @@ Checks first. It validates the arguments, requires root, stops under kernel lock
 Then the five steps:
 
 1. **Keep the path awake.** `power/control` = `on` for every device on the path and every GPU function; a warning if a port's `power_state` isn't D0.
-2. **ASPM and L1 substates off** on every real link of the path, meaning links below a root port or downstream port. First the ASPM bits of Link Control (mask `0x0003`) on every function of the device side, then on the port. Then the enable bits of L1 PM Substates Control 1 (mask `0x0000000f`), in the same order. Each link is reported.
+2. **ASPM and L1 substates off** on every real link of the path, meaning links below a root port or downstream port. First the ASPM bits of Link Control (mask `0x0003`) on every function of the device side, then on the port. Then the enable bits of L1 PM Substates Control 1 (`ECAP_L1PM+08.l`, mask `0x0000000f`), in the same order; v4 used `ECAP_L1PM+04.l` (Feature parity). Each link is reported.
 3. **Lock the link.** Link Control 2 gets `0x20 | GEN` under mask `0x002f`, on the port, then the GPU. It waits for training to end: the Link Training bit (`0x0800` of Link Status), polled every 0.1 s for up to 4 s. Then it sets Retrain Link (`0x0020` of Link Control) on the port, waits 0.1 s, waits for training again and waits 0.3 s. The GPU must answer (vendor ID `0x10de`, plus Data Link Layer Link Active where the port reports it), and the speed must be at most GEN. Above GEN means the lock didn't take; below GEN is a warning.
 4. **Load the driver.** It syncs the journal, then runs `modprobe --ignore-install nvidia NVreg_DynamicPowerManagement=0x00`, then `nvidia_modeset`, `nvidia_drm` and `nvidia_uvm`; a failure of these three is only a warning. After udev settles (30 s at most) and 2 s more, it keeps the path awake again and restores Link Control 2 if the driver changed it. It turns ASPM off again if it came back, checks that the GPU still answers, and warns if the link is now above GEN.
 5. **Clocks.** Persistence mode on. `low` limits the graphics clocks to 210–1000 MHz and the power limit to the minimum, rounded up to whole watts. `p0` pins the graphics clocks from min(max, 2000) to max, and the memory clock at its max. `none` keeps the driver's defaults.
@@ -184,6 +184,15 @@ Finally it records the result in the state file and syncs the journal. When stdo
 - `--gpu` skips the search, as v4's `EGPU_GPU` did, so it takes any device on the bus; its entry only has to lead to a device folder.
 - The functions are the eight addresses that differ from the GPU's in the function number only, where they are on the bus: the same addresses, in the same order, as v4's glob `DDDD:BB:DD.*`.
 - The path comes from `realpath()` of the GPU's entry, read from its end while each part is a full PCI address. It must end with the GPU itself, since a device's folder is named by its address, and it needs the GPU and at least the port above it. It holds up to `PATH_MAX / 13` devices, as many as any resolved path can, so no path is ever cut.
+
+**PCI registers**, as `pcie.c` reads them since step 7:
+
+- libpci reads each device's configuration space from `/sys/bus/pci/devices/ADDRESS/config`, through its sysfs method only, opened read-only until step 12 writes. Left to choose, libpci could fall back to I/O ports or `/dev/mem`, past the kernel.
+- The seven registers v4 reads are an enum, each with its capability, offset, width (v4's `.w` or `.l`, H2) and setpci's name, such as `CAP_EXP+30.w`, which egpuctl shows as it is. The offsets and field masks are named constants with the PCIe specification's names in `pcie_regs.h` (C4); `test_pcie` checks each against libpci's own `header.h` at compile time.
+- Each read starts afresh, as v4 ran setpci for each: libpci looks for the capability again, then reads the register. The result is a value, `absent` (the device answers but hasn't the capability) or `unreadable`: the read failed or gave all ones (H3), or the capability lies where none can be. A standard capability must lie between 0x40 and 0xff, an extended one between 0x100 and 0xfff, and the register within that part, so a malformed device can't point a read, or later a write, into the header.
+- v4's words for values: `gen_name`, `type_name`, `link_line`, `lnkctl2_line`, `aspm_line` and `l1ss_line`, with v4's words when a register can't be read ("unreadable", "LnkCtl2 unreadable", "ASPM ?", "no L1 substates"), and `port_type`, `max_gen` and `cur_gen`, which give 0 then, as v4's did. The lines built from them (`show_state`, `report_link`) come with the commands that print them.
+- libpci's warnings are dropped: a failed read already shows as all ones, and stderr stays clean for `--json`. Its errors, in practice only running out of memory, fail with the code `pci-error`.
+- libpci and the environment: `pci_alloc()` reads `XDG_CACHE_HOME`, only to name the cache file for DNS lookups of device names, and libpci uses libudev only for name lookups too. egpuctl never looks up names, so neither touches what it does; S2 under the requirements has the rest.
 
 **Output format**, as v4's: a step is a blank line and `== Title`; a message is `  text`; a warning is `  [!] text` on stderr; a failure is a blank line and `[X] text` on stderr. In the journal the same texts read `== Title`, `text`, `WARN: text` (warning level) and `FAIL: text` (error level). Messages that name a command name egpuctl's, so v4's `install` becomes `prepare`.
 
@@ -237,6 +246,7 @@ The helper never exits with 126 or 127, so the tray can tell them apart.
     - The brief's list: `not-root`, `lockdown`, `busy`, `driver-already-loaded`, `no-gpu`, `several-gpus`, `gpu-bound`, `not-switch-port`, `gen-too-high`, `write-failed`, `gpu-lost-after-retrain`, `lock-not-taken`, `driver-load-failed`, `gpu-lost-after-load`.
     - Added in step 3: `done` (success), `bad-arguments`, `gpu-not-found` (a `--gpu` address that isn't on the bus), `no-gpu-path`, `no-port-above-gpu` and `port-unreadable` (v4's "Cannot read the PCIe capability").
     - For prepare and undo: `grub-file-missing`, `no-grub-cmdline`, `backup-failed`, `file-write-failed`, `file-remove-failed`, `no-grub-tool` and `grub-update-failed`.
+    - Added in step 7: `pci-error`, libpci stopped with an error (out of memory).
     - `not-written-yet` marks a command that isn't written yet; it goes once every command is.
 
 `status --json` prints one object with these fields:
@@ -301,6 +311,8 @@ Every requirement has an ID that code, tests and reviews point at. Most are chec
 | T3 | The tray writes only in the user's home folder: its settings and its autostart entry | Review |
 
 R3 and the extra journal sync before the retrain in R4 are deliberate changes from v4; Feature parity lists them.
+
+S2 and the libraries (found in step 7): egpuctl's own code reads no environment variable, but two of its libraries do. libpci's `pci_alloc()` reads `XDG_CACHE_HOME`, to name a cache egpuctl never uses (under "PCI registers"), and glibc's `syslog()` reads `TZ` for the time it writes into each message, as a run in the fake system showed (`TZ=UTC-14` moved it by 14 hours). Step 15 makes `clearenv()` the first thing `main()` does, so the environment is empty before any library looks at it.
 
 ## egpuctl-tray, the C++23/Qt6 tray
 
@@ -368,6 +380,8 @@ One CMake project builds both programs; the user's folder names, `egpuctl/` and 
     src/json.c, json.h     one JSON line, built in a fixed buffer
     src/sysfs.c, sysfs.h   small files from /sys and /proc, read safely
     src/egpu.c, egpu.h     finding the eGPU: the GPU, its functions and its PCI path
+    src/pcie.c, pcie.h     PCI registers through libpci, and v4's words for them
+    src/pcie_regs.h        the register offsets and field masks, by their PCIe names (C4)
     src/exit_codes.h       the exit codes
     src/texts.h            every text egpuctl shows
   egpuctl-tray/            the C++23 tray
@@ -394,7 +408,7 @@ The helper builds to `build/<preset>/egpuctl/egpuctl`. During development the us
 - `enable_testing()` and `add_subdirectory(tests)`.
 - When the C++ tray links the same flags target, wrap the C-only flags, such as `-Wmissing-prototypes`, in `$<$<COMPILE_LANGUAGE:C>:…>`.
 
-**egpuctl/CMakeLists.txt:** since step 4, everything but `main.c` is a static library, `egpuctl_core`, so the tests link the same code the program runs. It holds the sources and headers, `src/texts.h` included, links `egpuctl_build_flags` PRIVATE, and has the PUBLIC compile definitions `_GNU_SOURCE`, `EGPUCTL_VERSION="${PROJECT_VERSION}${EGPUCTL_VERSION_SUFFIX}"` and `EGPUCTL_INTERFACE_VERSION=${EGPUCTL_INTERFACE_VERSION}`. Then `add_executable(egpuctl src/main.c)`, linked with `egpuctl_core` and `egpuctl_build_flags`. libpci joins in step 7.
+**egpuctl/CMakeLists.txt:** since step 4, everything but `main.c` is a static library, `egpuctl_core`, so the tests link the same code the program runs. It holds the sources and headers, `src/texts.h` included, links `egpuctl_build_flags` PRIVATE, and has the PUBLIC compile definitions `_GNU_SOURCE`, `EGPUCTL_VERSION="${PROJECT_VERSION}${EGPUCTL_VERSION_SUFFIX}"` and `EGPUCTL_INTERFACE_VERSION=${EGPUCTL_INTERFACE_VERSION}`. Then `add_executable(egpuctl src/main.c)`, linked with `egpuctl_core` and `egpuctl_build_flags`. Since step 7, libpci comes through pkg-config (`pkg_check_modules(LIBPCI REQUIRED IMPORTED_TARGET libpci)`), linked PRIVATE to `egpuctl_core` because only `pcie.c` includes its header; CMake still passes it on to the programs, as it does a static library's libraries.
 
 **CMakePresets.json** (version 6):
 
@@ -495,24 +509,27 @@ Nothing reaches the real system before it passes every check in the build folder
     - `run.sh ROOT OUT COMMAND` runs COMMAND in its own user and mount namespace, with ROOT/sys mounted over /sys and ROOT/proc/cmdline over /proc/cmdline. /dev/log leads to a test socket, whose messages land in OUT.
     - It checks, by inode, that each fake is really in place, and otherwise refuses to run anything (exit 125).
     - `fakesys.py` builds the trees: PCI devices with their /sys/devices folders, the /sys/bus/pci/devices links and the driver links, modules and their parameters, lockdown, the kernel command line. `laptop()` is the user's machine, below.
+    - Since step 7 each fake device has a `config` file, its configuration space: the header, and for a PCI Express device power management, MSI and PCI Express capabilities, then AER and, if it has one, L1 PM Substates. `Pcie` describes a device's link registers; the tests can patch any byte, cut the file short or remove it.
     - Every test that starts a program runs it there, on an empty fake system by default, so no test reads the real /sys or writes to the real journal.
-    - It grows with the steps: config space (7), programs (8), the /etc and /boot files (10), a tmpfs on /run (13) and the simulator (14).
+    - It grows with the steps: programs (8), the /etc and /boot files (10), a tmpfs on /run (13) and the simulator (14).
 - **The user's laptop**, as read from sysfs on Nov 22 (cached attributes only):
     - The eGPU path: root port 0000:00:01.1 (1022:150a), then the box's switch with upstream port 0000:01:00.0 and downstream ports 0000:02:00.0 to 0000:02:03.0 (8086:5786), then GPU 0000:03:00.0 (10de:2d04, class 0x030000) and its audio function 0000:03:00.1 (10de:22eb, class 0x040300).
     - The iGPU is 0000:63:00.0 (1002:150e). Its class is 0x038000, so v4's filter skips it.
     - The GPU's driver link is relative: `../../../../../../bus/pci/drivers/nvidia`.
+    - Its registers, as v4 logged them (`journalctl -t egpu-linklock`, Nov 22): the link at 16GT/s (Gen4) x4, the GPU's max Gen5 and the port's Gen4; Link Control 2 on the port targets Gen4 and on the GPU Gen5, both with autonomous speed changes on, until the lock sets Gen4 with them off on both. ASPM is off everywhere, and no device on the path has L1 PM Substates. The fake laptop's widths, and the link from the root port to the box (a PCIe tunnel through USB4), are assumed.
 - **The tests so far** (CTest):
-    - `args`, `egpu`, `json` and `sysfs`: unit tests in C.
+    - `args`, `egpu`, `json`, `pcie` and `sysfs`: unit tests in C. `pcie` also checks the register constants against libpci's, and v4's words for every value of every field.
     - `output`: v4's messages on the terminal, as JSON and in the journal, compared byte for byte.
     - `cli`: the program as the user and the tray see it.
     - `fakesys`: sysfs.c reading the fake laptop through the real paths.
     - `discover`: egpu.c finding the eGPU on fake systems (no box, other devices, several GPUs, `--gpu`, other ways to connect a GPU, odd sysfs entries), with v4's messages on the terminal, as JSON and in the journal.
+    - `registers`: pcie.c reading registers through libpci on fake systems, and v4's words for them. On the fake laptop the words, put into v4's lines, are exactly what v4 logged on the user's machine. Then every word v4 has, and configuration spaces that are short, missing or all ones, or whose capabilities loop or lie where none can be. libpci must print nothing, log nothing and leave no file open.
     - `hardening`: S7, plus S2 and S5: no build imports getenv.
     - The Python checks run with `python3 -I -B`.
 - **`./tools/check.sh`** runs every check a step must pass: the analyze build from clean, then the dev, sanitize and release workflows. Logs go to `build/logs/`, and it ends with one line per check.
 - **Sanitizers:** every test also runs under AddressSanitizer and UBSan, through the `sanitize` preset.
 - **Static analysis:** GCC's analyzer on the helper, clang-tidy on both (the analyze preset), clazy on the tray.
-- **Fuzzing:** the argument grammar and every text parser. Until step 15 moves fuzz targets into `tests/`, each step fuzzes its parsers with scratch targets. So far: the grammar, the JSON writer, the sysfs parsers and the PCI path parser.
+- **Fuzzing:** the argument grammar and every text parser. Until step 15 moves fuzz targets into `tests/`, each step fuzzes its parsers with scratch targets. So far: the grammar, the JSON writer, the sysfs parsers, the PCI path parser, and the register reader: 10,000 random and hostile configuration spaces through the sanitize build, compared register by register with a model of libpci's capability walk and pcie.c's rules.
 - **Release build:** the hardening flags (S7), no environment reads (S5), the file owners and modes in the package (S1).
 
 Most of the tray, its state logic included, can be tested without a desktop. The tray icon and notifications are checked on the user's desktop.
@@ -541,7 +558,7 @@ v4 stays at hand the whole time. Never replug while the driver is loaded.
 
 ## Development plan
 
-The helper comes first, in 16 small steps; steps 1 to 6 are done. Each step ends with something that builds and runs, and nothing before step 9 needs root. One commit per step, tagged `step-01` to `step-16`.
+The helper comes first, in 16 small steps; steps 1 to 7 are done. Each step ends with something that builds and runs, and nothing before step 9 needs root. One commit per step, tagged `step-01` to `step-16`.
 
 **Foundations: nothing touches the system**
 
@@ -555,7 +572,7 @@ The helper comes first, in 16 small steps; steps 1 to 6 are done. Each step ends
 
 - [x] **5. Reading sysfs:** small files read safely, numbers parsed, the fake sysfs folder for tests (S5). Start the harness's fake system here and grow it with each step. Done Nov 22 (`step-05`), with the fake system mounted over the real paths and no test hooks (Testing and verification).
 - [x] **6. Finding the eGPU:** the GPU, its functions, and the PCI path up to the root port. Done Nov 22 (`step-06`); how it works is under "Finding the eGPU".
-- [ ] **7. PCI registers through libpci:** capabilities, reading and decoding registers, named constants (C4).
+- [x] **7. PCI registers through libpci:** capabilities, reading and decoding registers, named constants (C4). Done Nov 22 (`step-07`); how it works is under "PCI registers".
 - [ ] **8. Running other programs:** absolute paths, a clean environment, time limits, abandoning a stuck program (R1).
 - [ ] **9. `status`:** the first complete command. The user runs it with sudo and compares it with v4's.
 
@@ -566,7 +583,7 @@ The helper comes first, in 16 small steps; steps 1 to 6 are done. Each step ends
 - [ ] **12. `run`, the lock:** keep awake, ASPM and L1 substates off, lock, retrain and verify, held signals (R3), journal syncs (R4).
 - [ ] **13. `run`, the driver:** module loading, the checks after it, clocks, the state file, the run lock (H7).
 - [ ] **14. Comparison harness:** v4's scenarios against the C program, every difference fixed or listed.
-- [ ] **15. Hardening pass:** fuzz targets for the grammar and every parser in `tests/`, a last look at the analyzer and clang-tidy (in the analyze preset since step 4), release-build checks (S5, S7).
+- [ ] **15. Hardening pass:** fuzz targets for the grammar, every parser and the register reader in `tests/`, `clearenv()` first thing in `main()` (S2), a last look at the analyzer and clang-tidy (in the analyze preset since step 4), release-build checks (S5, S7).
 - [ ] **16. Package:** the PKGBUILD, then the checks on the user's machine from Testing and verification.
 
 **The tray** gets its own list once the helper has passed the week of cold boots. A draft order, to agree with the user then:
@@ -602,6 +619,8 @@ egpuctl keeps everything v4 does, except the boot service and what existed only 
 | A wrong GEN or CLOCKS: the usage on stdout, then `[X]` on stderr | Changed | The command's help on stderr, then `[X]`; with `--json` only the result line |
 | `EGPU_SYSFS` and the other test variables | Dropped | No build has test hooks; the tests mount their fakes over the real paths (S5) |
 | Check that setpci exists | Dropped | libpci is linked in |
+| L1 substates through `ECAP_L1PM+04.l`, the read-only L1 PM Substates Capabilities register: shown as on when supported, and a write that changed nothing | Changed | L1 PM Substates Control 1, `ECAP_L1PM+08.l`: status shows whether they are enabled, and run turns the enable bits off. No device on this laptop's eGPU path has the capability, so nothing changes here |
+| A register that reads all ones, or one in a capability where none can be (in the header, or past the end of its part): shown as a value, such as "unknown (15) x63" | Changed | Unreadable (H3), with v4's words for a register it couldn't read |
 | Kernel lockdown check, CLx and supergfxd warnings, "driver already loaded" explanations | Kept | |
 | Journal tag `egpu-linklock` and the reset hints after a run | Changed | Now `egpuctl`, like the program |
 | Program name egpu-linklock | Changed | Now egpuctl; the tray is egpuctl-tray |
@@ -649,6 +668,9 @@ Four questions are still open; ask the user when the step that needs the answer 
 | No test hooks: the tests mount their fakes over the real paths, and the harness's simulator replaces a test register layer | Nov 22 |
 | Every check runs as `./tools/check.sh`; builds and checks run as plain single commands | Nov 22 |
 | How egpuctl finds the eGPU (under "Finding the eGPU") | Nov 22 |
+| L1 substates through Control 1 (`ECAP_L1PM+08.l`), not v4's Capabilities register (`+04.l`) | Nov 22 |
+| How egpuctl reads PCI registers (under "PCI registers"), and the code `pci-error` | Nov 22 |
+| `clearenv()` first thing in `main()`, in step 15, so no library reads the environment (S2) | Nov 22 |
 | Folder names `egpuctl/` and `egpuctl-tray/` in the repository | Nov 14 |
 | Program names egpuctl and egpuctl-tray, renamed from egpu-linklock and egpu-tray | Oct 23 |
 | Every text in texts.h, as `#define` literals the compiler checks, compiled in | Oct 23 |

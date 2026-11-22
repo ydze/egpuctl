@@ -159,6 +159,52 @@
 // %s: the GPU's address
 #define TXT_EGPU_NO_PORT "Could not find the PCIe port above %s"
 
+// ---- PCI registers (pcie.c): v4's words for what they hold
+
+// A link speed, as v4's gen_name(); %u: a speed it has no name for
+#define TXT_PCIE_SPEED_GEN1 "2.5GT/s (Gen1)"
+#define TXT_PCIE_SPEED_GEN2 "5GT/s (Gen2)"
+#define TXT_PCIE_SPEED_GEN3 "8GT/s (Gen3)"
+#define TXT_PCIE_SPEED_GEN4 "16GT/s (Gen4)"
+#define TXT_PCIE_SPEED_GEN5 "32GT/s (Gen5)"
+#define TXT_PCIE_SPEED_UNKNOWN "unknown (%u)"
+
+// A Device/Port Type, as v4's type_name(); %u: a type it has no name for
+#define TXT_PCIE_TYPE_ENDPOINT "endpoint"
+#define TXT_PCIE_TYPE_LEGACY_ENDPOINT "legacy endpoint"
+#define TXT_PCIE_TYPE_ROOT_PORT "root port"
+#define TXT_PCIE_TYPE_UPSTREAM "switch upstream port"
+#define TXT_PCIE_TYPE_DOWNSTREAM "switch downstream port"
+#define TXT_PCIE_TYPE_OTHER "port type %u"
+
+// The link's speed and width in Link Status, as v4's link_line(); %s: the speed; %u: the width
+#define TXT_PCIE_LINK "%s x%u"
+#define TXT_PCIE_LINK_UNREADABLE "unreadable"
+
+// Link Control 2, as v4's lnkctl2_line(); %s: the target speed; %s: TXT_PCIE_AUTONOMOUS_ON
+// or TXT_PCIE_AUTONOMOUS_OFF
+#define TXT_PCIE_LNKCTL2 "target %s, autonomous speed changes %s"
+#define TXT_PCIE_AUTONOMOUS_ON "on"
+#define TXT_PCIE_AUTONOMOUS_OFF "OFF"
+#define TXT_PCIE_LNKCTL2_UNREADABLE "LnkCtl2 unreadable"
+
+// ASPM Control in Link Control, as v4's aspm_line()
+#define TXT_PCIE_ASPM_OFF "ASPM off"
+#define TXT_PCIE_ASPM_L0S "ASPM L0s"
+#define TXT_PCIE_ASPM_L1 "ASPM L1"
+#define TXT_PCIE_ASPM_L0S_L1 "ASPM L0s+L1"
+#define TXT_PCIE_ASPM_UNREADABLE "ASPM ?"
+
+// The enable bits of L1 PM Substates Control 1, as v4's l1ss_line(); %x: the bits that are on
+#define TXT_PCIE_L1SS_OFF "L1 substates off"
+#define TXT_PCIE_L1SS_ON "L1 substates ON (0x%x)"
+#define TXT_PCIE_L1SS_NONE "no L1 substates"
+
+// libpci stopped with an error, a failure with the result code pci-error. %s: libpci's own
+// message, or TXT_PCIE_OUT_OF_MEMORY when libpci couldn't even start.
+#define TXT_PCIE_LIBPCI_FAILED "libpci failed: %s"
+#define TXT_PCIE_OUT_OF_MEMORY "out of memory"
+
 // ---- output (output.c)
 
 // Ends a message that was too long for its buffer, so the cut shows (C2)

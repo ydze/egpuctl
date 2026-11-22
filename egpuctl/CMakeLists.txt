@@ -1,6 +1,10 @@
 # egpuctl, the C23 root helper. Warning and hardening flags come from egpuctl_build_flags in
 # the top CMakeLists.txt.
 
+# libpci, the library setpci uses, for the PCI registers (pcie.c)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(LIBPCI REQUIRED IMPORTED_TARGET libpci)
+
 # Everything but main(), so the tests link the same code the program runs.
 add_library(egpuctl_core STATIC
     src/args.c
@@ -12,12 +16,17 @@ add_library(egpuctl_core STATIC
     src/json.h
     src/output.c
     src/output.h
+    src/pcie.c
+    src/pcie.h
+    src/pcie_regs.h
     src/sysfs.c
     src/sysfs.h
     src/texts.h
 )
 target_include_directories(egpuctl_core PUBLIC src)
-target_link_libraries(egpuctl_core PRIVATE egpuctl_build_flags)
+# PRIVATE: only pcie.c includes libpci's header. The programs still link libpci, as CMake
+# passes a static library's own libraries on.
+target_link_libraries(egpuctl_core PRIVATE PkgConfig::LIBPCI egpuctl_build_flags)
 target_compile_definitions(egpuctl_core PUBLIC
     _GNU_SOURCE
     "EGPUCTL_VERSION=\"${PROJECT_VERSION}${EGPUCTL_VERSION_SUFFIX}\""

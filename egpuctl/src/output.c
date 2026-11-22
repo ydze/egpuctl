@@ -59,6 +59,7 @@ const char *result_name(enum result_code code)
     case RESULT_FILE_REMOVE_FAILED: return "file-remove-failed";
     case RESULT_NO_GRUB_TOOL: return "no-grub-tool";
     case RESULT_GRUB_UPDATE_FAILED: return "grub-update-failed";
+    case RESULT_PCI_ERROR: return "pci-error";
     case RESULT_NOT_WRITTEN_YET: return "not-written-yet";
     }
     return "unknown";   // not reached: -Wswitch makes sure every code has its name above
