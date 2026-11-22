@@ -1,6 +1,6 @@
 # egpuctl: Design summary for Claude Code
 
-As of 2026-11-21. The same text is kept online as the doc "egpuctl: Design summary for Claude Code".
+As of 2026-11-22, after development step 5. The doc online, "egpuctl: Design summary for Claude Code", has the text of 2026-11-21, before the decisions of steps 1 to 5.
 
 ## How to use this document
 
@@ -13,16 +13,19 @@ This is the full brief for building egpuctl and egpuctl-tray. You, Claude Code, 
 
 In the repository, v4 is `reference/egpu-linklock-v4.sh`. This doc is `docs/DESIGN.md`, and `CLAUDE.md` points to it. `sha256sum reference/egpu-linklock-v4.sh` must print the hash above. Keep `reference/` out of the build and the package. If the file is missing, ask for it; never reconstruct v4's behaviour from this doc alone.
 
-**What exists already (Nov 21, 2026)**
+**What exists already (Nov 22, 2026)**
 
-- `~/Projects/egpuctl` is a git repository on branch `master`, with no commits yet.
-- The user's own `README.md`, `LICENSE` and `.editorconfig`.
+- `~/Projects/egpuctl` is a git repository on branch `master`. It starts with a commit GitHub made (LICENSE and README) and has the remote `origin`, github.com/ydze/egpuctl. Steps 1 to 5 are committed and tagged `step-01` to `step-05`. Nothing has been pushed.
+- The user's own `README.md`, `LICENSE` and `.editorconfig`. Their Claude Code settings, `.claude/settings.local.json`, stay out of git; their global gitignore covers them.
+- The next step is 6, finding the eGPU.
 
 **How to work with the user**
 
 - They were learning C by typing every line themselves and no longer have time for that. Write the code yourself; explain only what each step changed and how you checked it.
 - They come from C# and .NET, so a C# comparison is the quickest way to explain something new.
-- Work through the development steps in order. When a step is done and checked, show the user what changed; commit it and tag it `step-NN` once they agree.
+- Work through the development steps in order. When a step is done and checked, show the user what changed; commit it and tag it `step-NN` (an annotated tag) once they agree.
+- A step is checked when `./tools/check.sh` passes (Testing and verification).
+- Run builds and checks as plain single commands, filtered with `| grep` or `| head` if needed: no shell variables, loops or redirects into `/tmp`, so the user's permission rules can match them.
 - Keep the system clean and close to stock: install nothing permanently and write nothing outside the project folder without asking. The package is the only way the programs reach the system.
 - Their machine: Manjaro, KDE Plasma 6 on Wayland at 200% scale, VS Code with Claude Code. Tools: GCC 16.2.1, CMake 4.4.4, Ninja 1.13.2, clangd 23.1.1.
 
@@ -35,7 +38,7 @@ You run on the laptop with the eGPU. A wrong register write or an early driver l
 **Never do these, unless the user asks for that exact action in this session:**
 
 - Run `sudo`, `pkexec` or anything else as root. For a root step, give the user the command and ask for its output.
-- Run egpuctl's `run`, `prepare` or `undo` (`uninstall`) against the real system, with or without root, `--dry-run` included.
+- Run egpuctl's `run`, `prepare` or `undo` (`uninstall`) against the real system, with or without root, `--dry-run` included. That includes starting them only to see a grammar error: `tests/unit/test_args.c` covers their grammar.
 - Run v4 (`egpu-linklock.sh`, or an installed `egpu-linklock` command) anywhere but inside the harness.
 - Write PCI configuration space (setpci, libpci writes) or any writable file under `/sys`; load or unload kernel modules.
 - Touch anything that uses the NVIDIA GPU before the user has locked it: `nvidia-smi`, `nvidia-settings`, `prime-run`, CUDA, Vulkan or OpenGL programs on it. They can load the driver around the lock.
@@ -43,7 +46,7 @@ You run on the laptop with the eGPU. A wrong register write or an early driver l
 - Install or remove packages (`pacman`, `makepkg -i`, AUR helpers, `pip`, `npm -g`), or push to a remote.
 - Start a tray build that can reach the real helper. Test builds point at a fake helper in the build folder (T2).
 
-**Safe to do on your own:** build; run the unit tests and the fuzzers; run the harness, which runs v4 and egpuctl against fakes inside `unshare --map-root-user` (see Testing and verification); run `egpuctl help` and `egpuctl version`. Read-only looks at the real system without root are fine too: `lspci`, reading files under `/sys` or `/proc`, `ls -l` on installed files, your own `journalctl` output.
+**Safe to do on your own:** build; run `./tools/check.sh`, the tests and the fuzzers; run the harness, which runs v4 and egpuctl on the fake system inside `unshare --map-root-user --mount` (see Testing and verification); run `egpuctl help` and `egpuctl version`. Read-only looks at the real system without root are fine too: `lspci`, reading files under `/sys` or `/proc`, `ls -l` on installed files, your own `journalctl` output.
 
 **What only the user does:** every root command (dry runs, the first real run, installing the package); plugging and powering the box; answering the open questions. Before the first real run they take a Timeshift snapshot, save their work and run it from a terminal, with v4 at hand.
 
@@ -121,10 +124,20 @@ egpuctl is one C23 program with v4's commands, messages and register writes, min
 | `status` | Driver blocks, driver, conflicting software, link state of the path, nvidia-smi numbers | The boot-service lines become the lock record from the state file; new `--json` |
 | `prepare` | Adds the modprobe.d block and the kernel parameters; rebuilds the GRUB menu only if needed | New `--dry-run` and `--json` |
 | `undo` | Removes the driver blocks and kernel parameters, plus the boot-service files of v3 and v4 if still present | `uninstall` stays as another name; pacman removes the program itself |
-| `install` | Prints why it's gone and points to `prepare` | Was: blocks, a copy in /usr/local and the boot service |
+| `install` | Prints why it's gone and points to `prepare`; exits with 1 | Was: blocks, a copy in /usr/local and the boot service |
 | `help [COMMAND]`, `version` | Built-in help; the program version and interface number | `version` and help for one command are new |
 
 Two options replace v4's environment variables: `--gpu ADDRESS` (was `EGPU_GPU`) picks the GPU when there are several, and `--force` (was `EGPU_FORCE`) skips the switch-port check. ADDRESS is a full PCI address such as `0000:03:00.0`, matched by v4's pattern. `-h` and `--help` mean `help`, and `help COMMAND` explains one command, written from v4's header comment and usage text. With no command it shows the help and exits with 0, and an unknown command prints the help to stderr and exits with 1. v4 printed the help to stdout and exited with 1 in both cases; Feature parity lists the change.
+
+**The command line, as settled in step 2** (`args.c`, `args.h`):
+
+- The command comes first; `-h` and `--help` there mean `help`. Its options follow in any order, mixed with GEN and CLOCKS, each at most once. `--gpu` takes its ADDRESS as the next argument; there is no `--gpu=ADDRESS`. `-h` or `--help` anywhere after a command shows that command's help instead, whatever else is there.
+- Each command takes only its own options: `run` takes `--dry-run`, `--json`, `--gpu` and `--force`; `status` takes `--json` and `--gpu`; `prepare` takes `--dry-run` and `--json`; `version` takes `--json`. `undo`, `uninstall` and `install` take nothing, and `help` an optional COMMAND.
+- Anything else is an error before any action (S3). An unknown command, or an unknown COMMAND after `help`, prints the overview to stderr, exits with 1 and logs nothing, as in v4. Any other mistake is a failure like any other: on the terminal the command's help, then `[X]` and the reason, on stderr; with `--json` only the result line, code `bad-arguments`. The journal gets the `FAIL:` line either way.
+- A wrong or missing GEN or CLOCKS keeps v4's messages, "GEN must be 1, 2, 3 or 4" and "CLOCKS must be low, p0 or none". The other messages are new: "--gpu needs a full PCI address, such as 0000:03:00.0", "egpuctl status doesn't take '--force'" and "--json is given twice". An argument shown in a message has its control codes replaced by `?` and is cut after 40 characters.
+- `install` prints why it's gone on stderr and exits with 1, so a script that still calls it notices. That text isn't a failure message, and it isn't logged.
+- The exit codes are named in `exit_codes.h`: `EXIT_DONE` (0) and `EXIT_FAILED` (1).
+- Until a command is written, it fails with "'status' is not written yet" and the code `not-written-yet`.
 
 **What `run` does, in v4's order and with v4's messages**
 
@@ -157,7 +170,7 @@ Finally it records the result in the state file and syncs the journal. When stdo
 | In v4 | In egpuctl |
 | --- | --- |
 | `setpci` reads and masked writes | libpci, the library setpci uses: it finds the PCIe and L1 PM Substates capabilities, then reads, masks and writes the same registers at the same widths |
-| sysfs files (vendor, class, power, module) | Read and written directly |
+| sysfs files (vendor, class, power, module) | Read and written directly (`sysfs.c`). A value is read whole into a fixed buffer, and one that doesn't fit is an error, never a cut value. Only regular files are read, a link at the end of a path isn't followed, and a FIFO can't make a read hang. The parsers accept exactly what the kernel writes, such as `0x10de` in lowercase hex; lockdown uses v4's test, `[integrity]` or `[confidentiality]` anywhere in the file |
 | `modprobe`, `udevadm`, `nvidia-smi`, `update-grub`, `systemctl`, `journalctl --sync` | Run by absolute path, through posix_spawn, with a clean environment and a time limit (S4, R1) |
 | `dmesg`, to tell when the driver loaded | Reads the kernel log directly |
 | `logger` with priorities | `syslog()` with the tag `egpuctl` and the same priorities |
@@ -165,6 +178,14 @@ Finally it records the result in the state file and syncs the journal. When stdo
 | Help text and every message, inside the script | `texts.h`, compiled into the program; the code uses each text by name (C6) |
 
 **Output format**, as v4's: a step is a blank line and `== Title`; a message is `  text`; a warning is `  [!] text` on stderr; a failure is a blank line and `[X] text` on stderr. In the journal the same texts read `== Title`, `text`, `WARN: text` (warning level) and `FAIL: text` (error level). Messages that name a command name egpuctl's, so v4's `install` becomes `prepare`.
+
+How `output.c` does it, since step 3:
+
+- A numbered step prints as `== 1/5 Title`, as v4's titles did; a step without a number as `== Title`.
+- The journal gets tag `egpuctl`, facility user, with the PID. Steps and messages go at notice, which was logger's default for v4.
+- stdout is line-buffered and SIGPIPE is ignored, so a run finishes even when its reader is gone (R2). Write errors on stdout and stderr are ignored on purpose, since the journal keeps the record.
+- A message is formatted into a 2048-byte buffer. A longer one is cut and ends with " [message cut]", so a cut is never silent (C2).
+- A failure prints, logs, syncs the journal and exits with 1. Until step 8 brings `journalctl --sync`, the sync is only `sync()`.
 
 ## Interface between the programs
 
@@ -190,11 +211,25 @@ The helper never exits with 126 or 127, so the tray can tell them apart.
 
 **JSON output (`--json`)**
 
-- One JSON object per line on stdout. The human-readable messages still go to the journal.
-- Every object carries `"v": 1` (the interface version) and an `"event"`: `step` (number, total, title), `info`, `warn`, or `result` (ok, code, text).
-- `result` is always the last line.
-- The failure codes follow v4's stopping points: `not-root`, `lockdown`, `busy`, `driver-already-loaded`, `no-gpu`, `several-gpus`, `gpu-bound`, `not-switch-port`, `gen-too-high`, `write-failed`, `gpu-lost-after-retrain`, `lock-not-taken`, `driver-load-failed`, `gpu-lost-after-load`. Add codes in the same style for the stops this list misses, such as bad arguments, an unknown `--gpu` address or no port above the GPU.
-- The field names aren't fixed yet. Settle them in step 3 and keep them, for example `{"v":1,"event":"step","n":3,"total":5,"title":"…"}` and `{"v":1,"event":"result","ok":false,"code":"gen-too-high","text":"…"}`.
+- One JSON object per line on stdout, and nothing else on stdout or stderr. The human-readable messages still go to the journal.
+- The format was fixed in step 3 (`output.h`) and stays. Every object starts with `"v":1` (the interface version) and its `"event"`, then that event's members in this order:
+
+```
+{"v":1,"event":"step","n":1,"total":5,"title":"..."}
+{"v":1,"event":"info","text":"..."}
+{"v":1,"event":"warn","text":"..."}
+{"v":1,"event":"result","ok":false,"code":"gen-too-high","text":"..."}
+```
+
+- In a step, `n` 0 means a step without a number, such as "Checks", and `total` 0 a command without numbered steps.
+- `result` is always the last line, on success too: `"ok":true,"code":"done"`. A command that reports data adds its members to its result line. `version --json` prints `{"v":1,"event":"result","ok":true,"code":"done","text":"egpuctl 1.0.0-dev (interface 1)","version":"1.0.0-dev","interface":1}`, and `status --json` adds the fields below.
+- With `--json`, even a wrong command line ends in a result line, as long as the command takes `--json`.
+- Strings are escaped so every line is valid JSON in plain ASCII: control codes as `\u00XX`, and any byte outside ASCII as `\ufffd`. A line is built in a fixed 16 KB buffer that always holds a whole message, and a line that doesn't fit is never printed cut.
+- The codes follow v4's stopping points (`output.h` quotes v4's message for each). A name never changes once released; new ones may be added.
+    - The brief's list: `not-root`, `lockdown`, `busy`, `driver-already-loaded`, `no-gpu`, `several-gpus`, `gpu-bound`, `not-switch-port`, `gen-too-high`, `write-failed`, `gpu-lost-after-retrain`, `lock-not-taken`, `driver-load-failed`, `gpu-lost-after-load`.
+    - Added in step 3: `done` (success), `bad-arguments`, `gpu-not-found` (a `--gpu` address that isn't on the bus), `no-gpu-path`, `no-port-above-gpu` and `port-unreadable` (v4's "Cannot read the PCIe capability").
+    - For prepare and undo: `grub-file-missing`, `no-grub-cmdline`, `backup-failed`, `file-write-failed`, `file-remove-failed`, `no-grub-tool` and `grub-update-failed`.
+    - `not-written-yet` marks a command that isn't written yet; it goes once every command is.
 
 `status --json` prints one object with these fields:
 
@@ -231,7 +266,7 @@ Every requirement has an ID that code, tests and reviews point at. Most are chec
 | S2 | Its only inputs are its arguments and what the kernel reports in /sys and /proc: no environment variables, config files or user-writable files | Review, tests |
 | S3 | Arguments must match a fixed grammar: the commands, GEN 1–4, CLOCKS, a PCI address, the listed options. Anything else exits before any action | Tests, fuzzing |
 | S4 | Outside programs run by absolute path through posix_spawn, with a fixed minimal environment, never through a shell | Review, harness |
-| S5 | Test hooks (a fake sysfs folder, fake program paths) exist only in test builds | Test on the release build |
+| S5 | No build has test hooks: the tests mount their fakes over the real paths, and the program reads no environment variable (settled in step 5) | Test: no build imports getenv |
 | S6 | Files are written whole (temporary file, sync, rename) with fixed permissions, and a symlink in the way is never followed | Tests |
 | S7 | Built with stack protection, full RELRO, PIE and a non-executable stack | Build check |
 | S8 | Does one job and exits: no daemon, no network, no channel besides stdout and the state file | Review |
@@ -314,32 +349,43 @@ One CMake project builds both programs; the user's folder names, `egpuctl/` and 
 ```
 ~/Projects/egpuctl/        the repository
   CLAUDE.md                points Claude Code at docs/DESIGN.md
-  CMakeLists.txt  CMakePresets.json  .clangd  .editorconfig  .gitignore
+  CMakeLists.txt  CMakePresets.json  .clangd  .clang-tidy  .editorconfig  .gitignore
   README.md  LICENSE  CHANGELOG.md
   docs/DESIGN.md           this brief
   egpuctl/                 the C23 helper
     CMakeLists.txt
+    src/main.c             checks the arguments, then runs one command
+    src/args.c, args.h     the command table and the argument grammar (S3)
+    src/output.c, output.h v4's messages, the journal, the JSON lines, the result codes
+    src/json.c, json.h     one JSON line, built in a fixed buffer
+    src/sysfs.c, sysfs.h   small files from /sys and /proc, read safely
+    src/exit_codes.h       the exit codes
     src/texts.h            every text egpuctl shows
   egpuctl-tray/            the C++23 tray
     src/
-  tests/                   unit tests, the comparison harness, fuzz targets, fake sysfs scenarios
+  tests/                   CTest: unit tests, checks of the program, later the harness
+    unit/                  the unit tests in C, and small driver programs for the checks
+    fakesystem/            the fake system the tests run on: run.sh, fakesys.py, listener.py
+  tools/check.sh           every check a step must pass
   packaging/               PKGBUILD, egpuctl-tray.desktop, egpuctl-tray.notifyrc
   reference/               v4, read only: never built or installed
 ```
 
 The helper builds to `build/<preset>/egpuctl/egpuctl`. During development the user runs it as `sudo ./build/dev/egpuctl/egpuctl run 4 none` from the project folder, the way they run v4 now.
 
-**The top CMakeLists.txt** (step 1's target; the user's file already has the first three items and the warning flags)
+**The top CMakeLists.txt** (written in step 1, grown in step 4)
 
 - `cmake_minimum_required(VERSION 3.25)`, then `project(egpuctl VERSION 1.0.0 DESCRIPTION "Locks the eGPU's PCIe link speed before the NVIDIA driver loads" LANGUAGES C)`. CXX joins when the tray arrives.
-- Exactly C23: `CMAKE_C_STANDARD 23`, `CMAKE_C_STANDARD_REQUIRED ON`, `CMAKE_C_EXTENSIONS OFF`, so `-std=c23`, not GCC 16's default gnu23. The tray gets C++23 the same way. `CMAKE_EXPORT_COMPILE_COMMANDS ON` writes compile_commands.json.
+- Exactly C23: `CMAKE_C_STANDARD 23`, `CMAKE_C_STANDARD_REQUIRED ON`, `CMAKE_C_EXTENSIONS OFF`, so strict ISO C23, not GCC 16's default gnu23. CMake 4.4 writes the flag as `-std=c2x`, GCC's older name for `-std=c23`. It's the same mode (`__STDC_VERSION__ 202311L` with `__STRICT_ANSI__`), and the build keeps CMake's spelling rather than override CMake's internal flag variable (step 1). The tray gets C++23 the same way. `CMAKE_EXPORT_COMPILE_COMMANDS ON` writes compile_commands.json.
 - `option(EGPUCTL_WERROR "Treat compiler warnings as errors" OFF)`, off by default for package builds (C1).
 - An INTERFACE library, `egpuctl_build_flags`, carries the flags; each program links it PRIVATE. Its compile options: `-Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conversion -Wformat=2 -Wvla -Wmissing-prototypes -Wimplicit-fallthrough -Wundef -Wcast-qual -Wwrite-strings -fstack-protector-strong`, plus `$<$<BOOL:${EGPUCTL_WERROR}>:-Werror>`.
-- Its link options: `-Wl,-z,relro,-z,now` and `-Wl,-z,noexecstack`. PIE comes from `include(CheckPIESupported)`, `check_pie_supported()` and `CMAKE_POSITION_INDEPENDENT_CODE ON`, set before the targets are created. Together they meet S7. Check the result with `readelf -d` (BIND_NOW, `FLAGS_1: NOW PIE`) and `file` ("pie executable").
+- Its link options: `-Wl,-z,relro,-z,now` and `-Wl,-z,noexecstack`. PIE comes from `include(CheckPIESupported)`, `check_pie_supported()` and `CMAKE_POSITION_INDEPENDENT_CODE ON`, set before the targets are created. If the linker can't make PIE executables, configuring stops. Together they meet S7. Check the result with `readelf -d` (BIND_NOW, `FLAGS_1: NOW PIE`) and `file` ("pie executable"); the `hardening` test does.
 - `set(EGPUCTL_VERSION_SUFFIX "-dev")`, empty for a release, and `set(EGPUCTL_INTERFACE_VERSION 1)`.
+- `option(EGPUCTL_ANALYZE … OFF)`, for the analyze preset: `-fanalyzer` in the flags target, and clang-tidy on every source through `CMAKE_C_CLANG_TIDY`, given GCC's command line minus `-fanalyzer`.
+- `enable_testing()` and `add_subdirectory(tests)`.
 - When the C++ tray links the same flags target, wrap the C-only flags, such as `-Wmissing-prototypes`, in `$<$<COMPILE_LANGUAGE:C>:…>`.
 
-**egpuctl/CMakeLists.txt:** `add_executable(egpuctl …)` with its sources and headers, `src/texts.h` included. Then `target_link_libraries(egpuctl PRIVATE egpuctl_build_flags)`, and `target_compile_definitions` with `_GNU_SOURCE`, `EGPUCTL_VERSION="${PROJECT_VERSION}${EGPUCTL_VERSION_SUFFIX}"` and `EGPUCTL_INTERFACE_VERSION=${EGPUCTL_INTERFACE_VERSION}`. libpci joins in step 7.
+**egpuctl/CMakeLists.txt:** since step 4, everything but `main.c` is a static library, `egpuctl_core`, so the tests link the same code the program runs. It holds the sources and headers, `src/texts.h` included, links `egpuctl_build_flags` PRIVATE, and has the PUBLIC compile definitions `_GNU_SOURCE`, `EGPUCTL_VERSION="${PROJECT_VERSION}${EGPUCTL_VERSION_SUFFIX}"` and `EGPUCTL_INTERFACE_VERSION=${EGPUCTL_INTERFACE_VERSION}`. Then `add_executable(egpuctl src/main.c)`, linked with `egpuctl_core` and `egpuctl_build_flags`. libpci joins in step 7.
 
 **CMakePresets.json** (version 6):
 
@@ -348,9 +394,14 @@ The helper builds to `build/<preset>/egpuctl/egpuctl`. During development the us
 | `base` (hidden) | Generator Ninja; `binaryDir` = `${sourceDir}/build/${presetName}` |
 | `dev` | Inherits base; `CMAKE_BUILD_TYPE` Debug, `EGPUCTL_WERROR` ON |
 | `sanitize` | Inherits dev; `CMAKE_C_FLAGS` = `-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer`, `CMAKE_EXE_LINKER_FLAGS` = `-fsanitize=address,undefined` |
+| `analyze` | Inherits dev; `EGPUCTL_ANALYZE` ON: GCC's analyzer and clang-tidy, and any finding stops the build |
 | `release` | Inherits base; `CMAKE_BUILD_TYPE` Release |
 
-Build presets have the same three names, so it's `cmake --preset dev` and then `cmake --build --preset dev`. Release builds through makepkg also take makepkg's flags, which carry Manjaro's own hardening. Test builds add GCC's analyzer, clang-tidy, and clazy for the tray (step 4 and step 15).
+- **Build presets** have the same names, so it's `cmake --preset dev` and then `cmake --build --preset dev`.
+- **Test presets** dev, sanitize and release run CTest, as in `ctest --preset dev`; sanitize also sets `ASAN_OPTIONS` and `UBSAN_OPTIONS`.
+- **Workflow presets** run configure, build and test in one command, as in `cmake --workflow --preset dev`; the analyze workflow only builds.
+- **Release builds** through makepkg also take makepkg's flags, which carry Manjaro's own hardening.
+- **GCC's analyzer and clang-tidy** run in the analyze preset since step 4. `.clang-tidy` has the bug-finding checks (bugprone, cert, clang-analyzer, misc, performance, portability), minus three that don't fit this code, with the reasons in the file. `tests/.clang-tidy` lets the tests ignore printf's result. clangd shows the same checks in the editor. clazy comes with the tray.
 
 **.clangd** points the editor at `build/dev`: `CompileFlags:` with `CompilationDatabase: build/dev`. VS Code's clangd extension reads it.
 
@@ -376,10 +427,12 @@ speed before the NVIDIA driver loads.
 
 **Code conventions**
 
-- Headers declare, `.c` files define; anything used in one file only is `static`.
+- Headers declare, `.c` files define; anything used in one file only is `static`. That includes a file-scope constant, written `static constexpr`. C23 already gives a `constexpr` internal linkage, but clang-tidy's misc-use-internal-linkage asks for `static`, and the check is worth keeping.
 - Register offsets and masks are named constants in one header, with their PCIe names (C4).
 - Every function that can fail is `[[nodiscard]]` and returns a result (C3). No VLAs, no recursion, fixed-size buffers, truncation is an error (C2).
-- Test hooks, such as a fake sysfs root and fake program paths, compile in only for test builds, behind a definition that only the test presets set (S5).
+- No test hooks (settled in step 5): the program has no test code, reads no environment variable and puts no fake root in front of its paths. The tests mount their fakes over the real paths instead (Testing and verification), so the build the user runs is the build that's tested (S2, S5).
+- Writes to stdout and stderr ignore their result on purpose, cast to `(void)`: the journal keeps the record, and a run must finish without its reader (R2).
+- Code and texts are plain ASCII. Lines are at most 100 columns, help texts at most 80.
 - Comments say why, briefly. The user reads the code to review it.
 
 **Dependencies:** pciutils (libpci), qt6-base, kstatusnotifieritem, knotifications, systemd-libs (libudev), nvidia-utils (nvidia-smi) and polkit (pkexec). All are already installed.
@@ -392,7 +445,7 @@ A PKGBUILD in `packaging/` makes both programs one pacman package, `egpuctl`. pa
 
 - Depends on pciutils, qt6-base, kstatusnotifieritem, knotifications, systemd-libs, nvidia-utils and polkit, all already installed.
 - `makepkg -sri` installs the build tools only for the build and removes them afterwards, then installs the package. CMake and Ninja are already installed here, so nothing changes for them.
-- `check()` runs the unit tests and the comparison harness, so a package that fails them isn't built.
+- `check()` runs the unit tests and the comparison harness, so a package that fails them isn't built. The tests need python3, bash and unprivileged user namespaces, so Python is a check dependency.
 - The release build uses makepkg's flags, so `EGPUCTL_WERROR` stays off (C1).
 
 **Installed files**
@@ -424,13 +477,33 @@ Nothing reaches the real system before it passes every check in the build folder
 - **Comparison harness.** It runs v4's scenarios in a simulated laptop and compares v4 with egpuctl: output, exit code, outside programs called, final PCI registers, power settings, loaded modules and files written. The rule: identical to v4, except for the deliberate changes under Feature parity.
     - The scenarios: normal runs, a driver that undoes the lock, a lock the hardware ignores, a GPU that dies after the retrain, every "driver already loaded" case, failed module loads, bad arguments, status, prepare and undo. The earlier harness ran 30 of them.
     - New scenarios for egpuctl's new parts: dry run, JSON, busy, held signals, hanging programs, and a GPU that vanishes mid-run.
-    - The earlier harness is gone; it lived in a planning session's sandbox. Rebuild it. v4 is ready for it: `EGPU_SYSFS`, `EGPU_PROC`, `EGPU_GRUB_FILE`, `EGPU_GRUB_CFG`, `EGPU_MODCONF`, `EGPU_BIN`, `EGPU_UNIT` and `EGPU_RULE` point it at fake files. Fake `setpci`, `modprobe`, `udevadm`, `nvidia-smi`, `update-grub`, `grub-mkconfig`, `systemctl`, `journalctl`, `logger` and `dmesg` go first on `PATH`.
-    - v4's fake `setpci` and egpuctl's test register layer share one register file per fake device, so both see the same registers.
-    - Run v4 and the test builds inside `unshare --map-root-user`. That gives them root's user ID without root's power, so a missing fake fails instead of touching the real system. If that command doesn't work on this kernel, stop and ask the user.
+    - The earlier harness is gone; it lived in a planning session's sandbox. Rebuild it in step 14 on the fake system below.
+    - v4 and egpuctl both run on the fake system unchanged. Because the fakes sit at the real paths, v4 needs neither its `EGPU_*` variables nor anything first on `PATH`. Fake `setpci`, `modprobe`, `udevadm`, `nvidia-smi`, `update-grub`, `grub-mkconfig`, `systemctl`, `journalctl`, `logger` and `dmesg` are mounted over the real programs.
+    - Each fake device has one `config` file of PCI registers in the fake /sys. v4's fake `setpci` and egpuctl, through libpci, both read and write it.
+    - A simulator process in the harness plays the hardware's part during a run: the retrain, a lock the hardware ignores, a GPU that dies. It replaces the test register layer inside egpuctl that an earlier plan had (settled in step 5).
+    - Everything runs inside `unshare --map-root-user --mount`: root's user ID without root's power, so a missing fake fails instead of touching the real system. Both work on this kernel; `unshare` was checked in step 3 and the mounts in step 5.
+- **The fake system** (`tests/fakesystem/`, since step 5):
+    - `run.sh ROOT OUT COMMAND` runs COMMAND in its own user and mount namespace, with ROOT/sys mounted over /sys and ROOT/proc/cmdline over /proc/cmdline. /dev/log leads to a test socket, whose messages land in OUT.
+    - It checks, by inode, that each fake is really in place, and otherwise refuses to run anything (exit 125).
+    - `fakesys.py` builds the trees: PCI devices with their /sys/devices folders, the /sys/bus/pci/devices links and the driver links, modules and their parameters, lockdown, the kernel command line. `laptop()` is the user's machine, below.
+    - Every test that starts a program runs it there, on an empty fake system by default, so no test reads the real /sys or writes to the real journal.
+    - It grows with the steps: config space (7), programs (8), the /etc and /boot files (10), a tmpfs on /run (13) and the simulator (14).
+- **The user's laptop**, as read from sysfs on Nov 22 (cached attributes only):
+    - The eGPU path: root port 0000:00:01.1 (1022:150a), then the box's switch with upstream port 0000:01:00.0 and downstream ports 0000:02:00.0 to 0000:02:03.0 (8086:5786), then GPU 0000:03:00.0 (10de:2d04, class 0x030000) and its audio function 0000:03:00.1 (10de:22eb, class 0x040300).
+    - The iGPU is 0000:63:00.0 (1002:150e). Its class is 0x038000, so v4's filter skips it.
+    - The GPU's driver link is relative: `../../../../../../bus/pci/drivers/nvidia`.
+- **The tests so far** (CTest):
+    - `args`, `json` and `sysfs`: unit tests in C.
+    - `output`: v4's messages on the terminal, as JSON and in the journal, compared byte for byte.
+    - `cli`: the program as the user and the tray see it.
+    - `fakesys`: sysfs.c reading the fake laptop through the real paths.
+    - `hardening`: S7, plus S2 and S5: no build imports getenv.
+    - The Python checks run with `python3 -I -B`.
+- **`./tools/check.sh`** runs every check a step must pass: the analyze build from clean, then the dev, sanitize and release workflows. Logs go to `build/logs/`, and it ends with one line per check.
 - **Sanitizers:** every test also runs under AddressSanitizer and UBSan, through the `sanitize` preset.
-- **Static analysis:** GCC's analyzer on the helper, clang-tidy on both, clazy on the tray.
-- **Fuzzing:** the argument grammar and every text parser.
-- **Release build:** no test hooks (S5), the hardening flags (S7), the file owners and modes in the package (S1).
+- **Static analysis:** GCC's analyzer on the helper, clang-tidy on both (the analyze preset), clazy on the tray.
+- **Fuzzing:** the argument grammar and every text parser. Until step 15 moves fuzz targets into `tests/`, each step fuzzes its parsers with scratch targets. So far: the grammar, the JSON writer and the sysfs parsers.
+- **Release build:** the hardening flags (S7), no environment reads (S5), the file owners and modes in the package (S1).
 
 Most of the tray, its state logic included, can be tested without a desktop. The tray icon and notifications are checked on the user's desktop.
 
@@ -458,22 +531,19 @@ v4 stays at hand the whole time. Never replug while the driver is loaded.
 
 ## Development plan
 
-The helper comes first, in 16 small steps. Step 1 is about half done. Each step ends with something that builds and runs, and nothing before step 9 needs root. One commit per step, tagged `step-01` to `step-16`.
+The helper comes first, in 16 small steps; steps 1 to 5 are done. Each step ends with something that builds and runs, and nothing before step 9 needs root. One commit per step, tagged `step-01` to `step-16`.
 
 **Foundations: nothing touches the system**
 
-- [ ] **1. Project setup:** CMake, presets, warnings and hardening, `texts.h`, `help` and `version`, git.
-    - Done already, most likely (check the files): the repository, `.gitignore`, `.editorconfig`, the user's README and LICENSE, and a CMake build with C23, compile_commands.json, the warning flags and the `EGPUCTL_WERROR` switch.
-    - Left: the hardening flags and PIE, the version suffix, the interface version and the compile definitions, `CMakePresets.json`, `.clangd`, `texts.h`, and the real `main.c`. In `main.c`, `help`, `--help`, `-h` or no command prints the help and exits with 0; `version` prints the version line; `run`, `status`, `prepare`, `undo`, `uninstall` and `install` say they aren't written yet and exit with 1; an unknown command prints the help to stderr and exits with 1.
+- [x] **1. Project setup:** CMake, presets, warnings and hardening, `texts.h`, `help` and `version`, git. Done Nov 21 (`step-01`). The CMake files and `.gitignore` didn't exist yet and were written from this brief.
     - The user's README is theirs: add to it only with their OK.
-    - Check: `version` prints `egpuctl 1.0.0-dev (interface 1)`; `status` exits with 1; the dev, sanitize and release presets build; `file` says "pie executable" and `readelf -d` shows BIND_NOW. Then the first commit and the tag.
-- [ ] **2. Command skeleton:** the command table, the argument grammar (S3), the help texts (general, and one per command, written from v4's header comment and usage text), exit codes.
-- [ ] **3. Messages and errors:** v4's log, step, warn and fail output, the journal through `syslog()`, JSON lines, result codes. Fix the JSON field names here.
-- [ ] **4. Tests:** CTest, unit tests for the grammar and the messages, the sanitizer preset.
+- [x] **2. Command skeleton:** the command table, the argument grammar (S3), the help texts (general, and one per command, written from v4's header comment and usage text), exit codes. Done Nov 21 (`step-02`); the grammar is under "The command line".
+- [x] **3. Messages and errors:** v4's log, step, warn and fail output, the journal through `syslog()`, JSON lines, result codes. Done Nov 21 (`step-03`); the JSON format is under Interface.
+- [x] **4. Tests:** CTest, unit tests for the grammar and the messages, the sanitizer preset. Done Nov 22 (`step-04`), together with the analyze preset (GCC's analyzer and clang-tidy) and the workflow presets.
 
 **Reading the system: read-only, safe on the user's machine**
 
-- [ ] **5. Reading sysfs:** small files read safely, numbers parsed, the fake sysfs folder for tests (S5). Start the harness's fake system here and grow it with each step.
+- [x] **5. Reading sysfs:** small files read safely, numbers parsed, the fake sysfs folder for tests (S5). Start the harness's fake system here and grow it with each step. Done Nov 22 (`step-05`), with the fake system mounted over the real paths and no test hooks (Testing and verification).
 - [ ] **6. Finding the eGPU:** the GPU, its functions, and the PCI path up to the root port.
 - [ ] **7. PCI registers through libpci:** capabilities, reading and decoding registers, named constants (C4).
 - [ ] **8. Running other programs:** absolute paths, a clean environment, time limits, abandoning a stuck program (R1).
@@ -486,7 +556,7 @@ The helper comes first, in 16 small steps. Step 1 is about half done. Each step 
 - [ ] **12. `run`, the lock:** keep awake, ASPM and L1 substates off, lock, retrain and verify, held signals (R3), journal syncs (R4).
 - [ ] **13. `run`, the driver:** module loading, the checks after it, clocks, the state file, the run lock (H7).
 - [ ] **14. Comparison harness:** v4's scenarios against the C program, every difference fixed or listed.
-- [ ] **15. Hardening pass:** the analyzer, clang-tidy, fuzzing, release-build checks (S5, S7).
+- [ ] **15. Hardening pass:** fuzz targets for the grammar and every parser in `tests/`, a last look at the analyzer and clang-tidy (in the analyze preset since step 4), release-build checks (S5, S7).
 - [ ] **16. Package:** the PKGBUILD, then the checks on the user's machine from Testing and verification.
 
 **The tray** gets its own list once the helper has passed the week of cold boots. A draft order, to agree with the user then:
@@ -512,11 +582,14 @@ egpuctl keeps everything v4 does, except the boot service and what existed only 
 | `status` | Kept | The boot-service lines become the lock record |
 | `prepare`, with a GRUB rebuild only when needed and a backup of the GRUB file | Kept | |
 | `uninstall` / `undo` | Changed | Removes the blocks, the kernel parameters and leftovers of v3 and v4; pacman removes the program |
-| `install [GEN]`: blocks, copy to /usr/local, boot service, udev rule | Dropped | Prints why. Blocks: `prepare`. Program: the package |
+| `install [GEN]`: blocks, copy to /usr/local, boot service, udev rule | Dropped | Prints why and exits with 1. Blocks: `prepare`. Program: the package |
 | Output for systemd (`<4>` and `<3>` prefixes) | Dropped | Only the boot service used it |
 | `help`, `-h`, `--help` | Changed | Adds `help COMMAND`; no command exits with 0, and an unknown one prints the help to stderr (v4: stdout, exit 1); texts in texts.h |
 | `EGPU_GPU`, `EGPU_FORCE` | Changed | Now `--gpu ADDRESS` and `--force` |
-| `EGPU_SYSFS` and the other test variables | Changed | Test builds only (S5) |
+| `EGPU_GPU` with a malformed address: "GPU address '…' not found", after the root and lockdown checks | Changed | Stops at the grammar, before any action: "--gpu needs a full PCI address, such as 0000:03:00.0". v4's message stays for a valid address that isn't on the bus |
+| Extra arguments after a command: ignored (`run 4 none extra` ran the lock) | Changed | Rejected before any action (S3) |
+| A wrong GEN or CLOCKS: the usage on stdout, then `[X]` on stderr | Changed | The command's help on stderr, then `[X]`; with `--json` only the result line |
+| `EGPU_SYSFS` and the other test variables | Dropped | No build has test hooks; the tests mount their fakes over the real paths (S5) |
 | Check that setpci exists | Dropped | libpci is linked in |
 | Kernel lockdown check, CLx and supergfxd warnings, "driver already loaded" explanations | Kept | |
 | Journal tag `egpu-linklock` and the reset hints after a run | Changed | Now `egpuctl`, like the program |
@@ -548,7 +621,7 @@ Four questions are still open; ask the user when the step that needs the answer 
 
 - [ ] v4 deleted its installed copy in `uninstall`. Should egpuctl's `undo` also remove the script's copy under `/usr/local`? It's the user's fallback until the rollout is done. (Step 10.)
 - [ ] Should the package carry the modprobe.d block, so pacman tracks it, instead of `prepare` writing it to /etc? (Step 16.)
-- [ ] Should the repository get a remote, for example on the user's GitHub, so each step is a commit they can review there? Nothing is pushed until they say so.
+- [ ] The repository already has a remote, `origin` on the user's GitHub (github.com/ydze/egpuctl). Should each step be pushed there, to review it as a commit? Nothing is pushed until they say so.
 - [ ] Later: should the tray offer "lock when the box is ready"? It would still ask for the password. Skipping the password needs a polkit rule (one more system file), and then memory safety in argument handling becomes a security matter (S3, C5).
 
 **Settled**
@@ -556,6 +629,14 @@ Four questions are still open; ask the user when the step that needs the answer 
 | Decision | Settled on |
 | --- | --- |
 | Claude Code writes all the code; the user reviews and runs the hardware steps | Nov 21 |
+| C23 with CMake's `-std=c2x`, the same mode as `-std=c23` | Nov 21 |
+| The command line: options after the command, any order, each once; `COMMAND --help`; grammar errors as in v4, the help then `[X]` (under "The command line") | Nov 21 |
+| `install` prints why it's gone and exits with 1 | Nov 21 |
+| The JSON line format and the result codes (under Interface) | Nov 21 |
+| Write errors on stdout and stderr are ignored (R2); a message that's too long is cut and marked | Nov 21 |
+| The `egpuctl_core` library, CTest, test and workflow presets, and the analyze preset | Nov 22 |
+| No test hooks: the tests mount their fakes over the real paths, and the harness's simulator replaces a test register layer | Nov 22 |
+| Every check runs as `./tools/check.sh`; builds and checks run as plain single commands | Nov 22 |
 | Folder names `egpuctl/` and `egpuctl-tray/` in the repository | Nov 14 |
 | Program names egpuctl and egpuctl-tray, renamed from egpu-linklock and egpu-tray | Oct 23 |
 | Every text in texts.h, as `#define` literals the compiler checks, compiled in | Oct 23 |
