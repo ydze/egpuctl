@@ -13,7 +13,6 @@
 
 static constexpr char DEVICES[] = "/sys/bus/pci/devices";
 
-static constexpr unsigned VENDOR_NVIDIA = 0x10de;
 // The classes v4 counts as a GPU, without the programming interface (the low byte)
 static constexpr unsigned CLASS_VGA = 0x0300;   // VGA compatible controller
 static constexpr unsigned CLASS_3D = 0x0302;    // 3D controller
@@ -32,7 +31,7 @@ static constexpr unsigned CLASS_3D = 0x0302;    // 3D controller
         return false;
     }
     const unsigned class_only = class_code >> 8u;
-    return vendor == VENDOR_NVIDIA && (class_only == CLASS_VGA || class_only == CLASS_3D);
+    return vendor == EGPU_VENDOR_NVIDIA && (class_only == CLASS_VGA || class_only == CLASS_3D);
 }
 
 // Adds ADDRESS to the GPUs found. egpu->gpus stays sorted, as v4's glob was. When it's full,

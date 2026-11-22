@@ -143,8 +143,25 @@
 // %s: the option
 #define TXT_ARGS_REPEATED "%s is given twice"
 
+// ---- the checks before a command reads or changes the hardware: v4's preflight() (host.c)
+
+#define TXT_PREFLIGHT_NOT_ROOT "Please run with sudo."
+#define TXT_PREFLIGHT_LOCKDOWN \
+    "Kernel lockdown is on (usually because of Secure Boot), which blocks PCI register writes."
+
+// ---- the laptop around the eGPU (host.c)
+
+// v4's warn_conflicts(): three warnings
+#define TXT_HOST_SUPERGFXD_1 \
+    "supergfxd (ASUS GPU switching) is enabled. It treats the eGPU as a built-in laptop GPU:"
+#define TXT_HOST_SUPERGFXD_2 \
+    "it tries to load the driver, changes its power management and starts nvidia-powerd."
+#define TXT_HOST_SUPERGFXD_3 "Turn it off with:  sudo systemctl disable --now supergfxd"
+
 // ---- finding the eGPU (egpu.c), v4's discover()
 
+// %s: the PCI path from the GPU up to the root port, as egpu_join() writes it
+#define TXT_EGPU_PATH "Path from GPU to the laptop: %s"
 #define TXT_EGPU_NO_GPU \
     "No NVIDIA GPU on the PCI bus. Is the box on, plugged in and authorized? (boltctl list)"
 // %s: the GPUs found, with a space between; %s: TXT_EGPU_MORE_GPUS or ""
@@ -204,6 +221,57 @@
 // message, or TXT_PCIE_OUT_OF_MEMORY when libpci couldn't even start.
 #define TXT_PCIE_LIBPCI_FAILED "libpci failed: %s"
 #define TXT_PCIE_OUT_OF_MEMORY "out of memory"
+
+// ---- the eGPU's link (link.c), v4's show_state()
+
+// %s: the link's speed and width, as TXT_PCIE_LINK; %s: the GPU's highest speed; %s: the port's
+#define TXT_LINK_NOW "GPU link now: %s   (GPU max %s, port max %s)"
+// %s: the device; then in v4's words, %s: its Link Control 2; %s: ASPM; %s: L1 substates
+#define TXT_LINK_DEVICE "%s: %s; %s; %s"
+
+// ---- the lock record (record.c): what the last run in this boot did, and whether its lock
+// still applies. status shows it where v4 showed its "Automatic setup".
+
+// %s: the run's last message; %lld: when it ran, in seconds after boot
+#define TXT_RECORD_DONE "In this boot: %s (%lld s after boot)"
+// %lld: when it ran, in seconds after boot; %s: its failure message
+#define TXT_RECORD_FAILED "In this boot, the last run FAILED (%lld s after boot): %s"
+#define TXT_RECORD_NONE \
+    "In this boot: no lock recorded ('sudo egpuctl run 4 none' locks the link and loads the " \
+    "driver)"
+// %s: the record's file
+#define TXT_RECORD_UNREADABLE "The lock record %s can't be read"
+#define TXT_RECORD_APPLIES \
+    "The lock still applies: the same GPU, and Link Control 2 still holds it"
+#define TXT_RECORD_GPU_CHANGED \
+    "The lock is lost: the GPU went away or came back since. Don't use the eGPU; reboot."
+// %s: the device; %s: what its Link Control 2 holds now, in v4's words
+#define TXT_RECORD_LNKCTL2_CHANGED \
+    "The lock is lost: Link Control 2 of %s no longer holds it (%s). Don't use the eGPU; " \
+    "reboot."
+
+// ---- status (status.c), in v4's order
+
+#define TXT_STATUS_STEP_LOCK "Link lock"
+#define TXT_STATUS_STEP_BLOCKS "Driver autoload blocks"
+#define TXT_STATUS_STEP_LINK "eGPU link state"
+#define TXT_STATUS_BLACKLIST_ACTIVE "Boot blacklist: active in this boot"
+#define TXT_STATUS_BLACKLIST_INACTIVE "Boot blacklist: not active in this boot"
+// %s: the block file
+#define TXT_STATUS_BLOCK_IN_PLACE "Block for apps / nvidia-modprobe: in place (%s)"
+#define TXT_STATUS_BLOCK_MISSING "Block for apps / nvidia-modprobe: not in place"
+#define TXT_STATUS_DRIVER_LOADED "NVIDIA driver: loaded"
+#define TXT_STATUS_DRIVER_NOT_LOADED "NVIDIA driver: not loaded"
+#define TXT_STATUS_ANSWERS "GPU answers on the bus"
+#define TXT_STATUS_NOT_ANSWERING "GPU does NOT answer on the bus"
+// A warning instead of nvidia-smi's numbers. %s: TXT_STATUS_SMI_NOT_ANSWERING or
+// TXT_STATUS_SMI_NOT_LOCKED
+#define TXT_STATUS_SMI_SKIPPED "nvidia-smi not run: %s"
+#define TXT_STATUS_SMI_NOT_ANSWERING "the GPU doesn't answer"
+#define TXT_STATUS_SMI_NOT_LOCKED \
+    "the link isn't locked, so waking the GPU could reset the laptop"
+// The text of the result line. %s: the GPU
+#define TXT_STATUS_DONE "Status of the eGPU at %s"
 
 // ---- other programs (program.c): what egpuctl must report of them, as warnings (R1)
 

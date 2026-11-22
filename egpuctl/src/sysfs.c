@@ -49,7 +49,10 @@ bool sysfs_path(char path[static SYSFS_PATH_SIZE], const char *format, ...)
     }
 }
 
-enum sysfs_status sysfs_read(const char *path, char *text, size_t size)
+// sysfs_read() and sysfs_read_followed(): FOLLOW_LINK, whether a link at the end of PATH is
+// followed
+[[nodiscard]] static enum sysfs_status read_file(const char *path, char *text, size_t size,
+                                                 bool follow_link)
 {
     if (size == 0) {
         return SYSFS_TOO_LONG;
@@ -57,7 +60,8 @@ enum sysfs_status sysfs_read(const char *path, char *text, size_t size)
     text[0] = '\0';
 
     // O_NONBLOCK, so a FIFO in the way can't make open() hang; fstat() then turns it away.
-    const int fd = open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY);
+    const int fd = open(path, O_RDONLY | O_CLOEXEC | O_NONBLOCK | O_NOCTTY
+                                  | (follow_link ? 0 : O_NOFOLLOW));
     if (fd < 0) {
         return errno == ENOENT || errno == ENOTDIR ? SYSFS_MISSING : SYSFS_UNREADABLE;
     }
@@ -81,6 +85,16 @@ enum sysfs_status sysfs_read(const char *path, char *text, size_t size)
         text[length - 1] = '\0';
     }
     return SYSFS_OK;
+}
+
+enum sysfs_status sysfs_read(const char *path, char *text, size_t size)
+{
+    return read_file(path, text, size, false);
+}
+
+enum sysfs_status sysfs_read_followed(const char *path, char *text, size_t size)
+{
+    return read_file(path, text, size, true);
 }
 
 enum sysfs_status sysfs_read_hex(const char *path, unsigned max, unsigned *value)

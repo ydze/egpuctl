@@ -1,8 +1,9 @@
 # egpuctl's tests. Run them with "ctest --preset dev" (or sanitize, release) after a build,
 # or all at once with "cmake --workflow --preset dev".
 #
-#   args, egpu, json, pcie,  unit tests in C, linked with the helper's own code; pcie also
-#   sysfs                    checks the register constants against libpci's
+#   args, egpu, host, json,  unit tests in C, linked with the helper's own code; pcie also
+#   nvidia, pcie, record,    checks the register constants against libpci's
+#   sysfs
 #   output                   v4's messages: output_driver prints every kind, check_output.py
 #                            compares the terminal, the JSON lines and the journal
 #   cli                      egpuctl as the user and the tray see it: help, version, errors, JSON
@@ -12,17 +13,19 @@
 #                            words for them
 #   programs                 other programs through program.c: their paths, what they start
 #                            with (S4), their output, and time limits, a stuck program too (R1)
+#   status                   egpuctl status on fake systems, as v4's cmd_status(), with its
+#                            lock record, and its JSON
 #   hardening                S7 on the built program, S2/S5: it never reads the environment,
 #                            and S4: it runs programs only through pidfd_spawn()
 #
 # Every test that starts a program runs it on a fake system (fakesystem/run.sh): a private
-# user and mount namespace with a fake /sys, /proc/cmdline, journal and system programs mounted
-# over the real ones, so no test reads the real system, writes to the real journal or runs a
-# real system program.
+# user and mount namespace with a fake /sys, /proc/cmdline, /run, /etc/modprobe.d, journal and
+# system programs mounted over the real ones, so no test reads the real system, writes to the
+# real journal or runs a real system program.
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
-foreach(name IN ITEMS args egpu json pcie sysfs)
+foreach(name IN ITEMS args egpu host json nvidia pcie record sysfs)
     add_executable(test_${name} unit/test_${name}.c unit/check.h)
     target_link_libraries(test_${name} PRIVATE egpuctl_core egpuctl_build_flags)
     add_test(NAME ${name} COMMAND test_${name})
@@ -56,6 +59,10 @@ add_test(NAME registers
 add_test(NAME programs
     COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_programs.py
             $<TARGET_FILE:program_driver>)
+
+add_test(NAME status
+    COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_status.py
+            $<TARGET_FILE:egpuctl>)
 
 add_test(NAME hardening
     COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_hardening.py

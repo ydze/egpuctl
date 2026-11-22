@@ -83,9 +83,19 @@ void pcie_l1ss_text(char text[static PCIE_TEXT_SIZE], uint32_t control_1);
 [[nodiscard]] unsigned pcie_max_speed(const char address[static PCI_ADDRESS_SIZE]);
 [[nodiscard]] unsigned pcie_current_speed(const char address[static PCI_ADDRESS_SIZE]);
 
-// v4's link_line(), lnkctl2_line(), aspm_line() and l1ss_line(): the texts above, or v4's
-// words for a register that can't be read: "unreadable", "LnkCtl2 unreadable", "ASPM ?" and
-// "no L1 substates"
+// v4's link_line(), lnkctl2_line(), aspm_line() and l1ss_line() for a register already read,
+// with the STATUS and VALUE pcie_read() gave: the texts above, or v4's words for a register
+// that can't be read, "unreadable", "LnkCtl2 unreadable", "ASPM ?" and "no L1 substates"
+void pcie_link_words(char text[static PCIE_TEXT_SIZE], enum pcie_status status,
+                     uint32_t link_status);
+void pcie_lnkctl2_words(char text[static PCIE_TEXT_SIZE], enum pcie_status status,
+                        uint32_t link_control_2);
+void pcie_aspm_words(char text[static PCIE_TEXT_SIZE], enum pcie_status status,
+                     uint32_t link_control);
+void pcie_l1ss_words(char text[static PCIE_TEXT_SIZE], enum pcie_status status,
+                     uint32_t control_1);
+
+// The same, reading the register of the device at ADDRESS
 void pcie_link_line(char text[static PCIE_TEXT_SIZE],
                     const char address[static PCI_ADDRESS_SIZE]);
 void pcie_lnkctl2_line(char text[static PCIE_TEXT_SIZE],

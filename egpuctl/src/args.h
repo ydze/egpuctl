@@ -66,6 +66,9 @@ struct command_info {
 // A full PCI address, such as 0000:03:00.0, with its terminating NUL
 constexpr size_t PCI_ADDRESS_SIZE = sizeof "0000:03:00.0";
 
+// CLOCKS as v4 checks it, ^(low|p0|none)$; the lock record keeps it the same way.
+[[nodiscard]] bool args_parse_clocks(const char *arg, enum clocks *clocks);
+
 // Whether TEXT is a full PCI address, as v4's BDF_RE checks one:
 //   ^[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7]$
 // v4 also used it to walk the PCI path in sysfs, and so does egpu.c.

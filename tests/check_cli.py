@@ -1,11 +1,11 @@
 """check_cli.py EGPUCTL DESIGN_MD: egpuctl as the user and the tray see it.
 
-Help, version, unknown commands, install, the commands not written yet, grammar errors on the
-terminal and as JSON, the journal, the programs called (a failure syncs the journal, as v4's
-flush_logs() does), and R2 (a reader that went away). Every run goes through the fake journal
-and the fake programs. egpuctl is started only with help, version, status, install and unknown
-commands, never with run, prepare, undo or uninstall first (CLAUDE.md); unit/test_args.c
-covers their grammar.
+Help, version, unknown commands, install, grammar errors on the terminal and as JSON, the
+journal, the programs called (a failure syncs the journal, as v4's flush_logs() does), and R2
+(a reader that went away). Every run goes through the fake journal and the fake programs.
+egpuctl is started only with help, version, status, install and unknown commands, never with
+run, prepare, undo or uninstall first (CLAUDE.md); unit/test_args.c covers their grammar.
+check_status.py tests status itself.
 """
 import os
 import re
@@ -95,15 +95,6 @@ check("install", [egpuctl, "install"], 1,
       err=synopsis_and_text[2] if len(synopsis_and_text) == 3
       else b"(help install printed no text)", calls=[])
 
-print("== commands not written yet: v4's failure line, the journal, and its sync")
-message = "'status' is not written yet"
-check("status", [egpuctl, "status"], 1, err=f"\n[X] {message}\n".encode(),
-      journal=logged(message), calls=SYNC)
-check("status --gpu ADDRESS", [egpuctl, "status", "--gpu", "0000:03:00.0"], 1,
-      err=f"\n[X] {message}\n".encode(), journal=logged(message), calls=SYNC)
-check("status --json", [egpuctl, "status", "--json"], 1,
-      result(False, "not-written-yet", message), journal=logged(message), calls=SYNC)
-
 print("== grammar errors on the terminal: the help, then [X], the journal and its sync")
 for args, topic, message in (
         (["status", "--force"], "status", "egpuctl status doesn't take '--force'"),
@@ -132,11 +123,10 @@ for args, message in (
 for args in (["version", "--json"], ["status", "--json"], ["status", "--json", "--force"]):
     check_json_lines(" ".join(args), run([egpuctl] + args)[1])
 
-print("== R2: nobody reads stdout; egpuctl isn't killed by SIGPIPE, and still logs and syncs")
+print("== R2: nobody reads stdout; egpuctl isn't killed by SIGPIPE (check_status.py: status)")
 for args, want_rc, want_journal, want_calls in (
         (["help"], 0, [], []),
-        (["version", "--json"], 0, [], []),
-        (["status", "--json"], 1, logged("'status' is not written yet"), SYNC)):
+        (["version", "--json"], 0, [], [])):
     read_end, write_end = os.pipe()
     os.close(read_end)
     try:

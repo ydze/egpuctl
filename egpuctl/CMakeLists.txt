@@ -12,8 +12,14 @@ add_library(egpuctl_core STATIC
     src/egpu.c
     src/egpu.h
     src/exit_codes.h
+    src/host.c
+    src/host.h
     src/json.c
     src/json.h
+    src/link.c
+    src/link.h
+    src/nvidia.c
+    src/nvidia.h
     src/output.c
     src/output.h
     src/pcie.c
@@ -21,6 +27,10 @@ add_library(egpuctl_core STATIC
     src/pcie_regs.h
     src/program.c
     src/program.h
+    src/record.c
+    src/record.h
+    src/status.c
+    src/status.h
     src/sysfs.c
     src/sysfs.h
     src/texts.h

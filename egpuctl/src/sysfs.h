@@ -1,9 +1,9 @@
 // sysfs.h - small files from /sys and /proc, read safely, and the values in them.
 //
 // A value is read whole into a fixed buffer (C2): a file that doesn't fit is an error, never
-// a cut value. Only regular files are read, a symbolic link at the end of a path is never
-// followed, and the kernel's trailing line break is removed. The parsers accept exactly what
-// the kernel writes.
+// a cut value. Only regular files are read, a symbolic link at the end of a path is followed
+// only by sysfs_read_followed(), and the kernel's trailing line break is removed. The parsers
+// accept exactly what the kernel writes.
 
 #ifndef EGPUCTL_SYSFS_H
 #define EGPUCTL_SYSFS_H
@@ -37,6 +37,11 @@ bool sysfs_path(char path[static SYSFS_PATH_SIZE], const char *format, ...);
 // Reads the file at PATH into TEXT, SIZE bytes with the NUL, without its trailing line break.
 // TEXT is empty after any failure.
 [[nodiscard]] enum sysfs_status sysfs_read(const char *path, char *text, size_t size);
+
+// The same, but a link at the end of PATH is followed, as v4's [[ -f ]] and grep follow one:
+// for a file only root can write that is read for what it holds, the block file in
+// /etc/modprobe.d. What the link leads to must still be a regular file.
+[[nodiscard]] enum sysfs_status sysfs_read_followed(const char *path, char *text, size_t size);
 
 // A hexadecimal value as the kernel writes it, such as a vendor ("0x10de") or a class
 // ("0x030000"), up to MAX.

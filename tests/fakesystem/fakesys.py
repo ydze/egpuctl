@@ -1,16 +1,18 @@
-"""The fake system the tests run on: the parts of /sys and /proc that egpuctl and v4 read,
-laid out like the real kernel's, and a fake for every program egpuctl runs. run.sh mounts them
-over the real paths.
+"""The fake system the tests run on: the parts of /sys, /proc, /run and /etc that egpuctl and
+v4 read, laid out like the real ones, and a fake for every program egpuctl runs. run.sh mounts
+them over the real paths.
 
-    system = FakeSystem(folder)       # a system with no PCI devices
+    system = FakeSystem(folder)       # a system with no PCI devices, prepared as v4 left it
     laptop(system, driver=False)      # this laptop with the eGPU connected
 
 Each PCI device has a config file, its configuration space, which egpuctl reads through libpci
 (since step 7). Each program in /usr/bin that egpuctl runs has a fake (since step 8), which
-records its calls (calls()) and does what its test says (add_program()). The harness grows
+records its calls (calls()) and does what its test says (add_program()). Since step 9 there is
+a fake /run, for the lock record, and /etc/modprobe.d, with v4's block file. The harness grows
 this with each development step: the files prepare and undo change in step 10.
 """
 import dataclasses
+import json
 import os
 import shlex
 import shutil
@@ -26,6 +28,22 @@ PROGRAMS = ("journalctl", "sync", "modprobe", "udevadm", "nvidia-smi", "systemct
 CMDLINE = ("BOOT_IMAGE=/boot/vmlinuz-7.2-x86_64 root=UUID=00000000-0000-0000-0000-000000000000 rw"
            " modprobe.blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm thunderbolt.clx=0"
            " quiet splash")
+
+# v4's block file, as its install and prepare wrote it: MODCONF_TEXT and a line break
+BLOCK_FILE = "egpu-linklock.conf"
+V4_BLOCK = (
+    '# Written by egpu-linklock ("install" or "prepare"); removed by "egpu-linklock uninstall".\n'
+    "# Makes every automatic attempt to load the NVIDIA driver fail (udev, and apps that load\n"
+    '# it through nvidia-modprobe), so the eGPU stays untouched until "egpu-linklock run"\n'
+    '# loads the driver on purpose with "modprobe --ignore-install".\n'
+    "install nvidia /bin/false\n"
+    "install nvidia_modeset /bin/false\n"
+    "install nvidia_drm /bin/false\n"
+    "install nvidia_uvm /bin/false\n")
+
+# Where /dev/log leads on this machine, into /run: run.sh mounts the test's journal socket
+# there, over an empty file in the fake /run.
+JOURNAL_SOCKET = os.path.join("systemd", "journal", "dev-log")
 
 
 def write(path, text):
@@ -200,18 +218,36 @@ def forget_calls(root):
     os.mkdir(folder)
 
 
+def record(**changes):
+    """A lock record's line, as egpuctl writes it (record.h): a run that locked this laptop's
+    eGPU at Gen4, with CHANGES. A member set to None is left out."""
+    members = dict(v=1, version="1.0.0-dev", time=1795432251, uptime=754, gpu="0000:03:00.0",
+                   inode=0, port="0000:02:00.0", gen=4, clocks="none", ok=True, code="done",
+                   text="Setup finished: Gen4 lock, clocks=none", port_lnkctl2=0x24,
+                   gpu_lnkctl2=0x24)
+    members.update(changes)
+    return json.dumps({k: v for k, v in members.items() if v is not None},
+                      separators=(",", ":")) + "\n"
+
+
 class FakeSystem:
     def __init__(self, folder):
         self.root = os.path.abspath(folder)
         self.sys = os.path.join(self.root, "sys")
+        self.run = os.path.join(self.root, "run")
+        self.modprobe_d = os.path.join(self.root, "etc", "modprobe.d")
         self.devices = {}   # PCI address -> its folder, relative to sys
         write(os.path.join(self.sys, MARKER), "")
         os.makedirs(os.path.join(self.sys, "bus", "pci", "devices"))
         self.set_cmdline(CMDLINE)
         self.set_lockdown("none")
+        write(os.path.join(self.run, JOURNAL_SOCKET), "")
+        os.makedirs(self.modprobe_d)
+        self.set_block_file(V4_BLOCK)
         os.makedirs(os.path.join(self.root, "calls"))
         for name in PROGRAMS:
             self.add_program(name)
+        self.set_services()
 
     def add_program(self, name, script=None, installed=True):
         """The fake program NAME, ROOT/usr/bin/NAME, which run.sh mounts over /usr/bin/NAME. It
@@ -229,6 +265,46 @@ class FakeSystem:
             write(script_path, script)
         elif os.path.exists(script_path):
             os.remove(script_path)
+
+    def set_services(self, enabled=(), active=()):
+        """systemctl's answers: is-enabled succeeds for the units in ENABLED, is-active for
+        those in ACTIVE, and both fail for any other, as for a unit that isn't installed"""
+        def units(names):
+            return " ".join(shlex.quote(name) for name in names)
+        self.add_program("systemctl", f"enabled=({units(enabled)}) active=({units(active)})\n"
+                         'case $1 in\n'
+                         '    is-enabled) list=("${enabled[@]}") yes=enabled no=not-found rc=4 ;;\n'
+                         '    is-active) list=("${active[@]}") yes=active no=inactive rc=3 ;;\n'
+                         '    *) exit 1 ;;\n'
+                         'esac\n'
+                         'for unit in "${list[@]}"; do\n'
+                         '    [[ $2 == "$unit" ]] && { echo "$yes"; exit 0; }\n'
+                         'done\n'
+                         'echo "$no"\n'
+                         'exit "$rc"\n')
+
+    def set_block_file(self, text):
+        """/etc/modprobe.d/egpu-linklock.conf with TEXT, or None to remove it"""
+        path = os.path.join(self.modprobe_d, BLOCK_FILE)
+        if os.path.lexists(path):
+            if os.path.isdir(path) and not os.path.islink(path):
+                os.rmdir(path)
+            else:
+                os.remove(path)
+        if text is not None:
+            write(path, text)
+
+    def set_record(self, text):
+        """The lock record, /run/egpuctl/state.json, with TEXT, or None to remove it"""
+        path = os.path.join(self.run, "egpuctl", "state.json")
+        if os.path.lexists(path):
+            os.remove(path)
+        if text is not None:
+            write(path, text)
+
+    def inode(self, address):
+        """The inode number of the device's sysfs folder, as egpuctl sees it"""
+        return os.stat(os.path.join(self.sys, self.devices[address])).st_ino
 
     def set_cmdline(self, text):
         write(os.path.join(self.root, "proc", "cmdline"), text + "\n")

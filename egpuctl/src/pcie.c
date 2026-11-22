@@ -327,43 +327,71 @@ unsigned pcie_current_speed(const char address[static PCI_ADDRESS_SIZE])
     return pcie_field(value, PCIE_LINK_STATUS_CURRENT_LINK_SPEED);
 }
 
-void pcie_link_line(char text[static PCIE_TEXT_SIZE], const char address[static PCI_ADDRESS_SIZE])
+void pcie_link_words(char text[static PCIE_TEXT_SIZE], enum pcie_status status,
+                     uint32_t link_status)
 {
-    uint32_t value;
-    if (pcie_read(address, PCIE_REG_LINK_STATUS, &value) == PCIE_OK) {
-        pcie_link_text(text, value);
+    if (status == PCIE_OK) {
+        pcie_link_text(text, link_status);
     } else {
         put(text, "%s", TXT_PCIE_LINK_UNREADABLE);
     }
+}
+
+void pcie_lnkctl2_words(char text[static PCIE_TEXT_SIZE], enum pcie_status status,
+                        uint32_t link_control_2)
+{
+    if (status == PCIE_OK) {
+        pcie_lnkctl2_text(text, link_control_2);
+    } else {
+        put(text, "%s", TXT_PCIE_LNKCTL2_UNREADABLE);
+    }
+}
+
+void pcie_aspm_words(char text[static PCIE_TEXT_SIZE], enum pcie_status status,
+                     uint32_t link_control)
+{
+    if (status == PCIE_OK) {
+        pcie_aspm_text(text, link_control);
+    } else {
+        put(text, "%s", TXT_PCIE_ASPM_UNREADABLE);
+    }
+}
+
+void pcie_l1ss_words(char text[static PCIE_TEXT_SIZE], enum pcie_status status,
+                     uint32_t control_1)
+{
+    if (status == PCIE_OK) {
+        pcie_l1ss_text(text, control_1);
+    } else {
+        put(text, "%s", TXT_PCIE_L1SS_NONE);   // v4's words for "no such capability" too
+    }
+}
+
+void pcie_link_line(char text[static PCIE_TEXT_SIZE], const char address[static PCI_ADDRESS_SIZE])
+{
+    uint32_t value;
+    const enum pcie_status status = pcie_read(address, PCIE_REG_LINK_STATUS, &value);
+    pcie_link_words(text, status, value);
 }
 
 void pcie_lnkctl2_line(char text[static PCIE_TEXT_SIZE],
                        const char address[static PCI_ADDRESS_SIZE])
 {
     uint32_t value;
-    if (pcie_read(address, PCIE_REG_LINK_CONTROL_2, &value) == PCIE_OK) {
-        pcie_lnkctl2_text(text, value);
-    } else {
-        put(text, "%s", TXT_PCIE_LNKCTL2_UNREADABLE);
-    }
+    const enum pcie_status status = pcie_read(address, PCIE_REG_LINK_CONTROL_2, &value);
+    pcie_lnkctl2_words(text, status, value);
 }
 
 void pcie_aspm_line(char text[static PCIE_TEXT_SIZE], const char address[static PCI_ADDRESS_SIZE])
 {
     uint32_t value;
-    if (pcie_read(address, PCIE_REG_LINK_CONTROL, &value) == PCIE_OK) {
-        pcie_aspm_text(text, value);
-    } else {
-        put(text, "%s", TXT_PCIE_ASPM_UNREADABLE);
-    }
+    const enum pcie_status status = pcie_read(address, PCIE_REG_LINK_CONTROL, &value);
+    pcie_aspm_words(text, status, value);
 }
 
 void pcie_l1ss_line(char text[static PCIE_TEXT_SIZE], const char address[static PCI_ADDRESS_SIZE])
 {
     uint32_t value;
-    if (pcie_read(address, PCIE_REG_L1SS_CONTROL_1, &value) == PCIE_OK) {
-        pcie_l1ss_text(text, value);
-    } else {
-        put(text, "%s", TXT_PCIE_L1SS_NONE);   // v4's words for "no such capability" too
-    }
+    const enum pcie_status status = pcie_read(address, PCIE_REG_L1SS_CONTROL_1, &value);
+    pcie_l1ss_words(text, status, value);
 }

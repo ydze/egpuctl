@@ -76,6 +76,9 @@ constexpr unsigned PCIE_LINK_CONTROL_2 = 0x30;
 constexpr uint32_t PCIE_LINK_CONTROL_2_TARGET_LINK_SPEED = 0x000f;  // Target Link Speed
 // Hardware Autonomous Speed Disable: the link no longer changes its speed on its own
 constexpr uint32_t PCIE_LINK_CONTROL_2_HW_AUTONOMOUS_SPEED_DISABLE = 0x0020;
+// Both: the bits the lock sets, v4's mask 002f
+constexpr uint32_t PCIE_LINK_CONTROL_2_LOCK =
+    PCIE_LINK_CONTROL_2_TARGET_LINK_SPEED | PCIE_LINK_CONTROL_2_HW_AUTONOMOUS_SPEED_DISABLE;
 
 // ---- in the L1 PM Substates extended capability
 

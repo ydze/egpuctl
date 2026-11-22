@@ -21,6 +21,9 @@
 #include "args.h"    // PCI_ADDRESS_SIZE
 #include "sysfs.h"   // SYSFS_PATH_SIZE
 
+// NVIDIA's PCI vendor ID, which v4 looks for and checks the GPU still answers with
+constexpr unsigned EGPU_VENDOR_NVIDIA = 0x10de;
+
 // A PCI device has at most 8 functions, 0 to 7.
 constexpr size_t EGPU_FUNCTIONS_MAX = 8;
 

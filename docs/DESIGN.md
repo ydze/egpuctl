@@ -1,6 +1,6 @@
 # egpuctl: Design summary for Claude Code
 
-As of 2026-11-22, after development step 8. The doc online, "egpuctl: Design summary for Claude Code", has the text of 2026-11-21, before the decisions of steps 1 to 5.
+As of 2026-11-22, after development step 9. The doc online, "egpuctl: Design summary for Claude Code", has the text of 2026-11-21, before the decisions of steps 1 to 5.
 
 ## How to use this document
 
@@ -11,13 +11,13 @@ This is the full brief for building egpuctl and egpuctl-tray. You, Claude Code, 
 1. **v4**, the bash script `egpu-linklock.sh` (678 lines, SHA-256 `fb38ef3b2c7397dbc5cbae058cc28d01db67ca72bbd7b83f3c0920110ac1f2d3`). It defines what `run`, `status`, `prepare` and `undo` do: the checks, their order, the waits, the register writes and every message. Where this doc and v4 disagree about behaviour, v4 wins, apart from the deliberate changes under Feature parity.
 2. **This doc**, for everything new: the C program's structure, `help COMMAND`, JSON output, the state file, the tray, packaging and tests.
 
-In the repository, v4 is `reference/egpu-linklock-v4.sh`. This doc is `docs/DESIGN.md`, and `CLAUDE.md` points to it. `sha256sum reference/egpu-linklock-v4.sh` must print the hash above. Keep `reference/` out of the build and the package. If the file is missing, ask for it; never reconstruct v4's behaviour from this doc alone.
+In the repository, v4 is `reference/egpu-linklock-v4.sh`. This doc is `docs/DESIGN.md`, and `CLAUDE.md` points to it. `sha256sum reference/egpu-linklock-v4.sh` must print the hash above. Since step 9 the copy is executable (mode 755), so the user can run it from there, as `sudo ./reference/egpu-linklock-v4.sh`; only its mode changed, never its content. Keep `reference/` out of the build and the package. If the file is missing, ask for it; never reconstruct v4's behaviour from this doc alone.
 
 **What exists already (Nov 22, 2026)**
 
-- `~/Projects/egpuctl` is a git repository on branch `master`. It starts with a commit GitHub made (LICENSE and README) and has the remote `origin`, github.com/ydze/egpuctl. Steps 1 to 8 are committed and tagged `step-01` to `step-08`. Nothing has been pushed.
+- `~/Projects/egpuctl` is a git repository on branch `master`. It starts with a commit GitHub made (LICENSE and README) and has the remote `origin`, github.com/ydze/egpuctl. Steps 1 to 9 are committed and tagged `step-01` to `step-09`. Nothing has been pushed.
 - The user's own `README.md`, `LICENSE` and `.editorconfig`. Their Claude Code settings, `.claude/settings.local.json`, stay out of git; their global gitignore covers them.
-- The next step is 9, `status`.
+- The next step is 10, `prepare` and `undo`.
 
 **How to work with the user**
 
@@ -39,7 +39,7 @@ You run on the laptop with the eGPU. A wrong register write or an early driver l
 
 - Run `sudo`, `pkexec` or anything else as root. For a root step, give the user the command and ask for its output.
 - Run egpuctl's `run`, `prepare` or `undo` (`uninstall`) against the real system, with or without root, `--dry-run` included. That includes starting them only to see a grammar error: `tests/unit/test_args.c` covers their grammar.
-- Run v4 (`egpu-linklock.sh`, or an installed `egpu-linklock` command) anywhere but inside the harness.
+- Run v4 (`egpu-linklock.sh`, its copy `reference/egpu-linklock-v4.sh`, or an installed `egpu-linklock` command) anywhere but inside the harness.
 - Write PCI configuration space (setpci, libpci writes) or any writable file under `/sys`; load or unload kernel modules.
 - Touch anything that uses the NVIDIA GPU before the user has locked it: `nvidia-smi`, `nvidia-settings`, `prime-run`, CUDA, Vulkan or OpenGL programs on it. They can load the driver around the lock.
 - Edit `/etc/default/grub`, `/etc/modprobe.d/`, `/boot`, systemd units or udev rules. Run `update-grub`, `grub-mkconfig`, `systemctl` with a changing verb, `modprobe` or `udevadm control`.
@@ -137,7 +137,7 @@ Two options replace v4's environment variables: `--gpu ADDRESS` (was `EGPU_GPU`)
 - A wrong or missing GEN or CLOCKS keeps v4's messages, "GEN must be 1, 2, 3 or 4" and "CLOCKS must be low, p0 or none". The other messages are new: "--gpu needs a full PCI address, such as 0000:03:00.0", "egpuctl status doesn't take '--force'" and "--json is given twice". An argument shown in a message has its control codes replaced by `?` and is cut after 40 characters.
 - `install` prints why it's gone on stderr and exits with 1, so a script that still calls it notices. That text isn't a failure message, and it isn't logged.
 - The exit codes are named in `exit_codes.h`: `EXIT_DONE` (0) and `EXIT_FAILED` (1).
-- Until a command is written, it fails with "'status' is not written yet" and the code `not-written-yet`.
+- Until a command is written, it fails with "'prepare' is not written yet" and the code `not-written-yet`.
 
 **What `run` does, in v4's order and with v4's messages**
 
@@ -161,7 +161,7 @@ Finally it records the result in the state file and syncs the journal. When stdo
 
 **The other commands, as v4 does them**
 
-- **status**, in v4's order: v4's "Automatic setup" section becomes the lock record from the state file, and whether it still applies. Then come the supergfxd warning, "Driver autoload blocks" (the boot blacklist in `/proc/cmdline`, the block file, the driver) and "eGPU link state" (the path, the state lines, whether the GPU answers). When the driver is loaded, it adds `nvidia-smi` numbers: link gen and width, P-state, clocks, power.
+- **status**, in v4's order: v4's "Automatic setup" section becomes the lock record from the state file, and whether it still applies. Then come the supergfxd warning, "Driver autoload blocks" (the boot blacklist in `/proc/cmdline`, the block file, the driver) and "eGPU link state" (the path, the state lines, whether the GPU answers). When the driver is loaded and the link locked, it adds `nvidia-smi` numbers: link gen and width, P-state, clocks, power. Written in step 9, as below.
 - **prepare:** it writes `/etc/modprobe.d/egpu-linklock.conf` unless the file already has v4's exact text. It adds the parameters to `GRUB_CMDLINE_LINUX_DEFAULT` unless they're there, after a backup to `/etc/default/grub.egpu-backup`. It rebuilds the menu (`update-grub`, else `grub-mkconfig -o /boot/grub/grub.cfg`) only when `grub.cfg` lacks the parameters.
 - **undo:** it removes `/etc/systemd/system/egpu-linklock.service` and `/etc/udev/rules.d/99-egpu-linklock.rules` if present, then reloads systemd and udev. It removes the modprobe.d file and the parameters from the GRUB file, rebuilds the menu, and prints v4's warning that the resets come back. v4 also deleted its installed copy here; whether egpuctl does is an open question.
 
@@ -188,7 +188,7 @@ Finally it records the result in the state file and syncs the journal. When stdo
 **PCI registers**, as `pcie.c` reads them since step 7:
 
 - libpci reads each device's configuration space from `/sys/bus/pci/devices/ADDRESS/config`, through its sysfs method only, opened read-only until step 12 writes. Left to choose, libpci could fall back to I/O ports or `/dev/mem`, past the kernel.
-- The seven registers v4 reads are an enum, each with its capability, offset, width (v4's `.w` or `.l`, H2) and setpci's name, such as `CAP_EXP+30.w`, which egpuctl shows as it is. The offsets and field masks are named constants with the PCIe specification's names in `pcie_regs.h` (C4); `test_pcie` checks each against libpci's own `header.h` at compile time.
+- The seven registers v4 reads are an enum, each with its capability, offset, width (v4's `.w` or `.l`, H2) and setpci's name, such as `CAP_EXP+30.w`, which egpuctl shows as it is. The offsets and field masks are named constants with the PCIe specification's names in `pcie_regs.h` (C4); `test_pcie` checks each against libpci's own `header.h` at compile time. Since step 9 the lock's own mask is one too, `PCIE_LINK_CONTROL_2_LOCK` (v4's `002f`).
 - Each read starts afresh, as v4 ran setpci for each: libpci looks for the capability again, then reads the register. The result is a value, `absent` (the device answers but hasn't the capability) or `unreadable`: the read failed or gave all ones (H3), or the capability lies where none can be. A standard capability must lie between 0x40 and 0xff, an extended one between 0x100 and 0xfff, and the register within that part, so a malformed device can't point a read, or later a write, into the header.
 - v4's words for values: `gen_name`, `type_name`, `link_line`, `lnkctl2_line`, `aspm_line` and `l1ss_line`, with v4's words when a register can't be read ("unreadable", "LnkCtl2 unreadable", "ASPM ?", "no L1 substates"), and `port_type`, `max_gen` and `cur_gen`, which give 0 then, as v4's did. The lines built from them (`show_state`, `report_link`) come with the commands that print them.
 - libpci's warnings are dropped: a failed read already shows as all ones, and stderr stays clean for `--json`. Its errors, in practice only running out of memory, fail with the code `pci-error`.
@@ -206,6 +206,17 @@ Finally it records the result in the state file and syncs the journal. When stdo
 - It sets SIGCHLD back to its default first: had whoever started egpuctl ignored it, the kernel would reap each program at once, and egpuctl couldn't learn how it ended.
 - In a session of its own, a program doesn't get Ctrl+C from the terminal: Ctrl+C stops egpuctl, and the program it was waiting for runs on without it. v4's Ctrl+C reached both. How a run reacts to Ctrl+C while a program runs is settled with R3 in step 12.
 - Its first user is the journal's sync, `journalctl --sync` (10 s) then `sync` (60 s). The other programs come with their commands, each call with its own limit.
+
+**status**, as `status.c` does it since step 9, in v4's order and with v4's lines:
+
+- First v4's `preflight()` (`host.c`, shared with the commands to come): "Please run with sudo." (`not-root`) unless the effective user is root, then the lockdown check (`lockdown`), which stops `status` too, as in v4. v4's check for setpci is gone. A lockdown file that can't be read stops nothing, as v4's `[[ -r ]]`.
+- `== Link lock`, where v4 had `== Automatic setup`: the lock record (`record.c`, under Interface). No record: "In this boot: no lock recorded ('sudo egpuctl run 4 none' locks the link and loads the driver)". A run that failed: a warning with its message and when it ran, "In this boot, the last run FAILED (754 s after boot): …". A run that succeeded: "In this boot: Setup finished: Gen4 lock, clocks=none (754 s after boot)", then whether the lock still applies: "The lock still applies: the same GPU, and Link Control 2 still holds it", or a warning that it is lost, "the GPU went away or came back since", or "Link Control 2 of 0000:03:00.0 no longer holds it (target 32GT/s (Gen5), autonomous speed changes on)", both with "Don't use the eGPU; reboot." A record it can't read gets "The lock record /run/egpuctl/state.json can't be read". v4's line about starting the boot service is gone with the service.
+- Then v4's `warn_conflicts()`: `systemctl is-enabled supergfxd.service`, and only if that fails `systemctl is-active supergfxd.service`, output discarded, 10 s each. Either succeeding gives v4's three warnings. Without systemctl there is no warning, as v4's calls failed quietly.
+- `== Driver autoload blocks`, v4's three lines. The boot blacklist is "modprobe.blacklist=nvidia" anywhere in `/proc/cmdline`, as `grep -F`. The block for apps is a line that starts with "install nvidia /bin/false" in `/etc/modprobe.d/egpu-linklock.conf`, as `grep '^…'`; a link at the end of that path is followed, as v4's `[[ -f ]]` and modprobe follow it (`sysfs_read_followed()`). Both files are read whole, up to 64 KiB, enough for any command line with a bootconfig; one that doesn't fit, or can't be read, holds no block. The driver is loaded when `/sys/module/nvidia` is a folder.
+- Then it finds the eGPU and stops there with v4's message, with no box say, after the blocks, as v4.
+- `== eGPU link state`: the path, v4's `show_state()` lines and `check_alive()` (`link.c`): "GPU answers on the bus", or the warning "GPU does NOT answer on the bus". `link_read()` reads each register `show_state()` shows once, so the lines and the JSON come from the same values; `pcie_*_words()` gives v4's words for a register already read.
+- nvidia-smi only when the driver is loaded, nvidia-smi is installed, the GPU answers, and Link Control 2 of the port and of the GPU has autonomous speed changes off. Waking a GPU whose link isn't locked can change its speed, which resets the laptop, and one that doesn't answer would keep nvidia-smi waiting; then a warning says why it didn't run: "nvidia-smi not run: the link isn't locked, so waking the GPU could reset the laptop" or "… the GPU doesn't answer". The query is v4's, `--query-gpu=pcie.link.gen.current,pcie.link.width.current,pstate,clocks.gr,clocks.mem,power.draw --format=csv`, with a 20 s limit; each line it prints, stdout and stderr in order, is a message. `nvidia.c` reads the header and one line of six values for the JSON; anything else gives `"nvidia":null`.
+- It changes nothing, so it takes no run lock. With `--json` the result line, text "Status of the eGPU at 0000:03:00.0", carries what it found (under Interface). It exits with 0 whenever it got this far, whatever nvidia-smi did.
 
 **Output format**, as v4's: a step is a blank line and `== Title`; a message is `  text`; a warning is `  [!] text` on stderr; a failure is a blank line and `[X] text` on stderr. In the journal the same texts read `== Title`, `text`, `WARN: text` (warning level) and `FAIL: text` (error level). Messages that name a command name egpuctl's, so v4's `install` becomes `prepare`.
 
@@ -263,26 +274,38 @@ The helper never exits with 126 or 127, so the tray can tell them apart.
     - Added in step 7: `pci-error`, libpci stopped with an error (out of memory).
     - `not-written-yet` marks a command that isn't written yet; it goes once every command is.
 
-`status --json` prints one object with these fields:
+`status --json` prints its messages as JSON lines, as every command does, then one result line, `"text":"Status of the eGPU at 0000:03:00.0"`, with these members in this order (since step 9). A register that can't be read gives `null`.
 
-| Field | Meaning |
+| Member | Meaning |
 | --- | --- |
-| `blocks` | Whether the boot blacklist and the modprobe.d block are active |
+| `lock` | The record from the state file, and whether it still applies: `state` is `none`, `unreadable`, `failed`, `applies` or `lost`; with a record, also its `ok`, `code`, `text`, `gen`, `clocks`, `time`, `uptime` and `gpu` (`null` if the run found none) |
+| `conflicts` | Services that fight over the eGPU: `["supergfxd"]` or `[]` |
+| `blocks` | `boot_blacklist` and `modprobe_block`: whether each is active |
 | `driver_loaded` | Whether the nvidia module is loaded |
-| `conflicts` | Services that fight over the eGPU, such as supergfxd |
-| `gpu` | The GPU's PCI address, and whether it answers on the bus |
+| `gpu` | `address`, and `answers`: whether it answers on the bus |
 | `path` | PCI addresses from the GPU up to the root port |
-| `link` | Current speed and width; the highest speed of the GPU and of the port above it |
-| `ports` | For that port and the GPU: target speed, autonomous speed changes, ASPM, L1 substates |
-| `lock` | The record from the state file, and whether it still applies |
-| `nvidia` | P-state, clocks and power from nvidia-smi, only when the driver is loaded |
+| `link` | `speed` and `width` now; `gpu_max_speed` and `port_max_speed`. Speeds are generations, 4 for 16 GT/s |
+| `ports` | For that port, then the GPU: `address`, `target_speed`, `autonomous` (true: autonomous speed changes on), `aspm` (ASPM Control, 0 to 3) and `l1ss` (the enable bits of L1 PM Substates Control 1; `null` without the capability) |
+| `nvidia` | nvidia-smi's values as it printed them, units included: `link_gen`, `link_width`, `pstate`, `graphics_clock`, `memory_clock`, `power_draw`; `null` when it didn't run or printed anything but one GPU's line |
 
-**State file**
+For this laptop, locked: `"lock":{"state":"applies","ok":true,"code":"done","text":"Setup finished: Gen4 lock, clocks=none","gen":4,"clocks":"none","time":1795432251,"uptime":754,"gpu":"0000:03:00.0"},"conflicts":[],"blocks":{"boot_blacklist":true,"modprobe_block":true},"driver_loaded":true,"gpu":{"address":"0000:03:00.0","answers":true},"path":["0000:03:00.0","0000:02:00.0","0000:01:00.0","0000:00:01.1"],"link":{"speed":4,"width":4,"gpu_max_speed":5,"port_max_speed":4},"ports":[{"address":"0000:02:00.0","target_speed":4,"autonomous":false,"aspm":0,"l1ss":null},{"address":"0000:03:00.0","target_speed":4,"autonomous":false,"aspm":0,"l1ss":null}],"nvidia":{"link_gen":"4","link_width":"4","pstate":"P8","graphics_clock":"210 MHz","memory_clock":"405 MHz","power_draw":"9.87 W"}`.
 
-- `/run/egpuctl/state.json`, owned by root and readable by everyone. `/run` is emptied at every boot, so nothing stays behind.
-- `run` writes it at the end, on success or failure, in one piece (a temporary file, then a rename), so no reader sees half a file.
-- It holds the interface and program versions, the time, the GPU's address and its sysfs inode number, GEN, CLOCKS, the result, and the Link Control 2 values written.
-- The record applies only to the same GPU. A replug brings the GPU back with default registers and a new sysfs inode number, so a mismatch means the lock is gone. The replug test on the user's machine confirms this.
+**State file** (the lock record; its format fixed in step 9, `record.h`)
+
+- `/run/egpuctl/state.json`, owned by root and readable by everyone. `/run` is emptied at every boot, so nothing stays behind, and a record is always of this boot.
+- `run` writes it at the end, on success or failure, in one piece (a temporary file, then a rename), so no reader sees half a file. That comes in step 13; `status` reads it since step 9.
+- One JSON object on one line, as `json.c` writes it, members in this order:
+
+```
+{"v":1,"version":"1.0.0-dev","time":1795432251,"uptime":754,"gpu":"0000:03:00.0","inode":9813,
+ "port":"0000:02:00.0","gen":4,"clocks":"none","ok":true,"code":"done",
+ "text":"Setup finished: Gen4 lock, clocks=none","port_lnkctl2":36,"gpu_lnkctl2":36}
+```
+
+- `v` and `version`: the interface and program versions. `time`: when the run ended, Unix time, for the tray; `uptime`: the same in seconds since boot, which `status` shows. `gpu` and `inode`: the GPU and the inode number of its sysfs folder; `port`: the port above it. `gen` and `clocks`: the run's GEN and CLOCKS. `ok`, `code` and `text`: the run's result, as its result line gives it. `port_lnkctl2` and `gpu_lnkctl2`: Link Control 2 as the run wrote it.
+- `gpu`, `inode` and `port` are there once the run has found the GPU, the two Link Control 2 values once it has written the lock; a run that succeeded has them all. `ok` is true exactly when `code` is `done`.
+- `status` reads it strictly: only a regular file, not a link, of at most one line as `json.c` writes it; every member there when it must be, of its type and in its range, each once, or the record can't be read. Members it doesn't know are passed over, so a later egpuctl with the same interface can add some. In the text it shows, any control code but the line break becomes `?`.
+- The record applies only to the same GPU. A replug brings the GPU back with default registers and a new sysfs inode number, so a mismatch, or a GPU that has gone, means the lock is gone. The replug test on the user's machine confirms this. `status` also reads Link Control 2 of the port and the GPU: under the lock's mask, `002f`, it must hold what the run wrote, or the lock is lost too, after a reset say.
 
 **What the tray reads without root:** the state file, a few world-readable sysfs files (whether the GPU is there, its current link speed and width, whether the driver is loaded), and nvidia-smi. Reading the lock registers needs root, so the full `status` stays a terminal command, or a password-protected "Full status" in the tray.
 
@@ -327,6 +350,8 @@ Every requirement has an ID that code, tests and reviews point at. Most are chec
 R3 and the extra journal sync before the retrain in R4 are deliberate changes from v4; Feature parity lists them.
 
 S2 and the libraries (found in step 7): egpuctl's own code reads no environment variable, but two of its libraries do. libpci's `pci_alloc()` reads `XDG_CACHE_HOME`, to name a cache egpuctl never uses (under "PCI registers"), and glibc's `syslog()` reads `TZ` for the time it writes into each message, as a run in the fake system showed (`TZ=UTC-14` moved it by 14 hours). Step 15 makes `clearenv()` the first thing `main()` does, so the environment is empty before any library looks at it.
+
+S2 and the files besides /sys and /proc (step 9): `status`, as v4's did, reads the block file in `/etc/modprobe.d` and, new, the lock record in `/run/egpuctl`. Only root can write either, and egpuctl checks them only for what they say about the system, never takes an instruction from them: a line that starts "install nvidia /bin/false", and a record read as strictly as under State file, whose text has its control codes replaced before it is shown.
 
 ## egpuctl-tray, the C++23/Qt6 tray
 
@@ -391,23 +416,31 @@ One CMake project builds both programs; the user's folder names, `egpuctl/` and 
     src/main.c             checks the arguments, then runs one command
     src/args.c, args.h     the command table and the argument grammar (S3)
     src/output.c, output.h v4's messages, the journal, the JSON lines, the result codes
-    src/json.c, json.h     one JSON line, built in a fixed buffer
+    src/json.c, json.h     one JSON line, built in a fixed buffer, and the lock record read back
     src/sysfs.c, sysfs.h   small files from /sys and /proc, read safely
     src/egpu.c, egpu.h     finding the eGPU: the GPU, its functions and its PCI path
     src/pcie.c, pcie.h     PCI registers through libpci, and v4's words for them
     src/pcie_regs.h        the register offsets and field masks, by their PCIe names (C4)
     src/program.c, program.h  other programs: absolute paths, a fixed environment, time limits
+    src/host.c, host.h     v4's checks of the laptop: preflight, the driver autoload blocks,
+                           the driver, supergfxd
+    src/link.c, link.h     the eGPU's link as v4 shows and checks it: show_state(), check_alive()
+    src/record.c, record.h the lock record, /run/egpuctl/state.json
+    src/nvidia.c, nvidia.h nvidia-smi's numbers
+    src/status.c, status.h the status command
     src/exit_codes.h       the exit codes
     src/texts.h            every text egpuctl shows
   egpuctl-tray/            the C++23 tray
     src/
   tests/                   CTest: unit tests, checks of the program, later the harness
     unit/                  the unit tests in C, and small driver programs for the checks
+    check_*.py             the checks of the program, such as check_status.py
     fakesystem/            the fake system the tests run on: run.sh, fakesys.py, listener.py,
                            program.sh (every fake program), stuck.py (one stuck in the kernel)
   tools/check.sh           every check a step must pass
   packaging/               PKGBUILD, egpuctl-tray.desktop, egpuctl-tray.notifyrc
-  reference/               v4, read only: never built or installed
+  reference/               v4, its content never changed: never built or installed; executable,
+                           so the user can run it from there
 ```
 
 The helper builds to `build/<preset>/egpuctl/egpuctl`. During development the user runs it as `sudo ./build/dev/egpuctl/egpuctl run 4 none` from the project folder, the way they run v4 now.
@@ -522,33 +555,37 @@ Nothing reaches the real system before it passes every check in the build folder
     - A simulator process in the harness plays the hardware's part during a run: the retrain, a lock the hardware ignores, a GPU that dies. It replaces the test register layer inside egpuctl that an earlier plan had (settled in step 5).
     - Everything runs inside `unshare --map-root-user --mount`: root's user ID without root's power, so a missing fake fails instead of touching the real system. Both work on this kernel; `unshare` was checked in step 3 and the mounts in step 5.
 - **The fake system** (`tests/fakesystem/`, since step 5):
-    - `run.sh ROOT OUT COMMAND` runs COMMAND in its own user and mount namespace, with ROOT/sys mounted over /sys, ROOT/proc/cmdline over /proc/cmdline and each fake program ROOT/usr/bin/NAME over /usr/bin/NAME. /dev/log leads to a test socket, whose messages land in OUT.
+    - `run.sh ROOT OUT COMMAND` runs COMMAND in its own user and mount namespace, with ROOT/sys mounted over /sys, ROOT/proc/cmdline over /proc/cmdline, ROOT/run over /run, ROOT/etc/modprobe.d over /etc/modprobe.d (both since step 9) and each fake program ROOT/usr/bin/NAME over /usr/bin/NAME. /dev/log leads to a test socket, whose messages land in OUT. On this machine /dev/log leads into /run, so /run goes first, and the fake /run has an empty file where the socket goes.
     - It checks, by device and inode, that each fake is really in place, and otherwise refuses to run anything (exit 125).
     - `fakesys.py` builds the trees: PCI devices with their /sys/devices folders, the /sys/bus/pci/devices links and the driver links, modules and their parameters, lockdown, the kernel command line. `laptop()` is the user's machine, below.
     - Since step 7 each fake device has a `config` file, its configuration space: the header, and for a PCI Express device power management, MSI and PCI Express capabilities, then AER and, if it has one, L1 PM Substates. `Pcie` describes a device's link registers; the tests can patch any byte, cut the file short or remove it.
     - Since step 8 every fake system has a fake for each program egpuctl runs: a small bash script that sources `program.sh`. It records each call in ROOT/calls (the path it was started as, its arguments, environment and folder, its open files, blocked and ignored signals, and its process, group and session IDs), then runs the test's own bash script for that program. A fake that isn't installed can't be executed, as if the real program were missing. A link in /usr/bin, such as `modprobe -> kmod`, is followed, so the fake stands in for its target too.
     - `stuck.py` is a program stuck in the kernel: it waits on a FUSE file system whose server, in a session of its own, never answers, so no signal ends it until the server lets go, once egpuctl has gone. It mounts FUSE only inside the test's namespace, and only if the kernel already has it (it does here); it never loads a module.
-    - Every test that starts a program runs it there, on an empty fake system by default, so no test reads the real /sys, writes to the real journal or runs a real system program. The unit tests in C run nothing outside themselves, so they run directly.
-    - It grows with the steps: the /etc and /boot files (10), a tmpfs on /run (13) and the simulator (14).
+    - Since step 9 a fake system is prepared as v4 left the user's: v4's block file in its /etc/modprobe.d, the boot blacklist on its command line. Its systemctl answers `is-enabled` and `is-active` for the services a test names (`set_services()`), and fails for any other, as for a service that isn't installed. A test writes a lock record into its /run with `set_record()`, built by `record()`.
+    - Every test that starts a program runs it there, on an empty fake system by default, so no test reads the real /sys, /run or /etc/modprobe.d, writes to the real journal or runs a real system program. The unit tests in C run nothing outside themselves, so they run directly.
+    - A test can run a program as a user other than root inside it, with `unshare --map-user=1000 --map-group=1000` in front: a user namespace inside the test's, which keeps its mounts (step 9, for "Please run with sudo.").
+    - It grows with the steps: the rest of /etc and /boot (10) and the simulator (14). The fake /run, once planned for step 13, came in step 9, with the block file of step 10's /etc.
 - **The user's laptop**, as read from sysfs on Nov 22 (cached attributes only):
     - The eGPU path: root port 0000:00:01.1 (1022:150a), then the box's switch with upstream port 0000:01:00.0 and downstream ports 0000:02:00.0 to 0000:02:03.0 (8086:5786), then GPU 0000:03:00.0 (10de:2d04, class 0x030000) and its audio function 0000:03:00.1 (10de:22eb, class 0x040300).
     - The iGPU is 0000:63:00.0 (1002:150e). Its class is 0x038000, so v4's filter skips it.
     - The GPU's driver link is relative: `../../../../../../bus/pci/drivers/nvidia`.
     - Its registers, as v4 logged them (`journalctl -t egpu-linklock`, Nov 22): the link at 16GT/s (Gen4) x4, the GPU's max Gen5 and the port's Gen4; Link Control 2 on the port targets Gen4 and on the GPU Gen5, both with autonomous speed changes on, until the lock sets Gen4 with them off on both. ASPM is off everywhere, and no device on the path has L1 PM Substates. The fake laptop's widths, and the link from the root port to the box (a PCIe tunnel through USB4), are assumed.
+    - `sudo egpuctl status` next to v4's (Nov 22, locked by v4, the driver loaded): the same lines. supergfxd is neither enabled nor running. nvidia-smi answers v4's query as the fake does, a header `pcie.link.gen.current, pcie.link.width.current, pstate, clocks.current.graphics [MHz], clocks.current.memory [MHz], power.draw [W]`, then `4, 4, P8, 180 MHz, 405 MHz, 4.79 W`.
 - **The tests so far** (CTest):
-    - `args`, `egpu`, `json`, `pcie` and `sysfs`: unit tests in C. `pcie` also checks the register constants against libpci's, and v4's words for every value of every field.
+    - `args`, `egpu`, `host`, `json`, `nvidia`, `pcie`, `record` and `sysfs`: unit tests in C. `pcie` also checks the register constants against libpci's, and v4's words for every value of every field. `json` covers nesting and the reader, which takes exactly what the writer writes and reads back every byte the writer can be given; `record` every member of the lock record, its type and range and what comes together; `nvidia` nvidia-smi's output; `host` v4's tests on the command line and the block file.
     - `output`: v4's messages on the terminal, as JSON and in the journal, compared byte for byte, and the journal's sync after a failure. Messages after the result, a failure even, go to the journal only.
     - `cli`: the program as the user and the tray see it, and the programs it runs: a failure syncs the journal, as in v4.
     - `fakesys`: sysfs.c reading the fake laptop through the real paths.
     - `discover`: egpu.c finding the eGPU on fake systems (no box, other devices, several GPUs, `--gpu`, other ways to connect a GPU, odd sysfs entries), with v4's messages on the terminal, as JSON and in the journal, and the journal's sync.
     - `registers`: pcie.c reading registers through libpci on fake systems, and v4's words for them. On the fake laptop the words, put into v4's lines, are exactly what v4 logged on the user's machine. Then every word v4 has, and configuration spaces that are short, missing or all ones, or whose capabilities loop or lie where none can be. libpci must print nothing, log nothing, run no program and leave no file open.
     - `programs`: program.c running the fake programs. Every program egpuctl runs has a fake, and each runs from its path. What a program starts with, from a caller as awkward as can be (stdin closed, a file open across exec, signals ignored and blocked). Its output in each mode, cut, with NUL bytes and line breaks; exit codes, signals, a missing program, too many arguments, and what a program leaves running. Then the time limits: a program that ends at SIGTERM, one that ignores it, a stopped one, and one stuck in the kernel. It takes about 13 s, most of it the waits.
+    - `status`: `egpuctl status` on fake systems, on the terminal and with `--json`, stdout, stderr, journal and programs called compared byte for byte, the result line's data too: not root, lockdown, this laptop ready to lock, locked by v4 and by egpuctl, the driver loaded without the lock, a GPU that reads as all ones and a port whose link is down, no box; the lock record in every state, and 13 records it can't read; supergfxd enabled or running, another service, no systemctl; the boot blacklist, and ten forms of the block file; what nvidia-smi prints (a failure, two GPUs, values it can't read, stderr between its lines, a short line, nothing, not installed); and R2. 121 checks, about 10 s.
     - `hardening`: S7, plus S2 and S5: no build imports getenv; and S4: programs start only through pidfd_spawn.
     - The Python checks run with `python3 -I -B`.
 - **`./tools/check.sh`** runs every check a step must pass: the analyze build from clean, then the dev, sanitize and release workflows. Logs go to `build/logs/`, and it ends with one line per check.
 - **Sanitizers:** every test also runs under AddressSanitizer and UBSan, through the `sanitize` preset.
 - **Static analysis:** GCC's analyzer on the helper, clang-tidy on both (the analyze preset), clazy on the tray.
-- **Fuzzing:** the argument grammar and every text parser. Until step 15 moves fuzz targets into `tests/`, each step fuzzes its parsers with scratch targets. So far: the grammar, the JSON writer, the sysfs parsers, the PCI path parser, and the register reader: 10,000 random and hostile configuration spaces through the sanitize build, compared register by register with a model of libpci's capability walk and pcie.c's rules. Step 8 added no parser: what egpuctl reads from a program's output comes with the commands that read it.
+- **Fuzzing:** the argument grammar and every text parser. Until step 15 moves fuzz targets into `tests/`, each step fuzzes its parsers with scratch targets. So far: the grammar, the JSON writer, the sysfs parsers, the PCI path parser, and the register reader: 10,000 random and hostile configuration spaces through the sanitize build, compared register by register with a model of libpci's capability walk and pcie.c's rules. Step 8 added no parser: what egpuctl reads from a program's output comes with the commands that read it. Step 9's, with libFuzzer (clang's `-fsanitize=fuzzer`) and ASan and UBSan, 32 million inputs in four minutes: the JSON reader against the writer (whatever it takes, the writer writes back byte for byte), `record_parse()` (a record it takes keeps every rule of the format, one it refuses leaves nothing behind), `nvidia_parse()` (the values it keeps rebuild nvidia-smi's line) and the tests on the command line and the block file, against naive ones.
 - **Release build:** the hardening flags (S7), no environment reads (S5), the file owners and modes in the package (S1).
 
 Most of the tray, its state logic included, can be tested without a desktop. The tray icon and notifications are checked on the user's desktop.
@@ -577,7 +614,7 @@ v4 stays at hand the whole time. Never replug while the driver is loaded.
 
 ## Development plan
 
-The helper comes first, in 16 small steps; steps 1 to 8 are done. Each step ends with something that builds and runs, and nothing before step 9 needs root. One commit per step, tagged `step-01` to `step-16`.
+The helper comes first, in 16 small steps; steps 1 to 9 are done. Each step ends with something that builds and runs, and nothing before step 9 needs root. One commit per step, tagged `step-01` to `step-16`.
 
 **Foundations: nothing touches the system**
 
@@ -593,7 +630,7 @@ The helper comes first, in 16 small steps; steps 1 to 8 are done. Each step ends
 - [x] **6. Finding the eGPU:** the GPU, its functions, and the PCI path up to the root port. Done Nov 22 (`step-06`); how it works is under "Finding the eGPU".
 - [x] **7. PCI registers through libpci:** capabilities, reading and decoding registers, named constants (C4). Done Nov 22 (`step-07`); how it works is under "PCI registers".
 - [x] **8. Running other programs:** absolute paths, a clean environment, time limits, abandoning a stuck program (R1). Done Nov 22 (`step-08`); how it works is under "Running other programs". The journal's sync after a failure is its first user, and the fake system fakes every program egpuctl runs.
-- [ ] **9. `status`:** the first complete command. The user runs it with sudo and compares it with v4's.
+- [x] **9. `status`:** the first complete command. The user runs it with sudo and compares it with v4's. Done Nov 22 (`step-09`); how it works is under "status", and the lock record's format, fixed for it, under State file. The user ran it with sudo next to v4's status the same day, the link locked by v4 and the driver loaded: the same lines, apart from the lock record's and nvidia-smi's indent.
 
 **Changing the system: carefully**
 
@@ -626,7 +663,10 @@ egpuctl keeps everything v4 does, except the boot service and what existed only 
 | Outside programs: no time limit, the script's environment, the terminal's session | Changed | Each has a time limit: then SIGTERM, then SIGKILL, and one stuck in the kernel is left running and reported (R1). A fixed environment and a session of its own (S4) |
 | Ctrl+C stops a run anywhere | Changed | Held during the lock itself (R3) |
 | — | New | `--dry-run`, `--json`, the state file, `busy`, `version` |
-| `status` | Kept | The boot-service lines become the lock record |
+| `status` | Kept | The boot-service lines become the lock record: v4's "Automatic setup" step, and its last line, which started the service |
+| `status`: nvidia-smi whenever the driver is loaded | Changed | Only when the GPU answers and Link Control 2 of the port and the GPU holds a lock (autonomous speed changes off on both); otherwise a warning says why. Waking a GPU whose link isn't locked can reset the laptop |
+| `status`: nvidia-smi's table printed as it came, outside the journal; `status` exited with nvidia-smi's exit code | Changed | Each line it prints is a message: indented, in the journal and in the JSON. `status` exits with 0 once it has shown the state |
+| `status` and `run`: the boot blacklist and the block file found anywhere in their files, however long | Changed | Read whole up to 64 KiB (C2), enough for any kernel command line; a longer file holds no block |
 | `prepare`, with a GRUB rebuild only when needed and a backup of the GRUB file | Kept | |
 | `uninstall` / `undo` | Changed | Removes the blocks, the kernel parameters and leftovers of v3 and v4; pacman removes the program |
 | `install [GEN]`: blocks, copy to /usr/local, boot service, udev rule | Dropped | Prints why and exits with 1. Blocks: `prepare`. Program: the package |
@@ -693,6 +733,10 @@ Four questions are still open; ask the user when the step that needs the answer 
 | `clearenv()` first thing in `main()`, in step 15, so no library reads the environment (S2) | Nov 22 |
 | How egpuctl runs other programs (under "Running other programs"), `sync` among them as in v4 | Nov 22 |
 | Once the result is out, later messages go to the journal only | Nov 22 |
+| The lock record's format (under State file), fixed in step 9 so `status` reads it; `run` writes it in step 13 | Nov 22 |
+| `status` runs nvidia-smi only when the GPU answers and the link is locked | Nov 22 |
+| How `status` works (under "status"), and its JSON (under Interface); it only reads, so it takes no run lock | Nov 22 |
+| v4's copy in `reference/` is executable, so the user can run it from there; its content never changes | Nov 22 |
 | Folder names `egpuctl/` and `egpuctl-tray/` in the repository | Nov 14 |
 | Program names egpuctl and egpuctl-tray, renamed from egpu-linklock and egpu-tray | Oct 23 |
 | Every text in texts.h, as `#define` literals the compiler checks, compiled in | Oct 23 |

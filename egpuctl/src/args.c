@@ -79,8 +79,7 @@ static bool is_help_option(const char *arg)
     return true;
 }
 
-// CLOCKS as v4 checks it: ^(low|p0|none)$
-[[nodiscard]] static bool parse_clocks(const char *arg, enum clocks *clocks)
+bool args_parse_clocks(const char *arg, enum clocks *clocks)
 {
     for (size_t i = 0; i < ARRAY_SIZE(clocks_names); i++) {
         if (strcmp(arg, clocks_names[i]) == 0) {
@@ -195,7 +194,7 @@ enum args_error args_parse(int argc, char *const argv[], struct args *args)
                     return ARGS_BAD_GEN;
                 }
             } else if (positionals == 1) {
-                if (!parse_clocks(arg, &args->clocks)) {
+                if (!args_parse_clocks(arg, &args->clocks)) {
                     return ARGS_BAD_CLOCKS;
                 }
             } else {
