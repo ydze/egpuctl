@@ -1,4 +1,4 @@
-"""What the Python checks share: running a program with the fake journal, comparing what it
+"""What the Python checks share: running a program on the fake system, comparing what it
 printed and logged, and reporting each check as "ok" or "FAIL"."""
 import json
 import os
@@ -7,7 +7,11 @@ import subprocess
 import sys
 import tempfile
 
-RUN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fakejournal", "run.sh")
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "fakesystem"))
+import fakesys  # noqa: E402
+
+RUN = os.path.join(HERE, "fakesystem", "run.sh")
 SEVERITY = ["emerg", "alert", "crit", "err", "warning", "notice", "info", "debug"]
 # What glibc's syslog() sends: "<PRI>Mmm dd hh:mm:ss TAG[PID]: TEXT"
 SYSLOG = re.compile(r"<(\d+)>\w{3} [ \d]\d \d\d:\d\d:\d\d ([^\[: ]+)(?:\[\d+\])?: (.*)", re.S)
@@ -32,13 +36,15 @@ def finish():
     sys.exit(1 if failures else 0)
 
 
-def run(command, stdout=subprocess.PIPE):
-    """Runs COMMAND with the fake journal. Returns (exit code, stdout, stderr, journal), the
-    journal as a list of "TAG FACILITY.SEVERITY TEXT" strings, such as
-    "egpuctl user.err FAIL: ..."."""
+def run(command, root=None, stdout=subprocess.PIPE):
+    """Runs COMMAND on the fake system in folder ROOT (see fakesys.py), or on an empty one.
+    Returns (exit code, stdout, stderr, journal), the journal as a list of
+    "TAG FACILITY.SEVERITY TEXT" strings, such as "egpuctl user.err FAIL: ..."."""
     with tempfile.TemporaryDirectory(dir=os.getcwd()) as tmp:
+        if root is None:
+            root = fakesys.FakeSystem(os.path.join(tmp, "root")).root
         log = os.path.join(tmp, "journal.log")
-        p = subprocess.run(["bash", RUN, log] + command, stdout=stdout,
+        p = subprocess.run(["bash", RUN, root, log] + command, stdout=stdout,
                            stderr=subprocess.PIPE, cwd=tmp)
         journal = []
         if not os.path.exists(log):
@@ -57,9 +63,9 @@ def run(command, stdout=subprocess.PIPE):
     return p.returncode, p.stdout or b"", p.stderr, journal
 
 
-def check(name, command, rc, out=b"", err=b"", journal=()):
+def check(name, command, rc, out=b"", err=b"", journal=(), root=None):
     """Runs COMMAND and expects exactly this exit code, stdout, stderr and journal."""
-    got = run(command)
+    got = run(command, root)
     want = (rc, out, err, list(journal))
     if got == want:
         ok(f"{name}: exit {rc}, stdout, stderr and journal exact")

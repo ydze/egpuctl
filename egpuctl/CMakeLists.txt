@@ -10,6 +10,8 @@ add_library(egpuctl_core STATIC
     src/json.h
     src/output.c
     src/output.h
+    src/sysfs.c
+    src/sysfs.h
     src/texts.h
 )
 target_include_directories(egpuctl_core PUBLIC src)
