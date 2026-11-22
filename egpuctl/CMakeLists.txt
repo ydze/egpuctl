@@ -9,9 +9,15 @@ pkg_check_modules(LIBPCI REQUIRED IMPORTED_TARGET libpci)
 add_library(egpuctl_core STATIC
     src/args.c
     src/args.h
+    src/blocks.c
+    src/blocks.h
     src/egpu.c
     src/egpu.h
     src/exit_codes.h
+    src/files.c
+    src/files.h
+    src/grub.c
+    src/grub.h
     src/host.c
     src/host.h
     src/json.c

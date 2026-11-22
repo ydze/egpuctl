@@ -5,9 +5,26 @@
 #ifndef EGPUCTL_HOST_H
 #define EGPUCTL_HOST_H
 
+#include <stddef.h>
+
 // The block for apps and nvidia-modprobe, which prepare writes (v4's MODCONF). It keeps v4's
 // name, so v4 and egpuctl see the same block.
 constexpr char HOST_BLOCK_FILE[] = "/etc/modprobe.d/egpu-linklock.conf";
+
+// What prepare writes there: v4's MODCONF_TEXT byte for byte, with the line break that v4's
+// printf '%s\n' adds. With v4's own text, v4 and egpuctl each find the other's block in place,
+// so switching between them changes nothing. It isn't in texts.h: it is what the file holds,
+// which v4 compares byte for byte, not a message.
+constexpr char HOST_BLOCK_TEXT[] =
+    "# Written by egpu-linklock (\"install\" or \"prepare\"); removed by \"egpu-linklock "
+    "uninstall\".\n"
+    "# Makes every automatic attempt to load the NVIDIA driver fail (udev, and apps that load\n"
+    "# it through nvidia-modprobe), so the eGPU stays untouched until \"egpu-linklock run\"\n"
+    "# loads the driver on purpose with \"modprobe --ignore-install\".\n"
+    "install nvidia /bin/false\n"
+    "install nvidia_modeset /bin/false\n"
+    "install nvidia_drm /bin/false\n"
+    "install nvidia_uvm /bin/false\n";
 
 // v4's preflight(): stops egpuctl with v4's message unless it runs as root and kernel
 // lockdown allows PCI register writes. v4 also checked that setpci was installed; egpuctl has
@@ -33,5 +50,10 @@ void host_preflight(void);
 // /proc/cmdline and of the block file
 [[nodiscard]] bool host_cmdline_blacklists(const char *cmdline);
 [[nodiscard]] bool host_block_text_blocks(const char *text);
+
+// prepare's test of the block file, LENGTH bytes of TEXT: v4's
+// "$(<"$MODCONF")" == "$MODCONF_TEXT", so HOST_BLOCK_TEXT once bash's $(<) has dropped the NUL
+// bytes and removed the line breaks at the end
+[[nodiscard]] bool host_block_text_in_place(const char *text, size_t length);
 
 #endif

@@ -2,8 +2,6 @@
 
 #include "status.h"
 
-#include <string.h>
-
 #include "egpu.h"
 #include "host.h"
 #include "json.h"
@@ -110,25 +108,6 @@ static void show_blocks(void)
     }
 }
 
-// Every line nvidia-smi printed, as v4 showed them, each a message. A last line that was cut
-// says so (C2).
-static void show_output(const struct program_result *result)
-{
-    const char *line = result->output;
-    const char *end = &result->output[result->length];
-    while (line < end) {
-        const char *newline = memchr(line, '\n', (size_t)(end - line));
-        const char *stop = newline != nullptr ? newline : end;
-        const int length = (int)(stop - line);   // at most PROGRAM_OUTPUT_SIZE
-        if (newline == nullptr && result->cut) {
-            output_info("%.*s" TXT_OUTPUT_CUT, length, line);
-        } else {
-            output_info("%.*s", length, line);
-        }
-        line = stop + 1;
-    }
-}
-
 // nvidia-smi's numbers, v4's last lines. v4 ran it whenever the driver was loaded; egpuctl
 // doesn't wake a GPU whose link isn't locked, as that can change its speed, which resets the
 // laptop, nor one that doesn't answer, which would keep nvidia-smi waiting (Feature parity).
@@ -143,7 +122,7 @@ static void show_numbers(void)
         return;
     }
     const bool exited_0 = nvidia_query(&smi);
-    show_output(&smi);
+    program_show_output(&smi);
     found.has_numbers = exited_0 && nvidia_parse(smi.output, &found.numbers);
 }
 

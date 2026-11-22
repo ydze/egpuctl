@@ -1,6 +1,6 @@
-"""The fake system the tests run on: the parts of /sys, /proc, /run and /etc that egpuctl and
-v4 read, laid out like the real ones, and a fake for every program egpuctl runs. run.sh mounts
-them over the real paths.
+"""The fake system the tests run on: the parts of /sys, /proc, /run, /etc, /usr/local and /boot
+that egpuctl and v4 read or change, laid out like the real ones, and a fake for every program
+egpuctl runs. run.sh mounts them over the real paths.
 
     system = FakeSystem(folder)       # a system with no PCI devices, prepared as v4 left it
     laptop(system, driver=False)      # this laptop with the eGPU connected
@@ -8,14 +8,17 @@ them over the real paths.
 Each PCI device has a config file, its configuration space, which egpuctl reads through libpci
 (since step 7). Each program in /usr/bin that egpuctl runs has a fake (since step 8), which
 records its calls (calls()) and does what its test says (add_program()). Since step 9 there is
-a fake /run, for the lock record, and /etc/modprobe.d, with v4's block file. The harness grows
-this with each development step: the files prepare and undo change in step 10.
+a fake /run, for the lock record, and /etc/modprobe.d, with v4's block file. Since step 10 there
+are the other folders prepare and undo change: /etc/default with the GRUB file, /boot with the
+GRUB menu, which the fake update-grub and grub-mkconfig rebuild, the folders of v4's boot
+service, and /usr/local/sbin; snapshot() tells what is in them.
 """
 import dataclasses
 import json
 import os
 import shlex
 import shutil
+import stat
 
 MARKER = ".egpuctl-fake"   # run.sh checks for it after mounting /sys
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -25,9 +28,15 @@ STUCK_PY = os.path.join(HERE, "stuck.py")       # a program stuck in the kernel
 # The programs egpuctl runs (program.c), each faked at its path in /usr/bin
 PROGRAMS = ("journalctl", "sync", "modprobe", "udevadm", "nvidia-smi", "systemctl",
             "update-grub", "grub-mkconfig")
-CMDLINE = ("BOOT_IMAGE=/boot/vmlinuz-7.2-x86_64 root=UUID=00000000-0000-0000-0000-000000000000 rw"
-           " modprobe.blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm thunderbolt.clx=0"
-           " quiet splash")
+# v4's PARAMS: what prepare puts on the kernel's command line
+PARAMS = "modprobe.blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm thunderbolt.clx=0"
+CMDLINE = ("BOOT_IMAGE=/boot/vmlinuz-7.2-x86_64 root=UUID=00000000-0000-0000-0000-000000000000 rw "
+           f"{PARAMS} quiet splash")
+
+# The folders prepare and undo change, from the fake system's root; run.sh mounts each over the
+# real one, and snapshot() tells what is in them.
+CHANGED = ("etc/default", "etc/modprobe.d", "etc/systemd/system", "etc/udev/rules.d",
+           "usr/local/sbin", "boot")
 
 # v4's block file, as its install and prepare wrote it: MODCONF_TEXT and a line break
 BLOCK_FILE = "egpu-linklock.conf"
@@ -44,6 +53,93 @@ V4_BLOCK = (
 # Where /dev/log leads on this machine, into /run: run.sh mounts the test's journal socket
 # there, over an empty file in the fake /run.
 JOURNAL_SOCKET = os.path.join("systemd", "journal", "dev-log")
+
+
+def grub_file(params=True):
+    """/etc/default/grub as Manjaro writes it, in part, with v4's parameters where v4's prepare
+    put them if PARAMS: at the start of GRUB_CMDLINE_LINUX_DEFAULT, in line 6, which this laptop
+    has in single quotes"""
+    cmdline = (PARAMS + " " if params else "") + "quiet splash udev.log_priority=3"
+    return ("# GRUB boot loader configuration\n"
+            "\n"
+            "GRUB_DEFAULT=saved\n"
+            "GRUB_TIMEOUT=5\n"
+            'GRUB_DISTRIBUTOR="Manjaro"\n'
+            f"GRUB_CMDLINE_LINUX_DEFAULT='{cmdline}'\n"
+            'GRUB_CMDLINE_LINUX=""\n'
+            "\n"
+            "# Preload both GPT and MBR modules so that they are not missed\n"
+            'GRUB_PRELOAD_MODULES="part_gpt part_msdos"\n'
+            "\n"
+            "# Uncomment to enable booting from LUKS encrypted devices\n"
+            "#GRUB_ENABLE_CRYPTODISK=y\n"
+            "\n"
+            "GRUB_TIMEOUT_STYLE=hidden\n"
+            "GRUB_TERMINAL_INPUT=console\n"
+            "GRUB_GFXMODE=auto\n"
+            "GRUB_GFXPAYLOAD_LINUX=keep\n"
+            "GRUB_DISABLE_RECOVERY=true\n"
+            'GRUB_THEME="/usr/share/grub/themes/manjaro/theme.txt"\n'
+            "GRUB_DISABLE_OS_PROBER=false\n")
+
+
+# The fake GRUB menu: what the fake update-grub and grub-mkconfig build from /etc/default/grub,
+# its GRUB_CMDLINE_LINUX lines after this header, as egpuctl looks only for the parameters
+MENU_HEADER = "# A fake GRUB menu, built from /etc/default/grub\n"
+# What both print on stderr while they build it, as the real ones do
+UPDATE_LINES = ("Generating grub configuration file ...",
+                "Found linux image: /boot/vmlinuz-7.2-x86_64",
+                "Found initrd image: /boot/amd-ucode.img /boot/initramfs-7.2-x86_64.img",
+                "done")
+# The fakes' script: grub-mkconfig writes where -o says, update-grub to /boot/grub/grub.cfg
+GRUB_REBUILD = (
+    "menu=/boot/grub/grub.cfg\n"
+    '[[ $fake_name == grub-mkconfig && $1 == -o ]] && menu=$2\n'
+    f"echo {shlex.quote(UPDATE_LINES[0])} >&2\n"
+    f"{{ printf '%s' {shlex.quote(MENU_HEADER)}\n"
+    "  grep -a '^GRUB_CMDLINE_LINUX' /etc/default/grub; } > \"$menu.new\"\n"
+    'chmod 600 "$menu.new"\n'
+    'mv -f "$menu.new" "$menu"\n'
+    + "".join(f"echo {shlex.quote(line)} >&2\n" for line in UPDATE_LINES[1:]))
+
+
+def lines(data):
+    """The lines of DATA, bytes, as sed and awk read them: a last line may have no line break"""
+    found = data.split(b"\n")
+    if found[-1] == b"":
+        found.pop()
+    return found
+
+
+def menu(grub):
+    """The menu the fake update-grub builds from GRUB, the bytes or text of /etc/default/grub"""
+    data = grub.encode() if isinstance(grub, str) else grub
+    return MENU_HEADER.encode() + b"".join(
+        line + b"\n" for line in lines(data) if line.startswith(b"GRUB_CMDLINE_LINUX"))
+
+
+# egpu-linklock v4's boot service, as its install left it with GEN 4: the udev rule and the unit
+V4_RULE = (
+    '# Written by "egpu-linklock install"; removed by "egpu-linklock uninstall".\n'
+    "# When an NVIDIA GPU appears on the PCI bus (the eGPU, at boot or when plugged in), start\n"
+    "# egpu-linklock.service, which locks its PCIe link speed and then loads the NVIDIA driver.\n"
+    'ACTION=="add", SUBSYSTEM=="pci", ATTR{vendor}=="0x10de", ATTR{class}=="0x03*", '
+    'TAG+="systemd", ENV{SYSTEMD_WANTS}+="egpu-linklock.service"\n')
+V4_UNIT = (
+    '# Written by "egpu-linklock install"; removed by "egpu-linklock uninstall".\n'
+    "# Started by /etc/udev/rules.d/99-egpu-linklock.rules when the eGPU appears (at boot or "
+    "when plugged in).\n"
+    "[Unit]\n"
+    "Description=Lock the eGPU PCIe link speed, then load the NVIDIA driver\n"
+    "ConditionPathExists=/etc/modprobe.d/egpu-linklock.conf\n"
+    "Before=plymouth-quit.service display-manager.service\n"
+    "\n"
+    "[Service]\n"
+    "Type=oneshot\n"
+    "RemainAfterExit=yes\n"
+    "ExecStart=/usr/local/sbin/egpu-linklock run 4 none\n"
+    "SyslogIdentifier=egpu-linklock\n"
+    "TimeoutStartSec=60\n")
 
 
 def write(path, text):
@@ -242,12 +338,77 @@ class FakeSystem:
         self.set_cmdline(CMDLINE)
         self.set_lockdown("none")
         write(os.path.join(self.run, JOURNAL_SOCKET), "")
-        os.makedirs(self.modprobe_d)
+        for changed in CHANGED:
+            os.makedirs(os.path.join(self.root, changed), exist_ok=True)
         self.set_block_file(V4_BLOCK)
+        self.set_file("/etc/default/grub", grub_file())
+        self.set_file("/boot/grub/grub.cfg", menu(grub_file()), 0o600)
         os.makedirs(os.path.join(self.root, "calls"))
         for name in PROGRAMS:
             self.add_program(name)
         self.set_services()
+        self.add_program("update-grub", GRUB_REBUILD)
+        self.add_program("grub-mkconfig", GRUB_REBUILD)
+
+    def path(self, path):
+        """Where PATH, a real path such as /etc/default/grub, is in the fake system"""
+        return os.path.join(self.root, path.lstrip("/"))
+
+    def set_file(self, path, data, mode=0o644):
+        """The file at PATH, a real path, with DATA (text or bytes) and permissions MODE; or
+        with DATA None, nothing there. Whatever was there goes first: a file, a link, a folder."""
+        where = self.path(path)
+        if os.path.lexists(where):
+            if os.path.isdir(where) and not os.path.islink(where):
+                shutil.rmtree(where)
+            else:
+                os.remove(where)
+        if data is not None:
+            write_bytes(where, data.encode() if isinstance(data, str) else data)
+            os.chmod(where, mode)
+
+    def set_link(self, path, target):
+        """A link at PATH, a real path, to TARGET, in place of whatever was there"""
+        self.set_file(path, None)
+        os.symlink(target, self.path(path))
+
+    def set_folder(self, path):
+        """A folder at PATH, a real path, in place of whatever was there, with a file in it"""
+        self.set_file(path, None)
+        write(os.path.join(self.path(path), "inside"), "")
+
+    def rebuild_menu(self):
+        """/boot/grub/grub.cfg as the fake update-grub builds it from /etc/default/grub now"""
+        with open(self.path("/etc/default/grub"), "rb") as f:
+            self.set_file("/boot/grub/grub.cfg", menu(f.read()), 0o600)
+
+    def set_boot_service(self):
+        """egpu-linklock v4's boot service, as its install left it"""
+        self.set_file("/etc/udev/rules.d/99-egpu-linklock.rules", V4_RULE)
+        self.set_file("/etc/systemd/system/egpu-linklock.service", V4_UNIT)
+
+    def snapshot(self):
+        """Everything in the folders prepare and undo change, by path from the fake system's
+        root: ("file", permissions, bytes), ("link", target), ("folder", permissions) or
+        ("other", permissions)"""
+        found = {}
+        for changed in CHANGED:
+            for folder, folders, files in os.walk(os.path.join(self.root, changed)):
+                for name in folders + files:
+                    path = os.path.join(folder, name)
+                    st = os.lstat(path)
+                    mode = stat.S_IMODE(st.st_mode)
+                    if stat.S_ISLNK(st.st_mode):
+                        state = ("link", os.readlink(path))
+                    elif stat.S_ISDIR(st.st_mode):
+                        state = ("folder", mode)
+                    elif stat.S_ISREG(st.st_mode):
+                        with open(path, "rb") as f:
+                            state = ("file", mode, f.read())
+                    else:
+                        state = ("other", mode)
+                    found[os.path.relpath(path, self.root)] = state
+        return found
 
     def add_program(self, name, script=None, installed=True):
         """The fake program NAME, ROOT/usr/bin/NAME, which run.sh mounts over /usr/bin/NAME. It

@@ -17,12 +17,10 @@
 #include "program.h"
 #include "texts.h"
 
-// The longest message, with its NUL. A longer one is cut and marked, so a cut is never
-// silent (C2). Even a message made only of escapes fits a JSON line.
-static constexpr size_t MESSAGE_SIZE = 2048;
-static_assert(JSON_SIZE >= 6 * MESSAGE_SIZE + 512, "a message must always fit a JSON line");
-static_assert(sizeof TXT_OUTPUT_CUT < MESSAGE_SIZE);
-static_assert(sizeof TXT_OUTPUT_BAD_MESSAGE <= MESSAGE_SIZE);
+// Even a message made only of escapes fits a JSON line.
+static_assert(JSON_SIZE >= 6 * OUTPUT_MESSAGE_SIZE + 512, "a message must always fit a JSON line");
+static_assert(sizeof TXT_OUTPUT_CUT < OUTPUT_MESSAGE_SIZE);
+static_assert(sizeof TXT_OUTPUT_BAD_MESSAGE <= OUTPUT_MESSAGE_SIZE);
 
 // Time limits for syncing the journal (R1), in seconds. journalctl --sync takes a moment; sync
 // waits for every disk, and a slow USB stick full of new files can take a while.
@@ -30,7 +28,7 @@ static constexpr unsigned JOURNAL_SYNC_LIMIT = 10;
 static constexpr unsigned SYNC_LIMIT = 60;
 
 static bool json_mode;
-static char message[MESSAGE_SIZE];
+static char message[OUTPUT_MESSAGE_SIZE];
 static struct json line;          // a step, info, warn or failure line
 static struct json done_line;     // the success line, which a command may fill with data
 
@@ -64,6 +62,7 @@ const char *result_name(enum result_code code)
     case RESULT_GRUB_FILE_MISSING: return "grub-file-missing";
     case RESULT_NO_GRUB_CMDLINE: return "no-grub-cmdline";
     case RESULT_BACKUP_FAILED: return "backup-failed";
+    case RESULT_FILE_READ_FAILED: return "file-read-failed";
     case RESULT_FILE_WRITE_FAILED: return "file-write-failed";
     case RESULT_FILE_REMOVE_FAILED: return "file-remove-failed";
     case RESULT_NO_GRUB_TOOL: return "no-grub-tool";
@@ -273,4 +272,16 @@ void output_done_end(void)
         print_result_line(&done_line, RESULT_DONE);
     }
     finished = true;
+}
+
+void output_closing(const char *format, ...)
+{
+    if (json_mode || finished) {
+        return;
+    }
+    va_list ap;
+    va_start(ap, format);
+    const char *text = format_message(format, ap);
+    va_end(ap);
+    (void)printf("\n%s\n", text);
 }

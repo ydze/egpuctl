@@ -1,6 +1,6 @@
 # egpuctl: Design summary for Claude Code
 
-As of 2026-11-22, after development step 9. The doc online, "egpuctl: Design summary for Claude Code", has the text of 2026-11-21, before the decisions of steps 1 to 5.
+As of 2026-11-22, after development step 10. The doc online, "egpuctl: Design summary for Claude Code", has the text of 2026-11-21, before the decisions of steps 1 to 5.
 
 ## How to use this document
 
@@ -11,13 +11,13 @@ This is the full brief for building egpuctl and egpuctl-tray. You, Claude Code, 
 1. **v4**, the bash script `egpu-linklock.sh` (678 lines, SHA-256 `fb38ef3b2c7397dbc5cbae058cc28d01db67ca72bbd7b83f3c0920110ac1f2d3`). It defines what `run`, `status`, `prepare` and `undo` do: the checks, their order, the waits, the register writes and every message. Where this doc and v4 disagree about behaviour, v4 wins, apart from the deliberate changes under Feature parity.
 2. **This doc**, for everything new: the C program's structure, `help COMMAND`, JSON output, the state file, the tray, packaging and tests.
 
-In the repository, v4 is `reference/egpu-linklock-v4.sh`. This doc is `docs/DESIGN.md`, and `CLAUDE.md` points to it. `sha256sum reference/egpu-linklock-v4.sh` must print the hash above. Since step 9 the copy is executable (mode 755), so the user can run it from there, as `sudo ./reference/egpu-linklock-v4.sh`; only its mode changed, never its content. Keep `reference/` out of the build and the package. If the file is missing, ask for it; never reconstruct v4's behaviour from this doc alone.
+In the repository, v4 is `reference/egpu-linklock-v4.sh`. This doc is `docs/DESIGN.md`, and `CLAUDE.md` points to it. `sha256sum reference/egpu-linklock-v4.sh` must print the hash above. Since step 9 the copy is executable (mode 755), so the user can run it from there, as `sudo ./reference/egpu-linklock-v4.sh`; only its mode changed, never its content. Keep `reference/` out of the build and the package. Tests may read it: since step 10 the `blocks` test takes v4's block text, its parameters and its sed and awk from it, but never runs it. If the file is missing, ask for it; never reconstruct v4's behaviour from this doc alone.
 
 **What exists already (Nov 22, 2026)**
 
-- `~/Projects/egpuctl` is a git repository on branch `master`. It starts with a commit GitHub made (LICENSE and README) and has the remote `origin`, github.com/ydze/egpuctl. Steps 1 to 9 are committed and tagged `step-01` to `step-09`. Nothing has been pushed.
+- `~/Projects/egpuctl` is a git repository on branch `master`. It starts with a commit GitHub made (LICENSE and README) and has the remote `origin`, github.com/ydze/egpuctl. Steps 1 to 10 are committed and tagged `step-01` to `step-10`. Nothing has been pushed.
 - The user's own `README.md`, `LICENSE` and `.editorconfig`. Their Claude Code settings, `.claude/settings.local.json`, stay out of git; their global gitignore covers them.
-- The next step is 10, `prepare` and `undo`.
+- The next step is 11, `run`, planning: every check and `--dry-run`.
 
 **How to work with the user**
 
@@ -122,8 +122,8 @@ egpuctl is one C23 program with v4's commands, messages and register writes, min
 | --- | --- | --- |
 | `run GEN CLOCKS` | Locks the GPU link at GEN (1–4), then loads the driver. CLOCKS is `low`, `p0` or `none` | Writes the state file; new `--dry-run` and `--json` |
 | `status` | Driver blocks, driver, conflicting software, link state of the path, nvidia-smi numbers | The boot-service lines become the lock record from the state file; new `--json` |
-| `prepare` | Adds the modprobe.d block and the kernel parameters; rebuilds the GRUB menu only if needed | New `--dry-run` and `--json` |
-| `undo` | Removes the driver blocks and kernel parameters, plus the boot-service files of v3 and v4 if still present | `uninstall` stays as another name; pacman removes the program itself |
+| `prepare` | Adds the modprobe.d block and the kernel parameters; rebuilds the GRUB menu only if needed | New `--dry-run` and `--json`; files written whole (S6) |
+| `undo` | Removes the driver blocks and kernel parameters, plus the boot-service files of v3 and v4 if still present | `uninstall` stays as another name. v4's copy in `/usr/local/sbin` stays, and undo says so; pacman removes egpuctl itself |
 | `install` | Prints why it's gone and points to `prepare`; exits with 1 | Was: blocks, a copy in /usr/local and the boot service |
 | `help [COMMAND]`, `version` | Built-in help; the program version and interface number | `version` and help for one command are new |
 
@@ -162,8 +162,8 @@ Finally it records the result in the state file and syncs the journal. When stdo
 **The other commands, as v4 does them**
 
 - **status**, in v4's order: v4's "Automatic setup" section becomes the lock record from the state file, and whether it still applies. Then come the supergfxd warning, "Driver autoload blocks" (the boot blacklist in `/proc/cmdline`, the block file, the driver) and "eGPU link state" (the path, the state lines, whether the GPU answers). When the driver is loaded and the link locked, it adds `nvidia-smi` numbers: link gen and width, P-state, clocks, power. Written in step 9, as below.
-- **prepare:** it writes `/etc/modprobe.d/egpu-linklock.conf` unless the file already has v4's exact text. It adds the parameters to `GRUB_CMDLINE_LINUX_DEFAULT` unless they're there, after a backup to `/etc/default/grub.egpu-backup`. It rebuilds the menu (`update-grub`, else `grub-mkconfig -o /boot/grub/grub.cfg`) only when `grub.cfg` lacks the parameters.
-- **undo:** it removes `/etc/systemd/system/egpu-linklock.service` and `/etc/udev/rules.d/99-egpu-linklock.rules` if present, then reloads systemd and udev. It removes the modprobe.d file and the parameters from the GRUB file, rebuilds the menu, and prints v4's warning that the resets come back. v4 also deleted its installed copy here; whether egpuctl does is an open question.
+- **prepare:** it writes `/etc/modprobe.d/egpu-linklock.conf` unless the file already has v4's exact text. It adds the parameters to `GRUB_CMDLINE_LINUX_DEFAULT` unless they're there, after a backup to `/etc/default/grub.egpu-backup`. It rebuilds the menu (`update-grub`, else `grub-mkconfig -o /boot/grub/grub.cfg`) only when `grub.cfg` lacks the parameters. Written in step 10, as below.
+- **undo:** it removes `/etc/systemd/system/egpu-linklock.service` and `/etc/udev/rules.d/99-egpu-linklock.rules` if present, then reloads systemd and udev. It removes the modprobe.d file and the parameters from the GRUB file, rebuilds the menu, and prints v4's warning that the resets come back. v4 also deleted its installed copy here; egpuctl leaves it and says so (settled in step 10). Written in step 10, as below.
 
 **How each part is built**
 
@@ -174,7 +174,7 @@ Finally it records the result in the state file and syncs the journal. When stdo
 | `modprobe`, `udevadm`, `nvidia-smi`, `update-grub`, `systemctl`, `journalctl --sync`, `sync` | Run by absolute path, through posix_spawn (glibc's `pidfd_spawn`), with a fixed environment and a time limit (S4, R1), as under "Running other programs" |
 | `dmesg`, to tell when the driver loaded | Reads the kernel log directly |
 | `logger` with priorities | `syslog()` with the tag `egpuctl` and the same priorities |
-| Edits to the GRUB file and the modprobe.d file | Backup first, then the new file written whole: a temporary file, sync, then a rename (S6) |
+| Edits to the GRUB file and the modprobe.d file | Backup first, then the new file written whole: a temporary file, sync, then a rename (S6), in `files.c` since step 10 |
 | Help text and every message, inside the script | `texts.h`, compiled into the program; the code uses each text by name (C6) |
 
 **Finding the eGPU**, as `egpu.c` does it since step 6 (v4's `discover()`):
@@ -206,6 +206,7 @@ Finally it records the result in the state file and syncs the journal. When stdo
 - It sets SIGCHLD back to its default first: had whoever started egpuctl ignored it, the kernel would reap each program at once, and egpuctl couldn't learn how it ended.
 - In a session of its own, a program doesn't get Ctrl+C from the terminal: Ctrl+C stops egpuctl, and the program it was waiting for runs on without it. v4's Ctrl+C reached both. How a run reacts to Ctrl+C while a program runs is settled with R3 in step 12.
 - Its first user is the journal's sync, `journalctl --sync` (10 s) then `sync` (60 s). The other programs come with their commands, each call with its own limit.
+- `program_show_output()` (since step 10) shows each line a program printed as a message, where v4 let the program print to the terminal: status's nvidia-smi, prepare's and undo's update-grub, undo's systemctl and udevadm. A last line that was cut says so (C2).
 
 **status**, as `status.c` does it since step 9, in v4's order and with v4's lines:
 
@@ -218,6 +219,31 @@ Finally it records the result in the state file and syncs the journal. When stdo
 - nvidia-smi only when the driver is loaded, nvidia-smi is installed, the GPU answers, and Link Control 2 of the port and of the GPU has autonomous speed changes off. Waking a GPU whose link isn't locked can change its speed, which resets the laptop, and one that doesn't answer would keep nvidia-smi waiting; then a warning says why it didn't run: "nvidia-smi not run: the link isn't locked, so waking the GPU could reset the laptop" or "… the GPU doesn't answer". The query is v4's, `--query-gpu=pcie.link.gen.current,pcie.link.width.current,pstate,clocks.gr,clocks.mem,power.draw --format=csv`, with a 20 s limit; each line it prints, stdout and stderr in order, is a message. `nvidia.c` reads the header and one line of six values for the JSON; anything else gives `"nvidia":null`.
 - It changes nothing, so it takes no run lock. With `--json` the result line, text "Status of the eGPU at 0000:03:00.0", carries what it found (under Interface). It exits with 0 whenever it got this far, whatever nvidia-smi did.
 
+**prepare and undo**, as `blocks.c` does them since step 10, in v4's order and with v4's lines:
+
+- Both start with v4's `preflight()`: root, then kernel lockdown, which stops them too, as in v4.
+- **prepare**, under `== Blocking automatic loading of the NVIDIA driver`:
+    - First `/etc/default/grub`, read whole (`files.c`, below). Not there, or not a regular file, gives v4's "/etc/default/grub not found" (`grub-file-missing`), before anything changes. One longer than 64 KiB gives "Could not read /etc/default/grub: it is longer than 64 KiB" (`file-read-failed`, new).
+    - The block file is in place when it holds v4's `MODCONF_TEXT` as v4 compares it, `"$(<"$MODCONF")" == "$MODCONF_TEXT"`: NUL bytes dropped and the line breaks at its end removed, a link followed. Then "Block for apps / nvidia-modprobe: already in place (…)"; otherwise it is written with v4's text byte for byte (`HOST_BLOCK_TEXT` in `host.h`), root's and readable by all: "Created /etc/modprobe.d/egpu-linklock.conf". With v4's own text, v4 and egpuctl each find the other's block in place, so switching between them changes nothing.
+    - The parameters are there when they are anywhere in the GRUB file, as `grep -F` finds them, in a comment too: "Boot parameters: already in /etc/default/grub". Otherwise a line must start with `GRUB_CMDLINE_LINUX_DEFAULT=` and a quote, or v4's "No GRUB_CMDLINE_LINUX_DEFAULT line in …" (after the block file, as in v4). The edit is v4's sed, byte for byte (`grub.c`): the parameters and a space after the quote of every such line, and a last line without a line break left so. It is made in memory, in 128 KiB, or "Editing /etc/default/grub failed". Then the backup, `/etc/default/grub.egpu-backup`, as v4's `cp -a`: the old file's bytes, owner, group, permissions and times. Then the new file, with the old one's owner, group and permissions, as `sed -i` leaves them: "Added to the kernel command line: …" and "Backup of the old file: …".
+    - The menu is up to date when `/boot/grub/grub.cfg` holds the parameters, searched 4 KiB at a time however long it is, a link followed: "GRUB menu already up to date". Otherwise `update-grub` runs, or where it is missing `grub-mkconfig -o /boot/grub/grub.cfg`, each with a limit of 5 minutes (R1), and v4's "Neither update-grub nor grub-mkconfig found" (`no-grub-tool`) and "Updating GRUB failed" (`grub-update-failed`). v4 let it print to the terminal as it went; egpuctl says "Updating the GRUB menu with update-grub" first, then shows each line it printed, stdout and stderr in order, as a message once it has finished, as status shows nvidia-smi's.
+    - v4's closing text ends it on the terminal, without its last line, which pointed to `install`: "== Done. Reboot now. After the reboot the eGPU stays unused until you run:", then "sudo egpuctl run 4 none". With `--json` the result line's text is "Done. Reboot now.", and it carries no data.
+    - `--dry-run` reads everything prepare reads and stops where prepare would stop, but writes nothing and runs no program, apart from the journal's sync after a failure, as every failure does. Its step reads "Blocking automatic loading of the NVIDIA driver (dry run)", and each change becomes a "Would": "Would create …", "Would add to the kernel command line: …", "Line 6 would read: GRUB_CMDLINE_LINUX_DEFAULT='…'" for each line it would change (a byte that isn't printable ASCII shown as `?`), "Would back up the old file as …" and "Would update the GRUB menu with update-grub". It ends with "== Dry run: nothing was changed.", which is also the result line's text with `--json`.
+- **undo**, under v4's two steps; it takes no `--json`:
+    - `== Removing the automatic setup`: v3's and v4's udev rule, then their unit, each removed if it is a regular file as v4's `[[ -f ]]` sees it (for a link to one, the link goes): "Removed …". Then, always and if installed, `systemctl daemon-reload` (60 s) and `udevadm control --reload` (10 s): their stdout shows, their stderr and how they end don't, as v4's `2>/dev/null || true`. If the copy of itself that v3 or v4 installed is in `/usr/local/sbin`: "Kept /usr/local/sbin/egpu-linklock, which egpu-linklock installed: delete it by hand once you no longer need it". v4 deleted it; keeping it was settled in step 10.
+    - `== Removing the driver-autoload blocks`: the block file removed, or "/etc/modprobe.d/egpu-linklock.conf is not there; nothing to remove". The GRUB file is read as for prepare, after that, as in v4. If it has the parameters, v4's awk (`grub.c`): in every line the first "PARAMS " goes, or where there is none, the first "PARAMS", and every line ends with a line break. The file is written whole with the old one's owner, group and permissions, without a backup, as in v4: "Removed from the kernel command line: …"; otherwise "The boot parameters are not in /etc/default/grub; nothing to remove". Then the menu is rebuilt, always, as in v4.
+    - v4's closing text: "== Done. Reboot to return to the normal setup. Note: without the link lock, …".
+- A file that can't be read, written or removed gives its reason first, as a warning in the C library's words, as v4's tools printed theirs before v4's message: "/etc/default/grub.egpu-backup: Is a directory", then "Could not back up /etc/default/grub" (`backup-failed`). The other messages: "Could not write …" and "Editing … failed" (`file-write-failed`), "Could not remove …" (`file-remove-failed`), "Could not read …" (`file-read-failed`).
+- Lines are read as sed reads them: a NUL byte is part of a line. v4's grep took a GRUB file with one for binary and split its lines there; its sed then changed nothing.
+- Neither takes a run lock yet. Step 13 brings H7's lock, which prepare and undo are to take too, as proposed in step 10.
+
+**Files in /etc and /boot**, as `files.c` handles them since step 10 (S6):
+
+- They are read for what they hold, as v4 read them: a link at the end of a path is followed, as v4's `[[ -f ]]`, grep and sed follow one, and only a regular file counts. A file read whole holds at most 64 KiB, of any bytes. Only root can write any of them (S2).
+- A file is written whole: a temporary file next to the old one, `NAME.egpuctl-XXXXXX`, made by `mkostemp()`, which never follows a link; its data; its owner, group and permissions set (`fchown()`, `fchmod()`), never left to the umask; for a backup, the old file's times (`futimens()`); synced; renamed over the old name, which replaces a link there instead of following it; then the folder synced. A failure removes the temporary file and leaves the old file as it was. A crash leaves the old file, at worst with the temporary file beside it, a name that modprobe and grub-mkconfig pass over.
+- A file egpuctl makes, the block file, is root's and readable by all (0644); an edited file keeps the old one's owner, group and permissions.
+- A file is removed with `unlink()`, which removes a link itself.
+
 **Output format**, as v4's: a step is a blank line and `== Title`; a message is `  text`; a warning is `  [!] text` on stderr; a failure is a blank line and `[X] text` on stderr. In the journal the same texts read `== Title`, `text`, `WARN: text` (warning level) and `FAIL: text` (error level). Messages that name a command name egpuctl's, so v4's `install` becomes `prepare`.
 
 How `output.c` does it, since step 3:
@@ -228,6 +254,7 @@ How `output.c` does it, since step 3:
 - A message is formatted into a 2048-byte buffer. A longer one is cut and ends with " [message cut]", so a cut is never silent (C2).
 - A failure prints, logs, syncs the journal as v4's `flush_logs()` does, `journalctl --sync` then `sync` (since step 8), and exits with 1.
 - Once the result is out, the result line or the failure on the terminal, any later message goes to the journal only, so the result line stays the last line. A warning from the journal's sync after a failure lands there.
+- v4's closing texts, which it printed with `cat` outside its log (prepare's and undo's "== Done. …", and later run's "Ready"), go through `output_closing()` since step 10: on the terminal, after a blank line, before the result; never in the journal, and nothing with `--json`.
 
 ## Interface between the programs
 
@@ -266,12 +293,14 @@ The helper never exits with 126 or 127, so the tray can tell them apart.
 - In a step, `n` 0 means a step without a number, such as "Checks", and `total` 0 a command without numbered steps.
 - `result` is always the last line, on success too: `"ok":true,"code":"done"`. Nothing follows it; a message after it goes to the journal only. A command that reports data adds its members to its result line. `version --json` prints `{"v":1,"event":"result","ok":true,"code":"done","text":"egpuctl 1.0.0-dev (interface 1)","version":"1.0.0-dev","interface":1}`, and `status --json` adds the fields below.
 - With `--json`, even a wrong command line ends in a result line, as long as the command takes `--json`.
+- `prepare --json` (since step 10) prints its messages, `update-grub`'s lines among them, then a result line without data: "Done. Reboot now.", or with `--dry-run` "Dry run: nothing was changed.".
 - Strings are escaped so every line is valid JSON in plain ASCII: control codes as `\u00XX`, and any byte outside ASCII as `\ufffd`. A line is built in a fixed 16 KB buffer that always holds a whole message, and a line that doesn't fit is never printed cut.
 - The codes follow v4's stopping points (`output.h` quotes v4's message for each). A name never changes once released; new ones may be added.
     - The brief's list: `not-root`, `lockdown`, `busy`, `driver-already-loaded`, `no-gpu`, `several-gpus`, `gpu-bound`, `not-switch-port`, `gen-too-high`, `write-failed`, `gpu-lost-after-retrain`, `lock-not-taken`, `driver-load-failed`, `gpu-lost-after-load`.
     - Added in step 3: `done` (success), `bad-arguments`, `gpu-not-found` (a `--gpu` address that isn't on the bus), `no-gpu-path`, `no-port-above-gpu` and `port-unreadable` (v4's "Cannot read the PCIe capability").
     - For prepare and undo: `grub-file-missing`, `no-grub-cmdline`, `backup-failed`, `file-write-failed`, `file-remove-failed`, `no-grub-tool` and `grub-update-failed`.
     - Added in step 7: `pci-error`, libpci stopped with an error (out of memory).
+    - Added in step 10: `file-read-failed`, a GRUB file that can't be read whole.
     - `not-written-yet` marks a command that isn't written yet; it goes once every command is.
 
 `status --json` prints its messages as JSON lines, as every command does, then one result line, `"text":"Status of the eGPU at 0000:03:00.0"`, with these members in this order (since step 9). A register that can't be read gives `null`.
@@ -349,9 +378,13 @@ Every requirement has an ID that code, tests and reviews point at. Most are chec
 
 R3 and the extra journal sync before the retrain in R4 are deliberate changes from v4; Feature parity lists them.
 
+S6 and permissions (settled in step 10): "fixed permissions" means permissions egpuctl sets itself, never ones left to the umask or to whoever started it. A file egpuctl makes, the block file, is root's and 0644. A file it edits, the GRUB file, keeps its owner, group and permissions, as v4's `sed -i` left them, and the backup keeps them and the old file's times too, as v4's `cp -a`. The temporary file, which `mkostemp()` makes with 0600, gets them before the rename.
+
 S2 and the libraries (found in step 7): egpuctl's own code reads no environment variable, but two of its libraries do. libpci's `pci_alloc()` reads `XDG_CACHE_HOME`, to name a cache egpuctl never uses (under "PCI registers"), and glibc's `syslog()` reads `TZ` for the time it writes into each message, as a run in the fake system showed (`TZ=UTC-14` moved it by 14 hours). Step 15 makes `clearenv()` the first thing `main()` does, so the environment is empty before any library looks at it.
 
 S2 and the files besides /sys and /proc (step 9): `status`, as v4's did, reads the block file in `/etc/modprobe.d` and, new, the lock record in `/run/egpuctl`. Only root can write either, and egpuctl checks them only for what they say about the system, never takes an instruction from them: a line that starts "install nvidia /bin/false", and a record read as strictly as under State file, whose text has its control codes replaced before it is shown.
+
+S2 and the files prepare and undo change (step 10): as v4's did, they read `/etc/default/grub`, `/boot/grub/grub.cfg` and the block file, and look whether the boot service's files and v4's copy are there. Only root can write any of them. egpuctl edits or compares their bytes and takes no instruction from them: what a dry run shows of a GRUB line has every byte that isn't printable ASCII replaced. update-grub reads the GRUB file itself, as it always does.
 
 ## egpuctl-tray, the C++23/Qt6 tray
 
@@ -424,6 +457,9 @@ One CMake project builds both programs; the user's folder names, `egpuctl/` and 
     src/program.c, program.h  other programs: absolute paths, a fixed environment, time limits
     src/host.c, host.h     v4's checks of the laptop: preflight, the driver autoload blocks,
                            the driver, supergfxd
+    src/files.c, files.h   files in /etc and /boot: read whole, searched, written whole (S6)
+    src/grub.c, grub.h     the kernel parameters in /etc/default/grub, and the GRUB menu
+    src/blocks.c, blocks.h the prepare and undo commands: the driver autoload blocks
     src/link.c, link.h     the eGPU's link as v4 shows and checks it: show_state(), check_alive()
     src/record.c, record.h the lock record, /run/egpuctl/state.json
     src/nvidia.c, nvidia.h nvidia-smi's numbers
@@ -483,6 +519,7 @@ The helper builds to `build/<preset>/egpuctl/egpuctl`. During development the us
 - Names: `TXT_HELP…` for help texts, `TXT_…` for the rest, grouped by command. An include guard, `EGPUCTL_TEXTS_H`.
 - No text ends with a line break; the code that prints it adds one. A text over several lines ends each line with `\n`, and each line of the `#define` with `\`.
 - Command names the program matches (`run`, `status`, …) aren't texts; they stay in the code.
+- Nor is what a file holds that v4 compares byte for byte: the block file's text (`HOST_BLOCK_TEXT` in `host.h`) and the kernel parameters (`GRUB_PARAMS` in `grub.h`) stay with the code that writes them (since step 10).
 - `TXT_VERSION` is `"egpuctl %s (interface %d)"`. The general help reads:
 
 ```
@@ -555,24 +592,26 @@ Nothing reaches the real system before it passes every check in the build folder
     - A simulator process in the harness plays the hardware's part during a run: the retrain, a lock the hardware ignores, a GPU that dies. It replaces the test register layer inside egpuctl that an earlier plan had (settled in step 5).
     - Everything runs inside `unshare --map-root-user --mount`: root's user ID without root's power, so a missing fake fails instead of touching the real system. Both work on this kernel; `unshare` was checked in step 3 and the mounts in step 5.
 - **The fake system** (`tests/fakesystem/`, since step 5):
-    - `run.sh ROOT OUT COMMAND` runs COMMAND in its own user and mount namespace, with ROOT/sys mounted over /sys, ROOT/proc/cmdline over /proc/cmdline, ROOT/run over /run, ROOT/etc/modprobe.d over /etc/modprobe.d (both since step 9) and each fake program ROOT/usr/bin/NAME over /usr/bin/NAME. /dev/log leads to a test socket, whose messages land in OUT. On this machine /dev/log leads into /run, so /run goes first, and the fake /run has an empty file where the socket goes.
+    - `run.sh ROOT OUT COMMAND` runs COMMAND in its own user and mount namespace, with ROOT/sys mounted over /sys, ROOT/proc/cmdline over /proc/cmdline, ROOT/run over /run, ROOT/etc/modprobe.d over /etc/modprobe.d (both since step 9), ROOT/etc/default, ROOT/etc/systemd/system, ROOT/etc/udev/rules.d, ROOT/usr/local/sbin and ROOT/boot over theirs (since step 10), and each fake program ROOT/usr/bin/NAME over /usr/bin/NAME. /dev/log leads to a test socket, whose messages land in OUT. On this machine /dev/log leads into /run, so /run goes first, and the fake /run has an empty file where the socket goes.
     - It checks, by device and inode, that each fake is really in place, and otherwise refuses to run anything (exit 125).
     - `fakesys.py` builds the trees: PCI devices with their /sys/devices folders, the /sys/bus/pci/devices links and the driver links, modules and their parameters, lockdown, the kernel command line. `laptop()` is the user's machine, below.
     - Since step 7 each fake device has a `config` file, its configuration space: the header, and for a PCI Express device power management, MSI and PCI Express capabilities, then AER and, if it has one, L1 PM Substates. `Pcie` describes a device's link registers; the tests can patch any byte, cut the file short or remove it.
     - Since step 8 every fake system has a fake for each program egpuctl runs: a small bash script that sources `program.sh`. It records each call in ROOT/calls (the path it was started as, its arguments, environment and folder, its open files, blocked and ignored signals, and its process, group and session IDs), then runs the test's own bash script for that program. A fake that isn't installed can't be executed, as if the real program were missing. A link in /usr/bin, such as `modprobe -> kmod`, is followed, so the fake stands in for its target too.
     - `stuck.py` is a program stuck in the kernel: it waits on a FUSE file system whose server, in a session of its own, never answers, so no signal ends it until the server lets go, once egpuctl has gone. It mounts FUSE only inside the test's namespace, and only if the kernel already has it (it does here); it never loads a module.
     - Since step 9 a fake system is prepared as v4 left the user's: v4's block file in its /etc/modprobe.d, the boot blacklist on its command line. Its systemctl answers `is-enabled` and `is-active` for the services a test names (`set_services()`), and fails for any other, as for a service that isn't installed. A test writes a lock record into its /run with `set_record()`, built by `record()`.
+    - Since step 10 it has the rest of what prepare and undo change, as v4 left the laptop: a Manjaro GRUB file with v4's parameters in line 6, in single quotes as on the laptop (`grub_file()`), and a menu built from it; no backup, no boot service, an empty /usr/local/sbin. Its update-grub and grub-mkconfig build the menu from the GRUB file's `GRUB_CMDLINE_LINUX` lines (`menu()`), as the real ones would put them in, and print what the real ones print. `set_file()`, `set_link()` and `set_folder()` put anything at a real path, `set_boot_service()` adds v4's, and `snapshot()` gives every file in those folders, with its permissions.
     - Every test that starts a program runs it there, on an empty fake system by default, so no test reads the real /sys, /run or /etc/modprobe.d, writes to the real journal or runs a real system program. The unit tests in C run nothing outside themselves, so they run directly.
     - A test can run a program as a user other than root inside it, with `unshare --map-user=1000 --map-group=1000` in front: a user namespace inside the test's, which keeps its mounts (step 9, for "Please run with sudo.").
-    - It grows with the steps: the rest of /etc and /boot (10) and the simulator (14). The fake /run, once planned for step 13, came in step 9, with the block file of step 10's /etc.
+    - It grows with the steps: the simulator comes in step 14. The fake /run, once planned for step 13, came in step 9; the rest of /etc, /usr/local and /boot in step 10.
 - **The user's laptop**, as read from sysfs on Nov 22 (cached attributes only):
     - The eGPU path: root port 0000:00:01.1 (1022:150a), then the box's switch with upstream port 0000:01:00.0 and downstream ports 0000:02:00.0 to 0000:02:03.0 (8086:5786), then GPU 0000:03:00.0 (10de:2d04, class 0x030000) and its audio function 0000:03:00.1 (10de:22eb, class 0x040300).
     - The iGPU is 0000:63:00.0 (1002:150e). Its class is 0x038000, so v4's filter skips it.
     - The GPU's driver link is relative: `../../../../../../bus/pci/drivers/nvidia`.
     - Its registers, as v4 logged them (`journalctl -t egpu-linklock`, Nov 22): the link at 16GT/s (Gen4) x4, the GPU's max Gen5 and the port's Gen4; Link Control 2 on the port targets Gen4 and on the GPU Gen5, both with autonomous speed changes on, until the lock sets Gen4 with them off on both. ASPM is off everywhere, and no device on the path has L1 PM Substates. The fake laptop's widths, and the link from the root port to the box (a PCIe tunnel through USB4), are assumed.
+    - Its boot files, as read without root on Nov 22 (`ls -l`, `grep`): `/etc/modprobe.d` holds only v4's block file, byte for byte v4's text, and belongs to kmod. `/etc/default/grub` has `GRUB_CMDLINE_LINUX_DEFAULT` in line 6, in single quotes, with v4's parameters first; there is no `grub.egpu-backup`, but an unmerged `grub.pacnew` of Oct 28 without the parameters, so merging it as it is would drop them, and prepare would add them back. `/boot/grub/grub.cfg` is root's alone (0600), 8.7 KB, built Nov 12; `/boot` is a folder on the root btrfs subvolume, and grub-btrfs is installed. No boot service is left, and `/usr/local/sbin` is empty. So prepare finds everything in place. The locale is en_US.UTF-8, so the `LC_ALL=C` that update-grub gets changes no text in the menu.
     - `sudo egpuctl status` next to v4's (Nov 22, locked by v4, the driver loaded): the same lines. supergfxd is neither enabled nor running. nvidia-smi answers v4's query as the fake does, a header `pcie.link.gen.current, pcie.link.width.current, pstate, clocks.current.graphics [MHz], clocks.current.memory [MHz], power.draw [W]`, then `4, 4, P8, 180 MHz, 405 MHz, 4.79 W`.
 - **The tests so far** (CTest):
-    - `args`, `egpu`, `host`, `json`, `nvidia`, `pcie`, `record` and `sysfs`: unit tests in C. `pcie` also checks the register constants against libpci's, and v4's words for every value of every field. `json` covers nesting and the reader, which takes exactly what the writer writes and reads back every byte the writer can be given; `record` every member of the lock record, its type and range and what comes together; `nvidia` nvidia-smi's output; `host` v4's tests on the command line and the block file.
+    - `args`, `egpu`, `files`, `grub`, `host`, `json`, `nvidia`, `pcie`, `record` and `sysfs`: unit tests in C. `pcie` also checks the register constants against libpci's, and v4's words for every value of every field. `json` covers nesting and the reader, which takes exactly what the writer writes and reads back every byte the writer can be given; `record` every member of the lock record, its type and range and what comes together; `nvidia` nvidia-smi's output; `host` v4's tests on the command line and the block file, and prepare's, as bash's `$(<)`. `files` reads, searches, writes and removes files in a scratch folder: every byte, the 64 KiB limit, a text across the 4 KiB chunks, links replaced and never followed, permissions whatever the umask, kept times, and failures that leave nothing behind. `grub` covers v4's grep, sed and awk on the GRUB file, with the results v4's own commands gave.
     - `output`: v4's messages on the terminal, as JSON and in the journal, compared byte for byte, and the journal's sync after a failure. Messages after the result, a failure even, go to the journal only.
     - `cli`: the program as the user and the tray see it, and the programs it runs: a failure syncs the journal, as in v4.
     - `fakesys`: sysfs.c reading the fake laptop through the real paths.
@@ -580,12 +619,13 @@ Nothing reaches the real system before it passes every check in the build folder
     - `registers`: pcie.c reading registers through libpci on fake systems, and v4's words for them. On the fake laptop the words, put into v4's lines, are exactly what v4 logged on the user's machine. Then every word v4 has, and configuration spaces that are short, missing or all ones, or whose capabilities loop or lie where none can be. libpci must print nothing, log nothing, run no program and leave no file open.
     - `programs`: program.c running the fake programs. Every program egpuctl runs has a fake, and each runs from its path. What a program starts with, from a caller as awkward as can be (stdin closed, a file open across exec, signals ignored and blocked). Its output in each mode, cut, with NUL bytes and line breaks; exit codes, signals, a missing program, too many arguments, and what a program leaves running. Then the time limits: a program that ends at SIGTERM, one that ignores it, a stopped one, and one stuck in the kernel. It takes about 13 s, most of it the waits.
     - `status`: `egpuctl status` on fake systems, on the terminal and with `--json`, stdout, stderr, journal and programs called compared byte for byte, the result line's data too: not root, lockdown, this laptop ready to lock, locked by v4 and by egpuctl, the driver loaded without the lock, a GPU that reads as all ones and a port whose link is down, no box; the lock record in every state, and 13 records it can't read; supergfxd enabled or running, another service, no systemctl; the boot blacklist, and ten forms of the block file; what nvidia-smi prints (a failure, two GPUs, values it can't read, stderr between its lines, a short line, nothing, not installed); and R2. 121 checks, about 10 s.
+    - `blocks`: `egpuctl prepare` and `undo` on fake systems, prepare on the terminal and with `--json`: stdout, stderr, journal, programs called and every file in the folders they change, with its permissions, compared byte for byte. What the GRUB file must become comes from v4's own sed and awk, taken from v4's script, which also gives the block file's text and the parameters. The scenarios: this laptop as v4 left it and a fresh one, with `--dry-run`; the backup's times, a second prepare, undo after prepare; the block file in ten forms; the GRUB file missing, a folder, a link, without its line, with either quote, with Windows line breaks and odd bytes, 64 KiB and a byte more, an edit that doesn't fit; the backup old, a link, a folder; the menu missing, stale, a link, long, update-grub missing, neither tool, update-grub failing; v4's boot service as files, links and odd things, and v4's copy kept; the parameters wherever awk removes them; a file that can't be written (a size limit) or removed (mounted onto itself); not root, lockdown; R2. 137 checks, about 12 s.
     - `hardening`: S7, plus S2 and S5: no build imports getenv; and S4: programs start only through pidfd_spawn.
     - The Python checks run with `python3 -I -B`.
 - **`./tools/check.sh`** runs every check a step must pass: the analyze build from clean, then the dev, sanitize and release workflows. Logs go to `build/logs/`, and it ends with one line per check.
 - **Sanitizers:** every test also runs under AddressSanitizer and UBSan, through the `sanitize` preset.
 - **Static analysis:** GCC's analyzer on the helper, clang-tidy on both (the analyze preset), clazy on the tray.
-- **Fuzzing:** the argument grammar and every text parser. Until step 15 moves fuzz targets into `tests/`, each step fuzzes its parsers with scratch targets. So far: the grammar, the JSON writer, the sysfs parsers, the PCI path parser, and the register reader: 10,000 random and hostile configuration spaces through the sanitize build, compared register by register with a model of libpci's capability walk and pcie.c's rules. Step 8 added no parser: what egpuctl reads from a program's output comes with the commands that read it. Step 9's, with libFuzzer (clang's `-fsanitize=fuzzer`) and ASan and UBSan, 32 million inputs in four minutes: the JSON reader against the writer (whatever it takes, the writer writes back byte for byte), `record_parse()` (a record it takes keeps every rule of the format, one it refuses leaves nothing behind), `nvidia_parse()` (the values it keeps rebuild nvidia-smi's line) and the tests on the command line and the block file, against naive ones.
+- **Fuzzing:** the argument grammar and every text parser. Until step 15 moves fuzz targets into `tests/`, each step fuzzes its parsers with scratch targets. So far: the grammar, the JSON writer, the sysfs parsers, the PCI path parser, and the register reader: 10,000 random and hostile configuration spaces through the sanitize build, compared register by register with a model of libpci's capability walk and pcie.c's rules. Step 8 added no parser: what egpuctl reads from a program's output comes with the commands that read it. Step 9's, with libFuzzer (clang's `-fsanitize=fuzzer`) and ASan and UBSan, 32 million inputs in four minutes: the JSON reader against the writer (whatever it takes, the writer writes back byte for byte), `record_parse()` (a record it takes keeps every rule of the format, one it refuses leaves nothing behind), `nvidia_parse()` (the values it keeps rebuild nvidia-smi's line) and the tests on the command line and the block file, against naive ones. Step 10's, the same way, 6.5 million inputs in three minutes: `grub_add_params()`, `grub_remove_params()`, `grub_has_cmdline()` and `host_block_text_in_place()` against naive versions written another way, and undo after prepare giving the text back. Then 3,175 inputs, 3,000 random GRUB-like texts and the 175 the fuzzer kept, through v4's own sed, awk and grep: no difference, apart from grep -E where a NUL byte makes grep read the file as binary.
 - **Release build:** the hardening flags (S7), no environment reads (S5), the file owners and modes in the package (S1).
 
 Most of the tray, its state logic included, can be tested without a desktop. The tray icon and notifications are checked on the user's desktop.
@@ -614,7 +654,7 @@ v4 stays at hand the whole time. Never replug while the driver is loaded.
 
 ## Development plan
 
-The helper comes first, in 16 small steps; steps 1 to 9 are done. Each step ends with something that builds and runs, and nothing before step 9 needs root. One commit per step, tagged `step-01` to `step-16`.
+The helper comes first, in 16 small steps; steps 1 to 10 are done. Each step ends with something that builds and runs, and nothing before step 9 needs root. One commit per step, tagged `step-01` to `step-16`.
 
 **Foundations: nothing touches the system**
 
@@ -634,10 +674,10 @@ The helper comes first, in 16 small steps; steps 1 to 9 are done. Each step ends
 
 **Changing the system: carefully**
 
-- [ ] **10. `prepare` and `undo`:** files written whole, backups, the GRUB line, all tested on a fake root.
+- [x] **10. `prepare` and `undo`:** files written whole, backups, the GRUB line, all tested on a fake root. Done Nov 22 (`step-10`); how they work is under "prepare and undo" and "Files in /etc and /boot". undo leaves v4's copy in /usr/local/sbin and says so, which settled an open question. On the laptop, everything is in place already: the block file has v4's exact text and the GRUB file v4's parameters.
 - [ ] **11. `run`, planning:** every check and `--dry-run` (H6), then the dry run on the user's machine, run by the user.
 - [ ] **12. `run`, the lock:** keep awake, ASPM and L1 substates off, lock, retrain and verify, held signals (R3), journal syncs (R4).
-- [ ] **13. `run`, the driver:** module loading, the checks after it, clocks, the state file, the run lock (H7).
+- [ ] **13. `run`, the driver:** module loading, the checks after it, clocks, the state file, the run lock (H7), which prepare and undo take too (proposed in step 10).
 - [ ] **14. Comparison harness:** v4's scenarios against the C program, every difference fixed or listed.
 - [ ] **15. Hardening pass:** fuzz targets for the grammar, every parser and the register reader in `tests/`, `clearenv()` first thing in `main()` (S2), a last look at the analyzer and clang-tidy (in the analyze preset since step 4), release-build checks (S5, S7).
 - [ ] **16. Package:** the PKGBUILD, then the checks on the user's machine from Testing and verification.
@@ -668,7 +708,13 @@ egpuctl keeps everything v4 does, except the boot service and what existed only 
 | `status`: nvidia-smi's table printed as it came, outside the journal; `status` exited with nvidia-smi's exit code | Changed | Each line it prints is a message: indented, in the journal and in the JSON. `status` exits with 0 once it has shown the state |
 | `status` and `run`: the boot blacklist and the block file found anywhere in their files, however long | Changed | Read whole up to 64 KiB (C2), enough for any kernel command line; a longer file holds no block |
 | `prepare`, with a GRUB rebuild only when needed and a backup of the GRUB file | Kept | |
-| `uninstall` / `undo` | Changed | Removes the blocks, the kernel parameters and leftovers of v3 and v4; pacman removes the program |
+| `prepare` and `uninstall`: files written in place (`printf >`, `cat >`, `cp -a`), a link in the way followed, except by `sed -i` | Changed | Every file written whole (S6): a temporary file, synced, then renamed; a link in the way replaced, never followed. A folder where the backup goes stops prepare ("Could not back up …"); v4's `cp` put the backup inside it |
+| `prepare`: `mkdir -p /etc/modprobe.d` | Changed | No folder is made: it comes with kmod, which modprobe needs anyway. Without it, "Could not write …" |
+| `prepare`: the GRUB file read however long, and checked after sed ("…; the original is at …") | Changed | Read whole up to 64 KiB (C2), or "Could not read …: it is longer than 64 KiB" (`file-read-failed`) before anything changes. The edit is made in memory and written whole, so it can't come out without the parameters; v4's check after it, and its message, are gone |
+| `update-grub` or `grub-mkconfig` printing to the terminal as it goes, outside the journal; `daemon-reload`'s stdout the same | Changed | Each line is a message, in the journal and the JSON, once the program has finished; "Updating the GRUB menu with …" says first what takes the time |
+| A tool's own error on stderr (bash, `cp`, `sed`) before v4's failure message | Changed | A warning with the reason in the C library's words, then v4's message, both in the journal |
+| `prepare`'s closing text, ending "To have that happen automatically instead: … install" | Changed | Without that line, gone with `install` |
+| `uninstall` / `undo` | Changed | Removes the blocks, the kernel parameters and leftovers of v3 and v4; pacman removes the program. v4's copy in `/usr/local/sbin` stays, and undo says so in its first step (settled in step 10); v4 deleted it as its last step |
 | `install [GEN]`: blocks, copy to /usr/local, boot service, udev rule | Dropped | Prints why and exits with 1. Blocks: `prepare`. Program: the package |
 | Output for systemd (`<4>` and `<3>` prefixes) | Dropped | Only the boot service used it |
 | `help`, `-h`, `--help` | Changed | Adds `help COMMAND`; no command exits with 0, and an unknown one prints the help to stderr (v4: stdout, exit 1); texts in texts.h |
@@ -707,9 +753,8 @@ v4 stays the user's working tool until egpuctl has passed four gates, and going 
 
 ## Open questions and settled decisions
 
-Four questions are still open; ask the user when the step that needs the answer comes up.
+Three questions are still open; ask the user when the step that needs the answer comes up.
 
-- [ ] v4 deleted its installed copy in `uninstall`. Should egpuctl's `undo` also remove the script's copy under `/usr/local`? It's the user's fallback until the rollout is done. (Step 10.)
 - [ ] Should the package carry the modprobe.d block, so pacman tracks it, instead of `prepare` writing it to /etc? (Step 16.)
 - [ ] The repository already has a remote, `origin` on the user's GitHub (github.com/ydze/egpuctl). Should each step be pushed there, to review it as a commit? Nothing is pushed until they say so.
 - [ ] Later: should the tray offer "lock when the box is ready"? It would still ask for the password. Skipping the password needs a polkit rule (one more system file), and then memory safety in argument handling becomes a security matter (S3, C5).
@@ -737,6 +782,12 @@ Four questions are still open; ask the user when the step that needs the answer 
 | `status` runs nvidia-smi only when the GPU answers and the link is locked | Nov 22 |
 | How `status` works (under "status"), and its JSON (under Interface); it only reads, so it takes no run lock | Nov 22 |
 | v4's copy in `reference/` is executable, so the user can run it from there; its content never changes | Nov 22 |
+| `undo` leaves the copy that v3 and v4 installed in `/usr/local/sbin`, the user's fallback, and says so; v4's `uninstall` deleted it | Nov 22 |
+| How prepare and undo work (under "prepare and undo"), files written whole (under "Files in /etc and /boot"), and the code `file-read-failed` | Nov 22 |
+| prepare writes v4's exact block text, so v4 and egpuctl each find the other's block in place | Nov 22 |
+| S6's fixed permissions: set by egpuctl, never by the umask; root's and 0644 for a new file, the old file's own for an edited one, and its times too for the backup (under the requirements) | Nov 22 |
+| update-grub's lines become messages once it has finished, after a line that says it runs; a failure's reason comes first, as a warning before v4's message | Nov 22 |
+| prepare makes no folder in /etc (kmod has /etc/modprobe.d), and edits a GRUB file of up to 64 KiB (C2) | Nov 22 |
 | Folder names `egpuctl/` and `egpuctl-tray/` in the repository | Nov 14 |
 | Program names egpuctl and egpuctl-tray, renamed from egpu-linklock and egpu-tray | Oct 23 |
 | Every text in texts.h, as `#define` literals the compiler checks, compiled in | Oct 23 |

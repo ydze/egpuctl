@@ -83,6 +83,10 @@ struct program_result {
                                enum program_output output, unsigned limit,
                                struct program_result *result);
 
+// Every line of what a program printed, each a message, in place of v4 letting it print to the
+// terminal: status's nvidia-smi, prepare's update-grub. A last line that was cut says so (C2).
+void program_show_output(const struct program_result *result);
+
 // Whether PROGRAM is installed: its path leads to a regular file that egpuctl may execute, as
 // v4's "command -v" tests it
 [[nodiscard]] bool program_installed(enum program program);

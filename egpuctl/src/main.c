@@ -1,12 +1,13 @@
 // egpuctl - locks the eGPU's PCIe link speed before the NVIDIA driver loads.
 //
-// main() checks all arguments first (args.c, S3), then runs one command. help, version,
-// install and status are written so far; the other commands fail with "not written yet".
+// main() checks all arguments first (args.c, S3), then runs one command. Every command but run
+// is written so far; run fails with "not written yet".
 
 #include <stdio.h>
 #include <stdlib.h>
 
 #include "args.h"
+#include "blocks.h"
 #include "exit_codes.h"
 #include "output.h"
 #include "status.h"
@@ -90,9 +91,15 @@ int main(int argc, char *argv[])
         status_command(&args);
         return EXIT_DONE;
 
-    case COMMAND_RUN:
     case COMMAND_PREPARE:
+        blocks_prepare(&args);
+        return EXIT_DONE;
+
     case COMMAND_UNDO:
+        blocks_undo();
+        return EXIT_DONE;
+
+    case COMMAND_RUN:
         output_fail(RESULT_NOT_WRITTEN_YET, TXT_NOT_WRITTEN_YET, args.info->name);
     }
     return EXIT_FAILED;   // not reached: every command returns or exits above

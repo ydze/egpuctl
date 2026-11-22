@@ -55,6 +55,8 @@ enum result_code {
     RESULT_GRUB_FILE_MISSING,        // grub-file-missing: "/etc/default/grub not found"
     RESULT_NO_GRUB_CMDLINE,          // no-grub-cmdline: "No GRUB_CMDLINE_LINUX_DEFAULT line in ..."
     RESULT_BACKUP_FAILED,            // backup-failed: "Could not back up ..."
+    RESULT_FILE_READ_FAILED,         // file-read-failed: "Could not read ...", new in egpuctl:
+                                     // a GRUB file that can't be read whole
     RESULT_FILE_WRITE_FAILED,        // file-write-failed: "Could not write ..." and
                                      // "Editing ... failed"
     RESULT_FILE_REMOVE_FAILED,       // file-remove-failed: "Could not remove ..."
@@ -67,6 +69,10 @@ enum result_code {
 
 // The name of CODE in the result line, such as "gen-too-high"
 const char *result_name(enum result_code code);
+
+// The longest message, with its NUL. A longer one is cut and ends with " [message cut]", so a
+// cut is never silent (C2).
+constexpr size_t OUTPUT_MESSAGE_SIZE = 2048;
 
 // Call it first, before anything is printed: text or JSON mode, and the journal.
 void output_init(bool json);
@@ -95,5 +101,11 @@ void output_done(const char *format, ...);
 [[gnu::format(printf, 1, 2)]]
 struct json *output_done_begin(const char *format, ...);
 void output_done_end(void);
+
+// One of v4's closing texts, which it printed with cat, outside its log, such as prepare's
+// "== Done. Reboot now. ...": on the terminal, after a blank line, before the result. Never in
+// the journal, and nothing with --json.
+[[gnu::format(printf, 1, 2)]]
+void output_closing(const char *format, ...);
 
 #endif

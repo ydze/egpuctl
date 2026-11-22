@@ -3,9 +3,9 @@
 Help, version, unknown commands, install, grammar errors on the terminal and as JSON, the
 journal, the programs called (a failure syncs the journal, as v4's flush_logs() does), and R2
 (a reader that went away). Every run goes through the fake journal and the fake programs.
-egpuctl is started only with help, version, status, install and unknown commands, never with
-run, prepare, undo or uninstall first (CLAUDE.md); unit/test_args.c covers their grammar.
-check_status.py tests status itself.
+egpuctl is started here only with help, version, status, install and unknown commands;
+unit/test_args.c covers the grammar of run, prepare and undo. check_status.py tests status
+itself, and check_blocks.py prepare and undo, on fake systems.
 """
 import os
 import re

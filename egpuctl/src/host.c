@@ -62,6 +62,26 @@ bool host_block_text_blocks(const char *text)
     }
 }
 
+bool host_block_text_in_place(const char *text, size_t length)
+{
+    static constexpr size_t WANTED = sizeof HOST_BLOCK_TEXT - 2;   // without its line break
+    size_t matched = 0;
+    for (size_t i = 0; i < length; i++) {
+        if (text[i] == '\0') {
+            continue;   // $(<) drops NUL bytes
+        }
+        if (matched < WANTED) {
+            if (text[i] != HOST_BLOCK_TEXT[matched]) {
+                return false;
+            }
+            matched++;
+        } else if (text[i] != '\n') {
+            return false;   // only line breaks may follow, which $(<) removes
+        }
+    }
+    return matched == WANTED;
+}
+
 bool host_boot_blacklist_active(void)
 {
     return sysfs_read(CMDLINE, file_text, sizeof file_text) == SYSFS_OK

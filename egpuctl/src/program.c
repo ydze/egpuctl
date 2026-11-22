@@ -366,6 +366,23 @@ bool program_run(enum program program, const char *const args[], enum program_ou
     return result->end == PROGRAM_EXITED && result->status == 0;
 }
 
+void program_show_output(const struct program_result *result)
+{
+    const char *line = result->output;
+    const char *end = &result->output[result->length];
+    while (line < end) {
+        const char *newline = memchr(line, '\n', (size_t)(end - line));
+        const char *stop = newline != nullptr ? newline : end;
+        const int length = (int)(stop - line);   // at most PROGRAM_OUTPUT_SIZE
+        if (newline == nullptr && result->cut) {
+            output_info("%.*s" TXT_OUTPUT_CUT, length, line);
+        } else {
+            output_info("%.*s", length, line);
+        }
+        line = stop + 1;
+    }
+}
+
 bool program_installed(enum program program)
 {
     // As bash's "command -v": a regular file that egpuctl may execute. The kernel says no, too,

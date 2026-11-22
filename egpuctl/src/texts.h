@@ -91,7 +91,8 @@
     "Removes the driver autoload blocks that 'egpuctl prepare' set up, the file\n" \
     "/etc/modprobe.d/egpu-linklock.conf and the kernel parameters, then rebuilds the\n" \
     "GRUB menu. If egpu-linklock v3 or v4 left its boot service behind, it removes\n" \
-    "that too. Reboot afterwards.\n" \
+    "that too, but it leaves their copy in /usr/local/sbin for you to delete. Reboot\n" \
+    "afterwards.\n" \
     "\n" \
     "Without the link lock, the NVIDIA driver loads at boot as before, and rendering\n" \
     "on the eGPU will reset the laptop again.\n" \
@@ -272,6 +273,93 @@
     "the link isn't locked, so waking the GPU could reset the laptop"
 // The text of the result line. %s: the GPU
 #define TXT_STATUS_DONE "Status of the eGPU at %s"
+
+// ---- files in /etc and /boot (files.c), for prepare and undo. Before a failure, a warning
+// gives its reason, as v4's tools printed theirs before its message.
+
+// %s: the file; %s: the reason, in the C library's words
+#define TXT_FILES_ERROR "%s: %s"
+// %s: the file
+#define TXT_FILES_READ_FAILED "Could not read %s"
+// %s: the file; %zu: the longest file egpuctl reads whole, in KiB
+#define TXT_FILES_TOO_LONG "Could not read %s: it is longer than %zu KiB"
+// %s: the file
+#define TXT_FILES_WRITE_FAILED "Could not write %s"
+// %s: the file
+#define TXT_FILES_REMOVE_FAILED "Could not remove %s"
+
+// ---- the GRUB file and menu (grub.c), v4's apply_blocks(), remove_blocks() and
+// update_grub_cfg()
+
+// %s: the GRUB file, /etc/default/grub
+#define TXT_GRUB_FILE_MISSING "%s not found"
+// %s: the GRUB file
+#define TXT_GRUB_NO_CMDLINE "No GRUB_CMDLINE_LINUX_DEFAULT line in %s"
+// %s: the GRUB file
+#define TXT_GRUB_EDIT_FAILED "Editing %s failed"
+#define TXT_GRUB_MENU_UP_TO_DATE "GRUB menu already up to date"
+// %s: the program, update-grub or grub-mkconfig. New: its lines come only once it has finished.
+#define TXT_GRUB_UPDATING "Updating the GRUB menu with %s"
+// %s: the program
+#define TXT_GRUB_WOULD_UPDATE "Would update the GRUB menu with %s"
+#define TXT_GRUB_NO_TOOL "Neither update-grub nor grub-mkconfig found"
+#define TXT_GRUB_UPDATE_FAILED "Updating GRUB failed"
+
+// ---- prepare (blocks.c), v4's cmd_prepare() and apply_blocks(). Its dry run says "Would ..."
+// where prepare changes something.
+
+#define TXT_PREPARE_STEP "Blocking automatic loading of the NVIDIA driver"
+#define TXT_PREPARE_STEP_DRY TXT_PREPARE_STEP " (dry run)"
+// %s: the block file
+#define TXT_PREPARE_BLOCK_IN_PLACE "Block for apps / nvidia-modprobe: already in place (%s)"
+// %s: the block file
+#define TXT_PREPARE_BLOCK_CREATED "Created %s"
+// %s: the block file
+#define TXT_PREPARE_BLOCK_WOULD_CREATE "Would create %s"
+// %s: the GRUB file
+#define TXT_PREPARE_PARAMS_IN_PLACE "Boot parameters: already in %s"
+// %s: the kernel parameters
+#define TXT_PREPARE_PARAMS_ADDED "Added to the kernel command line: %s"
+// %s: the kernel parameters
+#define TXT_PREPARE_PARAMS_WOULD_ADD "Would add to the kernel command line: %s"
+// %zu: the line's number in the GRUB file; %s: the line as it would read
+#define TXT_PREPARE_LINE_WOULD_READ "Line %zu would read: %s"
+// %s: the backup
+#define TXT_PREPARE_BACKUP_MADE "Backup of the old file: %s"
+// %s: the backup
+#define TXT_PREPARE_BACKUP_WOULD "Would back up the old file as %s"
+// %s: the GRUB file
+#define TXT_PREPARE_BACKUP_FAILED "Could not back up %s"
+// The result line's text, and v4's closing text on the terminal, without v4's last line, which
+// pointed to its install
+#define TXT_PREPARE_DONE "Done. Reboot now."
+#define TXT_PREPARE_CLOSING \
+    "== " TXT_PREPARE_DONE " After the reboot the eGPU stays unused until you run:\n" \
+    "       sudo egpuctl run 4 none"
+// The same for a dry run
+#define TXT_PREPARE_DRY_DONE "Dry run: nothing was changed."
+#define TXT_PREPARE_DRY_CLOSING "== " TXT_PREPARE_DRY_DONE
+
+// ---- undo (blocks.c), v4's cmd_uninstall() and remove_blocks()
+
+#define TXT_UNDO_STEP_SETUP "Removing the automatic setup"
+#define TXT_UNDO_STEP_BLOCKS "Removing the driver-autoload blocks"
+// %s: the file
+#define TXT_UNDO_REMOVED "Removed %s"
+// %s: the copy of itself that egpu-linklock v3 or v4 installed. New: v4 removed it.
+#define TXT_UNDO_COPY_KEPT \
+    "Kept %s, which egpu-linklock installed: delete it by hand once you no longer need it"
+// %s: the block file
+#define TXT_UNDO_BLOCK_ABSENT "%s is not there; nothing to remove"
+// %s: the kernel parameters
+#define TXT_UNDO_PARAMS_REMOVED "Removed from the kernel command line: %s"
+// %s: the GRUB file
+#define TXT_UNDO_PARAMS_ABSENT "The boot parameters are not in %s; nothing to remove"
+// The result line's text, and v4's closing text on the terminal
+#define TXT_UNDO_DONE "Done. Reboot to return to the normal setup."
+#define TXT_UNDO_CLOSING \
+    "== " TXT_UNDO_DONE " Note: without the link lock, the NVIDIA\n" \
+    "   driver loads at boot as before, and rendering on the eGPU will reset the laptop again."
 
 // ---- other programs (program.c): what egpuctl must report of them, as warnings (R1)
 

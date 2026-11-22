@@ -1,0 +1,251 @@
+// blocks.c - the driver autoload blocks: prepare and undo, in v4's order. See blocks.h.
+
+#include "blocks.h"
+
+#include <string.h>
+
+#include "files.h"
+#include "grub.h"
+#include "host.h"
+#include "output.h"
+#include "program.h"
+#include "texts.h"
+
+// What egpu-linklock v3 and v4 installed besides the blocks: their boot service, which undo
+// removes, in v4's order, and their copy of themselves, which undo leaves (settled in step 10)
+static constexpr char V4_RULE[] = "/etc/udev/rules.d/99-egpu-linklock.rules";
+static constexpr char V4_UNIT[] = "/etc/systemd/system/egpu-linklock.service";
+static constexpr char V4_COPY[] = "/usr/local/sbin/egpu-linklock";
+
+// Time limits (R1): daemon-reload runs systemd's generators again, which takes a moment;
+// udevadm only asks udev to read its rules again.
+static constexpr unsigned DAEMON_RELOAD_LIMIT = 60;
+static constexpr unsigned UDEV_RELOAD_LIMIT = 10;
+
+// Static: each is 64 KB or more
+static struct files_data grub;          // /etc/default/grub, as read
+static struct files_data block;         // the block file, as read
+static char edited[GRUB_EDITED_SIZE];   // /etc/default/grub, as it is to be
+
+// Why a file couldn't be read, written or removed, in the C library's words: a warning before
+// the failure, as v4's tools printed theirs before its message
+static void warn_error(const char *path, int error)
+{
+    output_warn(TXT_FILES_ERROR, path, strerror(error));
+}
+
+// v4's [[ -f $GRUB_FILE ]] || die "$GRUB_FILE not found", with the file read whole here
+static void read_grub(void)
+{
+    switch (files_read(GRUB_FILE, &grub)) {
+    case FILES_OK:
+        return;
+    case FILES_MISSING:
+        output_fail(RESULT_GRUB_FILE_MISSING, TXT_GRUB_FILE_MISSING, GRUB_FILE);
+    case FILES_TOO_LONG:
+        output_fail(RESULT_FILE_READ_FAILED, TXT_FILES_TOO_LONG, GRUB_FILE, FILES_SIZE / 1024);
+    case FILES_FAILED:
+        warn_error(GRUB_FILE, grub.error);
+        output_fail(RESULT_FILE_READ_FAILED, TXT_FILES_READ_FAILED, GRUB_FILE);
+    }
+}
+
+// Writes LENGTH bytes of the edited GRUB file whole, with the old one's owner, group and
+// permissions, as sed -i does
+static void write_grub(size_t length)
+{
+    struct files_attributes attributes = grub.attributes;
+    attributes.keep_times = false;
+    const int error = files_write(GRUB_FILE, edited, length, &attributes);
+    if (error != 0) {
+        warn_error(GRUB_FILE, error);
+        output_fail(RESULT_FILE_WRITE_FAILED, TXT_GRUB_EDIT_FAILED, GRUB_FILE);
+    }
+}
+
+// ---- prepare
+
+// v4: [[ -f $MODCONF && "$(<"$MODCONF")" == "$MODCONF_TEXT" ]], or else the file written
+static void put_block_file(bool dry_run)
+{
+    if (files_read(HOST_BLOCK_FILE, &block) == FILES_OK
+        && host_block_text_in_place(block.data, block.length)) {
+        output_info(TXT_PREPARE_BLOCK_IN_PLACE, HOST_BLOCK_FILE);
+        return;
+    }
+    if (dry_run) {
+        output_info(TXT_PREPARE_BLOCK_WOULD_CREATE, HOST_BLOCK_FILE);
+        return;
+    }
+    const int error =
+        files_write(HOST_BLOCK_FILE, HOST_BLOCK_TEXT, sizeof HOST_BLOCK_TEXT - 1, &FILES_NEW);
+    if (error != 0) {
+        warn_error(HOST_BLOCK_FILE, error);
+        output_fail(RESULT_FILE_WRITE_FAILED, TXT_FILES_WRITE_FAILED, HOST_BLOCK_FILE);
+    }
+    output_info(TXT_PREPARE_BLOCK_CREATED, HOST_BLOCK_FILE);
+}
+
+// For a dry run: each line that would change, as it would read. Any byte that isn't printable
+// ASCII shows as '?', so no control code from the file reaches the terminal.
+static void show_changed_lines(size_t length)
+{
+    size_t pos = 0;
+    size_t number = 0;
+    const char *line = nullptr;
+    size_t line_length = 0;
+    while (grub_next_line(edited, length, &pos, &line, &line_length)) {
+        number++;
+        if (!grub_is_cmdline(line, line_length)) {
+            continue;
+        }
+        // A longer line is cut where its message is, which marks the cut (C2).
+        char shown[OUTPUT_MESSAGE_SIZE];
+        const size_t n = line_length < sizeof shown - 1 ? line_length : sizeof shown - 1;
+        for (size_t i = 0; i < n; i++) {
+            const unsigned char c = (unsigned char)line[i];
+            shown[i] = c >= 0x20 && c <= 0x7e ? (char)c : '?';
+        }
+        shown[n] = '\0';
+        output_info(TXT_PREPARE_LINE_WOULD_READ, number, shown);
+    }
+}
+
+// v4: grep -qF -- "$PARAMS" "$GRUB_FILE", or else the backup and sed -i
+static void add_params(bool dry_run)
+{
+    if (grub_has_params(grub.data, grub.length)) {
+        output_info(TXT_PREPARE_PARAMS_IN_PLACE, GRUB_FILE);
+        return;
+    }
+    if (!grub_has_cmdline(grub.data, grub.length)) {
+        output_fail(RESULT_NO_GRUB_CMDLINE, TXT_GRUB_NO_CMDLINE, GRUB_FILE);
+    }
+    size_t length = 0;
+    if (!grub_add_params(grub.data, grub.length, edited, sizeof edited, &length)) {
+        output_fail(RESULT_FILE_WRITE_FAILED, TXT_GRUB_EDIT_FAILED, GRUB_FILE);
+    }
+    if (dry_run) {
+        output_info(TXT_PREPARE_PARAMS_WOULD_ADD, GRUB_PARAMS);
+        show_changed_lines(length);
+        output_info(TXT_PREPARE_BACKUP_WOULD, GRUB_BACKUP);
+        return;
+    }
+
+    // cp -a: the old file's bytes, owner, group, permissions and times
+    const int error = files_write(GRUB_BACKUP, grub.data, grub.length, &grub.attributes);
+    if (error != 0) {
+        warn_error(GRUB_BACKUP, error);
+        output_fail(RESULT_BACKUP_FAILED, TXT_PREPARE_BACKUP_FAILED, GRUB_FILE);
+    }
+    write_grub(length);
+    output_info(TXT_PREPARE_PARAMS_ADDED, GRUB_PARAMS);
+    output_info(TXT_PREPARE_BACKUP_MADE, GRUB_BACKUP);
+}
+
+// v4: [[ -r $GRUB_CFG ]] && grep -qF -- "$PARAMS" "$GRUB_CFG", or else update_grub_cfg
+static void update_menu(bool dry_run)
+{
+    if (grub_menu_has_params()) {
+        output_info(TXT_GRUB_MENU_UP_TO_DATE);
+        return;
+    }
+    grub_update_menu(dry_run);
+}
+
+void blocks_prepare(const struct args *args)
+{
+    const bool dry_run = args->dry_run;
+    host_preflight();
+    if (dry_run) {
+        output_step(0, 0, TXT_PREPARE_STEP_DRY);
+    } else {
+        output_step(0, 0, TXT_PREPARE_STEP);
+    }
+    read_grub();
+    put_block_file(dry_run);
+    add_params(dry_run);
+    update_menu(dry_run);
+    if (dry_run) {
+        output_closing(TXT_PREPARE_DRY_CLOSING);
+        output_done(TXT_PREPARE_DRY_DONE);
+    } else {
+        output_closing(TXT_PREPARE_CLOSING);
+        output_done(TXT_PREPARE_DONE);
+    }
+}
+
+// ---- undo
+
+// v4: rm -f "$f" || die "Could not remove $f"; log "Removed $f"
+static void remove_file(const char *path)
+{
+    const int error = files_remove(path);
+    if (error != 0) {
+        warn_error(path, error);
+        output_fail(RESULT_FILE_REMOVE_FAILED, TXT_FILES_REMOVE_FAILED, path);
+    }
+    output_info(TXT_UNDO_REMOVED, path);
+}
+
+// v4's systemctl daemon-reload 2>/dev/null || true, and the same for udevadm: what it prints on
+// stdout shows, how it ends doesn't matter, and without the program nothing happens.
+static void reload(enum program program, const char *const args[], unsigned limit)
+{
+    if (!program_installed(program)) {
+        return;
+    }
+    static struct program_result result;   // static: it's over 8 KB
+    (void)program_run(program, args, PROGRAM_STDOUT, limit, &result);
+    program_show_output(&result);
+}
+
+// v4: grep -qF -- "$PARAMS" "$GRUB_FILE", then its awk, and the file written back
+static void remove_params(void)
+{
+    if (!grub_has_params(grub.data, grub.length)) {
+        output_info(TXT_UNDO_PARAMS_ABSENT, GRUB_FILE);
+        return;
+    }
+    size_t length = 0;
+    if (!grub_remove_params(grub.data, grub.length, edited, sizeof edited, &length)) {
+        output_fail(RESULT_FILE_WRITE_FAILED, TXT_GRUB_EDIT_FAILED, GRUB_FILE);
+    }
+    write_grub(length);
+    output_info(TXT_UNDO_PARAMS_REMOVED, GRUB_PARAMS);
+}
+
+void blocks_undo(void)
+{
+    host_preflight();
+
+    output_step(0, 0, TXT_UNDO_STEP_SETUP);
+    if (files_is_file(V4_RULE)) {
+        remove_file(V4_RULE);
+    }
+    if (files_is_file(V4_UNIT)) {
+        remove_file(V4_UNIT);
+    }
+    reload(PROGRAM_SYSTEMCTL, (const char *const[]){ "daemon-reload", nullptr },
+           DAEMON_RELOAD_LIMIT);
+    reload(PROGRAM_UDEVADM, (const char *const[]){ "control", "--reload", nullptr },
+           UDEV_RELOAD_LIMIT);
+    // v4 removed its copy as its last step. egpuctl leaves it, and says so here, with the rest
+    // of what v3 and v4 installed.
+    if (files_is_file(V4_COPY)) {
+        output_info(TXT_UNDO_COPY_KEPT, V4_COPY);
+    }
+
+    output_step(0, 0, TXT_UNDO_STEP_BLOCKS);
+    if (files_is_file(HOST_BLOCK_FILE)) {
+        remove_file(HOST_BLOCK_FILE);
+    } else {
+        output_info(TXT_UNDO_BLOCK_ABSENT, HOST_BLOCK_FILE);
+    }
+    read_grub();
+    remove_params();
+    grub_update_menu(false);
+
+    output_closing(TXT_UNDO_CLOSING);
+    output_done(TXT_UNDO_DONE);
+}
