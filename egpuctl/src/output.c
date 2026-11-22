@@ -1,0 +1,251 @@
+// output.c - egpuctl's messages: the terminal as in v4, the journal, and JSON lines. See
+// output.h.
+//
+// Write errors on stdout and stderr are ignored on purpose, hence the (void) casts: the
+// journal keeps the record, and a run must finish even when its reader is gone (R2).
+
+#include "output.h"
+
+#include <signal.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <syslog.h>
+#include <unistd.h>
+
+#include "exit_codes.h"
+#include "texts.h"
+
+// The longest message, with its NUL. A longer one is cut and marked, so a cut is never
+// silent (C2). Even a message made only of escapes fits a JSON line.
+constexpr size_t MESSAGE_SIZE = 2048;
+static_assert(JSON_SIZE >= 6 * MESSAGE_SIZE + 512, "a message must always fit a JSON line");
+static_assert(sizeof TXT_OUTPUT_CUT < MESSAGE_SIZE);
+static_assert(sizeof TXT_OUTPUT_BAD_MESSAGE <= MESSAGE_SIZE);
+
+static bool json_mode;
+static char message[MESSAGE_SIZE];
+static struct json line;          // a step, info, warn or failure line
+static struct json done_line;     // the success line, which a command may fill with data
+
+const char *result_name(enum result_code code)
+{
+    switch (code) {
+    case RESULT_DONE: return "done";
+    case RESULT_BAD_ARGUMENTS: return "bad-arguments";
+    case RESULT_NOT_ROOT: return "not-root";
+    case RESULT_LOCKDOWN: return "lockdown";
+    case RESULT_BUSY: return "busy";
+    case RESULT_DRIVER_ALREADY_LOADED: return "driver-already-loaded";
+    case RESULT_NO_GPU: return "no-gpu";
+    case RESULT_SEVERAL_GPUS: return "several-gpus";
+    case RESULT_GPU_NOT_FOUND: return "gpu-not-found";
+    case RESULT_NO_GPU_PATH: return "no-gpu-path";
+    case RESULT_NO_PORT_ABOVE_GPU: return "no-port-above-gpu";
+    case RESULT_GPU_BOUND: return "gpu-bound";
+    case RESULT_PORT_UNREADABLE: return "port-unreadable";
+    case RESULT_NOT_SWITCH_PORT: return "not-switch-port";
+    case RESULT_GEN_TOO_HIGH: return "gen-too-high";
+    case RESULT_WRITE_FAILED: return "write-failed";
+    case RESULT_GPU_LOST_AFTER_RETRAIN: return "gpu-lost-after-retrain";
+    case RESULT_LOCK_NOT_TAKEN: return "lock-not-taken";
+    case RESULT_DRIVER_LOAD_FAILED: return "driver-load-failed";
+    case RESULT_GPU_LOST_AFTER_LOAD: return "gpu-lost-after-load";
+    case RESULT_GRUB_FILE_MISSING: return "grub-file-missing";
+    case RESULT_NO_GRUB_CMDLINE: return "no-grub-cmdline";
+    case RESULT_BACKUP_FAILED: return "backup-failed";
+    case RESULT_FILE_WRITE_FAILED: return "file-write-failed";
+    case RESULT_FILE_REMOVE_FAILED: return "file-remove-failed";
+    case RESULT_NO_GRUB_TOOL: return "no-grub-tool";
+    case RESULT_GRUB_UPDATE_FAILED: return "grub-update-failed";
+    case RESULT_NOT_WRITTEN_YET: return "not-written-yet";
+    }
+    return "unknown";   // not reached: -Wswitch makes sure every code has its name above
+}
+
+void output_init(bool json)
+{
+    json_mode = json;
+
+    // Line by line, so the tray sees each JSON line at once and a terminal shows stdout and
+    // stderr in the right order.
+    (void)setvbuf(stdout, nullptr, _IOLBF, 0);
+
+    // A reader that goes away (the tray, mid-run) makes writes fail instead of killing
+    // egpuctl, so the run finishes and the journal still gets everything (R2).
+    struct sigaction ignore = { .sa_handler = SIG_IGN };
+    (void)sigemptyset(&ignore.sa_mask);
+    (void)sigaction(SIGPIPE, &ignore, nullptr);
+
+    openlog("egpuctl", LOG_PID, LOG_USER);
+}
+
+// The message for FORMAT, in the shared buffer
+[[gnu::format(printf, 1, 0)]]
+static const char *format_message(const char *format, va_list ap)
+{
+    const int length = vsnprintf(message, sizeof message, format, ap);
+    if (length < 0) {
+        memcpy(message, TXT_OUTPUT_BAD_MESSAGE, sizeof TXT_OUTPUT_BAD_MESSAGE);
+    } else if ((size_t)length >= sizeof message) {
+        memcpy(&message[sizeof message - sizeof TXT_OUTPUT_CUT], TXT_OUTPUT_CUT,
+               sizeof TXT_OUTPUT_CUT);
+    }
+    return message;
+}
+
+// What every JSON line starts with: the interface version and the event
+static void json_start(struct json *json, const char *event)
+{
+    json_begin(json);
+    json_add_int(json, "v", EGPUCTL_INTERFACE_VERSION);
+    json_add_string(json, "event", event);
+}
+
+static void json_start_result(struct json *json, enum result_code code, const char *text)
+{
+    json_start(json, "result");
+    json_add_bool(json, "ok", code == RESULT_DONE);
+    json_add_string(json, "code", result_name(code));
+    json_add_string(json, "text", text);
+}
+
+static void print_json(const struct json *json)
+{
+    (void)fputs(json->text, stdout);
+    (void)fputc('\n', stdout);
+}
+
+// A step, info or warn line. If it didn't fit, which a single message can't, a short warn
+// line goes out instead, so the reader never gets broken JSON.
+static void print_event_line(struct json *json)
+{
+    if (!json_end(json)) {
+        json_start(json, "warn");
+        json_add_string(json, "text", TXT_OUTPUT_TOO_LONG);
+        (void)json_end(json);
+    }
+    print_json(json);
+}
+
+// A result line. If it didn't fit (too much data), the result still goes out, without the
+// data.
+static void print_result_line(struct json *json, enum result_code code)
+{
+    if (!json_end(json)) {
+        json_start_result(json, code, TXT_OUTPUT_TOO_LONG);
+        (void)json_end(json);
+    }
+    print_json(json);
+}
+
+// Gets the journal onto the disk, so a reset still leaves a trace (R4). For now only sync();
+// step 8 puts "journalctl --sync" before it, as v4 does, once programs can be run safely.
+static void sync_journal(void)
+{
+    sync();
+}
+
+void output_step(unsigned n, unsigned total, const char *format, ...)
+{
+    va_list ap;
+    va_start(ap, format);
+    const char *title = format_message(format, ap);
+    va_end(ap);
+
+    if (json_mode) {
+        json_start(&line, "step");
+        json_add_int(&line, "n", n);
+        json_add_int(&line, "total", total);
+        json_add_string(&line, "title", title);
+        print_event_line(&line);
+    } else if (n > 0) {
+        (void)printf("\n== %u/%u %s\n", n, total, title);
+    } else {
+        (void)printf("\n== %s\n", title);
+    }
+
+    if (n > 0) {
+        syslog(LOG_NOTICE, "== %u/%u %s", n, total, title);
+    } else {
+        syslog(LOG_NOTICE, "== %s", title);
+    }
+}
+
+void output_info(const char *format, ...)
+{
+    va_list ap;
+    va_start(ap, format);
+    const char *text = format_message(format, ap);
+    va_end(ap);
+
+    if (json_mode) {
+        json_start(&line, "info");
+        json_add_string(&line, "text", text);
+        print_event_line(&line);
+    } else {
+        (void)printf("  %s\n", text);
+    }
+    syslog(LOG_NOTICE, "%s", text);
+}
+
+void output_warn(const char *format, ...)
+{
+    va_list ap;
+    va_start(ap, format);
+    const char *text = format_message(format, ap);
+    va_end(ap);
+
+    if (json_mode) {
+        json_start(&line, "warn");
+        json_add_string(&line, "text", text);
+        print_event_line(&line);
+    } else {
+        (void)fprintf(stderr, "  [!] %s\n", text);
+    }
+    syslog(LOG_WARNING, "WARN: %s", text);
+}
+
+void output_fail(enum result_code code, const char *format, ...)
+{
+    va_list ap;
+    va_start(ap, format);
+    const char *text = format_message(format, ap);
+    va_end(ap);
+
+    if (json_mode) {
+        json_start_result(&line, code, text);
+        print_result_line(&line, code);
+    } else {
+        (void)fprintf(stderr, "\n[X] %s\n", text);
+    }
+    syslog(LOG_ERR, "FAIL: %s", text);
+    sync_journal();
+    exit(EXIT_FAILED);
+}
+
+void output_done(const char *format, ...)
+{
+    va_list ap;
+    va_start(ap, format);
+    json_start_result(&done_line, RESULT_DONE, format_message(format, ap));
+    va_end(ap);
+    output_done_end();
+}
+
+struct json *output_done_begin(const char *format, ...)
+{
+    va_list ap;
+    va_start(ap, format);
+    json_start_result(&done_line, RESULT_DONE, format_message(format, ap));
+    va_end(ap);
+    return &done_line;
+}
+
+void output_done_end(void)
+{
+    if (json_mode) {
+        print_result_line(&done_line, RESULT_DONE);
+    }
+}

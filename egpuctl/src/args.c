@@ -136,6 +136,15 @@ enum args_error args_parse(int argc, char *const argv[], struct args *args)
         }
     }
 
+    // With --json, even a wrong command line is reported as JSON.
+    if ((info->options & OPTION_JSON) != 0) {
+        for (int i = 2; i < argc; i++) {
+            if (strcmp(argv[i], "--json") == 0) {
+                args->json = true;
+            }
+        }
+    }
+
     unsigned given = 0;    // the options seen so far
     int positionals = 0;   // the arguments seen so far that aren't options
     for (int i = 2; i < argc; i++) {

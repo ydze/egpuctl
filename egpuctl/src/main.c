@@ -1,75 +1,66 @@
 // egpuctl - locks the eGPU's PCIe link speed before the NVIDIA driver loads.
 //
 // main() checks all arguments first (args.c, S3), then runs one command. Only help, version
-// and install are written so far; the other commands say they aren't written yet.
+// and install are written so far; the other commands fail with "not written yet".
 
-#include <stdarg.h>
 #include <stdio.h>
+#include <stdlib.h>
 
 #include "args.h"
 #include "exit_codes.h"
+#include "output.h"
 #include "texts.h"
 
-// The help for one command, or the overview without one
+// The help for one command, or the overview without one. A write error is ignored, as in
+// output.c.
 static void print_help(FILE *out, const struct command_info *topic)
 {
-    fprintf(out, "%s\n", topic != nullptr ? topic->help : TXT_HELP);
+    (void)fprintf(out, "%s\n", topic != nullptr ? topic->help : TXT_HELP);
 }
 
-// A failure as v4 shows it: a blank line, then "[X] text", on stderr. The output code of
-// step 3 takes this over and adds the journal and JSON.
-[[gnu::format(printf, 1, 2)]]
-static void print_fail(const char *format, ...)
+// Reports a command line that doesn't fit the grammar, and exits with 1.
+[[noreturn]] static void fail_args(enum args_error error, const struct args *args)
 {
-    va_list ap;
-    va_start(ap, format);
-    fputs("\n[X] ", stderr);
-    vfprintf(stderr, format, ap);
-    fputc('\n', stderr);
-    va_end(ap);
-}
-
-// As in v4: the help, then what is wrong. An unknown command gets only the overview.
-static void print_args_error(enum args_error error, const struct args *args)
-{
-    if (error == ARGS_UNKNOWN_COMMAND) {
+    // An unknown command gets only the overview and leaves nothing in the journal, as in v4.
+    if (error == ARGS_UNKNOWN_COMMAND || error == ARGS_OK) {
         print_help(stderr, nullptr);
-        return;
+        exit(EXIT_FAILED);
     }
-    print_help(stderr, args->info);
 
-    char shown[ARGS_SHOWN_SIZE];
+    // Anything else is a failure like any other. On the terminal the command's help comes
+    // first, as v4 printed its usage first.
+    if (!args->json) {
+        print_help(stderr, args->info);
+    }
+    char shown[ARGS_SHOWN_SIZE] = "";
+    if (args->bad_arg != nullptr) {
+        args_show(shown, args->bad_arg);
+    }
     switch (error) {
     case ARGS_OK:
     case ARGS_UNKNOWN_COMMAND:
-        break;
+        break;   // handled above
     case ARGS_BAD_GEN:
-        print_fail(TXT_ARGS_GEN);
-        break;
+        output_fail(RESULT_BAD_ARGUMENTS, TXT_ARGS_GEN);
     case ARGS_BAD_CLOCKS:
-        print_fail(TXT_ARGS_CLOCKS);
-        break;
+        output_fail(RESULT_BAD_ARGUMENTS, TXT_ARGS_CLOCKS);
     case ARGS_BAD_GPU:
-        print_fail(TXT_ARGS_GPU);
-        break;
+        output_fail(RESULT_BAD_ARGUMENTS, TXT_ARGS_GPU);
     case ARGS_UNEXPECTED:
-        args_show(shown, args->bad_arg);
-        print_fail(TXT_ARGS_UNEXPECTED, args->info->name, shown);
-        break;
+        output_fail(RESULT_BAD_ARGUMENTS, TXT_ARGS_UNEXPECTED, args->info->name, shown);
     case ARGS_REPEATED:
-        args_show(shown, args->bad_arg);
-        print_fail(TXT_ARGS_REPEATED, shown);
-        break;
+        output_fail(RESULT_BAD_ARGUMENTS, TXT_ARGS_REPEATED, shown);
     }
+    exit(EXIT_FAILED);   // not reached
 }
 
 int main(int argc, char *argv[])
 {
     struct args args;
     const enum args_error error = args_parse(argc, argv, &args);
+    output_init(args.json);
     if (error != ARGS_OK) {
-        print_args_error(error, &args);
-        return EXIT_FAILED;
+        fail_args(error, &args);
     }
 
     switch (args.command) {
@@ -79,23 +70,26 @@ int main(int argc, char *argv[])
 
     case COMMAND_VERSION:
         if (args.json) {
-            fprintf(stderr, TXT_NOT_WRITTEN_YET "\n", "version --json");
-            return EXIT_FAILED;
+            struct json *json = output_done_begin(TXT_VERSION, EGPUCTL_VERSION,
+                                                  EGPUCTL_INTERFACE_VERSION);
+            json_add_string(json, "version", EGPUCTL_VERSION);
+            json_add_int(json, "interface", EGPUCTL_INTERFACE_VERSION);
+            output_done_end();
+        } else {
+            (void)printf(TXT_VERSION "\n", EGPUCTL_VERSION, EGPUCTL_INTERFACE_VERSION);
         }
-        printf(TXT_VERSION "\n", EGPUCTL_VERSION, EGPUCTL_INTERFACE_VERSION);
         return EXIT_DONE;
 
     case COMMAND_INSTALL:
-        // It fails, so a script that still calls it notices.
-        fprintf(stderr, "%s\n", TXT_INSTALL_GONE);
+        // Not a failure message, but it fails, so a script that still calls it notices.
+        (void)fprintf(stderr, "%s\n", TXT_INSTALL_GONE);
         return EXIT_FAILED;
 
     case COMMAND_RUN:
     case COMMAND_STATUS:
     case COMMAND_PREPARE:
     case COMMAND_UNDO:
-        fprintf(stderr, TXT_NOT_WRITTEN_YET "\n", args.info->name);
-        return EXIT_FAILED;
+        output_fail(RESULT_NOT_WRITTEN_YET, TXT_NOT_WRITTEN_YET, args.info->name);
     }
-    return EXIT_FAILED;   // not reached: the switch returns for every command
+    return EXIT_FAILED;   // not reached: every command returns or exits above
 }

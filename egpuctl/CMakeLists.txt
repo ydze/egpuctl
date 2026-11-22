@@ -6,6 +6,10 @@ add_executable(egpuctl
     src/args.c
     src/args.h
     src/exit_codes.h
+    src/json.c
+    src/json.h
+    src/output.c
+    src/output.h
     src/texts.h
 )
 

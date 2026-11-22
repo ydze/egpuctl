@@ -74,7 +74,9 @@ struct args {
     unsigned gen;                       // run: 1-4
     enum clocks clocks;                 // run
     bool dry_run;
-    bool json;
+    bool json;                          // also set after an error, if the command takes
+                                        // --json and it is there, so the error goes out
+                                        // as JSON
     bool force;
     char gpu[PCI_ADDRESS_SIZE];         // the ADDRESS after --gpu, or ""
     const char *bad_arg;                // after an error: the argument at fault, or

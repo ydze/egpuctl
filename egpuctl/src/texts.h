@@ -143,7 +143,16 @@
 // %s: the option
 #define TXT_ARGS_REPEATED "%s is given twice"
 
-// ---- commands that aren't written yet
+// ---- output (output.c)
+
+// Ends a message that was too long for its buffer, so the cut shows (C2)
+#define TXT_OUTPUT_CUT " [message cut]"
+// Stands in for a message that didn't fit its JSON line
+#define TXT_OUTPUT_TOO_LONG "(message too long for its JSON line)"
+// Stands in for a message that couldn't be formatted
+#define TXT_OUTPUT_BAD_MESSAGE "(message could not be formatted)"
+
+// ---- commands that aren't written yet (a failure, result code not-written-yet)
 
 // %s: the command
 #define TXT_NOT_WRITTEN_YET "'%s' is not written yet"
