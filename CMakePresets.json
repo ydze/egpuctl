@@ -26,6 +26,14 @@
             }
         },
         {
+            "name": "analyze",
+            "displayName": "Development with GCC's analyzer and clang-tidy",
+            "inherits": "dev",
+            "cacheVariables": {
+                "EGPUCTL_ANALYZE": "ON"
+            }
+        },
+        {
             "name": "release",
             "displayName": "Release",
             "inherits": "base",
@@ -37,6 +45,59 @@
     "buildPresets": [
         { "name": "dev", "configurePreset": "dev" },
         { "name": "sanitize", "configurePreset": "sanitize" },
+        { "name": "analyze", "configurePreset": "analyze" },
         { "name": "release", "configurePreset": "release" }
+    ],
+    "testPresets": [
+        {
+            "name": "base",
+            "hidden": true,
+            "output": { "outputOnFailure": true },
+            "execution": { "noTestsAction": "error", "timeout": 300 }
+        },
+        { "name": "dev", "inherits": "base", "configurePreset": "dev" },
+        {
+            "name": "sanitize",
+            "inherits": "base",
+            "configurePreset": "sanitize",
+            "environment": {
+                "ASAN_OPTIONS": "detect_leaks=1:detect_stack_use_after_return=1",
+                "UBSAN_OPTIONS": "print_stacktrace=1"
+            }
+        },
+        { "name": "release", "inherits": "base", "configurePreset": "release" }
+    ],
+    "workflowPresets": [
+        {
+            "name": "dev",
+            "steps": [
+                { "type": "configure", "name": "dev" },
+                { "type": "build", "name": "dev" },
+                { "type": "test", "name": "dev" }
+            ]
+        },
+        {
+            "name": "sanitize",
+            "steps": [
+                { "type": "configure", "name": "sanitize" },
+                { "type": "build", "name": "sanitize" },
+                { "type": "test", "name": "sanitize" }
+            ]
+        },
+        {
+            "name": "analyze",
+            "steps": [
+                { "type": "configure", "name": "analyze" },
+                { "type": "build", "name": "analyze" }
+            ]
+        },
+        {
+            "name": "release",
+            "steps": [
+                { "type": "configure", "name": "release" },
+                { "type": "build", "name": "release" },
+                { "type": "test", "name": "release" }
+            ]
+        }
     ]
 }

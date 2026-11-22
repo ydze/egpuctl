@@ -17,6 +17,15 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 # turn it on.
 option(EGPUCTL_WERROR "Treat compiler warnings as errors" OFF)
 
+# GCC's analyzer and clang-tidy (with the checks in .clang-tidy) on every source, for the
+# analyze preset. Both are slow, so the other builds leave them out.
+option(EGPUCTL_ANALYZE "Run GCC's analyzer and clang-tidy while building" OFF)
+if(EGPUCTL_ANALYZE)
+    find_program(CLANG_TIDY clang-tidy REQUIRED)
+    # clang-tidy gets GCC's command line, minus the one flag clang doesn't know.
+    set(CMAKE_C_CLANG_TIDY "${CLANG_TIDY}" "--removed-arg=-fanalyzer")
+endif()
+
 # The program version is PROJECT_VERSION plus this suffix; the suffix is empty for a release.
 set(EGPUCTL_VERSION_SUFFIX "-dev")
 # The version of the interface between egpuctl and the tray: command line, JSON lines and
@@ -38,6 +47,7 @@ target_compile_options(egpuctl_build_flags INTERFACE
     -Wmissing-prototypes -Wimplicit-fallthrough -Wundef -Wcast-qual -Wwrite-strings
     -fstack-protector-strong             # S7: stack protection
     $<$<BOOL:${EGPUCTL_WERROR}>:-Werror>
+    $<$<BOOL:${EGPUCTL_ANALYZE}>:-fanalyzer>
 )
 target_link_options(egpuctl_build_flags INTERFACE
     -Wl,-z,relro,-z,now                  # S7: full RELRO
@@ -45,3 +55,6 @@ target_link_options(egpuctl_build_flags INTERFACE
 )
 
 add_subdirectory(egpuctl)
+
+enable_testing()
+add_subdirectory(tests)

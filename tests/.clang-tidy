@@ -1,0 +1,3 @@
+# The tests print their results with printf and don't check that each call worked.
+InheritParentConfig: true
+Checks: -cert-err33-c

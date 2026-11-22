@@ -3,3 +3,6 @@
 
 # clangd's index
 /.cache/
+
+# Python's bytecode cache, if a test script ever runs without -B
+__pycache__/

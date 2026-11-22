@@ -19,7 +19,7 @@
 
 // The longest message, with its NUL. A longer one is cut and marked, so a cut is never
 // silent (C2). Even a message made only of escapes fits a JSON line.
-constexpr size_t MESSAGE_SIZE = 2048;
+static constexpr size_t MESSAGE_SIZE = 2048;
 static_assert(JSON_SIZE >= 6 * MESSAGE_SIZE + 512, "a message must always fit a JSON line");
 static_assert(sizeof TXT_OUTPUT_CUT < MESSAGE_SIZE);
 static_assert(sizeof TXT_OUTPUT_BAD_MESSAGE <= MESSAGE_SIZE);
