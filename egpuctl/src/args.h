@@ -66,6 +66,11 @@ struct command_info {
 // A full PCI address, such as 0000:03:00.0, with its terminating NUL
 constexpr size_t PCI_ADDRESS_SIZE = sizeof "0000:03:00.0";
 
+// Whether TEXT is a full PCI address, as v4's BDF_RE checks one:
+//   ^[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7]$
+// v4 also used it to walk the PCI path in sysfs, and so does egpu.c.
+[[nodiscard]] bool args_is_pci_address(const char *text);
+
 // The command line, as args_parse() found it
 struct args {
     enum command command;               // what to do

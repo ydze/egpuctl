@@ -96,19 +96,18 @@ static bool is_lower_hex(char c)
     return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
 }
 
-// A PCI address as v4 checks it: ^[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7]$
-static bool is_pci_address(const char *arg)
+bool args_is_pci_address(const char *text)
 {
     static const char shape[] = "hhhh:hh:hh.f";   // h: lowercase hex digit, f: 0-7
     for (size_t i = 0; i < sizeof shape - 1; i++) {
-        const bool ok = shape[i] == 'h' ? is_lower_hex(arg[i])
-                      : shape[i] == 'f' ? (arg[i] >= '0' && arg[i] <= '7')
-                      : arg[i] == shape[i];
+        const bool ok = shape[i] == 'h' ? is_lower_hex(text[i])
+                      : shape[i] == 'f' ? (text[i] >= '0' && text[i] <= '7')
+                      : text[i] == shape[i];
         if (!ok) {
-            return false;   // also where a shorter ARG ends: its '\0' fits no position
+            return false;   // also where a shorter TEXT ends: its '\0' fits no position
         }
     }
-    return arg[sizeof shape - 1] == '\0';
+    return text[sizeof shape - 1] == '\0';
 }
 
 enum args_error args_parse(int argc, char *const argv[], struct args *args)
@@ -178,7 +177,7 @@ enum args_error args_parse(int argc, char *const argv[], struct args *args)
                 }
                 i++;
                 args->bad_arg = argv[i];
-                if (!is_pci_address(argv[i])) {
+                if (!args_is_pci_address(argv[i])) {
                     return ARGS_BAD_GPU;
                 }
                 memcpy(args->gpu, argv[i], PCI_ADDRESS_SIZE);   // checked: exactly this long

@@ -1,6 +1,6 @@
 # egpuctl: Design summary for Claude Code
 
-As of 2026-11-22, after development step 5. The doc online, "egpuctl: Design summary for Claude Code", has the text of 2026-11-21, before the decisions of steps 1 to 5.
+As of 2026-11-22, after development step 6. The doc online, "egpuctl: Design summary for Claude Code", has the text of 2026-11-21, before the decisions of steps 1 to 5.
 
 ## How to use this document
 
@@ -15,9 +15,9 @@ In the repository, v4 is `reference/egpu-linklock-v4.sh`. This doc is `docs/DESI
 
 **What exists already (Nov 22, 2026)**
 
-- `~/Projects/egpuctl` is a git repository on branch `master`. It starts with a commit GitHub made (LICENSE and README) and has the remote `origin`, github.com/ydze/egpuctl. Steps 1 to 5 are committed and tagged `step-01` to `step-05`. Nothing has been pushed.
+- `~/Projects/egpuctl` is a git repository on branch `master`. It starts with a commit GitHub made (LICENSE and README) and has the remote `origin`, github.com/ydze/egpuctl. Steps 1 to 6 are committed and tagged `step-01` to `step-06`. Nothing has been pushed.
 - The user's own `README.md`, `LICENSE` and `.editorconfig`. Their Claude Code settings, `.claude/settings.local.json`, stay out of git; their global gitignore covers them.
-- The next step is 6, finding the eGPU.
+- The next step is 7, PCI registers through libpci.
 
 **How to work with the user**
 
@@ -176,6 +176,14 @@ Finally it records the result in the state file and syncs the journal. When stdo
 | `logger` with priorities | `syslog()` with the tag `egpuctl` and the same priorities |
 | Edits to the GRUB file and the modprobe.d file | Backup first, then the new file written whole: a temporary file, sync, then a rename (S6) |
 | Help text and every message, inside the script | `texts.h`, compiled into the program; the code uses each text by name (C6) |
+
+**Finding the eGPU**, as `egpu.c` does it since step 6 (v4's `discover()`):
+
+- `egpu_find()` returns a result (C3) and fills a `struct egpu`: the GPU, the port above it, the GPU's functions and the PCI path, v4's `GPU`, `DSP`, `GPU_FUNCS` and `CHAIN`. `egpu_fail()` stops with v4's message for a failure, with the code `no-gpu`, `several-gpus`, `gpu-not-found`, `no-gpu-path` or `no-port-above-gpu`.
+- The search reads `vendor` and `class` of every entry in `/sys/bus/pci/devices` whose name is a full PCI address in v4's pattern, and counts vendor `0x10de` with class `0x0300xx` or `0x0302xx`. A device whose vendor or class can't be read doesn't count, and a folder that can't be read to its end counts as no GPU. The GPUs found are sorted by address, as v4's glob sorted them. "Several NVIDIA GPUs found" lists the first 16, then " ...", and names `--gpu`: "Choose one: sudo egpuctl ... --gpu <address>".
+- `--gpu` skips the search, as v4's `EGPU_GPU` did, so it takes any device on the bus; its entry only has to lead to a device folder.
+- The functions are the eight addresses that differ from the GPU's in the function number only, where they are on the bus: the same addresses, in the same order, as v4's glob `DDDD:BB:DD.*`.
+- The path comes from `realpath()` of the GPU's entry, read from its end while each part is a full PCI address. It must end with the GPU itself, since a device's folder is named by its address, and it needs the GPU and at least the port above it. It holds up to `PATH_MAX / 13` devices, as many as any resolved path can, so no path is ever cut.
 
 **Output format**, as v4's: a step is a blank line and `== Title`; a message is `  text`; a warning is `  [!] text` on stderr; a failure is a blank line and `[X] text` on stderr. In the journal the same texts read `== Title`, `text`, `WARN: text` (warning level) and `FAIL: text` (error level). Messages that name a command name egpuctl's, so v4's `install` becomes `prepare`.
 
@@ -359,6 +367,7 @@ One CMake project builds both programs; the user's folder names, `egpuctl/` and 
     src/output.c, output.h v4's messages, the journal, the JSON lines, the result codes
     src/json.c, json.h     one JSON line, built in a fixed buffer
     src/sysfs.c, sysfs.h   small files from /sys and /proc, read safely
+    src/egpu.c, egpu.h     finding the eGPU: the GPU, its functions and its PCI path
     src/exit_codes.h       the exit codes
     src/texts.h            every text egpuctl shows
   egpuctl-tray/            the C++23 tray
@@ -493,16 +502,17 @@ Nothing reaches the real system before it passes every check in the build folder
     - The iGPU is 0000:63:00.0 (1002:150e). Its class is 0x038000, so v4's filter skips it.
     - The GPU's driver link is relative: `../../../../../../bus/pci/drivers/nvidia`.
 - **The tests so far** (CTest):
-    - `args`, `json` and `sysfs`: unit tests in C.
+    - `args`, `egpu`, `json` and `sysfs`: unit tests in C.
     - `output`: v4's messages on the terminal, as JSON and in the journal, compared byte for byte.
     - `cli`: the program as the user and the tray see it.
     - `fakesys`: sysfs.c reading the fake laptop through the real paths.
+    - `discover`: egpu.c finding the eGPU on fake systems (no box, other devices, several GPUs, `--gpu`, other ways to connect a GPU, odd sysfs entries), with v4's messages on the terminal, as JSON and in the journal.
     - `hardening`: S7, plus S2 and S5: no build imports getenv.
     - The Python checks run with `python3 -I -B`.
 - **`./tools/check.sh`** runs every check a step must pass: the analyze build from clean, then the dev, sanitize and release workflows. Logs go to `build/logs/`, and it ends with one line per check.
 - **Sanitizers:** every test also runs under AddressSanitizer and UBSan, through the `sanitize` preset.
 - **Static analysis:** GCC's analyzer on the helper, clang-tidy on both (the analyze preset), clazy on the tray.
-- **Fuzzing:** the argument grammar and every text parser. Until step 15 moves fuzz targets into `tests/`, each step fuzzes its parsers with scratch targets. So far: the grammar, the JSON writer and the sysfs parsers.
+- **Fuzzing:** the argument grammar and every text parser. Until step 15 moves fuzz targets into `tests/`, each step fuzzes its parsers with scratch targets. So far: the grammar, the JSON writer, the sysfs parsers and the PCI path parser.
 - **Release build:** the hardening flags (S7), no environment reads (S5), the file owners and modes in the package (S1).
 
 Most of the tray, its state logic included, can be tested without a desktop. The tray icon and notifications are checked on the user's desktop.
@@ -531,7 +541,7 @@ v4 stays at hand the whole time. Never replug while the driver is loaded.
 
 ## Development plan
 
-The helper comes first, in 16 small steps; steps 1 to 5 are done. Each step ends with something that builds and runs, and nothing before step 9 needs root. One commit per step, tagged `step-01` to `step-16`.
+The helper comes first, in 16 small steps; steps 1 to 6 are done. Each step ends with something that builds and runs, and nothing before step 9 needs root. One commit per step, tagged `step-01` to `step-16`.
 
 **Foundations: nothing touches the system**
 
@@ -544,7 +554,7 @@ The helper comes first, in 16 small steps; steps 1 to 5 are done. Each step ends
 **Reading the system: read-only, safe on the user's machine**
 
 - [x] **5. Reading sysfs:** small files read safely, numbers parsed, the fake sysfs folder for tests (S5). Start the harness's fake system here and grow it with each step. Done Nov 22 (`step-05`), with the fake system mounted over the real paths and no test hooks (Testing and verification).
-- [ ] **6. Finding the eGPU:** the GPU, its functions, and the PCI path up to the root port.
+- [x] **6. Finding the eGPU:** the GPU, its functions, and the PCI path up to the root port. Done Nov 22 (`step-06`); how it works is under "Finding the eGPU".
 - [ ] **7. PCI registers through libpci:** capabilities, reading and decoding registers, named constants (C4).
 - [ ] **8. Running other programs:** absolute paths, a clean environment, time limits, abandoning a stuck program (R1).
 - [ ] **9. `status`:** the first complete command. The user runs it with sudo and compares it with v4's.
@@ -585,7 +595,8 @@ egpuctl keeps everything v4 does, except the boot service and what existed only 
 | `install [GEN]`: blocks, copy to /usr/local, boot service, udev rule | Dropped | Prints why and exits with 1. Blocks: `prepare`. Program: the package |
 | Output for systemd (`<4>` and `<3>` prefixes) | Dropped | Only the boot service used it |
 | `help`, `-h`, `--help` | Changed | Adds `help COMMAND`; no command exits with 0, and an unknown one prints the help to stderr (v4: stdout, exit 1); texts in texts.h |
-| `EGPU_GPU`, `EGPU_FORCE` | Changed | Now `--gpu ADDRESS` and `--force` |
+| `EGPU_GPU`, `EGPU_FORCE` | Changed | Now `--gpu ADDRESS` and `--force`; "Several NVIDIA GPUs found" names `--gpu` |
+| An NVIDIA GPU whose address doesn't fit v4's pattern (a PCI domain above ffff) | Changed | Not counted. v4 counted it, then stopped at it with "GPU address '…' not found" |
 | `EGPU_GPU` with a malformed address: "GPU address '…' not found", after the root and lockdown checks | Changed | Stops at the grammar, before any action: "--gpu needs a full PCI address, such as 0000:03:00.0". v4's message stays for a valid address that isn't on the bus |
 | Extra arguments after a command: ignored (`run 4 none extra` ran the lock) | Changed | Rejected before any action (S3) |
 | A wrong GEN or CLOCKS: the usage on stdout, then `[X]` on stderr | Changed | The command's help on stderr, then `[X]`; with `--json` only the result line |
@@ -637,6 +648,7 @@ Four questions are still open; ask the user when the step that needs the answer 
 | The `egpuctl_core` library, CTest, test and workflow presets, and the analyze preset | Nov 22 |
 | No test hooks: the tests mount their fakes over the real paths, and the harness's simulator replaces a test register layer | Nov 22 |
 | Every check runs as `./tools/check.sh`; builds and checks run as plain single commands | Nov 22 |
+| How egpuctl finds the eGPU (under "Finding the eGPU") | Nov 22 |
 | Folder names `egpuctl/` and `egpuctl-tray/` in the repository | Nov 14 |
 | Program names egpuctl and egpuctl-tray, renamed from egpu-linklock and egpu-tray | Oct 23 |
 | Every text in texts.h, as `#define` literals the compiler checks, compiled in | Oct 23 |

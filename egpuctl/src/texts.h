@@ -143,6 +143,22 @@
 // %s: the option
 #define TXT_ARGS_REPEATED "%s is given twice"
 
+// ---- finding the eGPU (egpu.c), v4's discover()
+
+#define TXT_EGPU_NO_GPU \
+    "No NVIDIA GPU on the PCI bus. Is the box on, plugged in and authorized? (boltctl list)"
+// %s: the GPUs found, with a space between; %s: TXT_EGPU_MORE_GPUS or ""
+#define TXT_EGPU_SEVERAL_GPUS \
+    "Several NVIDIA GPUs found (%s%s). Choose one: sudo egpuctl ... --gpu <address>"
+// Ends that list when more GPUs were found than it shows
+#define TXT_EGPU_MORE_GPUS " ..."
+// %s: the address
+#define TXT_EGPU_NOT_FOUND "GPU address '%s' not found"
+// %s: the GPU's address
+#define TXT_EGPU_NO_PATH "Cannot resolve the sysfs path of %s"
+// %s: the GPU's address
+#define TXT_EGPU_NO_PORT "Could not find the PCIe port above %s"
+
 // ---- output (output.c)
 
 // Ends a message that was too long for its buffer, so the cut shows (C2)

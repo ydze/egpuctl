@@ -5,6 +5,8 @@
 add_library(egpuctl_core STATIC
     src/args.c
     src/args.h
+    src/egpu.c
+    src/egpu.h
     src/exit_codes.h
     src/json.c
     src/json.h
