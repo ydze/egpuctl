@@ -1,4 +1,5 @@
-// sysfs.h - small files from /sys and /proc, read safely, and the values in them.
+// sysfs.h - small files from /sys and /proc, read safely, and the values in them; and a value
+// written to a sysfs attribute, such as power/control.
 //
 // A value is read whole into a fixed buffer (C2): a file that doesn't fit is an error, never
 // a cut value. Only regular files are read, a symbolic link at the end of a path is followed
@@ -42,6 +43,11 @@ bool sysfs_path(char path[static SYSFS_PATH_SIZE], const char *format, ...);
 // for a file only root can write that is read for what it holds, the block file in
 // /etc/modprobe.d. What the link leads to must still be a regular file.
 [[nodiscard]] enum sysfs_status sysfs_read_followed(const char *path, char *text, size_t size);
+
+// Writes TEXT to the attribute at PATH, as v4's echo did, so TEXT ends with its line break:
+// "on\n". Only to a regular file that is there already: never through a link at the end of
+// PATH, never making a file. False if it couldn't be written whole, or the kernel refused it.
+[[nodiscard]] bool sysfs_write(const char *path, const char *text);
 
 // A hexadecimal value as the kernel writes it, such as a vendor ("0x10de") or a class
 // ("0x030000"), up to MAX.

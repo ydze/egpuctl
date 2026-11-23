@@ -46,10 +46,15 @@ enum result_code {
     RESULT_PORT_UNREADABLE,          // port-unreadable: "Cannot read the PCIe capability of ..."
     RESULT_NOT_SWITCH_PORT,          // not-switch-port: "... not an eGPU switch port. Stopping."
     RESULT_GEN_TOO_HIGH,             // gen-too-high: "Gen... is above what this link supports"
+    RESULT_GPU_CHANGED,              // gpu-changed: "The GPU ... went away or came back since the
+                                     // checks", new in egpuctl: the target changed before a
+                                     // write (H1)
     RESULT_WRITE_FAILED,             // write-failed: "Could not write Link Control 2 on ..."
                                      // and "Could not trigger link retraining on ..."
     RESULT_GPU_LOST_AFTER_RETRAIN,   // gpu-lost-after-retrain: "The GPU did not come back ..."
     RESULT_LOCK_NOT_TAKEN,           // lock-not-taken: "The link is at ...; the lock did not take"
+    RESULT_INTERRUPTED,              // interrupted: "Stopped by SIGINT, held until the lock was
+                                     // done", new in egpuctl (R3)
     RESULT_DRIVER_LOAD_FAILED,       // driver-load-failed: "Loading the nvidia module failed ..."
     RESULT_GPU_LOST_AFTER_LOAD,      // gpu-lost-after-load: "The GPU stopped answering after ..."
     RESULT_GRUB_FILE_MISSING,        // grub-file-missing: "/etc/default/grub not found"
@@ -87,10 +92,13 @@ void output_info(const char *format, ...);
 [[gnu::format(printf, 1, 2)]]
 void output_warn(const char *format, ...);
 
-// A failure: the message, then the journal is synced as v4's flush_logs() does it (journalctl
-// --sync, then sync) and egpuctl exits with 1.
+// A failure: the message, then the journal is synced (output_sync()) and egpuctl exits with 1.
 [[noreturn, gnu::format(printf, 2, 3)]]
 void output_fail(enum result_code code, const char *format, ...);
+
+// Gets the journal onto the disk, so a reset still leaves a trace (R4), as v4's flush_logs()
+// does it: journalctl --sync, then sync, each with its time limit (R1)
+void output_sync(void);
 
 // Success. With --json it prints the result line; on the terminal it prints nothing.
 [[gnu::format(printf, 1, 2)]]

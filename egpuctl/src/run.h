@@ -6,12 +6,17 @@
 //   4. load the NVIDIA driver with runtime D3 off, and check that nothing was undone
 //   5. the clocks: low, p0 or none
 //
+// Before each step's writes, and before the retrain, it checks that the GPU and the port above
+// it are still what the checks found (H1). During the lock, from the first Link Control 2 write
+// until the GPU is checked, Ctrl+C and termination signals are held (R3); one that came stops
+// the run then. The journal is synced before the retrain (R4).
+//
 // A dry run (--dry-run) does every check, then shows each write the five steps would make,
 // with its device, register, what is there now and what the write would leave there (H6), and
 // the programs they would run. It changes nothing.
 //
-// Only the checks and the dry run are written so far: without --dry-run, run stops after the
-// checks with not-written-yet. Steps 12 and 13 of the development plan write the rest.
+// Steps 1 to 3 are written so far: without --dry-run, run locks the link, then stops with
+// not-written-yet. Step 13 of the development plan writes steps 4 and 5.
 
 #ifndef EGPUCTL_RUN_H
 #define EGPUCTL_RUN_H

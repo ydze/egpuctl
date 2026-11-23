@@ -1,6 +1,7 @@
-// pcie_driver.c - reads PCI registers through pcie.c, for check_registers.py.
+// pcie_driver.c - reads and writes PCI registers through pcie.c, for check_registers.py.
 //
 //   pcie_driver ADDRESS [ADDRESS ...]
+//   pcie_driver --write ADDRESS REG VALUE MASK [ADDRESS REG VALUE MASK ...]
 //
 // For each ADDRESS, it prints each register egpuctl uses, by setpci's name, with its value as
 // setpci shows it, or why there is none; then v4's words for them:
@@ -17,11 +18,16 @@
 //   0000:02:00.0 aspm ASPM off
 //   0000:02:00.0 l1ss no L1 substates
 //
+// With --write, it writes each REG, by setpci's name, with VALUE under MASK, both in hex, through
+// pcie_write(), and prints what that gave: "0000:02:00.0 CAP_EXP+30.w=0024:002f written", or
+// absent, unreadable or failed.
+//
 // Its last line is how many more files it has open after pcie_close() than at its start:
-// "files +0", unless libpci leaks one per read.
+// "files +0", unless libpci leaks one per read or write.
 
 #include <dirent.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "pcie.h"
@@ -31,6 +37,7 @@ static const enum pcie_reg every_reg[] = {
     PCIE_REG_LINK_CONTROL, PCIE_REG_LINK_STATUS, PCIE_REG_LINK_CONTROL_2,
     PCIE_REG_L1SS_CONTROL_1,
 };
+static constexpr size_t REG_COUNT = sizeof every_reg / sizeof every_reg[0];
 
 static int open_files(void)
 {
@@ -46,22 +53,32 @@ static int open_files(void)
     return count;
 }
 
+static const char *status_name(enum pcie_status status)
+{
+    switch (status) {
+    case PCIE_OK:
+        return "ok";
+    case PCIE_ABSENT:
+        return "absent";
+    case PCIE_UNREADABLE:
+        return "unreadable";
+    case PCIE_WRITE_FAILED:
+        return "failed";
+    }
+    return "?";
+}
+
 static void print_registers(const char address[static PCI_ADDRESS_SIZE])
 {
-    for (size_t i = 0; i < sizeof every_reg / sizeof every_reg[0]; i++) {
+    for (size_t i = 0; i < REG_COUNT; i++) {
         const char *name = pcie_reg_name(every_reg[i]);
         uint32_t value = 0;
-        switch (pcie_read(address, every_reg[i], &value)) {
-        case PCIE_OK:
+        const enum pcie_status status = pcie_read(address, every_reg[i], &value);
+        if (status == PCIE_OK) {
             // as setpci prints it: 4 hex digits for a .w register, 8 for a .l one
             printf("%s %s %0*x\n", address, name, name[strlen(name) - 1] == 'l' ? 8 : 4, value);
-            break;
-        case PCIE_ABSENT:
-            printf("%s %s absent\n", address, name);
-            break;
-        case PCIE_UNREADABLE:
-            printf("%s %s unreadable\n", address, name);
-            break;
+        } else {
+            printf("%s %s %s\n", address, name, status_name(status));
         }
     }
 }
@@ -90,16 +107,56 @@ static void print_words(const char address[static PCI_ADDRESS_SIZE])
     printf("%s l1ss %s\n", address, text);
 }
 
+// ARG as an address for pcie.c: false if it is longer than a PCI address, which egpuctl never
+// reads
+static bool take_address(char address[static PCI_ADDRESS_SIZE], const char *arg)
+{
+    return snprintf(address, PCI_ADDRESS_SIZE, "%s", arg) < (int)PCI_ADDRESS_SIZE;
+}
+
+// One write: ADDRESS REG VALUE MASK, from the command line
+static bool write_one(char *const args[static 4])
+{
+    char address[PCI_ADDRESS_SIZE] = "";
+    if (!take_address(address, args[0])) {
+        return false;
+    }
+    for (size_t i = 0; i < REG_COUNT; i++) {
+        if (strcmp(args[1], pcie_reg_name(every_reg[i])) == 0) {
+            const uint32_t value = (uint32_t)strtoul(args[2], nullptr, 16);
+            const uint32_t mask = (uint32_t)strtoul(args[3], nullptr, 16);
+            const enum pcie_status status = pcie_write(address, every_reg[i], value, mask);
+            char write[PCIE_TEXT_SIZE];
+            pcie_write_text(write, every_reg[i], value, mask);
+            printf("%s %s %s\n", address, write,
+                   status == PCIE_OK ? "written" : status_name(status));
+            return true;
+        }
+    }
+    return false;   // not a register egpuctl knows
+}
+
 int main(int argc, char *argv[])
 {
     const int files = open_files();
-    for (int i = 1; i < argc; i++) {
-        char address[PCI_ADDRESS_SIZE] = "";
-        if (snprintf(address, sizeof address, "%s", argv[i]) >= (int)sizeof address) {
-            return 2;   // longer than a PCI address, which egpuctl never reads
+    if (argc > 1 && strcmp(argv[1], "--write") == 0) {
+        if ((argc - 2) % 4 != 0) {
+            return 2;
         }
-        print_registers(address);
-        print_words(address);
+        for (int i = 2; i < argc; i += 4) {
+            if (!write_one(&argv[i])) {
+                return 2;
+            }
+        }
+    } else {
+        for (int i = 1; i < argc; i++) {
+            char address[PCI_ADDRESS_SIZE] = "";
+            if (!take_address(address, argv[i])) {
+                return 2;
+            }
+            print_registers(address);
+            print_words(address);
+        }
     }
     pcie_close();
     printf("files %+d\n", open_files() - files);

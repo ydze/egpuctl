@@ -37,7 +37,8 @@
     "     (Link Control 2), retrains it, and checks the GPU still answers\n" \
     "  4. loads the driver with runtime D3 off and re-checks that nothing was undone\n" \
     "  5. optionally limits clocks/power (\"low\") or pins the GPU in P0 (\"p0\")\n" \
-    "If a check before step 4 fails, it stops without loading the driver. Every\n" \
+    "If a check before step 4 fails, it stops without loading the driver. Ctrl+C\n" \
+    "during step 3 waits until the lock is checked, then stops the run there. Every\n" \
     "message also goes to the journal (journalctl -t egpuctl).\n" \
     "\n" \
     "  GEN    = 1, 2, 3 or 4  (PCIe generation for the GPU link)\n" \
@@ -419,18 +420,55 @@
 // %u: GEN
 #define TXT_RUN_GEN_TOO_HIGH "Gen%u is above what this link supports"
 
-// The lock's writes in step 3, which stop the run when they fail. %s: the device
+// H1: before each step that writes, and before the retrain, the target is checked again. New in
+// egpuctl, as the code gpu-changed. %s: the GPU; for TXT_RUN_PORT_MOVED, %s: the port, then
+// the GPU
+#define TXT_RUN_CHANGED_END \
+    " Nothing more is written, and the driver was NOT loaded. Run it again once the box has " \
+    "settled."
+#define TXT_RUN_GPU_GONE "The GPU %s went away or came back since the checks." TXT_RUN_CHANGED_END
+#define TXT_RUN_GPU_SILENT "The GPU %s no longer answers as an NVIDIA GPU." TXT_RUN_CHANGED_END
+#define TXT_RUN_PORT_MOVED "%s is no longer the port above the GPU %s." TXT_RUN_CHANGED_END
+
+// Step 1: a device on the path that can't be kept awake, or isn't in D0 once it is. %s: the
+// device; %s: its power state
+#define TXT_RUN_AWAKE_FAILED "Could not disable runtime suspend on %s"
+#define TXT_RUN_NOT_D0 "%s is in power state %s (expected D0)"
+
+// Step 2: each link once ASPM and L1 substates are off, as v4's report_link(). %s: the port;
+// %s: the device below it; then in v4's words, %s: the port's ASPM; %s: the device's; %s: the
+// device's L1 substates
+#define TXT_RUN_LINK "link %s -> %s: port %s, device %s, %s"
+
+// Step 3. The lock's writes stop the run when they fail. %s: the device
 #define TXT_RUN_LNKCTL2_FAILED "Could not write Link Control 2 on %s"
 #define TXT_RUN_RETRAIN_FAILED "Could not trigger link retraining on %s"
+#define TXT_RUN_STILL_TRAINING "Link was still training before the retrain"
+#define TXT_RUN_TRAINING_TIMEOUT "Link did not report training finished within 4 s"
+#define TXT_RUN_GPU_LOST \
+    "The GPU did not come back after retraining. The driver was NOT loaded. Reboot (box " \
+    "connected) before trying again."
+// %s: the speed the link is at now
+#define TXT_RUN_LOCK_NOT_TAKEN \
+    "The link is at %s; the lock did not take. The driver was NOT loaded."
+// %s: the speed the link is at now; %s: the speed GEN asks for
+#define TXT_RUN_BELOW_GEN "The link trained at %s, below the requested %s"
+// R3: Ctrl+C or a termination signal arrived during the lock, which held it until the lock was
+// checked. New in egpuctl, as the code interrupted. %s: the signal, such as "SIGINT"
+#define TXT_RUN_INTERRUPTED \
+    "Stopped by %s, held until the lock was done: the link is locked, but the driver was NOT " \
+    "loaded."
 
 #define TXT_RUN_SMI_MISSING "nvidia-smi not found; clocks untouched"
 
 // A register that can't be read isn't written (H3), and a warning says why, as v4's wr()
-// warned before it went on or stopped. %s: the device; %s: the write, in setpci's notation;
-// %s: TXT_RUN_NOT_ANSWERING or TXT_RUN_NO_REGISTER
+// warned before it went on or stopped. So does a write that fails, which v4's setpci never
+// noticed. %s: the device; %s: the write, in setpci's notation; %s: TXT_RUN_NOT_ANSWERING,
+// TXT_RUN_NO_REGISTER or TXT_RUN_WRITE_REFUSED
 #define TXT_RUN_CANNOT_WRITE "Cannot write %s %s: %s"
 #define TXT_RUN_NOT_ANSWERING "it doesn't answer"
 #define TXT_RUN_NO_REGISTER "it doesn't have that register"
+#define TXT_RUN_WRITE_REFUSED "the write failed"
 
 // A dry run's plan. A write: %s: the device; %s: the write, in setpci's notation, such as
 // "CAP_EXP+30.w=0024:002f", or the file and what goes into it, "power/control=on"; %s: what

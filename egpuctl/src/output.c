@@ -54,9 +54,11 @@ const char *result_name(enum result_code code)
     case RESULT_PORT_UNREADABLE: return "port-unreadable";
     case RESULT_NOT_SWITCH_PORT: return "not-switch-port";
     case RESULT_GEN_TOO_HIGH: return "gen-too-high";
+    case RESULT_GPU_CHANGED: return "gpu-changed";
     case RESULT_WRITE_FAILED: return "write-failed";
     case RESULT_GPU_LOST_AFTER_RETRAIN: return "gpu-lost-after-retrain";
     case RESULT_LOCK_NOT_TAKEN: return "lock-not-taken";
+    case RESULT_INTERRUPTED: return "interrupted";
     case RESULT_DRIVER_LOAD_FAILED: return "driver-load-failed";
     case RESULT_GPU_LOST_AFTER_LOAD: return "gpu-lost-after-load";
     case RESULT_GRUB_FILE_MISSING: return "grub-file-missing";
@@ -149,10 +151,9 @@ static void print_result_line(struct json *json, enum result_code code)
     print_json(json);
 }
 
-// Gets the journal onto the disk, so a reset still leaves a trace (R4), as v4's flush_logs()
-// does: journalctl --sync, then sync. As in v4, how they end doesn't matter, but program_run()
-// reports one that couldn't start or ran past its time limit.
-static void sync_journal(void)
+// As in v4, how journalctl and sync end doesn't matter, but program_run() reports one that
+// couldn't start or ran past its time limit.
+void output_sync(void)
 {
     static struct program_result result;   // static: it's over 8 KB
     (void)program_run(PROGRAM_JOURNALCTL, (const char *const[]){ "--sync", nullptr },
@@ -244,7 +245,7 @@ void output_fail(enum result_code code, const char *format, ...)
     }
     syslog(LOG_ERR, "FAIL: %s", text);
     finished = true;   // so a warning while syncing goes to the journal only
-    sync_journal();
+    output_sync();
     exit(EXIT_FAILED);
 }
 

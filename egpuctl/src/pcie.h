@@ -7,8 +7,9 @@
 // done afresh, as v4 ran setpci for each one: libpci looks for the capability again, then
 // reads the register. So a device that went away reads as unreadable, never as an old value.
 //
-// egpuctl only reads registers so far; libpci is opened read-only. A dry run of run shows the
-// writes it would make, in setpci's notation (pcie_write_text()).
+// A read opens the config file read-only. Only pcie_write(), which run alone calls, has libpci
+// open it for writing, for that one write; status and a dry run never do. A dry run shows the
+// writes it would make instead, in setpci's notation (pcie_write_text()).
 
 #ifndef EGPUCTL_PCIE_H
 #define EGPUCTL_PCIE_H
@@ -33,14 +34,24 @@ constexpr unsigned PCIE_REG_COUNT = PCIE_REG_L1SS_CONTROL_1 + 1;
 
 enum pcie_status {
     PCIE_OK,
-    PCIE_ABSENT,       // the device answers, but hasn't the register's capability
-    PCIE_UNREADABLE,   // it doesn't answer: the read failed or gave all ones, which is what
-                       // a device that is gone gives (H3); or its capability is malformed
+    PCIE_ABSENT,         // the device answers, but hasn't the register's capability
+    PCIE_UNREADABLE,     // it doesn't answer: the read failed or gave all ones, which is what
+                         // a device that is gone gives (H3); or its capability is malformed
+    PCIE_WRITE_FAILED,   // pcie_write() only: the register was read, but writing it failed
 };
 
 // Reads REG of the device at ADDRESS into VALUE, which is 0 unless the read worked.
 [[nodiscard]] enum pcie_status pcie_read(const char address[static PCI_ADDRESS_SIZE],
                                          enum pcie_reg reg, uint32_t *value);
+
+// Writes REG of the device at ADDRESS as v4's setpci REG=VALUE:MASK did: reads the register,
+// then writes it back at its width with the bits in MASK from VALUE and the others as they
+// were (H2). A register that can't be read isn't written (H3): PCIE_ABSENT or PCIE_UNREADABLE
+// then, as pcie_read() gives them. Only the three registers v4 writes can be written: Link
+// Control, Link Control 2 and L1 PM Substates Control 1. Any other gives PCIE_WRITE_FAILED and
+// is left alone.
+[[nodiscard]] enum pcie_status pcie_write(const char address[static PCI_ADDRESS_SIZE],
+                                          enum pcie_reg reg, uint32_t value, uint32_t mask);
 
 // REG in setpci's notation, as v4 wrote it, such as "CAP_EXP+30.w"
 [[nodiscard]] const char *pcie_reg_name(enum pcie_reg reg);

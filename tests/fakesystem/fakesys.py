@@ -13,6 +13,8 @@ are the other folders prepare and undo change: /etc/default with the GRUB file, 
 GRUB menu, which the fake update-grub and grub-mkconfig rebuild, the folders of v4's boot
 service, and /usr/local/sbin; snapshot() tells what is in them. Since step 11 there is a fake
 /dev/kmsg, the kernel log (set_kernel_log()), and set_pcie() changes a device's link registers.
+Since step 12, register_at() finds a register in a config file, so a test can tell what a write
+must leave there, and set_power_state() sets what a device says its power state is.
 """
 import dataclasses
 import json
@@ -282,6 +284,31 @@ def config_space(vendor, device, class_, pcie=None, exp_at=EXP_AT, l1pm_at=L1PM_
     for capability, offset, width, value in regs.values():
         config.put((exp_at if capability == CAP_EXP else l1pm_at) + offset, width, value)
     return config
+
+
+def register_at(data, name):
+    """Where the register NAME, in setpci's notation such as "CAP_EXP+30.w", lies in DATA, a
+    configuration space, and its width: (offset, width), or None if its capability isn't there.
+    It follows the capability lists as the PCI and PCI Express specifications lay them out."""
+    capability, rest = name.split("+")
+    offset, width = int(rest[:-2], 16), {"w": 2, "l": 4}[rest[-1]]
+    seen = set()
+    if capability == "CAP_EXP":
+        at = data[CAPABILITY_LIST] & ~3
+        while at and at not in seen and at + 2 <= len(data):
+            seen.add(at)
+            if data[at] == CAP_EXP:
+                return at + offset, width
+            at = data[at + 1] & ~3
+        return None
+    at = COMPATIBLE_SIZE
+    while at and at not in seen and at + 4 <= len(data):
+        seen.add(at)
+        header = int.from_bytes(data[at:at + 4], "little")
+        if header & 0xffff == EXT_CAP_L1PM:
+            return at + offset, width
+        at = header >> 20 & ~3
+    return None
 
 
 @dataclasses.dataclass
@@ -574,6 +601,14 @@ class FakeSystem:
     def set_power_control(self, address, value):
         """The device's power/control with VALUE, such as "on", or None for none there"""
         path = os.path.join(self.sys, self.devices[address], "power", "control")
+        if value is None:
+            os.remove(path)
+        else:
+            write(path, f"{value}\n")
+
+    def set_power_state(self, address, value):
+        """The device's power_state with VALUE, such as "D3hot", or None for none there"""
+        path = os.path.join(self.sys, self.devices[address], "power_state")
         if value is None:
             os.remove(path)
         else:

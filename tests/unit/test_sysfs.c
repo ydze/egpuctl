@@ -1,12 +1,14 @@
 // test_sysfs.c - unit tests for sysfs.c: reading small files safely, what a path is, links,
-// and the parsers.
+// writing a value, and the parsers.
 //
 // The files are made by the test itself, in a scratch folder in the current directory.
 
 #include <fcntl.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/resource.h>
 #include <sys/stat.h>
 #include <unistd.h>
 
@@ -176,6 +178,35 @@ int main(void)
     CHECK(sysfs_link_name(at("root"), name, sizeof name) == SYSFS_MALFORMED);
     CHECK(sysfs_link_name(at("vendor"), name, sizeof name) == SYSFS_UNREADABLE);
     CHECK(sysfs_link_name(at("missing"), name, sizeof name) == SYSFS_MISSING);
+
+    // Writing, as v4's echo on > power/control: the value replaces what was there, whole
+    MAKE("control", "auto\n");
+    CHECK(sysfs_write(at("control"), "on\n"));
+    READ("control", 4, SYSFS_OK, "on");             // "on\n" alone, without "o\n" from "auto\n"
+    // Never through a link at the end, never into a folder or a FIFO, never a new file
+    CHECK(!sysfs_write(at("link"), "on\n"));
+    READ("vendor", 64, SYSFS_OK, "0x10de");         // the link's target is as it was
+    CHECK(!sysfs_write(at("folder"), "on\n"));
+    CHECK(!sysfs_write(at("fifo"), "on\n"));        // no reader, and it doesn't hang
+    CHECK(!sysfs_write(at("missing"), "on\n"));
+    CHECK(sysfs_kind(at("missing"), false) == SYSFS_ABSENT);
+    CHECK(!sysfs_write(at("dangling"), "on\n"));
+    CHECK(sysfs_kind(at("nowhere"), false) == SYSFS_ABSENT);
+    // A write that stops partway: with a file size limit of 1 byte, "o" goes in, then the
+    // rest fails with EFBIG, as SIGXFSZ is ignored
+    struct rlimit before;
+    if (getrlimit(RLIMIT_FSIZE, &before) != 0 || signal(SIGXFSZ, SIG_IGN) == SIG_ERR) {
+        abort();
+    }
+    const struct rlimit one_byte = { .rlim_cur = 1, .rlim_max = before.rlim_max };
+    if (setrlimit(RLIMIT_FSIZE, &one_byte) != 0) {
+        abort();
+    }
+    CHECK(!sysfs_write(at("control"), "on\n"));
+    if (setrlimit(RLIMIT_FSIZE, &before) != 0) {
+        abort();
+    }
+    READ("control", 64, SYSFS_OK, "o");
 
     // The hexadecimal parser accepts exactly what the kernel writes
     HEX("0x10de", 0xffff, true, 0x10de);

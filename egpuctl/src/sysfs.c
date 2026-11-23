@@ -97,6 +97,35 @@ enum sysfs_status sysfs_read_followed(const char *path, char *text, size_t size)
     return read_file(path, text, size, true);
 }
 
+bool sysfs_write(const char *path, const char *text)
+{
+    // No O_CREAT: only a file that is there. O_TRUNC, as v4's echo opened it: sysfs ignores
+    // it, and a regular file elsewhere, such as the tests' fakes, then holds TEXT alone.
+    // O_NONBLOCK, so a FIFO in the way can't make open() hang; fstat() then turns it away.
+    const int fd = open(path, O_WRONLY | O_TRUNC | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY);
+    if (fd < 0) {
+        return false;
+    }
+    struct stat st;
+    bool written = fstat(fd, &st) == 0 && S_ISREG(st.st_mode);
+    const size_t length = strlen(text);
+    size_t done = 0;
+    while (written && done < length) {
+        // sysfs takes the whole value in one write() and reports there what the kernel did
+        // with it, such as EINVAL for a value it doesn't take.
+        const ssize_t n = write(fd, &text[done], length - done);
+        if (n > 0) {
+            done += (size_t)n;
+        } else if (n == 0 || errno != EINTR) {
+            written = false;
+        }
+    }
+    if (close(fd) != 0) {
+        written = false;   // a file system may report a failed write only here
+    }
+    return written;
+}
+
 enum sysfs_status sysfs_read_hex(const char *path, unsigned max, unsigned *value)
 {
     char text[32];

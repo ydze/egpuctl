@@ -6,6 +6,12 @@ into v4's words; this checks both, line by line. On this laptop the words must g
 the lines v4 logged on the user's machine. Then every word v4 has, and configuration spaces
 that are short, missing, all ones, or have capabilities that loop or point where no capability
 can be. libpci must print nothing, log nothing, run no program and keep no file open.
+
+Then writes, as setpci's masked writes: each config file afterwards is compared byte for byte
+with what the writes must leave in it. Only the bits in a write's mask change, at its
+register's width (H2); a register that can't be read isn't written (H3); a register egpuctl
+never writes is refused; and a config file on a read-only mount can be read, but not written,
+which shows that a read never opens it for writing.
 """
 import os
 import sys
@@ -48,7 +54,16 @@ def shown(name, value):
     return f"{value:0{8 if name.endswith('.l') else 4}x}"
 
 
-def scenario(name, build, devices):
+def read_only(*addresses):
+    """Runs pcie_driver with the config files of ADDRESSES on read-only mounts, inside the
+    test's namespace"""
+    configs = " ".join(f"/sys/bus/pci/devices/{address}/config" for address in addresses)
+    return ("/usr/bin/bash", "-c",
+            f'for f in {configs}; do mount --bind -o ro "$f" "$f" || exit 125; done; exec "$@"',
+            "read-only")
+
+
+def scenario(name, build, devices, prefix=()):
     """Builds a fake system with BUILD, and has pcie_driver read DEVICES: (address, register
     values, v4's words). Expects exactly their lines and "files +0", with nothing on stderr and
     nothing in the journal. Returns the words pcie_driver printed, by (address, word)."""
@@ -60,7 +75,8 @@ def scenario(name, build, devices):
     with tempfile.TemporaryDirectory(dir=os.getcwd()) as folder:
         system = fakesys.FakeSystem(os.path.join(folder, "root"))
         build(system)
-        rc, out, err, journal, calls = run([driver] + [address for address, _, _ in devices],
+        rc, out, err, journal, calls = run([*prefix, driver]
+                                           + [address for address, _, _ in devices],
                                            system.root)
     lines = out.decode("ascii", "replace").splitlines()
     wrong = [f"got {g!r}, want {w!r}" for g, w in zip(lines + [None] * len(want), want)
@@ -306,5 +322,98 @@ scenario("broken lists", broken, [
      dict(PLAIN_WORDS, l1ss="no L1 substates")),
     ("0000:38:00.0", values(NVIDIA, PLAIN), PLAIN_WORDS),
 ])
+
+
+# ---- writes
+
+def write_scenario(name, build, writes, prefix=()):
+    """Builds a fake system with BUILD, and has pcie_driver make WRITES: (address, register,
+    value, mask, what pcie_driver must say of it). Expects those lines and "files +0", nothing
+    on stderr, in the journal or run, and every config file as the writes must leave it: a
+    register "written" changed in its mask's bits, as setpci's write VALUE:MASK changes it,
+    and nothing else anywhere."""
+    args, want = [], []
+    for address, register, value, mask, result in writes:
+        digits = 8 if register.endswith(".l") else 4
+        args += [address, register, f"{value:x}", f"{mask:x}"]
+        want.append(f"{address} {register}={value:0{digits}x}:{mask:0{digits}x} {result}")
+    want.append("files +0")
+    with tempfile.TemporaryDirectory(dir=os.getcwd()) as folder:
+        system = fakesys.FakeSystem(os.path.join(folder, "root"))
+        build(system)
+        configs = {}
+        for address in system.devices:
+            if os.path.exists(system.config_path(address)):
+                with open(system.config_path(address), "rb") as f:
+                    configs[address] = f.read()
+        expected = {address: bytearray(data) for address, data in configs.items()}
+        for address, register, value, mask, result in writes:
+            if result == "written":
+                offset, width = fakesys.register_at(expected[address], register)
+                old = int.from_bytes(expected[address][offset:offset + width], "little")
+                new = (old & ~mask) | (value & mask)
+                expected[address][offset:offset + width] = new.to_bytes(width, "little")
+        rc, out, err, journal, calls = run([*prefix, driver, "--write", *args], system.root)
+        after = {}
+        for address in configs:
+            with open(system.config_path(address), "rb") as f:
+                after[address] = f.read()
+    lines = out.decode("ascii", "replace").splitlines()
+    changed = sorted(a for a in configs if after[a] != bytes(expected[a]))
+    if rc != 0 or err or journal or calls or lines != want or changed:
+        fail(name, "\n".join([f"exit {rc}, stderr {err!r:.200}, journal {journal}, calls {calls}",
+                              f"got  {lines}", f"want {want}",
+                              f"config files not as expected: {changed}"]))
+    else:
+        ok(f"{name}: {len(writes)} write(s) as expected, every config file byte for byte")
+
+
+print("== writes: only the bits in the mask change, at the register's width (H2)")
+L1SS_ON = Pcie(TYPE_ENDPOINT, max_speed=4, max_width=4, speed=4, width=4, target=4, aspm=3,
+               l1ss=0x4000000f)
+
+
+def with_l1ss(system):
+    fakesys.laptop(system)
+    system.add_device("0000:40:00.0", None, NVIDIA, 0x2d04, VGA, pcie=L1SS_ON)
+
+
+write_scenario("v4's writes on this laptop and on a device with L1 PM Substates", with_l1ss, [
+    (PORT, "CAP_EXP+30.w", 0x0024, 0x002f, "written"),    # the lock: 0004 -> 0024
+    (GPU, "CAP_EXP+30.w", 0x0024, 0x002f, "written"),     # 0005 -> 0024
+    (PORT, "CAP_EXP+10.w", 0x0020, 0x0020, "written"),    # the retrain: 0040 -> 0060
+    ("0000:40:00.0", "CAP_EXP+10.w", 0x0000, 0x0003, "written"),           # ASPM off
+    ("0000:40:00.0", "ECAP_L1PM+08.l", 0x00000000, 0x0000000f, "written"),  # L1 substates off
+    # Bits outside the mask stay as they are, whatever the value has there
+    (GPU_AUDIO, "CAP_EXP+10.w", 0xffff, 0x0003, "written"),
+    (GPU_AUDIO, "CAP_EXP+30.w", 0xffd0, 0x002f, "written"),
+])
+
+print("== writes that aren't made: a register that can't be read (H3), or that egpuctl never "
+      "writes")
+write_scenario("not written", lambda s: (fakesys.laptop(s), without(s)), [
+    ("0000:24:00.0", "CAP_EXP+30.w", 0x0024, 0x002f, "unreadable"),   # all ones
+    ("0000:25:00.0", "CAP_EXP+30.w", 0x0024, 0x002f, "unreadable"),   # that register all ones
+    ("0000:23:00.0", "CAP_EXP+10.w", 0x0000, 0x0003, "unreadable"),   # no config file
+    ("0000:2f:00.0", "CAP_EXP+10.w", 0x0000, 0x0003, "unreadable"),   # nothing at that address
+    ("0000:20:00.0", "CAP_EXP+10.w", 0x0000, 0x0003, "absent"),       # no PCI Express capability
+    (PORT, "ECAP_L1PM+08.l", 0x00000000, 0x0000000f, "absent"),       # no L1 PM Substates
+    # Registers v4 never writes, so egpuctl can't: Link Status has bits a write clears
+    (PORT, "CAP_EXP+12.w", 0xffff, 0xffff, "failed"),
+    (PORT, "VENDOR_ID.w", 0x0000, 0xffff, "failed"),
+    (PORT, "CAP_EXP+02.w", 0x0000, 0x00f0, "failed"),
+    (PORT, "CAP_EXP+0c.l", 0x00000000, 0x0000000f, "failed"),
+])
+
+print("== a config file on a read-only mount: read as before, but not written")
+scenario("this laptop's GPU and port, read-only", fakesys.laptop, [
+    (PORT, values(INTEL, Pcie(TYPE_DOWNSTREAM, max_speed=4, max_width=4, speed=4, width=4,
+                              target=4, dll_reporting=True, dll_active=True)), PORT_WORDS),
+    (GPU, values(NVIDIA, Pcie(TYPE_ENDPOINT, target=5, **fakesys.GPU_LINK)), GPU_WORDS),
+], prefix=read_only(PORT, GPU))
+write_scenario("the lock on a read-only GPU", fakesys.laptop, [
+    (PORT, "CAP_EXP+30.w", 0x0024, 0x002f, "written"),
+    (GPU, "CAP_EXP+30.w", 0x0024, 0x002f, "failed"),
+], prefix=read_only(GPU))
 
 finish()

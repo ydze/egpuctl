@@ -64,16 +64,18 @@ static void libpci_error(char *format, ...)
                 text);
 }
 
-// libpci's warnings: a config file it couldn't open or read. The read then gives all ones,
-// which pcie_read() reports, so the warning adds nothing. And it mustn't reach stderr, which
-// --json keeps for JSON alone.
+// libpci's warnings: a config file it couldn't open, read or write. A read then gives all ones,
+// which pcie_read() reports, and a write fails, which pcie_write() reports, so the warning adds
+// nothing. And it mustn't reach stderr, which --json keeps for JSON alone.
 [[gnu::format(printf, 1, 2)]]
 static void libpci_warning(char *, ...)
 {
 }
 
-// libpci, opened on the first read: read-only, and only through /sys/bus/pci. Left to choose,
-// libpci could fall back to I/O ports or /dev/mem, past the kernel.
+// libpci, opened on the first read: only through /sys/bus/pci. Left to choose, libpci could
+// fall back to I/O ports or /dev/mem, past the kernel. Not writeable: a read opens a device's
+// config file read-only, and only a write, pci_write_word() or pci_write_long(), has libpci open
+// it for writing.
 [[nodiscard]] static struct pci_access *session(void)
 {
     if (libpci == nullptr) {
@@ -164,6 +166,26 @@ void pcie_close(void)
     return cap->addr >= begin && cap->addr < *end ? PCIE_OK : PCIE_UNREADABLE;
 }
 
+// Where REG lies in the device's configuration space: in the header, or in its capability
+[[nodiscard]] static enum pcie_status locate(struct pci_dev *device, enum pcie_reg reg,
+                                             unsigned *pos)
+{
+    const struct reg_info *info = &registers[reg];
+    unsigned start = 0;
+    unsigned end = PCIE_CONFIG_HEADER_SIZE;
+    if (info->place != IN_HEADER) {
+        const enum pcie_status status = find(device, info->place, &start, &end);
+        if (status != PCIE_OK) {
+            return status;
+        }
+    }
+    if (start + info->offset + info->width > end) {
+        return PCIE_UNREADABLE;   // the capability runs past its part: malformed too
+    }
+    *pos = start + info->offset;
+    return PCIE_OK;
+}
+
 enum pcie_status pcie_read(const char address[static PCI_ADDRESS_SIZE], enum pcie_reg reg,
                            uint32_t *value)
 {
@@ -172,18 +194,48 @@ enum pcie_status pcie_read(const char address[static PCI_ADDRESS_SIZE], enum pci
     if (device == nullptr) {
         return PCIE_UNREADABLE;   // not a PCI address, so no device is there
     }
-    const struct reg_info *info = &registers[reg];
-    unsigned start = 0;
-    unsigned end = PCIE_CONFIG_HEADER_SIZE;
-    enum pcie_status status = PCIE_OK;
-    if (info->place != IN_HEADER) {
-        status = find(device, info->place, &start, &end);
+    unsigned pos = 0;
+    enum pcie_status status = locate(device, reg, &pos);
+    if (status == PCIE_OK) {
+        status = read_at(device, pos, registers[reg].width, value);
     }
-    if (status == PCIE_OK && start + info->offset + info->width > end) {
-        status = PCIE_UNREADABLE;   // the capability runs past its part: malformed too
+    pci_free_dev(device);
+    return status;
+}
+
+// The registers egpuctl writes: the three v4 writes, and nothing else
+[[nodiscard]] static bool writable(enum pcie_reg reg)
+{
+    return reg == PCIE_REG_LINK_CONTROL || reg == PCIE_REG_LINK_CONTROL_2
+           || reg == PCIE_REG_L1SS_CONTROL_1;
+}
+
+enum pcie_status pcie_write(const char address[static PCI_ADDRESS_SIZE], enum pcie_reg reg,
+                            uint32_t value, uint32_t mask)
+{
+    if (!writable(reg)) {
+        return PCIE_WRITE_FAILED;
+    }
+    struct pci_dev *device = get_device(address);
+    if (device == nullptr) {
+        return PCIE_UNREADABLE;   // not a PCI address, so no device is there
+    }
+    const unsigned width = registers[reg].width;
+    unsigned pos = 0;
+    uint32_t old = 0;
+    enum pcie_status status = locate(device, reg, &pos);
+    if (status == PCIE_OK) {
+        status = read_at(device, pos, width, &old);
     }
     if (status == PCIE_OK) {
-        status = read_at(device, start + info->offset, info->width, value);
+        // libpci opens the config file for writing for this, then closes it with the device.
+        // It reports a write the kernel refused, which setpci, and so v4, never noticed.
+        const uint32_t result = pcie_masked(old, value, mask);
+        const int written = width == 2 ? pci_write_word(device, (int)pos, (u16)result)
+                                       : pci_write_long(device, (int)pos, result);
+        if (written == 0) {
+            status = PCIE_WRITE_FAILED;
+        }
     }
     pci_free_dev(device);
     return status;
