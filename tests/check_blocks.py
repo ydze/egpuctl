@@ -11,7 +11,9 @@ file's text and the kernel parameters are compared with V4's too.
 
 The failures come from the system, as they would on the laptop: a folder in the way of a file,
 a file bind-mounted onto itself, which can't be removed (EBUSY), and a file size limit
-(RLIMIT_FSIZE, with SIGXFSZ ignored), past which a write fails (EFBIG). Last, R2: prepare
+(RLIMIT_FSIZE, with SIGXFSZ ignored), past which a write fails (EFBIG). Then the run lock (H7):
+prepare and undo stop with busy while another egpuctl holds it, before anything else, and a run
+started while prepare goes on does too; prepare's dry run takes none. Last, R2: prepare
 finishes when nobody reads what it prints.
 """
 import json
@@ -624,6 +626,43 @@ undo("neither installed: as in v4, nothing",
 undo("daemon-reload's stdout shows; its stderr and its failure don't, as in v4",
      program("systemctl", 'echo "a line on stdout"; echo "a line on stderr" >&2; exit 1'),
      [step(SETUP), info("a line on stdout"), *UNDO[1:]], calls=UNDO_CALLS, changes=undone())
+
+print("== H7: the run lock, which prepare and undo take after v4's preflight")
+BUSY = ("busy", "Another egpuctl run, prepare or undo is running. Try again once it has finished.")
+held = []   # the locks taken, as another egpuctl would hold them, until the end of these
+
+
+def holding(system):
+    """The system as it is, with its run lock held"""
+    held.append(system.hold_run_lock())
+
+
+scenario("while another egpuctl holds the lock: busy, before anything", then(fresh, holding),
+         [], fails=BUSY)
+scenario("--dry-run while another egpuctl holds the lock: as ever, as it takes none",
+         then(fresh, holding),
+         [step(PREPARE_DRY), info(WOULD_CREATE), info(WOULD_ADD),
+          info(f"Line 6 would read: {FRESH_LINE}"), info(WOULD_BACK_UP),
+          info("Would update the GRUB menu with update-grub")], args=("--dry-run",))
+undo("while another egpuctl holds the lock: busy, before anything", holding, [], fails=BUSY)
+for holder in held:
+    holder.close()
+
+# A run started while prepare rebuilds the menu, from the fake update-grub, while prepare holds
+# the lock
+with tempfile.TemporaryDirectory(dir=os.getcwd()) as folder:
+    system = fakesys.FakeSystem(os.path.join(folder, "root"))
+    fresh(system)
+    system.add_program("update-grub", fakesys.GRUB_REBUILD
+                       + f'{shlex.quote(egpuctl)} run 4 none --json > "$call/run" 2>&1\n'
+                       + 'echo "exit $?" >> "$call/run"\n')
+    rc = run([egpuctl, "prepare"], system.root)[0]
+    with open(os.path.join(system.root, "calls", "0", "run"), "rb") as f:
+        inner = f.read()
+if (rc, inner) == (0, result(False, *BUSY) + b"exit 1\n"):
+    ok("a run started while prepare goes on: busy; prepare goes on")
+else:
+    fail("a run during prepare", f"prepare's exit {rc}, the run printed {inner!r}")
 
 print("== R2: nobody reads stdout; prepare still finishes, logs everything and exits with 0")
 with tempfile.TemporaryDirectory(dir=os.getcwd()) as folder:

@@ -9,6 +9,7 @@
 #include "host.h"
 #include "output.h"
 #include "program.h"
+#include "runlock.h"
 #include "texts.h"
 
 // What egpu-linklock v3 and v4 installed besides the blocks: their boot service, which undo
@@ -157,6 +158,9 @@ void blocks_prepare(const struct args *args)
 {
     const bool dry_run = args->dry_run;
     host_preflight();
+    if (!dry_run) {
+        runlock_take();   // H7: a dry run changes nothing, so it takes none
+    }
     if (dry_run) {
         output_step(0, 0, TXT_PREPARE_STEP_DRY);
     } else {
@@ -218,6 +222,7 @@ static void remove_params(void)
 void blocks_undo(void)
 {
     host_preflight();
+    runlock_take();   // H7
 
     output_step(0, 0, TXT_UNDO_STEP_SETUP);
     if (files_is_file(V4_RULE)) {

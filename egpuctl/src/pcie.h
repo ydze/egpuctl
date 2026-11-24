@@ -49,9 +49,10 @@ enum pcie_status {
 // were (H2). A register that can't be read isn't written (H3): PCIE_ABSENT or PCIE_UNREADABLE
 // then, as pcie_read() gives them. Only the three registers v4 writes can be written: Link
 // Control, Link Control 2 and L1 PM Substates Control 1. Any other gives PCIE_WRITE_FAILED and
-// is left alone.
+// is left alone. WRITTEN gets the value written, as the lock record keeps it; 0 if none was.
 [[nodiscard]] enum pcie_status pcie_write(const char address[static PCI_ADDRESS_SIZE],
-                                          enum pcie_reg reg, uint32_t value, uint32_t mask);
+                                          enum pcie_reg reg, uint32_t value, uint32_t mask,
+                                          uint32_t *written);
 
 // REG in setpci's notation, as v4 wrote it, such as "CAP_EXP+30.w"
 [[nodiscard]] const char *pcie_reg_name(enum pcie_reg reg);

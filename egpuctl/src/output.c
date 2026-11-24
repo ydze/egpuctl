@@ -29,12 +29,16 @@ static constexpr unsigned SYNC_LIMIT = 60;
 
 static bool json_mode;
 static char message[OUTPUT_MESSAGE_SIZE];
+static char failure[OUTPUT_MESSAGE_SIZE];   // its own, so the hook's warnings leave it alone
 static struct json line;          // a step, info, warn or failure line
 static struct json done_line;     // the success line, which a command may fill with data
 
 // The command's result is out: the result line, or the failure on the terminal. Any message
 // after it goes to the journal only, so the result line stays the last line.
 static bool finished;
+
+// What output_fail() calls first (output_on_fail())
+static void (*fail_hook)(enum result_code code, const char *text);
 
 const char *result_name(enum result_code code)
 {
@@ -70,7 +74,6 @@ const char *result_name(enum result_code code)
     case RESULT_NO_GRUB_TOOL: return "no-grub-tool";
     case RESULT_GRUB_UPDATE_FAILED: return "grub-update-failed";
     case RESULT_PCI_ERROR: return "pci-error";
-    case RESULT_NOT_WRITTEN_YET: return "not-written-yet";
     }
     return "unknown";   // not reached: -Wswitch makes sure every code has its name above
 }
@@ -92,18 +95,25 @@ void output_init(bool json)
     openlog("egpuctl", LOG_PID, LOG_USER);
 }
 
-// The message for FORMAT, in the shared buffer
+// The message for FORMAT, in BUFFER: the shared one, or the failure's
+[[gnu::format(printf, 2, 0)]]
+static const char *format_into(char buffer[static OUTPUT_MESSAGE_SIZE], const char *format,
+                               va_list ap)
+{
+    const int length = vsnprintf(buffer, OUTPUT_MESSAGE_SIZE, format, ap);
+    if (length < 0) {
+        memcpy(buffer, TXT_OUTPUT_BAD_MESSAGE, sizeof TXT_OUTPUT_BAD_MESSAGE);
+    } else if ((size_t)length >= OUTPUT_MESSAGE_SIZE) {
+        memcpy(&buffer[OUTPUT_MESSAGE_SIZE - sizeof TXT_OUTPUT_CUT], TXT_OUTPUT_CUT,
+               sizeof TXT_OUTPUT_CUT);
+    }
+    return buffer;
+}
+
 [[gnu::format(printf, 1, 0)]]
 static const char *format_message(const char *format, va_list ap)
 {
-    const int length = vsnprintf(message, sizeof message, format, ap);
-    if (length < 0) {
-        memcpy(message, TXT_OUTPUT_BAD_MESSAGE, sizeof TXT_OUTPUT_BAD_MESSAGE);
-    } else if ((size_t)length >= sizeof message) {
-        memcpy(&message[sizeof message - sizeof TXT_OUTPUT_CUT], TXT_OUTPUT_CUT,
-               sizeof TXT_OUTPUT_CUT);
-    }
-    return message;
+    return format_into(message, format, ap);
 }
 
 // What every JSON line starts with: the interface version and the event
@@ -228,12 +238,24 @@ void output_warn(const char *format, ...)
     syslog(LOG_WARNING, "WARN: %s", text);
 }
 
+void output_on_fail(void (*hook)(enum result_code code, const char *text))
+{
+    fail_hook = hook;
+}
+
 void output_fail(enum result_code code, const char *format, ...)
 {
     va_list ap;
     va_start(ap, format);
-    const char *text = format_message(format, ap);
+    const char *text = format_into(failure, format, ap);
     va_end(ap);
+
+    // Cleared before it runs, so it runs once, even if it fails after all
+    void (*hook)(enum result_code, const char *) = fail_hook;
+    fail_hook = nullptr;
+    if (hook != nullptr && !finished) {
+        hook(code, text);
+    }
 
     if (finished) {
         // the journal only

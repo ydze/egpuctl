@@ -18,8 +18,9 @@
 #                            lock record, and its JSON
 #   blocks                   egpuctl prepare and undo on fake systems, as v4's cmd_prepare()
 #                            and cmd_uninstall(): output, programs and every file they change
-#   run                      egpuctl run on fake systems: v4's checks, and the dry run's plan
-#                            of every write, which changes nothing
+#   run                      egpuctl run on fake systems: v4's checks and five steps, the dry
+#                            run's plan of every write, which changes nothing, the run lock
+#                            (H7) and the lock record
 #   hardening                S7 on the built program, S2/S5: it never reads the environment,
 #                            and S4: it runs programs only through pidfd_spawn()
 #

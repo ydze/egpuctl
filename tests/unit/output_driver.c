@@ -1,10 +1,12 @@
 // output_driver.c - prints each kind of message through output.c, for check_output.py.
 //
-//   output_driver text|json done|data|fail|late
+//   output_driver text|json done|data|fail|late|hook|unhooked|hook-late
 //
 // Prints every kind of message once, a few awkward ones, then ends the chosen way: done, done
 // with data, failed, or done and then more messages and a failure, which must all go to the
-// journal only.
+// journal only. With hook, the failure has a hook (output_on_fail()), which gives a warning of
+// its own before it; unhooked sets one and takes it away again; hook-late sets one, then ends
+// as late does, so the hook must not run.
 
 #include <stdio.h>
 #include <string.h>
@@ -12,6 +14,12 @@
 #include "output.h"
 
 static char too_long[3000];
+
+// Says what it was called with, as a warning, through the buffer every message goes through
+static void hook(enum result_code code, const char *text)
+{
+    output_warn("the hook: %s, %s", result_name(code), text);
+}
 
 int main(int argc, char *argv[])
 {
@@ -41,7 +49,14 @@ int main(int argc, char *argv[])
         output_done_end();
         return 0;
     }
-    if (strcmp(argv[2], "late") == 0) {
+    if (strcmp(argv[2], "hook") == 0 || strcmp(argv[2], "hook-late") == 0) {
+        output_on_fail(hook);
+    }
+    if (strcmp(argv[2], "unhooked") == 0) {
+        output_on_fail(hook);
+        output_on_fail(nullptr);
+    }
+    if (strcmp(argv[2], "late") == 0 || strcmp(argv[2], "hook-late") == 0) {
         output_done("Setup finished: Gen%d lock, clocks=%s", 4, "none");
         output_step(2, 5, "a step after the result");
         output_info("an info after the result");

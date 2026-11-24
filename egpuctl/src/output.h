@@ -69,7 +69,6 @@ enum result_code {
     RESULT_GRUB_UPDATE_FAILED,       // grub-update-failed: "Updating GRUB failed"
     RESULT_PCI_ERROR,                // pci-error: libpci stopped with an error (out of memory),
                                      // new in egpuctl
-    RESULT_NOT_WRITTEN_YET,          // not-written-yet: the command isn't written yet (development)
 };
 
 // The name of CODE in the result line, such as "gen-too-high"
@@ -95,6 +94,12 @@ void output_warn(const char *format, ...);
 // A failure: the message, then the journal is synced (output_sync()) and egpuctl exits with 1.
 [[noreturn, gnu::format(printf, 2, 3)]]
 void output_fail(enum result_code code, const char *format, ...);
+
+// For a command that must do something before its failure is reported, as run records how it
+// ended in the lock record: output_fail() calls HOOK with the failure's code and message, before
+// it prints them, so a warning HOOK gives comes first. It calls HOOK once at most, and not after
+// the result is out. HOOK may give warnings, but not fail. nullptr: nothing.
+void output_on_fail(void (*hook)(enum result_code code, const char *text));
 
 // Gets the journal onto the disk, so a reset still leaves a trace (R4), as v4's flush_logs()
 // does it: journalctl --sync, then sync, each with its time limit (R1)

@@ -1,6 +1,8 @@
 // test_record.c - unit tests for record_parse(): every member of the lock record, its type and
-// range, which members come together, members it doesn't know, and the text it shows.
-// check_status.py reads records on fake systems and checks whether their lock applies.
+// range, which members come together, members it doesn't know, and the text it shows. Then
+// record_format(), the writer: byte for byte as record.h shows it, and read back as it was
+// written, whatever its text holds. check_status.py reads records on fake systems and checks
+// whether their lock applies; check_run.py checks the records run writes there.
 
 #include <limits.h>
 #include <stdio.h>
@@ -76,8 +78,106 @@ static void check_parse(int line, const char *record_text, bool want)
 
 #define PARSE(record_text, want) check_parse(__LINE__, record_text, want)
 
+// Whether two records hold the same: every member, and what comes together
+static bool same(const struct record *a, const struct record *b)
+{
+    return strcmp(a->version, b->version) == 0 && a->time == b->time && a->uptime == b->uptime
+           && a->has_gpu == b->has_gpu && strcmp(a->gpu, b->gpu) == 0 && a->inode == b->inode
+           && strcmp(a->port, b->port) == 0 && a->gen == b->gen
+           && strcmp(a->clocks, b->clocks) == 0 && a->ok == b->ok
+           && strcmp(a->code, b->code) == 0 && strcmp(a->text, b->text) == 0
+           && a->has_lnkctl2 == b->has_lnkctl2 && a->port_lnkctl2 == b->port_lnkctl2
+           && a->gpu_lnkctl2 == b->gpu_lnkctl2;
+}
+
+static struct json line_written;
+
+// record_format() of WRITTEN must fit, and record_parse() give it back as WANT
+static void check_round_trip(int line, const struct record *written, const struct record *want)
+{
+    struct record back;
+    const bool formatted = record_format(written, &line_written);
+    const bool parsed = formatted && record_parse(line_written.text, &back);
+    if (!check_that(formatted && parsed && same(&back, want), line, "record_format")) {
+        printf("  formatted %d, parsed %d: [%.300s]\n", formatted, parsed, line_written.text);
+    }
+}
+
+#define ROUND_TRIP(written, want) check_round_trip(__LINE__, written, want)
+
+// The writer: a run that succeeded writes record.h's line byte for byte; records without the
+// GPU's members or the lock's read back as written; and so does any text, but for what the
+// reader turns into '?', a control code other than the line break, or a byte outside ASCII.
+static void check_writer(void)
+{
+    static struct record written;
+    static struct record want;
+    written = (struct record){
+        .version = "1.0.0-dev",
+        .time = 1795432251,
+        .uptime = 754,
+        .has_gpu = true,
+        .gpu = "0000:03:00.0",
+        .inode = 9813,
+        .port = "0000:02:00.0",
+        .gen = 4,
+        .clocks = "none",
+        .ok = true,
+        .code = "done",
+        .text = "Setup finished: Gen4 lock, clocks=none",
+        .has_lnkctl2 = true,
+        .port_lnkctl2 = 0x24,
+        .gpu_lnkctl2 = 0x24,
+    };
+    CHECK(record_format(&written, &line_written)
+          && strcmp(line_written.text, make(0, nullptr)) == 0);
+    ROUND_TRIP(&written, &written);
+
+    // A run that failed after the lock, and one that failed before it
+    written.ok = false;
+    (void)snprintf(written.code, sizeof written.code, "lock-not-taken");
+    (void)snprintf(written.text, sizeof written.text,
+                   "The link is at 32GT/s (Gen5); the lock did not take. The driver was NOT "
+                   "loaded.");
+    written.port_lnkctl2 = 0x64;
+    written.gpu_lnkctl2 = 0xffff;
+    ROUND_TRIP(&written, &written);
+    written.has_lnkctl2 = false;
+    written.port_lnkctl2 = 0;
+    written.gpu_lnkctl2 = 0;
+    ROUND_TRIP(&written, &written);
+    // One without the GPU's members, which a later egpuctl may write
+    written.has_gpu = false;
+    written.gpu[0] = '\0';
+    written.port[0] = '\0';
+    written.inode = 0;
+    ROUND_TRIP(&written, &written);
+    written.has_gpu = true;
+    (void)snprintf(written.gpu, sizeof written.gpu, "0000:03:00.0");
+    (void)snprintf(written.port, sizeof written.port, "0000:02:00.0");
+
+    // Every byte in the text, 1 to 255, and what the reader makes of it
+    want = written;
+    for (unsigned i = 1; i < 256; i++) {
+        const char c = (char)i;
+        written.text[i - 1] = c;
+        want.text[i - 1] = (i < 0x20 && c != '\n') || i >= 0x7f ? '?' : c;
+    }
+    written.text[255] = want.text[255] = '\0';
+    ROUND_TRIP(&written, &want);
+
+    // The longest text, every byte of it one that takes an escape of 6: it still fits
+    memset(written.text, '\x01', sizeof written.text - 1);
+    written.text[sizeof written.text - 1] = '\0';
+    memset(want.text, '?', sizeof want.text - 1);
+    want.text[sizeof want.text - 1] = '\0';
+    ROUND_TRIP(&written, &want);
+}
+
 int main(void)
 {
+    check_writer();
+
     // A run that succeeded, as egpuctl writes it
     PARSE(make(0, nullptr), true);
     CHECK(strcmp(record.version, "1.0.0-dev") == 0 && record.time == 1795432251

@@ -38,8 +38,9 @@
     "  4. loads the driver with runtime D3 off and re-checks that nothing was undone\n" \
     "  5. optionally limits clocks/power (\"low\") or pins the GPU in P0 (\"p0\")\n" \
     "If a check before step 4 fails, it stops without loading the driver. Ctrl+C\n" \
-    "during step 3 waits until the lock is checked, then stops the run there. Every\n" \
-    "message also goes to the journal (journalctl -t egpuctl).\n" \
+    "during step 3 or 4 waits until that step's checks are done, then stops the run\n" \
+    "there. It records how the run ended in /run/egpuctl/state.json, which 'egpuctl\n" \
+    "status' shows. Every message also goes to the journal (journalctl -t egpuctl).\n" \
     "\n" \
     "  GEN    = 1, 2, 3 or 4  (PCIe generation for the GPU link)\n" \
     "  CLOCKS = low  (clocks 210-1000 MHz + minimum power limit)\n" \
@@ -151,6 +152,13 @@
 #define TXT_PREFLIGHT_LOCKDOWN \
     "Kernel lockdown is on (usually because of Secure Boot), which blocks PCI register writes."
 
+// ---- the run lock (runlock.c, H7): one run, prepare or undo at a time. New in egpuctl.
+
+#define TXT_RUNLOCK_BUSY \
+    "Another egpuctl run, prepare or undo is running. Try again once it has finished."
+// %s: the lock file. After a warning with the reason.
+#define TXT_RUNLOCK_FAILED "Could not take the run lock %s"
+
 // ---- the laptop around the eGPU (host.c)
 
 // v4's warn_conflicts(): three warnings
@@ -251,6 +259,9 @@
 #define TXT_RECORD_LNKCTL2_CHANGED \
     "The lock is lost: Link Control 2 of %s no longer holds it (%s). Don't use the eGPU; " \
     "reboot."
+// A warning, as the run's own result stands. %s: the record's file; %s: why, in the C
+// library's words
+#define TXT_RECORD_WRITE_FAILED "Could not write the lock record %s: %s"
 
 // ---- status (status.c), in v4's order
 
@@ -453,13 +464,73 @@
     "The link is at %s; the lock did not take. The driver was NOT loaded."
 // %s: the speed the link is at now; %s: the speed GEN asks for
 #define TXT_RUN_BELOW_GEN "The link trained at %s, below the requested %s"
-// R3: Ctrl+C or a termination signal arrived during the lock, which held it until the lock was
-// checked. New in egpuctl, as the code interrupted. %s: the signal, such as "SIGINT"
+// R3: Ctrl+C or a termination signal arrived during the lock, or while the driver loaded, and
+// was held until that step was checked. New in egpuctl, as the code interrupted. %s: the
+// signal, such as "SIGINT"
 #define TXT_RUN_INTERRUPTED \
     "Stopped by %s, held until the lock was done: the link is locked, but the driver was NOT " \
     "loaded."
+#define TXT_RUN_INTERRUPTED_LOADED \
+    "Stopped by %s, held until the driver was checked: the link is locked and the driver is " \
+    "loaded, but persistence mode and the clocks were not set."
 
+// Step 4. A module that didn't load gives what modprobe printed as a warning first, if anything.
+#define TXT_RUN_LOAD_FAILED "Loading the nvidia module failed (see: sudo dmesg | tail -n 40)"
+// %s: the module
+#define TXT_RUN_MODULE_FAILED "Loading %s failed"
+// %s: the device
+#define TXT_RUN_LNKCTL2_UNREADABLE "Cannot read Link Control 2 of %s"
+// %s: the device
+#define TXT_RUN_LNKCTL2_CHANGED "The driver changed Link Control 2 on %s; restoring the lock"
+// %s: the device
+#define TXT_RUN_ASPM_BACK "ASPM was re-enabled on %s; turning it off again"
+#define TXT_RUN_GPU_LOST_AFTER_LOAD \
+    "The GPU stopped answering after the driver loaded. Don't start anything on it; reboot."
+// %s: the speed the link is at now
+#define TXT_RUN_ABOVE_LOCK \
+    "The link is now at %s, above the lock. Don't use the eGPU; reboot and report this."
+
+// H1 once the driver is loaded, before step 4's writes: the lock is lost then, so these say to
+// reboot, as gpu-lost-after-load, and a GPU that doesn't answer gets v4's
+// TXT_RUN_GPU_LOST_AFTER_LOAD. New in egpuctl. %s: the GPU; for TXT_RUN_PORT_CHANGED_LOADED,
+// %s: the port, then the GPU
+#define TXT_RUN_LOST_END \
+    " The driver is loaded, so the lock is lost: nothing more is written. Don't use the eGPU; " \
+    "reboot."
+#define TXT_RUN_GPU_GONE_LOADED \
+    "The GPU %s went away or came back since the lock." TXT_RUN_LOST_END
+#define TXT_RUN_PORT_CHANGED_LOADED \
+    "%s, the port above the GPU %s, changed since the lock." TXT_RUN_LOST_END
+
+// Step 5, v4's set_clocks()
 #define TXT_RUN_SMI_MISSING "nvidia-smi not found; clocks untouched"
+#define TXT_RUN_PERSISTENCE_FAILED "Could not enable persistence mode"
+#define TXT_RUN_DEFAULT_CLOCKS "Clocks and power left at driver defaults"
+#define TXT_RUN_LOW_CLOCKS "GPU clocks limited to 210-1000 MHz"
+#define TXT_RUN_LOW_CLOCKS_FAILED "Could not limit GPU clocks"
+// %u: the power limit, in watts
+#define TXT_RUN_MIN_POWER "Power limit set to the minimum, %u W"
+#define TXT_RUN_MIN_POWER_FAILED "Could not lower the power limit"
+#define TXT_RUN_MIN_POWER_UNREADABLE "Could not read the minimum power limit"
+// %u: the lowest graphics clock; %u: the highest; in MHz
+#define TXT_RUN_P0_CLOCKS "GPU clocks pinned to %u-%u MHz"
+#define TXT_RUN_P0_CLOCKS_FAILED "Could not pin GPU clocks"
+// %u: the memory clock, in MHz
+#define TXT_RUN_MEMORY_CLOCK "Memory clock pinned to %u MHz"
+#define TXT_RUN_MEMORY_CLOCK_FAILED "Could not pin the memory clock"
+#define TXT_RUN_MAX_CLOCKS_UNREADABLE "Could not read the maximum clocks; P0 pinning skipped"
+
+// The run's last message, and the text of its result line and of the lock record. %u: GEN;
+// %s: CLOCKS
+#define TXT_RUN_DONE "Setup finished: Gen%u lock, clocks=%s"
+// v4's closing text, when stdout is a terminal. Where v4 said "this script", egpuctl names
+// itself; its journal tag is egpuctl's. %s: the speed of the lock
+#define TXT_RUN_READY \
+    "== Ready. The eGPU link is locked at %s and the NVIDIA driver is loaded.\n" \
+    "   Start games with prime-run (Steam launch options: prime-run %%command%%).\n" \
+    "   If the laptop ever resets, after it boots again run:\n" \
+    "       sudo journalctl -b -1 -t egpuctl   (how far egpuctl got)\n" \
+    "       sudo journalctl -b 0 -g \"reset reason\"   (why the laptop reset)"
 
 // A register that can't be read isn't written (H3), and a warning says why, as v4's wr()
 // warned before it went on or stopped. So does a write that fails, which v4's setpci never
@@ -493,6 +564,8 @@
 #define TXT_RUN_WOULD_PIN_CLOCKS \
     "Would pin the GPU clocks from the lower of their maximum and %u MHz up to their " \
     "maximum, and the memory clock at its maximum"
+// %s: the lock record's file
+#define TXT_RUN_WOULD_RECORD "Would record how the run ended in %s"
 
 // ---- other programs (program.c): what egpuctl must report of them, as warnings (R1)
 
@@ -513,10 +586,5 @@
 #define TXT_OUTPUT_TOO_LONG "(message too long for its JSON line)"
 // Stands in for a message that couldn't be formatted
 #define TXT_OUTPUT_BAD_MESSAGE "(message could not be formatted)"
-
-// ---- commands that aren't written yet (a failure, result code not-written-yet)
-
-// %s: the command
-#define TXT_NOT_WRITTEN_YET "'%s' is not written yet"
 
 #endif

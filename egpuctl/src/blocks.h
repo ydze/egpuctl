@@ -11,6 +11,9 @@
 //
 // undo also removes the boot service of egpu-linklock v3 and v4, if it is still there, but
 // leaves their copy of themselves in /usr/local/sbin, and says so (settled in step 10).
+//
+// Both take the run lock (runlock.h) after v4's preflight, so no other egpuctl changes the
+// system meanwhile; prepare's dry run, which changes nothing, doesn't.
 
 #ifndef EGPUCTL_BLOCKS_H
 #define EGPUCTL_BLOCKS_H

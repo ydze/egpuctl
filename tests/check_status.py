@@ -238,6 +238,12 @@ scenario("no lockdown file: as v4, nothing stops it", no_lockdown_file, READY, d
 print("== this laptop: ready to lock, locked by v4 or egpuctl, and the driver loaded without it")
 scenario("ready to lock", fakesys.laptop, READY, data())
 scenario("--gpu the eGPU", fakesys.laptop, READY, data(), args=("--gpu", GPU))
+held = []   # run locks taken, as another egpuctl would hold them
+scenario("while another egpuctl holds the run lock (H7): as ever, as status takes none",
+         lambda system: (fakesys.laptop(system), held.append(system.hold_run_lock())), READY,
+         data())
+for holder in held:
+    holder.close()
 scenario("locked by v4, the driver loaded: nvidia-smi's numbers", locked_laptop,
          lock(info(NO_RECORD)) + blocks(driver=True) + link_state(LOCKED_LINES)
          + smi_lines(f"{SMI_HEADER}\n{SMI_VALUES}"),

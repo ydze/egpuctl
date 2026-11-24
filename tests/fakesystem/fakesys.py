@@ -14,9 +14,11 @@ GRUB menu, which the fake update-grub and grub-mkconfig rebuild, the folders of 
 service, and /usr/local/sbin; snapshot() tells what is in them. Since step 11 there is a fake
 /dev/kmsg, the kernel log (set_kernel_log()), and set_pcie() changes a device's link registers.
 Since step 12, register_at() finds a register in a config file, so a test can tell what a write
-must leave there, and set_power_state() sets what a device says its power state is.
+must leave there, and set_power_state() sets what a device says its power state is. Since step
+13, hold_run_lock() takes egpuctl's run lock, as another egpuctl would hold it.
 """
 import dataclasses
+import fcntl
 import json
 import os
 import shlex
@@ -523,6 +525,18 @@ class FakeSystem:
             os.remove(path)
         if text is not None:
             write(path, text)
+
+    def hold_run_lock(self):
+        """Takes the run lock, /run/egpuctl/lock, as another egpuctl would hold it, until the
+        file this gives is closed. The folder and the file get the permissions egpuctl gives
+        them."""
+        folder = os.path.join(self.run, "egpuctl")
+        os.makedirs(folder, exist_ok=True)
+        os.chmod(folder, 0o755)
+        holder = open(os.path.join(folder, "lock"), "a", encoding="ascii")
+        os.chmod(holder.name, 0o600)
+        fcntl.flock(holder, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return holder
 
     def inode(self, address):
         """The inode number of the device's sysfs folder, as egpuctl sees it"""

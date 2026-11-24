@@ -39,6 +39,8 @@ add_library(egpuctl_core STATIC
     src/record.h
     src/run.c
     src/run.h
+    src/runlock.c
+    src/runlock.h
     src/status.c
     src/status.h
     src/sysfs.c

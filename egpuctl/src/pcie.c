@@ -211,8 +211,9 @@ enum pcie_status pcie_read(const char address[static PCI_ADDRESS_SIZE], enum pci
 }
 
 enum pcie_status pcie_write(const char address[static PCI_ADDRESS_SIZE], enum pcie_reg reg,
-                            uint32_t value, uint32_t mask)
+                            uint32_t value, uint32_t mask, uint32_t *written)
 {
+    *written = 0;
     if (!writable(reg)) {
         return PCIE_WRITE_FAILED;
     }
@@ -231,10 +232,12 @@ enum pcie_status pcie_write(const char address[static PCI_ADDRESS_SIZE], enum pc
         // libpci opens the config file for writing for this, then closes it with the device.
         // It reports a write the kernel refused, which setpci, and so v4, never noticed.
         const uint32_t result = pcie_masked(old, value, mask);
-        const int written = width == 2 ? pci_write_word(device, (int)pos, (u16)result)
-                                       : pci_write_long(device, (int)pos, result);
-        if (written == 0) {
+        const int done = width == 2 ? pci_write_word(device, (int)pos, (u16)result)
+                                    : pci_write_long(device, (int)pos, result);
+        if (done == 0) {
             status = PCIE_WRITE_FAILED;
+        } else {
+            *written = result;
         }
     }
     pci_free_dev(device);

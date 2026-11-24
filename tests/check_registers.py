@@ -328,16 +328,13 @@ scenario("broken lists", broken, [
 
 def write_scenario(name, build, writes, prefix=()):
     """Builds a fake system with BUILD, and has pcie_driver make WRITES: (address, register,
-    value, mask, what pcie_driver must say of it). Expects those lines and "files +0", nothing
-    on stderr, in the journal or run, and every config file as the writes must leave it: a
-    register "written" changed in its mask's bits, as setpci's write VALUE:MASK changes it,
-    and nothing else anywhere."""
+    value, mask, what pcie_driver must say of it). Expects those lines, with the value a write
+    "written" left, and "files +0"; nothing on stderr, in the journal or run, and every config
+    file as the writes must leave it: a register "written" changed in its mask's bits, as
+    setpci's write VALUE:MASK changes it, and nothing else anywhere."""
     args, want = [], []
     for address, register, value, mask, result in writes:
-        digits = 8 if register.endswith(".l") else 4
         args += [address, register, f"{value:x}", f"{mask:x}"]
-        want.append(f"{address} {register}={value:0{digits}x}:{mask:0{digits}x} {result}")
-    want.append("files +0")
     with tempfile.TemporaryDirectory(dir=os.getcwd()) as folder:
         system = fakesys.FakeSystem(os.path.join(folder, "root"))
         build(system)
@@ -348,11 +345,16 @@ def write_scenario(name, build, writes, prefix=()):
                     configs[address] = f.read()
         expected = {address: bytearray(data) for address, data in configs.items()}
         for address, register, value, mask, result in writes:
+            digits = 8 if register.endswith(".l") else 4
+            shown = f"{address} {register}={value:0{digits}x}:{mask:0{digits}x} {result}"
             if result == "written":
                 offset, width = fakesys.register_at(expected[address], register)
                 old = int.from_bytes(expected[address][offset:offset + width], "little")
                 new = (old & ~mask) | (value & mask)
                 expected[address][offset:offset + width] = new.to_bytes(width, "little")
+                shown += f" {new:0{digits}x}"
+            want.append(shown)
+        want.append("files +0")
         rc, out, err, journal, calls = run([*prefix, driver, "--write", *args], system.root)
         after = {}
         for address in configs:

@@ -1,6 +1,8 @@
-// record.h - the lock record, /run/egpuctl/state.json: what the last run in this boot did, for
-// status and egpuctl-tray. run writes it at its end (step 13); status reads it and checks that
-// its lock still applies. /run is emptied at every boot, so a record is always of this boot.
+// record.h - the lock record, /run/egpuctl/state.json: what the last run in this boot that
+// started the lock did, for status and egpuctl-tray. run writes it at its end, success or
+// failure, once it has got to step 1; a run that stops in its checks changed nothing and leaves
+// the record as it was. status reads it and checks that its lock still applies. /run is emptied
+// at every boot, so a record is always of this boot.
 //
 // It is one JSON object on one line, as json.c writes it, owned by root and readable by all:
 //
@@ -65,6 +67,16 @@ enum record_status {
 // must be there when it must, of its type and in its range, and only once. Members it doesn't
 // know are passed over, so a later egpuctl with the same interface can add some.
 [[nodiscard]] bool record_parse(const char *text, struct record *record);
+
+// RECORD as its line, into JSON: the members in the order above, with "v" this egpuctl's
+// interface version, those of has_gpu and has_lnkctl2 only if they are set. False if it doesn't
+// fit, which no record does: even a text made only of escapes fits a line.
+[[nodiscard]] bool record_format(const struct record *record, struct json *json);
+
+// Writes RECORD as RECORD_FILE, whole (S6): its line and a line break, root's and readable by
+// all. Only for the run lock's holder (runlock.h), which has made its folder. 0, or an error
+// number.
+[[nodiscard]] int record_write(const struct record *record);
 
 // Whether the lock that a run that succeeded recorded still applies
 enum record_verdict {

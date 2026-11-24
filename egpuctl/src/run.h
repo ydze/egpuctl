@@ -6,17 +6,20 @@
 //   4. load the NVIDIA driver with runtime D3 off, and check that nothing was undone
 //   5. the clocks: low, p0 or none
 //
-// Before each step's writes, and before the retrain, it checks that the GPU and the port above
-// it are still what the checks found (H1). During the lock, from the first Link Control 2 write
-// until the GPU is checked, Ctrl+C and termination signals are held (R3); one that came stops
-// the run then. The journal is synced before the retrain (R4).
+// First it takes the run lock (H7), so no other egpuctl changes the system meanwhile. Before
+// each step's writes, before the retrain and before step 4's writes, it checks that the GPU and
+// the port above it are still what the checks found (H1). From the first Link Control 2 write
+// until the driver is checked, Ctrl+C and termination signals are held (R3): one that came
+// during the lock stops the run at the end of step 3, before the driver loads; one that came
+// while the driver loaded stops it at the end of step 4, before the clocks. The journal is
+// synced before the retrain, before the driver loads and at the end (R4).
+//
+// From step 1 on, how the run ended goes into the lock record (record.h), on success or failure;
+// a run that stops in its checks changed nothing and leaves the record as it was.
 //
 // A dry run (--dry-run) does every check, then shows each write the five steps would make,
 // with its device, register, what is there now and what the write would leave there (H6), and
-// the programs they would run. It changes nothing.
-//
-// Steps 1 to 3 are written so far: without --dry-run, run locks the link, then stops with
-// not-written-yet. Step 13 of the development plan writes steps 4 and 5.
+// the programs they would run. It changes nothing: it takes no run lock and writes no record.
 
 #ifndef EGPUCTL_RUN_H
 #define EGPUCTL_RUN_H

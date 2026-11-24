@@ -2,10 +2,12 @@
 
 #include "record.h"
 
+#include <errno.h>
 #include <limits.h>
 #include <string.h>
 #include <sys/stat.h>
 
+#include "files.h"
 #include "output.h"
 #include "pcie_regs.h"
 #include "sysfs.h"
@@ -49,6 +51,10 @@ static const char *const member_names[] = {
     [MEMBER_GPU_LNKCTL2] = "gpu_lnkctl2",
 };
 static_assert(ARRAY_SIZE(member_names) == MEMBER_GPU_LNKCTL2 + 1, "a name for every member");
+
+// A record's line always fits: its text, the longest string in it, even if every byte of it
+// took an escape of 6, with room to spare for the rest
+static_assert(JSON_SIZE >= 6 * JSON_STRING_SIZE + 1024, "a record must always fit its line");
 
 // Members as bits, so the parser can tell which it has seen
 #define BIT(member) (1u << (member))
@@ -232,6 +238,43 @@ bool record_parse(const char *text, struct record *record)
         return false;
     }
     return true;
+}
+
+bool record_format(const struct record *record, struct json *json)
+{
+    json_begin(json);
+    json_add_int(json, member_names[MEMBER_V], EGPUCTL_INTERFACE_VERSION);
+    json_add_string(json, member_names[MEMBER_VERSION], record->version);
+    json_add_int(json, member_names[MEMBER_TIME], record->time);
+    json_add_int(json, member_names[MEMBER_UPTIME], record->uptime);
+    if (record->has_gpu) {
+        json_add_string(json, member_names[MEMBER_GPU], record->gpu);
+        json_add_int(json, member_names[MEMBER_INODE], record->inode);
+        json_add_string(json, member_names[MEMBER_PORT], record->port);
+    }
+    json_add_int(json, member_names[MEMBER_GEN], record->gen);
+    json_add_string(json, member_names[MEMBER_CLOCKS], record->clocks);
+    json_add_bool(json, member_names[MEMBER_OK], record->ok);
+    json_add_string(json, member_names[MEMBER_CODE], record->code);
+    json_add_string(json, member_names[MEMBER_TEXT], record->text);
+    if (record->has_lnkctl2) {
+        json_add_int(json, member_names[MEMBER_PORT_LNKCTL2], record->port_lnkctl2);
+        json_add_int(json, member_names[MEMBER_GPU_LNKCTL2], record->gpu_lnkctl2);
+    }
+    return json_end(json);
+}
+
+int record_write(const struct record *record)
+{
+    // Static: each is 16 KB
+    static struct json json;
+    static char line[JSON_SIZE + 1];
+    if (!record_format(record, &json)) {
+        return EOVERFLOW;   // not reached: every record fits (see above)
+    }
+    memcpy(line, json.text, json.length);
+    line[json.length] = '\n';
+    return files_write(RECORD_FILE, line, json.length + 1, &FILES_NEW);
 }
 
 enum record_status record_read(struct record *record)

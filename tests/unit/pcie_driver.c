@@ -19,8 +19,8 @@
 //   0000:02:00.0 l1ss no L1 substates
 //
 // With --write, it writes each REG, by setpci's name, with VALUE under MASK, both in hex, through
-// pcie_write(), and prints what that gave: "0000:02:00.0 CAP_EXP+30.w=0024:002f written", or
-// absent, unreadable or failed.
+// pcie_write(), and prints what that gave: "0000:02:00.0 CAP_EXP+30.w=0024:002f written 0024",
+// with the value written, or absent, unreadable or failed.
 //
 // Its last line is how many more files it has open after pcie_close() than at its start:
 // "files +0", unless libpci leaks one per read or write.
@@ -125,11 +125,18 @@ static bool write_one(char *const args[static 4])
         if (strcmp(args[1], pcie_reg_name(every_reg[i])) == 0) {
             const uint32_t value = (uint32_t)strtoul(args[2], nullptr, 16);
             const uint32_t mask = (uint32_t)strtoul(args[3], nullptr, 16);
-            const enum pcie_status status = pcie_write(address, every_reg[i], value, mask);
+            uint32_t written = 0;
+            const enum pcie_status status =
+                pcie_write(address, every_reg[i], value, mask, &written);
             char write[PCIE_TEXT_SIZE];
             pcie_write_text(write, every_reg[i], value, mask);
-            printf("%s %s %s\n", address, write,
-                   status == PCIE_OK ? "written" : status_name(status));
+            if (status == PCIE_OK) {
+                char hex[PCIE_TEXT_SIZE];
+                pcie_hex(hex, every_reg[i], written);
+                printf("%s %s written %s\n", address, write, hex);
+            } else {
+                printf("%s %s %s\n", address, write, status_name(status));
+            }
             return true;
         }
     }
