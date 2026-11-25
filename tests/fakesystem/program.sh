@@ -6,9 +6,12 @@
 # was started as, its arguments, environment and folder, its open files, its blocked and ignored
 # signals, and its process, group and session IDs. Signals and files are read before bash
 # starts anything, so they are what the caller set up, apart from two changes bash makes as it
-# starts: it ignores SIGQUIT, and it never blocks SIGCHLD. Then it runs ROOT/programs/NAME.sh,
-# the test's script for it, if there is one, and exits with 0 unless that script exits.
+# starts: it ignores SIGQUIT, and it never blocks SIGCHLD. Where the hardware simulator runs
+# (hardware.py), the call also goes into the timeline. Then it runs ROOT/programs/NAME.sh, the
+# test's script for it, if there is one, and exits with 0 unless that script exits. Its own
+# commands and its script's come from /usr/bin, whatever PATH its caller has.
 
+PATH=/usr/bin
 calls=$fake_root/calls
 [[ -d $calls ]] || { echo "fake $fake_name: no $calls" >&2; exit 125; }
 n=0
@@ -33,6 +36,11 @@ printf '%s' "$0" > "$call/path"
 (($# == 0)) || printf '%s\0' "$@" > "$call/args"
 cat "/proc/$$/environ" > "$call/environ"
 pwd -P > "$call/cwd"
+
+hub=/sys/devices/pci0000:00/.egpuctl-hardware
+if [[ -e $hub ]]; then
+    { printf 'call\0%s' "$fake_name"; (($# == 0)) || printf '\0%s' "$@"; } > "$hub"
+fi
 
 script=$fake_root/programs/$fake_name.sh
 if [[ -f $script ]]; then

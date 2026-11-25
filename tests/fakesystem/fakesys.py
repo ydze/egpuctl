@@ -15,7 +15,9 @@ service, and /usr/local/sbin; snapshot() tells what is in them. Since step 11 th
 /dev/kmsg, the kernel log (set_kernel_log()), and set_pcie() changes a device's link registers.
 Since step 12, register_at() finds a register in a config file, so a test can tell what a write
 must leave there, and set_power_state() sets what a device says its power state is. Since step
-13, hold_run_lock() takes egpuctl's run lock, as another egpuctl would hold it.
+13, hold_run_lock() takes egpuctl's run lock, as another egpuctl would hold it. Since step 14,
+add_v4_programs() fakes the programs only v4 runs (setpci, logger, dmesg), and simulate() has
+hardware.py play the hardware's part in a run.
 """
 import dataclasses
 import fcntl
@@ -33,6 +35,12 @@ STUCK_PY = os.path.join(HERE, "stuck.py")       # a program stuck in the kernel
 # The programs egpuctl runs (program.c), each faked at its path in /usr/bin
 PROGRAMS = ("journalctl", "sync", "modprobe", "udevadm", "nvidia-smi", "systemctl",
             "update-grub", "grub-mkconfig")
+# The programs only v4 runs, faked by v4tools.py
+V4_PROGRAMS = ("setpci", "logger", "dmesg")
+# Every program v4 runs, bash's builtins aside: its PATH in the comparison harness has a link to
+# each that is installed (add_v4_path())
+V4_USES = ("bash", "env", "basename", "dirname", "readlink", "cat", "grep", "sed", "awk", "head",
+           "tr", "sleep", "mkdir", "cp", "rm", "mktemp", "install", "mv") + PROGRAMS + V4_PROGRAMS
 # v4's PARAMS: what prepare puts on the kernel's command line
 PARAMS = "modprobe.blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm thunderbolt.clx=0"
 CMDLINE = ("BOOT_IMAGE=/boot/vmlinuz-7.2-x86_64 root=UUID=00000000-0000-0000-0000-000000000000 rw "
@@ -489,6 +497,43 @@ class FakeSystem:
             write(script_path, script)
         elif os.path.exists(script_path):
             os.remove(script_path)
+
+    def add_v4_programs(self):
+        """Fakes of the programs v4 runs and egpuctl doesn't, setpci, logger and dmesg
+        (v4tools.py), each a Python script mounted over the real one. They record no calls. And
+        ROOT/tmp, for v4's TMPDIR."""
+        os.makedirs(self.path("/tmp"), exist_ok=True)
+        for name in V4_PROGRAMS:
+            path = os.path.join(self.root, "usr", "bin", name)
+            write(path, "#!/usr/bin/python3 -IBS\n"
+                        f"# A fake {name} for v4 (v4tools.py): run.sh mounts it over "
+                        f"/usr/bin/{name}.\n"
+                        "import sys\n"
+                        f"sys.path.insert(0, {HERE!r})\n"
+                        "import v4tools\n"
+                        f"v4tools.main({name!r})\n")
+            os.chmod(path, 0o755)
+
+    def add_v4_path(self):
+        """ROOT/v4bin, v4's PATH in the comparison harness: a link to each program v4 runs, as
+        /usr/bin has it in the test's namespace, but none to a fake that isn't installed. In
+        /usr/bin that fake is a file v4 can't execute, and bash's command -v reports such a file
+        as found, where a system without the program has none."""
+        folder = self.path("/v4bin")
+        if os.path.lexists(folder):
+            shutil.rmtree(folder)
+        os.makedirs(folder)
+        for name in V4_USES:
+            fake = os.path.join(self.root, "usr", "bin", name)
+            if not os.path.exists(fake) or os.access(fake, os.X_OK):
+                os.symlink(f"/usr/bin/{name}", os.path.join(folder, name))
+
+    def simulate(self, **scenario):
+        """The hardware simulator (hardware.py) plays the hardware's part in this system's runs,
+        as SCENARIO says: hardware.json, with this laptop's GPU, the port above it and the box"""
+        members = dict(gpu=GPU, port=PORT, box=SWITCH)
+        members.update(scenario)
+        write(os.path.join(self.root, "hardware.json"), json.dumps(members))
 
     def set_services(self, enabled=(), active=()):
         """systemctl's answers: is-enabled succeeds for the units in ENABLED, is-active for

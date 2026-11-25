@@ -16,9 +16,10 @@ low-power states and the block file, and GEN above the link's speed.
 Without --dry-run, v4's five steps. What the run writes, says, runs and records is worked out
 here from the fake devices' registers by v4's rules (model_run()), a model checked against this
 laptop's run written out by hand; every file must then hold exactly what the run wrote, the
-lock record too. The fake system doesn't play the hardware's part yet (step 14's simulator
-will): a register keeps what is written to it, and the link never retrains. So fake programs
-stand in, inside the test's namespace, while egpuctl waits for them. The fake journalctl, which
+lock record too. Here the fake system doesn't play the hardware's part (the comparison harness,
+check_harness.py, has hardware.py do that, with v4 as the reference): a register keeps what is
+written to it, and the link never retrains. So fake programs stand in, inside the test's
+namespace, while egpuctl waits for them. The fake journalctl, which
 the run starts right before the retrain (R4), changes the fake system as the hardware or the
 kernel would, or sends egpuctl a signal (R3): the link goes down, the GPU comes back or moves,
 the port turns into another kind, its config file turns read-only. The fake modprobe loads

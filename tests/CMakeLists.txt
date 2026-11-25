@@ -21,6 +21,9 @@
 #   run                      egpuctl run on fake systems: v4's checks and five steps, the dry
 #                            run's plan of every write, which changes nothing, the run lock
 #                            (H7) and the lock record
+#   harness                  the comparison harness: v4 itself and egpuctl, each on a copy of a
+#                            simulated laptop (fakesystem/hardware.py), compared: what they
+#                            print, log, run and write, and every file afterwards
 #   hardening                S7 on the built program, S2/S5: it never reads the environment,
 #                            and S4: it runs programs only through pidfd_spawn()
 #
@@ -79,6 +82,11 @@ add_test(NAME blocks
 # v4 is read for its messages and its modules, never run here
 add_test(NAME run
     COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_run.py
+            $<TARGET_FILE:egpuctl> ${PROJECT_SOURCE_DIR}/reference/egpu-linklock-v4.sh)
+
+# v4 runs here, unchanged, but only on the fake system, inside the test's namespace
+add_test(NAME harness
+    COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_harness.py
             $<TARGET_FILE:egpuctl> ${PROJECT_SOURCE_DIR}/reference/egpu-linklock-v4.sh)
 
 add_test(NAME hardening

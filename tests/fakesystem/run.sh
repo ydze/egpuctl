@@ -8,9 +8,10 @@
 # ROOT/usr/local/sbin and ROOT/boot) over the real ones, and each fake program ROOT/usr/bin/NAME
 # over /usr/bin/NAME (see fakesys.py).
 # /dev/log leads to listener.py instead of the journal, so every syslog() message lands in OUT,
-# one JSON string per line. Nothing real is read, written or run. If any fake isn't in place,
-# COMMAND doesn't run and run.sh exits with 125. Otherwise it exits with COMMAND's exit code.
-# Its scratch folder goes in the current directory.
+# one JSON string per line. With ROOT/hardware.json, hardware.py simulates the hardware, serving
+# /sys/devices/pci0000:00 from the start to the end of COMMAND. Nothing real is read, written or
+# run. If any fake isn't in place, COMMAND doesn't run and run.sh exits with 125. Otherwise it
+# exits with COMMAND's exit code. Its scratch folder goes in the current directory.
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
 root=$(readlink -f "$1")
@@ -40,7 +41,7 @@ unshare --map-root-user --mount bash -uo pipefail -c '
     here=$1 root=$2 work=$3 out=$4
     read -ra folders <<< "$5"
     shift 5
-    fail() { echo "run.sh: $1" >&2; exit 125; }
+    fail() { echo "run.sh: $1" >&2; kill $(jobs -p) 2> /dev/null; exit 125; }
 
     python3 -I -B "$here/listener.py" "$work" "$out" &
     listener=$!
@@ -75,8 +76,24 @@ unshare --map-root-user --mount bash -uo pipefail -c '
     [[ $(stat -Lc %d:%i "${real[@]}") == "$(stat -c %d:%i "${fakes[@]}")" ]] \
         || fail "a program in /usr/bin isn'\''t its fake"
 
+    # The hardware simulator serves /sys/devices/pci0000:00 through FUSE, over the fake /sys.
+    hardware=
+    if [[ -e $root/hardware.json ]]; then
+        python3 -I -B "$here/hardware.py" "$root" "$work" &
+        hardware=$!
+        for _ in $(seq 500); do [[ -e $work/hardware.ready ]] && break; sleep 0.01; done
+        [[ -e $work/hardware.ready ]] || fail "the hardware simulator didn'\''t start"
+        [[ $(stat -c %d /sys/devices/pci0000:00) \
+           != "$(stat -c %d "$root/sys/devices/pci0000:00")" ]] \
+            || fail "/sys/devices/pci0000:00 isn'\''t the simulator'\''s"
+    fi
+
     "$@"
     rc=$?
+    if [[ -n $hardware ]]; then
+        kill -TERM "$hardware"
+        wait "$hardware"
+    fi
     python3 -I -B "$here/listener.py" --stop "$work"
     wait "$listener"
     exit "$rc"
