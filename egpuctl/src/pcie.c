@@ -230,8 +230,10 @@ enum pcie_status pcie_write(const char address[static PCI_ADDRESS_SIZE], enum pc
     }
     if (status == PCIE_OK) {
         // libpci opens the config file for writing for this, then closes it with the device.
-        // It reports a write the kernel refused, which setpci, and so v4, never noticed.
-        const uint32_t result = pcie_masked(old, value, mask);
+        // It reports a write the kernel refused, which setpci, and so v4, never noticed. Bits of
+        // VALUE and MASK past the register's width don't count, so WRITTEN is what it holds.
+        const uint32_t all_ones = width == 2 ? UINT16_MAX : UINT32_MAX;
+        const uint32_t result = pcie_masked(old, value, mask) & all_ones;
         const int done = width == 2 ? pci_write_word(device, (int)pos, (u16)result)
                                     : pci_write_long(device, (int)pos, result);
         if (done == 0) {

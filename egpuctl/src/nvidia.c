@@ -1,4 +1,4 @@
-// nvidia.c - nvidia-smi's numbers for status. See nvidia.h.
+// nvidia.c - nvidia-smi's numbers. See nvidia.h.
 
 #include "nvidia.h"
 
@@ -20,6 +20,10 @@ static_assert(ARRAY_SIZE(value_names) == NVIDIA_VALUES, "a name for every value"
 // nvidia-smi answers within a second, or a few while the driver starts the GPU. A GPU that
 // hangs keeps it waiting in the driver, which the limit ends (R1).
 static constexpr unsigned QUERY_LIMIT = 20;
+
+// The longest first line nvidia_parse_number() reads, with its NUL: far more than any number it
+// takes, whose whole part has at most 9 digits (C2)
+static constexpr size_t NUMBER_LINE_SIZE = 64;
 
 bool nvidia_query(struct program_result *result)
 {
@@ -86,4 +90,66 @@ bool nvidia_parse(const char *output, struct nvidia_numbers *numbers)
 const char *nvidia_value_name(enum nvidia_value value)
 {
     return value_names[value];
+}
+
+// TEXT as a number, as v4's regular expressions took them: ^[0-9]+$, or with FRACTION
+// ^[0-9]+(\.[0-9]+)?$, rounded up to a whole number, as v4's awk rounded the power limit. In
+// decimal, up to NVIDIA_NUMBER_MAX (C2). False for anything else.
+[[nodiscard]] static bool parse_number(const char *text, bool fraction, unsigned *value)
+{
+    const char *p = text;
+    if (*p < '0' || *p > '9') {
+        return false;
+    }
+    unsigned whole = 0;
+    for (; *p >= '0' && *p <= '9'; p++) {
+        const unsigned digit = (unsigned)(*p - '0');
+        if (whole > (NVIDIA_NUMBER_MAX - digit) / 10) {
+            return false;
+        }
+        whole = whole * 10 + digit;
+    }
+    bool more = false;   // a fraction that isn't 0
+    if (fraction && *p == '.') {
+        p++;
+        if (*p < '0' || *p > '9') {
+            return false;
+        }
+        for (; *p >= '0' && *p <= '9'; p++) {
+            more = more || *p != '0';
+        }
+    }
+    if (*p != '\0') {
+        return false;
+    }
+    if (more) {
+        if (whole == NVIDIA_NUMBER_MAX) {
+            return false;   // rounded up, it would be past the largest
+        }
+        whole++;
+    }
+    *value = whole;
+    return true;
+}
+
+bool nvidia_parse_number(const struct program_result *result, bool fraction, unsigned *value)
+{
+    // head -n1 | tr -d ' '
+    char line[NUMBER_LINE_SIZE];
+    size_t length = 0;
+    size_t i = 0;
+    for (; i < result->length && result->output[i] != '\n'; i++) {
+        if (result->output[i] == ' ') {
+            continue;
+        }
+        if (length == sizeof line - 1) {
+            return false;   // longer than any number egpuctl takes (C2)
+        }
+        line[length++] = result->output[i];
+    }
+    if (i == result->length && result->cut) {
+        return false;   // the first line was cut (C2)
+    }
+    line[length] = '\0';
+    return parse_number(line, fraction, value);
 }

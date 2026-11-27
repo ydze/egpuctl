@@ -20,11 +20,20 @@ option(EGPUCTL_WERROR "Treat compiler warnings as errors" OFF)
 # GCC's analyzer and clang-tidy (with the checks in .clang-tidy) on every source, for the
 # analyze preset. Both are slow, so the other builds leave them out.
 option(EGPUCTL_ANALYZE "Run GCC's analyzer and clang-tidy while building" OFF)
+# The analyzer with room to follow the paths through each function: at its own limits it gave up
+# early in 8 of egpuctl's 18 sources, and with these it doesn't (step 15).
+set(EGPUCTL_ANALYZER_FLAGS -fanalyzer --param=analyzer-bb-explosion-factor=50
+    --param=analyzer-max-enodes-per-program-point=32)
 if(EGPUCTL_ANALYZE)
     find_program(CLANG_TIDY clang-tidy REQUIRED)
-    # clang-tidy gets GCC's command line, minus the one flag clang doesn't know.
-    set(CMAKE_C_CLANG_TIDY "${CLANG_TIDY}" "--removed-arg=-fanalyzer")
+    # clang-tidy gets GCC's command line, minus the analyzer's flags, which clang doesn't know.
+    list(TRANSFORM EGPUCTL_ANALYZER_FLAGS PREPEND "--removed-arg=" OUTPUT_VARIABLE removed)
+    set(CMAKE_C_CLANG_TIDY "${CLANG_TIDY}" ${removed})
 endif()
+
+# The fuzz targets with libFuzzer, for the fuzz preset, which builds with clang (tests/fuzz).
+# Without it they are built with a main() that replays them, and the test "fuzz" runs them.
+option(EGPUCTL_FUZZ "Build the fuzz targets with libFuzzer (clang only)" OFF)
 
 # The program version is PROJECT_VERSION plus this suffix; the suffix is empty for a release.
 set(EGPUCTL_VERSION_SUFFIX "-dev")
@@ -47,8 +56,10 @@ target_compile_options(egpuctl_build_flags INTERFACE
     -Wmissing-prototypes -Wimplicit-fallthrough -Wundef -Wcast-qual -Wwrite-strings
     -fstack-protector-strong             # S7: stack protection
     $<$<BOOL:${EGPUCTL_WERROR}>:-Werror>
-    $<$<BOOL:${EGPUCTL_ANALYZE}>:-fanalyzer>
 )
+if(EGPUCTL_ANALYZE)
+    target_compile_options(egpuctl_build_flags INTERFACE ${EGPUCTL_ANALYZER_FLAGS})
+endif()
 target_link_options(egpuctl_build_flags INTERFACE
     -Wl,-z,relro,-z,now                  # S7: full RELRO
     -Wl,-z,noexecstack                   # S7: non-executable stack

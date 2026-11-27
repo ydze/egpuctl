@@ -46,10 +46,11 @@ enum pcie_status {
 
 // Writes REG of the device at ADDRESS as v4's setpci REG=VALUE:MASK did: reads the register,
 // then writes it back at its width with the bits in MASK from VALUE and the others as they
-// were (H2). A register that can't be read isn't written (H3): PCIE_ABSENT or PCIE_UNREADABLE
-// then, as pcie_read() gives them. Only the three registers v4 writes can be written: Link
-// Control, Link Control 2 and L1 PM Substates Control 1. Any other gives PCIE_WRITE_FAILED and
-// is left alone. WRITTEN gets the value written, as the lock record keeps it; 0 if none was.
+// were (H2); bits past its width don't count. A register that can't be read isn't written (H3):
+// PCIE_ABSENT or PCIE_UNREADABLE then, as pcie_read() gives them. Only the three registers v4
+// writes can be written: Link Control, Link Control 2 and L1 PM Substates Control 1. Any other
+// gives PCIE_WRITE_FAILED and is left alone. WRITTEN gets the value written, as the lock record
+// keeps it; 0 if none was.
 [[nodiscard]] enum pcie_status pcie_write(const char address[static PCI_ADDRESS_SIZE],
                                           enum pcie_reg reg, uint32_t value, uint32_t mask,
                                           uint32_t *written);

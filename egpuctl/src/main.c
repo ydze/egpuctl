@@ -1,6 +1,7 @@
 // egpuctl - locks the eGPU's PCIe link speed before the NVIDIA driver loads.
 //
-// main() checks all arguments first (args.c, S3), then runs one command.
+// main() empties the environment (S2), checks all arguments (args.c, S3), then runs one
+// command.
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -58,6 +59,15 @@ static void print_help(FILE *out, const struct command_info *topic)
 
 int main(int argc, char *argv[])
 {
+    // S2: egpuctl takes nothing from its environment. Its own code reads none, but its libraries
+    // would: libpci's pci_alloc() reads XDG_CACHE_HOME, and glibc's syslog() reads TZ for the
+    // time it writes. So the environment is emptied before anything else runs. The programs
+    // egpuctl starts get a fixed one of their own (program.c).
+    if (clearenv() != 0) {
+        (void)fprintf(stderr, "%s\n", TXT_ENVIRONMENT_NOT_CLEARED);
+        return EXIT_FAILED;
+    }
+
     struct args args;
     const enum args_error error = args_parse(argc, argv, &args);
     output_init(args.json);

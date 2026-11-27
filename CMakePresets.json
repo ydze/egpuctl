@@ -40,13 +40,27 @@
             "cacheVariables": {
                 "CMAKE_BUILD_TYPE": "Release"
             }
+        },
+        {
+            "name": "fuzz",
+            "displayName": "Fuzz targets with clang, libFuzzer, AddressSanitizer and UBSan",
+            "inherits": "base",
+            "cacheVariables": {
+                "CMAKE_C_COMPILER": "clang",
+                "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+                "EGPUCTL_WERROR": "ON",
+                "EGPUCTL_FUZZ": "ON",
+                "CMAKE_C_FLAGS": "-fsanitize=fuzzer-no-link,address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer",
+                "CMAKE_EXE_LINKER_FLAGS": "-fsanitize=address,undefined"
+            }
         }
     ],
     "buildPresets": [
         { "name": "dev", "configurePreset": "dev" },
         { "name": "sanitize", "configurePreset": "sanitize" },
         { "name": "analyze", "configurePreset": "analyze" },
-        { "name": "release", "configurePreset": "release" }
+        { "name": "release", "configurePreset": "release" },
+        { "name": "fuzz", "configurePreset": "fuzz" }
     ],
     "testPresets": [
         {
@@ -97,6 +111,13 @@
                 { "type": "configure", "name": "release" },
                 { "type": "build", "name": "release" },
                 { "type": "test", "name": "release" }
+            ]
+        },
+        {
+            "name": "fuzz",
+            "steps": [
+                { "type": "configure", "name": "fuzz" },
+                { "type": "build", "name": "fuzz" }
             ]
         }
     ]

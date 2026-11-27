@@ -1,5 +1,5 @@
-// nvidia.h - nvidia-smi's numbers for status: v4's query, and what it printed, read as one
-// GPU's values. run's clocks join it in step 13.
+// nvidia.h - nvidia-smi's numbers: for status, v4's query and what it printed, read as one GPU's
+// values; for run's clocks, the number one of v4's queries gives (since step 15, from run.c).
 
 #ifndef EGPUCTL_NVIDIA_H
 #define EGPUCTL_NVIDIA_H
@@ -39,5 +39,16 @@ struct nvidia_numbers {
 
 // The value's name in status's JSON, such as "graphics_clock"
 [[nodiscard]] const char *nvidia_value_name(enum nvidia_value value);
+
+// The largest number nvidia_parse_number() takes, far above any clock in MHz or power in W (C2)
+constexpr unsigned NVIDIA_NUMBER_MAX = 999999999;
+
+// For run's clocks, v4's $(nvidia-smi --query-gpu=... --format=csv,noheader,nounits 2>/dev/null
+// | head -n1 | tr -d ' ') and its regular expression: the first line of RESULT, what nvidia-smi
+// printed on stdout, without its spaces, as ^[0-9]+$, or with FRACTION ^[0-9]+(\.[0-9]+)?$
+// rounded up to a whole number, as v4's awk rounded the power limit. In decimal, up to
+// NVIDIA_NUMBER_MAX, into VALUE. False for anything else, a first line that was cut too (C2).
+[[nodiscard]] bool nvidia_parse_number(const struct program_result *result, bool fraction,
+                                       unsigned *value);
 
 #endif

@@ -16,9 +16,6 @@
 static constexpr mode_t FOLDER_MODE = 0755;
 static constexpr mode_t LOCK_MODE = 0600;
 
-// The lock, open until egpuctl exits
-static int lock_fd = -1;
-
 // Stops egpuctl, as the run lock can't be taken: first the reason, in the C library's words, as
 // for any file egpuctl can't write
 [[noreturn]] static void fail(const char *path, int error)
@@ -61,7 +58,6 @@ void runlock_take(void)
     if (fd < 0) {
         fail(RUNLOCK_FILE, errno);
     }
-    lock_fd = fd;
     struct stat st;
     if (fstat(fd, &st) != 0) {
         fail(RUNLOCK_FILE, errno);
@@ -70,8 +66,8 @@ void runlock_take(void)
         fail(RUNLOCK_FILE, EINVAL);
     }
     // LOCK_NB: never wait for the other egpuctl. The lock goes with the file's descriptor, which
-    // no program egpuctl starts inherits (O_CLOEXEC, and program.c closes it there), so it ends
-    // when egpuctl does.
+    // nothing closes, so it stays open until egpuctl exits, and which no program egpuctl starts
+    // inherits (O_CLOEXEC, and program.c closes it there): the lock ends when egpuctl does.
     if (flock(fd, LOCK_EX | LOCK_NB) != 0) {
         if (errno == EWOULDBLOCK) {
             output_fail(RESULT_BUSY, TXT_RUNLOCK_BUSY);

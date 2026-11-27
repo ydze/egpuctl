@@ -21,6 +21,7 @@
 #include "host.h"
 #include "kmsg.h"
 #include "link.h"
+#include "nvidia.h"
 #include "output.h"
 #include "pcie.h"
 #include "pcie_regs.h"
@@ -103,9 +104,6 @@ static constexpr unsigned P0_LOWEST_CLOCK = 2000;
 // nvidia-smi's first call wakes the GPU's firmware, which takes a few seconds; a call that hangs
 // in the driver is stopped at the limit (R1).
 static constexpr unsigned SMI_LIMIT = 60;
-
-// The largest number egpuctl takes from nvidia-smi, far above any clock in MHz or power in W
-static constexpr unsigned NUMBER_MAX = 999999999;
 
 // The record's text is a message, its result line's text.
 static_assert(OUTPUT_MESSAGE_SIZE <= JSON_STRING_SIZE, "a message must fit the lock record");
@@ -917,44 +915,9 @@ static void load_driver(void)
     return program_run(PROGRAM_NVIDIA_SMI, args, PROGRAM_DISCARD, SMI_LIMIT, &result);
 }
 
-// TEXT as a number, as v4's regular expressions took them: ^[0-9]+$, or with FRACTION
-// ^[0-9]+(\.[0-9]+)?$, rounded up to a whole number, as v4's awk rounded the power limit. In
-// decimal, up to NUMBER_MAX (C2). False for anything else.
-[[nodiscard]] static bool parse_number(const char *text, bool fraction, unsigned *value)
-{
-    const char *p = text;
-    if (*p < '0' || *p > '9') {
-        return false;
-    }
-    unsigned whole = 0;
-    for (; *p >= '0' && *p <= '9'; p++) {
-        const unsigned digit = (unsigned)(*p - '0');
-        if (whole > (NUMBER_MAX - digit) / 10) {
-            return false;
-        }
-        whole = whole * 10 + digit;
-    }
-    bool more = false;   // a fraction that isn't 0
-    if (fraction && *p == '.') {
-        p++;
-        if (*p < '0' || *p > '9') {
-            return false;
-        }
-        for (; *p >= '0' && *p <= '9'; p++) {
-            more = more || *p != '0';
-        }
-    }
-    if (*p != '\0') {
-        return false;
-    }
-    *value = more ? whole + 1 : whole;
-    return true;
-}
-
 // v4: $(nvidia-smi --query-gpu=... --format=csv,noheader,nounits 2>/dev/null | head -n1 |
-// tr -d ' '), then its regular expression: the first line nvidia-smi printed on stdout, without
-// its spaces, as a number (parse_number()). False if it isn't one, or nvidia-smi didn't end by
-// itself, within its time limit.
+// tr -d ' '), then its regular expression, as nvidia_parse_number() reads it. False if it isn't
+// a number, or nvidia-smi didn't end by itself, within its time limit.
 [[nodiscard]] static bool query_number(const char *query, bool fraction, unsigned *value)
 {
     static struct program_result result;   // static: it's over 8 KB
@@ -963,23 +926,7 @@ static void load_driver(void)
     if (result.end != PROGRAM_EXITED && result.end != PROGRAM_SIGNALED) {
         return false;
     }
-    char line[64];
-    size_t length = 0;
-    size_t i = 0;
-    for (; i < result.length && result.output[i] != '\n'; i++) {
-        if (result.output[i] == ' ') {
-            continue;
-        }
-        if (length == sizeof line - 1) {
-            return false;   // longer than any number egpuctl takes (C2)
-        }
-        line[length++] = result.output[i];
-    }
-    if (i == result.length && result.cut) {
-        return false;   // the first line was cut (C2)
-    }
-    line[length] = '\0';
-    return parse_number(line, fraction, value);
+    return nvidia_parse_number(&result, fraction, value);
 }
 
 // v4's low: the graphics clocks limited to 210-1000 MHz, then the power limit set to its

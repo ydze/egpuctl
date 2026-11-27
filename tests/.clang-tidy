@@ -1,3 +1,11 @@
-# The tests print their results with printf and don't check that each call worked.
+# The tests print their results with printf and don't check that each call worked. They open
+# files as they need them: program_driver even leaves one open across exec on purpose, to see that
+# program.c closes it.
+#
+# clang-analyzer-security.ArrayBound is left to egpuctl's own code, whose buffers have fixed
+# sizes. The fuzz targets keep their input in buffers the size of the input, and once memcpy()
+# has filled one, the analyzer no longer knows where the NUL is in it, so every loop over such a
+# string looks to it as if it could run past the end. AddressSanitizer checks each of those reads
+# instead, in the sanitize preset and the fuzz preset.
 InheritParentConfig: true
-Checks: -cert-err33-c
+Checks: -cert-err33-c,-android-cloexec-*,-clang-analyzer-security.ArrayBound

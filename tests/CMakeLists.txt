@@ -24,8 +24,12 @@
 #   harness                  the comparison harness: v4 itself and egpuctl, each on a copy of a
 #                            simulated laptop (fakesystem/hardware.py), compared: what they
 #                            print, log, run and write, and every file afterwards
-#   hardening                S7 on the built program, S2/S5: it never reads the environment,
-#                            and S4: it runs programs only through pidfd_spawn()
+#   hardening                S7 on the built program, and what a release build must be: S2/S5,
+#                            it clears and never reads the environment; S4, it runs programs
+#                            only through pidfd_spawn(); and its libraries come only from the
+#                            system's folders
+#   fuzz                     every fuzz target (fuzz/fuzz_*.c) on its seeds and on inputs made
+#                            from them (fuzz/replay.c); tools/fuzz.sh runs them with libFuzzer
 #
 # Every test that starts a program runs it on a fake system (fakesystem/run.sh): a private
 # user and mount namespace with a fake /sys, /proc/cmdline, /run, kernel log, journal and
@@ -92,3 +96,22 @@ add_test(NAME harness
 add_test(NAME hardening
     COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_hardening.py
             $<TARGET_FILE:egpuctl> ${CMAKE_BINARY_DIR}/compile_commands.json)
+
+# The fuzz targets, one per parser or two, and the register reader (fuzz/fuzz.h). In the fuzz
+# preset each is a libFuzzer program, which tools/fuzz.sh runs; elsewhere replay.c gives it a
+# main(), and the test "fuzz" runs it on its seeds and on inputs made from them.
+foreach(name IN ITEMS args egpu grub host json kmsg nvidia pcie record sysfs)
+    add_executable(fuzz_${name} fuzz/fuzz_${name}.c fuzz/fuzz.h)
+    target_link_libraries(fuzz_${name} PRIVATE egpuctl_core egpuctl_build_flags)
+    if(EGPUCTL_FUZZ)
+        target_link_options(fuzz_${name} PRIVATE -fsanitize=fuzzer)
+    else()
+        target_sources(fuzz_${name} PRIVATE fuzz/replay.c)
+    endif()
+endforeach()
+
+if(NOT EGPUCTL_FUZZ)
+    add_test(NAME fuzz
+        COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_fuzz.py
+                $<TARGET_FILE_DIR:fuzz_args>)
+endif()

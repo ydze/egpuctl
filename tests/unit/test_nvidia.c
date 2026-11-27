@@ -1,6 +1,7 @@
 // test_nvidia.c - unit tests for nvidia.c: reading what v4's nvidia-smi query printed, as
-// program_run() gives it (its last line breaks removed), and the values' names in the JSON.
-// check_status.py runs the query on fake systems.
+// program_run() gives it (its last line breaks removed), and the values' names in the JSON; and
+// the numbers run's clocks read. check_status.py runs the query on fake systems, check_run.py
+// the clocks, and fuzz/fuzz_nvidia.c fuzzes both readers.
 
 #include <stdio.h>
 #include <string.h>
@@ -41,6 +42,27 @@ static void check_parse(int line, const char *output, const char *want)
 }
 
 #define PARSE(output, want) check_parse(__LINE__, output, want)
+
+static struct program_result result;
+
+// nvidia_parse_number() of OUTPUT, as program_run() gives it, must give WANT, or fail if WANT is
+// -1: with FRACTION as for the power limit, without it as for the clocks.
+static void check_number(int line, const char *output, bool cut, bool fraction, long long want)
+{
+    result = (struct program_result){ .end = PROGRAM_EXITED, .cut = cut };
+    result.length = strlen(output);
+    memcpy(result.output, output, result.length + 1);
+    unsigned value = 12345;
+    const bool ok = nvidia_parse_number(&result, fraction, &value);
+    const bool right = want < 0 ? !ok && value == 12345 : ok && value == want;
+    if (!check_that(right, line, "nvidia_parse_number")) {
+        printf("  [%s]%s%s: got %d %u, want %lld\n", output, cut ? " cut" : "",
+               fraction ? " with a fraction" : "", ok, value, want);
+    }
+}
+
+#define WATTS(output, want) check_number(__LINE__, output, false, true, want)
+#define MHZ(output, want) check_number(__LINE__, output, false, false, want)
 
 int main(void)
 {
@@ -90,6 +112,64 @@ int main(void)
     for (size_t i = 0; i < NVIDIA_VALUES; i++) {
         CHECK(strcmp(nvidia_value_name((enum nvidia_value)i), names[i]) == 0);
     }
+
+    // The power limit, rounded up to whole watts as v4's awk did, and the clocks in MHz
+    WATTS("63.00", 63);
+    WATTS("62.50", 63);
+    WATTS("70.000001", 71);
+    WATTS("0.0", 0);
+    WATTS("0.01", 1);
+    WATTS("63", 63);
+    MHZ("3090", 3090);
+    MHZ("14001", 14001);
+    MHZ("0", 0);
+
+    // head -n1 | tr -d ' ': the first line, without its spaces, wherever they are
+    WATTS(" 63.00", 63);
+    WATTS("6 3 . 5", 64);
+    WATTS("63.00\n70.00", 63);
+    MHZ("3090\nNo devices were found", 3090);
+    WATTS("\n63.00", -1);
+
+    // Not v4's numbers: ^[0-9]+$, and with a fraction ^[0-9]+(\.[0-9]+)?$
+    WATTS("", -1);
+    WATTS("[N/A]", -1);
+    WATTS("63.", -1);
+    WATTS(".5", -1);
+    WATTS("63.0.0", -1);
+    WATTS("-63", -1);
+    WATTS("+63", -1);
+    WATTS("63 W", -1);
+    WATTS("6e1", -1);
+    WATTS("63,00", -1);
+    WATTS("63.00\t", -1);
+    MHZ("3090.0", -1);
+    MHZ("0x10", -1);
+
+    // In decimal, up to NVIDIA_NUMBER_MAX, rounded up too; leading zeros don't count
+    MHZ("0999", 999);
+    MHZ("999999999", 999999999);
+    MHZ("000000000000000999999999", 999999999);
+    MHZ("1000000000", -1);
+    MHZ("4294967296", -1);
+    MHZ("99999999999999999999999", -1);
+    WATTS("999999998.5", 999999999);
+    WATTS("999999999.0", 999999999);
+    WATTS("999999999.1", -1);
+
+    // A first line longer than any number taken, or cut (C2)
+    char longest[64];
+    memset(longest, '0', sizeof longest - 2);
+    longest[sizeof longest - 2] = '7';
+    longest[sizeof longest - 1] = '\0';
+    MHZ(longest, 7);   // 63 characters
+    char longer[65];
+    memset(longer, '0', sizeof longer - 2);
+    longer[sizeof longer - 2] = '7';
+    longer[sizeof longer - 1] = '\0';
+    MHZ(longer, -1);   // 64
+    check_number(__LINE__, "3090", true, false, -1);
+    check_number(__LINE__, "3090\n12", true, false, 3090);   // only a later line was cut
 
     return check_summary();
 }

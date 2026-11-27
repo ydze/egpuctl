@@ -136,6 +136,11 @@
     "  sudo egpuctl run 4 none   after each login, once the box has settled\n" \
     "The program itself comes with the egpuctl package."
 
+// ---- the environment (main.c, S2): emptied before anything else. New in egpuctl: glibc's
+// clearenv() never fails, but should it, egpuctl stops.
+
+#define TXT_ENVIRONMENT_NOT_CLEARED "Could not clear the environment, so egpuctl stops here."
+
 // ---- arguments (S3): args.c checks them, main.c reports what is wrong
 
 #define TXT_ARGS_GEN "GEN must be 1, 2, 3 or 4"
