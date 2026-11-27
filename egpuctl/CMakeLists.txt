@@ -61,3 +61,9 @@ add_executable(egpuctl
     src/main.c
 )
 target_link_libraries(egpuctl PRIVATE egpuctl_core egpuctl_build_flags)
+
+# /usr/bin/egpuctl, writable only by its owner, root once pacman installs it (S1). The mode is
+# spelled out rather than left to CMake's default, which is the same 0755.
+install(TARGETS egpuctl RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+    PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE
+                WORLD_READ WORLD_EXECUTE)

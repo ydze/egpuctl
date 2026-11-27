@@ -13,6 +13,10 @@ set(CMAKE_C_EXTENSIONS OFF)
 # compile_commands.json, for clangd (see .clangd) and the analyzers.
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
+# Where "cmake --install" puts things, below CMAKE_INSTALL_PREFIX: /usr for the package
+# (packaging/PKGBUILD), so bin and share/doc/egpuctl.
+include(GNUInstallDirs)
+
 # Off by default, so a newer compiler can't break the package build (C1). The dev presets
 # turn it on.
 option(EGPUCTL_WERROR "Treat compiler warnings as errors" OFF)
@@ -66,6 +70,10 @@ target_link_options(egpuctl_build_flags INTERFACE
 )
 
 add_subdirectory(egpuctl)
+
+# The documents the package ships, in /usr/share/doc/egpuctl. The license goes where Arch keeps
+# licenses, which the PKGBUILD does; the tests and reference/ are never installed.
+install(FILES README.md CHANGELOG.md DESTINATION ${CMAKE_INSTALL_DOCDIR})
 
 enable_testing()
 add_subdirectory(tests)

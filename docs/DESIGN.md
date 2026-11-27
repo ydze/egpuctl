@@ -1,6 +1,6 @@
 # egpuctl: Design summary for Claude Code
 
-As of 2026-11-26, after development step 15. The doc online, "egpuctl: Design summary for Claude Code", has the text of 2026-11-21, before the decisions of steps 1 to 5.
+As of 2026-11-27, after development step 16, the package; the checks on the user's machine come next. The doc online, "egpuctl: Design summary for Claude Code", has the text of 2026-11-21, before the decisions of steps 1 to 5.
 
 ## How to use this document
 
@@ -13,13 +13,14 @@ This is the full brief for building egpuctl and egpuctl-tray. You, Claude Code, 
 
 In the repository, v4 is `reference/egpu-linklock-v4.sh`. This doc is `docs/DESIGN.md`, and `CLAUDE.md` points to it. `sha256sum reference/egpu-linklock-v4.sh` must print the hash above. Since step 9 the copy is executable (mode 755), so the user can run it from there, as `sudo ./reference/egpu-linklock-v4.sh`; only its mode changed, never its content. Keep `reference/` out of the build and the package. Tests may read it: since step 10 the `blocks` test takes v4's block text, its parameters and its sed and awk from it, and since step 11 the `run` test its messages, step titles, register writes and modules, since step 12 its waits, since step 13 its nvidia-smi calls, the patterns it reads their answers with and its awk program for the power limit. They run v4's sed and awk programs on scratch data, but neither runs v4. Since step 14 the comparison harness (`check_harness.py`) runs v4 itself, unchanged, but only on the fake system, inside the test's namespace, and takes from it the texts it looks for in what v4 did. If the file is missing, ask for it; never reconstruct v4's behaviour from this doc alone.
 
-**What exists already (Nov 26, 2026)**
+**What exists already (Nov 27, 2026)**
 
-- `~/Projects/egpuctl` is a git repository on branch `master`. It starts with a commit GitHub made (LICENSE and README) and has the remote `origin`, github.com/ydze/egpuctl. Steps 1 to 15 are committed and tagged `step-01` to `step-15`. Nothing has been pushed.
-- The user's own `README.md`, `LICENSE` and `.editorconfig`. Their Claude Code settings, `.claude/settings.local.json`, stay out of git; their global gitignore covers them.
+- `~/Projects/egpuctl` is a git repository on branch `master`. It starts with a commit GitHub made (LICENSE and README) and has the remote `origin`, github.com/ydze/egpuctl. Steps 1 to 16 are committed and tagged `step-01` to `step-16`. Nothing has been pushed.
+- The user's own `README.md`, `LICENSE` and `.editorconfig`. The README's text was drafted in step 16, with their OK, for their review. Their Claude Code settings, `.claude/settings.local.json`, stay out of git; their global gitignore covers them.
 - Step 11's last part, the dry run on the user's machine, came on Nov 23, after `step-11` was committed: `sudo ./build/dev/egpuctl/egpuctl run 4 none --dry-run`, the box settled and the driver not loaded. It plans exactly v4's writes, in v4's order (under "The user's laptop" in Testing and verification).
 - Steps 12 and 13, the lock and the driver, are tested on the fake system only. Since step 13 `run` is whole, so every command is written. Since step 14 the comparison harness shows egpuctl doing what v4 does in 39 scenarios, apart from the listed changes, with a simulator in the hardware's place. Since step 15 every parser and the register reader have fuzz targets in `tests/fuzz`, which every check replays and `./tools/fuzz.sh` runs with libFuzzer, and `main()` empties the environment before anything else. Per Rollout, the first real run waits for the package.
-- The next step is 16, the package: the PKGBUILD, then the checks on the user's machine (Testing and verification).
+- Since step 16 the package: `./tools/package.sh` builds it from the last commit of `master` with makepkg, runs every test on that build, checks the package file and gives the command that installs it, which only the user runs (under Packaging).
+- Next come the checks on the user's machine, in the order under Testing and verification: the package installed, `status` next to v4's, the dry run, then the first real run (Rollout, stage 2). Then a week of cold boots, and the tray's own steps.
 
 **How to work with the user**
 
@@ -45,12 +46,12 @@ You run on the laptop with the eGPU. A wrong register write or an early driver l
 - Write PCI configuration space (setpci, libpci writes) or any writable file under `/sys`; load or unload kernel modules.
 - Touch anything that uses the NVIDIA GPU before the user has locked it: `nvidia-smi`, `nvidia-settings`, `prime-run`, CUDA, Vulkan or OpenGL programs on it. They can load the driver around the lock.
 - Edit `/etc/default/grub`, `/etc/modprobe.d/`, `/boot`, systemd units or udev rules. Run `update-grub`, `grub-mkconfig`, `systemctl` with a changing verb, `modprobe` or `udevadm control`.
-- Install or remove packages (`pacman`, `makepkg -i`, AUR helpers, `pip`, `npm -g`), or push to a remote.
+- Install or remove packages (`pacman`, `makepkg -s` or `-i`, AUR helpers, `pip`, `npm -g`), egpuctl's own package included, or push to a remote.
 - Start a tray build that can reach the real helper. Test builds point at a fake helper in the build folder (T2).
 
-**Safe to do on your own:** build; run `./tools/check.sh`, the tests and the fuzzers (`./tools/fuzz.sh`; `fuzz_pcie`, which writes a config file for each input, runs only on the fake system and refuses to start anywhere else); run the harness, which runs v4 and egpuctl on the fake system inside `unshare --map-root-user --mount` (see Testing and verification); run `egpuctl help` and `egpuctl version`. Read-only looks at the real system without root are fine too: `lspci`, reading files under `/sys` or `/proc`, `ls -l` on installed files, your own `journalctl` output.
+**Safe to do on your own:** build; run `./tools/check.sh`, the tests and the fuzzers (`./tools/fuzz.sh`; `fuzz_pcie`, which writes a config file for each input, runs only on the fake system and refuses to start anywhere else); run the harness, which runs v4 and egpuctl on the fake system inside `unshare --map-root-user --mount` (see Testing and verification); build and check the package with `./tools/package.sh`, which runs makepkg without `-s`, `-r` or `-i`, so it installs nothing, and keeps everything in `build/package` (since step 16); run `egpuctl help` and `egpuctl version`. Read-only looks at the real system without root are fine too: `lspci`, reading files under `/sys` or `/proc`, `ls -l` on installed files, your own `journalctl` output.
 
-**What only the user does:** every root command (dry runs, the first real run, installing the package); plugging and powering the box; answering the open questions. Before the first real run they take a Timeshift snapshot, save their work and run it from a terminal, with v4 at hand.
+**What only the user does:** every root command (dry runs, the first real run, installing the package with `sudo pacman -U`); plugging and powering the box; answering the open questions. Before the first real run they take a Timeshift snapshot, save their work and run it from a terminal, with v4 at hand.
 
 If the laptop resets or hangs during a test, stop. Ask for `sudo journalctl -b -1 -t egpuctl` (and `-t egpu-linklock` for v4) and don't retry until the cause is understood. Never suggest replugging the box while the driver is loaded.
 
@@ -58,7 +59,7 @@ If the laptop resets or hangs during a test, stop. Ask for `sudo journalctl -b -
 
 The eGPU resets the laptop unless its PCIe link speed is locked before the NVIDIA driver loads. The bash script egpu-linklock v4 does that today; egpuctl replaces it.
 
-**Hardware and software.** ASUS Vivobook S 16 OLED (2025, model M5606WA, AMD Ryzen AI 9 HX 370), with a GIGABYTE AORUS RTX 5060 Ti AI BOX on USB4. Manjaro, kernel 7.2, NVIDIA open driver 610.57.04. The Radeon iGPU drives the desktop; games run on the eGPU through `prime-run`.
+**Hardware and software.** ASUS Vivobook S 16 OLED (2025, model M5606WA, AMD Ryzen AI 9 HX 370), with a GIGABYTE AORUS RTX 5060 Ti AI BOX on USB4. Manjaro, kernel 7.2, NVIDIA open driver 615.71.09 (`linux72-nvidia-open` and `nvidia-utils`, since Nov 12, so v4's runs of Nov 22 were on it too; this doc said 610.57.04 until step 16). The Radeon iGPU drives the desktop; games run on the eGPU through `prime-run`.
 
 **The problem.** The GPU lowers its PCIe link speed when idle and raises it when rendering starts. Over this laptop's USB4 link, that speed change resets the whole machine at once (kernel bug 221319).
 
@@ -93,7 +94,7 @@ Everything else makes that safe and visible: runtime power management off on the
 
 **Constraints**
 
-- Manjaro with KDE Plasma 6 on Wayland, kernel 7.2, NVIDIA open driver 610.57.04, the AI BOX on USB4.
+- Manjaro with KDE Plasma 6 on Wayland, kernel 7.2, NVIDIA open driver 615.71.09, the AI BOX on USB4.
 - Manual mode: the lock runs after login, once the box has finished reconnecting. Nothing NVIDIA loads at boot.
 - The driver blocks stay as they are: the modprobe.d install lines and the two kernel parameters.
 - Linux only.
@@ -424,9 +425,11 @@ S6 and permissions (settled in step 10): "fixed permissions" means permissions e
 
 S2 and the libraries (found in step 7): egpuctl's own code reads no environment variable, but two of its libraries do. libpci's `pci_alloc()` reads `XDG_CACHE_HOME`, to name a cache egpuctl never uses (under "PCI registers"), and glibc's `syslog()` reads `TZ` for the time it writes into each message, as a run in the fake system showed (`TZ=UTC-14` moved it by 14 hours). Since step 15 `clearenv()` is the first thing `main()` does, so the environment is empty before any library looks at it; should it ever fail, which glibc's can't, egpuctl stops with "Could not clear the environment, so egpuctl stops here." The `hardening` test shows it: with `TZ=UTC-14`, the time in the journal is local time; without the call it moved by 12 hours.
 
+S1 (step 16): pacman installs each file with the owner and mode the package gives it, so `check_package.py` checks them there: every entry root:root, `/usr/bin/egpuctl` 0755, nothing setuid, setgid or writable by others (under Packaging). On the laptop, once it is installed, `ls -l /usr/bin/egpuctl` and `pacman -Qkk egpuctl` show the same.
+
 C5 and fuzzing (step 15): every parser and the register reader have a fuzz target in `tests/fuzz`, which checks each input's result against a naive version written another way (v4's own regular expressions through regex.h, where v4 used one) or by writing back what was read. The test `fuzz` replays them in every preset, the sanitize one included; `./tools/fuzz.sh` runs them with libFuzzer (under Testing and verification). Eleven deliberate faults, at least one per target, each made its target fail in the replay alone.
 
-S1, S2, S7 and the release build (step 15): the `hardening` test runs on every build, the release one the package will ship among them (in step 16 also on the package's own build, in its `check()`). Since step 15 it also checks what a root program's libraries must be: no RPATH or RUNPATH, which could point the loader at a folder a user can write, no text relocations, and nothing but libc and libpci needed (and the sanitizers' runtimes in the sanitize build).
+S1, S2, S7 and the release build (step 15): the `hardening` test runs on every build, the release one among them; since step 16 also on the package's own build, in its `check()`, and on the stripped program in the package (`check_package.py`). Since step 15 it also checks what a root program's libraries must be: no RPATH or RUNPATH, which could point the loader at a folder a user can write, no text relocations, and nothing but libc and libpci needed (and the sanitizers' runtimes in the sanitize build).
 
 S2 and the files besides /sys and /proc (step 9): `status`, as v4's did, reads the block file in `/etc/modprobe.d` and, new, the lock record in `/run/egpuctl`. Only root can write either, and egpuctl checks them only for what they say about the system, never takes an instruction from them: a line that starts "install nvidia /bin/false", and a record read as strictly as under State file, whose text has its control codes replaced before it is shown.
 
@@ -540,7 +543,8 @@ One CMake project builds both programs; the user's folder names, `egpuctl/` and 
                            fuzz_pcie's fake system
     check_*.py             the checks of the program, such as check_status.py, and
                            check_harness.py, v4 and egpuctl compared; check_fuzz.py runs the
-                           fuzz targets, replayed or with libFuzzer
+                           fuzz targets, replayed or with libFuzzer; check_package.py the
+                           package file, which tools/package.sh runs
     fakesystem/            the fake system the tests run on: run.sh, fakesys.py, listener.py,
                            program.sh (every fake program), stuck.py (one stuck in the kernel),
                            hardware.py (the hardware simulator), v4tools.py (setpci, logger
@@ -548,7 +552,10 @@ One CMake project builds both programs; the user's folder names, `egpuctl/` and 
                            a fake /sys, /proc/cmdline, /run, /dev/kmsg, /etc, /usr/local, /boot
   tools/check.sh           every check a step must pass
   tools/fuzz.sh            every fuzz target with libFuzzer, for minutes (since step 15)
-  packaging/               PKGBUILD, egpuctl-tray.desktop, egpuctl-tray.notifyrc
+  tools/package.sh         the package built from master and checked, in build/package (since
+                           step 16)
+  packaging/               PKGBUILD (since step 16); egpuctl-tray.desktop and
+                           egpuctl-tray.notifyrc come with the tray
   reference/               v4, its content never changed: never built or installed; executable,
                            so the user can run it from there
 ```
@@ -566,9 +573,10 @@ The helper builds to `build/<preset>/egpuctl/egpuctl`. During development the us
 - `option(EGPUCTL_ANALYZE … OFF)`, for the analyze preset: `-fanalyzer` in the flags target, and clang-tidy on every source through `CMAKE_C_CLANG_TIDY`, given GCC's command line minus `-fanalyzer`. Since step 15 the analyzer has room to follow each function's paths, `--param=analyzer-bb-explosion-factor=50 --param=analyzer-max-enodes-per-program-point=32` (`EGPUCTL_ANALYZER_FLAGS`, which clang-tidy's command line leaves out too): at its own limits it gave up early in 8 of egpuctl's 18 sources, with these in none, and found nothing more. It costs about 20 s more, mostly in two long unit tests.
 - `option(EGPUCTL_FUZZ … OFF)`, for the fuzz preset (since step 15): the fuzz targets linked with libFuzzer (`-fsanitize=fuzzer`) instead of `tests/fuzz/replay.c`, and no test `fuzz`.
 - `enable_testing()` and `add_subdirectory(tests)`.
+- Since step 16, `include(GNUInstallDirs)` and the install rules, for `cmake --install` with the prefix `/usr`: README.md and CHANGELOG.md to `share/doc/egpuctl` (`CMAKE_INSTALL_DOCDIR`); the program's rule is in egpuctl/CMakeLists.txt. The PKGBUILD installs the license. Nothing else has a rule, so the tests and `reference/` are never installed.
 - When the C++ tray links the same flags target, wrap the C-only flags, such as `-Wmissing-prototypes`, in `$<$<COMPILE_LANGUAGE:C>:…>`.
 
-**egpuctl/CMakeLists.txt:** since step 4, everything but `main.c` is a static library, `egpuctl_core`, so the tests link the same code the program runs. It holds the sources and headers, `src/texts.h` included, links `egpuctl_build_flags` PRIVATE, and has the PUBLIC compile definitions `_GNU_SOURCE`, `EGPUCTL_VERSION="${PROJECT_VERSION}${EGPUCTL_VERSION_SUFFIX}"` and `EGPUCTL_INTERFACE_VERSION=${EGPUCTL_INTERFACE_VERSION}`. Then `add_executable(egpuctl src/main.c)`, linked with `egpuctl_core` and `egpuctl_build_flags`. Since step 7, libpci comes through pkg-config (`pkg_check_modules(LIBPCI REQUIRED IMPORTED_TARGET libpci)`), linked PRIVATE to `egpuctl_core` because only `pcie.c` includes its header; CMake still passes it on to the programs, as it does a static library's libraries.
+**egpuctl/CMakeLists.txt:** since step 4, everything but `main.c` is a static library, `egpuctl_core`, so the tests link the same code the program runs. It holds the sources and headers, `src/texts.h` included, links `egpuctl_build_flags` PRIVATE, and has the PUBLIC compile definitions `_GNU_SOURCE`, `EGPUCTL_VERSION="${PROJECT_VERSION}${EGPUCTL_VERSION_SUFFIX}"` and `EGPUCTL_INTERFACE_VERSION=${EGPUCTL_INTERFACE_VERSION}`. Then `add_executable(egpuctl src/main.c)`, linked with `egpuctl_core` and `egpuctl_build_flags`. Since step 7, libpci comes through pkg-config (`pkg_check_modules(LIBPCI REQUIRED IMPORTED_TARGET libpci)`), linked PRIVATE to `egpuctl_core` because only `pcie.c` includes its header; CMake still passes it on to the programs, as it does a static library's libraries. Since step 16, `install(TARGETS egpuctl ...)` puts the program in `bin`, its mode spelled out as 0755, which is CMake's default too (S1).
 
 **CMakePresets.json** (version 6):
 
@@ -625,30 +633,42 @@ speed before the NVIDIA driver loads.
 
 ## Packaging
 
-A PKGBUILD in `packaging/` makes both programs one pacman package, `egpuctl`. pacman then tracks every installed file, and `pacman -R egpuctl` removes them all. The first package (step 16) holds the helper alone; the tray's files join when the tray is done.
+A PKGBUILD in `packaging/` makes both programs one pacman package, `egpuctl`. pacman then tracks every installed file, and `pacman -R egpuctl` removes them all. The first package (step 16) holds the helper alone; the tray's files, and its dependencies, join when the tray is done.
 
-**PKGBUILD**
+**The PKGBUILD** (`packaging/PKGBUILD`, since step 16):
 
-- Depends on pciutils, qt6-base, kstatusnotifieritem, knotifications, systemd-libs, nvidia-utils and polkit, all already installed.
-- `makepkg -sri` installs the build tools only for the build and removes them afterwards, then installs the package. CMake and Ninja are already installed here, so nothing changes for them.
-- `check()` runs the unit tests and the comparison harness, so a package that fails them isn't built. The tests need python3, bash and unprivileged user namespaces, so Python is a check dependency.
-- The release build uses makepkg's flags, so `EGPUCTL_WERROR` stays off (C1).
+- Its source is the repository it is in, through git, at the last commit of `master`: `git+file://` with the folder `git rev-parse --show-toplevel` finds from where makepkg runs it. Only what is committed goes into the package.
+- Its version comes from `pkgver()`: the program's own, `1.0.0` and the suffix `-dev` from CMakeLists.txt, without the dash a package version can't have, then the commit, as `1.0.0dev.r21.g1a2b3c4`. A later commit sorts higher, and all of them below the release, `1.0.0` (`vercmp`). `check_package.py` checks it against the version the program gives.
+- `build()`: CMake with makepkg's flags alone, `CMAKE_BUILD_TYPE=None` as Arch builds CMake packages; egpuctl has no `assert()`, so None and Release differ only in Release's `-O3`. `EGPUCTL_WERROR` is off (C1). On this machine makepkg's flags are `-O2 -pipe -fno-plt -fexceptions -Wp,-D_FORTIFY_SOURCE=3 -Wformat -Werror=format-security -fstack-clash-protection -fcf-protection` with frame pointers, LTO (`-flto=auto`), and `-z relro -z now -z pack-relative-relocs` when linking; then makepkg strips the program.
+- `check()`: every test, the comparison harness included, on that build, one at a time as the test presets run them (`ctest --no-tests=error --timeout 300`). A package that fails them isn't built.
+- `package()`: `cmake --install` into the package, then the license to `/usr/share/licenses/egpuctl`, where Arch keeps a package's MIT license.
+- Dependencies, the helper's alone: glibc and pciutils, which it links; coreutils, kmod, systemd, nvidia-utils and grub, whose programs it runs (sync, modprobe, journalctl, udevadm and systemctl, nvidia-smi, grub-mkconfig); and update-grub, Manjaro's own package, as an optional one, since prepare and undo fall back to grub-mkconfig. To build it: cmake, ninja and git; to check it: python, as the tests need python3, bash and unprivileged user namespaces. All are installed here. qt6-base, kstatusnotifieritem, knotifications, systemd-libs and polkit join with the tray.
+- No install script, and no file in `/etc`: the block file stays prepare's (settled in step 16, under Outside the package).
+
+**tools/package.sh** (since step 16) builds the package and checks it. It installs nothing.
+
+- It runs makepkg, without `-s`, `-r` or `-i` but with `--check`, on a copy of the PKGBUILD in `build/package`, emptied first. makepkg writes the version `pkgver()` gives into the PKGBUILD it runs, so the tracked one stays as it is. makepkg's clone of the repository, its work and the package stay there too, whatever makepkg.conf says (`BUILDDIR`, `PKGDEST`, `SRCDEST` and `PKGEXT=.pkg.tar.zst`).
+- Then `tests/check_package.py` checks the package file, as pacman will install it (S1): every entry is root:root; `/usr/bin/egpuctl` is 0755, the documents 0644, the folders 0755, and nothing is setuid, setgid or writable by others; it holds exactly the files in the table below and makepkg's `.BUILDINFO`, `.MTREE` and `.PKGINFO`, no `.INSTALL`, so no test and nothing of `reference/`. `.PKGINFO` has the name, the architecture, the license, the dependencies as the PKGBUILD lists them and no `backup` entry. The program in the package, run on the fake system, gives the version the package's starts with. Last, the hardening test runs on that program, which makepkg has stripped.
+- It takes about 3.5 minutes, most of it the tests. It prints one line per check, as `tools/check.sh`, with the logs in `build/logs/package.log` and `package-contents.log`, and says when the working tree has changes `master` hasn't, which aren't in the package. Its last line is the command the user runs to install the file it checked: `sudo pacman -U …/build/package/egpuctl-1.0.0dev.r21.g1a2b3c4-1-x86_64.pkg.tar.zst`.
+- `makepkg -sri` in `packaging/`, as planned before step 16, would leave the PKGBUILD's version changed in git and makepkg's files in `packaging/`, and install a package nobody had checked.
 
 **Installed files**
 
 | Path | Purpose |
 | --- | --- |
 | `/usr/bin/egpuctl` | The helper, owned by root, mode 0755 (S1) |
-| `/usr/bin/egpuctl-tray` | The tray |
+| `/usr/share/doc/egpuctl/` | README.md and CHANGELOG.md |
+| `/usr/share/licenses/egpuctl/LICENSE` | The MIT license (since step 16) |
+| `/usr/bin/egpuctl-tray` | The tray (with the tray, as the next three) |
 | `/usr/share/applications/egpuctl-tray.desktop` | Its entry in the app menu |
 | `/usr/share/knotifications6/egpuctl-tray.notifyrc` | Its notification events, so System Settings can configure them |
 | `/usr/share/icons/hicolor/scalable/apps/egpuctl-tray.svg` | The app icon; the state icons are built into the program |
-| `/usr/share/doc/egpuctl/` | README and change log |
 
 **Outside the package**
 
 - `/run/egpuctl/`: the state file and the run lock, gone at every reboot.
 - `/etc/modprobe.d/egpu-linklock.conf` and the GRUB line: made by `prepare` (already on the system), removed by `undo`. The file keeps v4's name, so both versions see the same block.
+- The package doesn't carry the block file (settled in step 16). Otherwise `pacman -R egpuctl` would remove the block that going back to v4 needs, and pacman would refuse to install over the file v4 wrote; prepare is needed anyway for the GRUB parameters, which no package can carry.
 - `~/.config`: the tray's settings and, if the user turns it on, its autostart entry.
 
 **Removing everything:** `sudo egpuctl undo` removes the driver blocks and kernel parameters, then `sudo pacman -R egpuctl` removes the programs. Settings in `~/.config` stay until the user deletes them.
@@ -723,6 +743,7 @@ Nothing reaches the real system before it passes every check in the build folder
     - `harness`, the comparison harness (above): 39 scenarios, 128 checks, about 45 s. Every scenario of `run` that gets through the lock also checks the lock record, its inode the one the simulator gave the GPU's folder; the dry runs plan from v4's own writes; the hazards show where v4 loads the driver on an unlocked link and egpuctl doesn't. Ten deliberate faults, each in a scratch build, each failed it in the scenarios written for it: a message worded differently, a shorter wait after the retrain (H4), the port's ASPM write skipped, every write 32 bits wide (H2), no sync before the retrain (R4), no check of the target before it (H1), a refused write taken as made, no held Ctrl+C (R3), a dry run that doesn't plan in sequence (H6), and a lock record always `ok`.
     - `hardening`: S7, plus S2 and S5: no build imports getenv; and S4: programs start only through pidfd_spawn. Since step 15, on every build, the release one among them: no text relocations, no RPATH or RUNPATH, only libc and libpci needed (and the sanitizers' runtimes); `clearenv()` imported, and `TZ=UTC-14` in egpuctl's environment leaving the time in the journal at local time. 14 checks; a scratch build without `clearenv()` failed both of its checks.
     - `fuzz` (since step 15): every fuzz target of `tests/fuzz`, built with `replay.c`, on its 100 seeds and on a fixed series of 665,000 inputs made from them, side by side, `fuzz_pcie` on its fake system: about 3 s (under Fuzzing, below).
+    - The package check, `check_package.py` (since step 16), isn't a CTest test, as it needs the package: `tools/package.sh` runs it on the package it built (under Packaging).
     - The Python checks run with `python3 -I -B`.
 - **`./tools/check.sh`** runs every check a step must pass: the analyze build from clean, then the dev, sanitize and release workflows. Logs go to `build/logs/`, and it ends with one line per check.
 - **Sanitizers:** every test also runs under AddressSanitizer and UBSan, through the `sanitize` preset.
@@ -733,13 +754,13 @@ Nothing reaches the real system before it passes every check in the build folder
     - The seeds come from the fake laptop (`seeds.py`): its command lines, sysfs values and paths, lock records, nvidia-smi's answers, `/proc/cmdline`, the block file, the GRUB file and menu, the kernel log and the eGPU path's configuration spaces; and a few at the limits egpuctl keeps (C2): the longest argument shown, 316 devices on a path, the longest string the JSON reader keeps, a kernel log line of `KMSG_LINE_SIZE` bytes and one longer, and a GRUB file over three of the menu search's chunks, in lines that don't repeat, so what straddles the end of a chunk is found there or nowhere.
     - Step 15's results. Writing the models found two latent flaws, both fixed: `nvidia_parse_number()` took a fraction that rounded up past 999999999, and `pcie_write()`'s written value could keep bits of VALUE and MASK past a 16-bit register's width. Neither could happen with what nvidia-smi prints or what egpuctl passes. Eleven deliberate faults, at least one per target, each in a scratch build without sanitizers, each failed its own target in the replay alone (the JSON one fuzz_record too): an option given twice taken, a path keeping one device more than it has room for, sed's last line given a line break, the block file's NUL bytes kept, DEL written unescaped, the longest record line taken as too long, the rounding decided by the fraction's last digit, every register write 32 bits wide (H2), ok taken whatever the code, a value one byte too long cut instead of refused, and the menu's search keeping nothing of the chunk before. With libFuzzer, `./tools/fuzz.sh 300` twice, all ten targets side by side for five minutes, the second on the final code and from the corpus the first had kept: 151 million inputs, then 165 million; no finding.
     - Before step 15, by scratch targets: the grammar, the JSON writer, the sysfs parsers, the PCI path parser, and the register reader: 10,000 random and hostile configuration spaces through the sanitize build, compared register by register with a model of libpci's capability walk and pcie.c's rules. Step 8 added no parser: what egpuctl reads from a program's output comes with the commands that read it. Step 9's, with libFuzzer (clang's `-fsanitize=fuzzer`) and ASan and UBSan, 32 million inputs in four minutes: the JSON reader against the writer (whatever it takes, the writer writes back byte for byte), `record_parse()` (a record it takes keeps every rule of the format, one it refuses leaves nothing behind), `nvidia_parse()` (the values it keeps rebuild nvidia-smi's line) and the tests on the command line and the block file, against naive ones. Step 10's, the same way, 6.5 million inputs in three minutes: `grub_add_params()`, `grub_remove_params()`, `grub_has_cmdline()` and `host_block_text_in_place()` against naive versions written another way, and undo after prepare giving the text back. Then 3,175 inputs, 3,000 random GRUB-like texts and the 175 the fuzzer kept, through v4's own sed, awk and grep: no difference, apart from grep -E where a NUL byte makes grep read the file as binary. Step 11's, the same way, 12 million inputs in seven minutes: `kmsg_parse_line()` against a naive parser written another way, and the kernel log scanner, fed each input whole and in pieces of random sizes up to two lines' worth, against a naive search of the whole log. No difference, no finding. Step 12 added no parser: what it reads, it reads through the parsers and the register reader fuzzed before. Step 13's, the same way, 98 million inputs in two runs of three minutes: run.c's `parse_number()`, which reads nvidia-smi's numbers in step 5, against a naive version on v4's own regular expressions through regex.h (87 million), and `record_format()`, the lock record's writer, against `record_parse()`, where any record run can write reads back as written (11 million). No difference, no finding.
-- **Release build:** the `hardening` test on it, as on every build: the hardening flags (S7), its libraries from the system's folders alone (S1, S2), `clearenv()` and no environment reads (S2, S5). The release preset is CMake's plain Release; the package's build adds makepkg's own flags (on this machine `-O2 -D_FORTIFY_SOURCE=3 -fstack-clash-protection -fcf-protection`, LTO and stripping), and its `check()` runs the same tests on that build in step 16, with the file owners and modes in the package (S1).
+- **Release build:** the `hardening` test on it, as on every build: the hardening flags (S7), its libraries from the system's folders alone (S1, S2), `clearenv()` and no environment reads (S2, S5). The release preset is CMake's plain Release. The package's build (since step 16) has makepkg's own flags instead (on this machine `-O2 -D_FORTIFY_SOURCE=3 -fstack-clash-protection -fcf-protection`, LTO and stripping, under Packaging); its `check()` runs every test on that build, and `check_package.py` checks the file owners and modes in the package (S1) and runs the hardening test on the stripped program in it.
 
 Most of the tray, its state logic included, can be tested without a desktop. The tray icon and notifications are checked on the user's desktop.
 
 **On the user's machine, in this order (the user runs each command)**
 
-1. Build with `makepkg -sri`; its `check()` runs the tests again with the user's compilers.
+1. `./tools/package.sh` builds the package and checks it; its `check()` runs the tests again with makepkg's flags (Claude Code may run it, as it installs nothing). The user installs that file with the `sudo pacman -U …` it gives, then `pacman -Qi egpuctl`, `pacman -Qkk egpuctl` and `ls -l /usr/bin/egpuctl` show what pacman installed.
 2. Compare `sudo egpuctl status` with v4's `status`: the same facts, read-only.
 3. After the box has settled, the user runs `sudo egpuctl run 4 none --dry-run` and pastes the output. Check every planned write against v4's rules.
 4. First real run, at a quiet moment: a fresh Timeshift snapshot, nothing unsaved, from a terminal. Then `status` and a short game.
@@ -761,7 +782,7 @@ v4 stays at hand the whole time. Never replug while the driver is loaded.
 
 ## Development plan
 
-The helper comes first, in 16 small steps; steps 1 to 15 are done. Each step ends with something that builds and runs, and nothing before step 9 needs root. One commit per step, tagged `step-01` to `step-16`.
+The helper comes first, in 16 small steps; steps 1 to 16 are done, and the checks on the user's machine follow. Each step ends with something that builds and runs, and nothing before step 9 needs root. One commit per step, tagged `step-01` to `step-16`.
 
 **Foundations: nothing touches the system**
 
@@ -787,7 +808,7 @@ The helper comes first, in 16 small steps; steps 1 to 15 are done. Each step end
 - [x] **13. `run`, the driver:** module loading, the checks after it, clocks, the state file, the run lock (H7), which prepare and undo take too (proposed in step 10). Done Nov 24 (`step-13`); how it works is under "run", "The run lock" and State file. Tested on the fake system only, where the fake modprobe and nvidia-smi play the driver's part; on the laptop, run keeps waiting for the gates under Rollout. The user agreed to the five decisions it took: R3's hold through step 4, a held signal then stopping the run before the clocks; the lock record written by a run that got to step 1, so one that stops in its checks leaves it as it was; the run lock taken by run, prepare and undo, not by status or a dry run; H1 checked again before step 4's writes, a change then meaning the lock is lost (`gpu-lost-after-load`); a module loaded only when modprobe ended within its limit.
 - [x] **14. Comparison harness:** v4's scenarios against the C program, every difference fixed or listed. Done Nov 25 (`step-14`); how it works is under Testing and verification. It runs v4 itself, on the fake system only, with a simulator in the hardware's place. egpuctl did what v4 does in every scenario, apart from the listed changes; the harness found three more, all listed now under Feature parity rather than changed in egpuctl: bash's own error before v4's warning when power/control can't be written, v4's warning in setpci's words where egpuctl gives its own (H3), and bash's `command -v` taking a file v4 can't execute for an installed program. The user agreed to the five decisions it took: the simulator a FUSE server over `/sys/devices/pci0000:00` with the hardware's register rules, in the harness only; v4 run unchanged, as with sudo, its setpci, logger and dmesg faked from pciutils' and util-linux's behaviour; the comparison by timeline, egpuctl's expected run worked out from v4's with each deliberate change named, the dry run against v4's own writes, and no hazard allowed; the three differences found listed, not changed; the harness in all three presets and in the package's `check()`, about 45 s each.
 - [x] **15. Hardening pass:** fuzz targets for the grammar, every parser and the register reader in `tests/`, `clearenv()` first thing in `main()` (S2), a last look at the analyzer and clang-tidy (in the analyze preset since step 4), release-build checks (S5, S7). Done Nov 26 (`step-15`). Ten fuzz targets in `tests/fuzz`, each against a naive version or a round trip, replayed by the test `fuzz` in every preset and run with libFuzzer by `./tools/fuzz.sh`; `fuzz_pcie` on the fake system only. run.c's number parser moved to nvidia.c, so its target reaches it. The targets' models found two latent flaws, fixed: a fraction rounded up past 999999999 was taken, and `pcie_write()`'s written value could keep bits past a 16-bit register's width; neither could happen with what egpuctl passes or nvidia-smi prints. `clearenv()` first in `main()`. The last look: GCC's analyzer with room for every function's paths, `android-cloexec-*` in clang-tidy, clang's warnings on every source in the fuzz preset, which found an unused variable in runlock.c. The `hardening` test checks a root program's libraries too, on every build, the release one among them. The user agreed to the six decisions it took: the fuzz targets, replayed in every check and run with libFuzzer by `./tools/fuzz.sh`, apart from `check.sh`; `fuzz_pcie` on the fake system only; the number parser in nvidia.c, with the two fixes; `clearenv()` first, egpuctl stopping should it fail; the analyzers' last look; makepkg's own flags tested with the package in step 16, the release preset staying CMake's Release.
-- [ ] **16. Package:** the PKGBUILD, then the checks on the user's machine from Testing and verification.
+- [x] **16. Package:** the PKGBUILD, then the checks on the user's machine from Testing and verification. Done Nov 27 (`step-16`); how it works is under Packaging. The PKGBUILD builds the last commit of `master` with makepkg's flags, its `check()` runs every test, and `tools/package.sh` runs makepkg on a copy in `build/package`, installing nothing, then `tests/check_package.py` on the package: S1, its files and metadata, the program's version and the hardening test on the stripped program. CMake's install rules, README.md and CHANGELOG.md came with it. Before the commit, the whole flow ran on a scratch clone with this step committed in it: makepkg built the package with LTO and no warning, `check()` passed all 23 tests in 207 s, and `check_package.py` passed its 12 checks, about 3.5 minutes in all; the clone's tracked PKGBUILD stayed as it was. The user agreed to the decisions it took: the block file stays prepare's, which settled an open question; `tools/package.sh` and `sudo pacman -U` instead of `makepkg -sri`; the version from `pkgver()`; makepkg's flags alone with `CMAKE_BUILD_TYPE=None`; the helper's dependencies alone; the README drafted for their review. The checks on the user's machine come next: the package installed, `status` next to v4's, the dry run, the first real run.
 
 **The tray** gets its own list once the helper has passed the week of cold boots. A draft order, to agree with the user then:
 
@@ -868,9 +889,8 @@ v4 stays the user's working tool until egpuctl has passed four gates, and going 
 
 ## Open questions and settled decisions
 
-Three questions are still open; ask the user when the step that needs the answer comes up.
+Two questions are still open; ask the user when the step that needs the answer comes up.
 
-- [ ] Should the package carry the modprobe.d block, so pacman tracks it, instead of `prepare` writing it to /etc? (Step 16.)
 - [ ] The repository already has a remote, `origin` on the user's GitHub (github.com/ydze/egpuctl). Should each step be pushed there, to review it as a commit? Nothing is pushed until they say so.
 - [ ] Later: should the tray offer "lock when the box is ready"? It would still ask for the password. Skipping the password needs a polkit rule (one more system file), and then memory safety in argument handling becomes a security matter (S3, C5).
 
@@ -929,6 +949,11 @@ Three questions are still open; ask the user when the step that needs the answer
 | `clearenv()` first thing in `main()`; should it fail, a message and exit 1 | Nov 26 |
 | GCC's analyzer with room for every function's paths; `android-cloexec-*` in clang-tidy, the tests excepted, and `clang-analyzer-security.ArrayBound` left to egpuctl's own code; clang's warnings on every source in the fuzz preset | Nov 26 |
 | The release preset stays CMake's Release; the `hardening` test checks a root program's libraries on every build, and makepkg's own flags are tested with the package in step 16 | Nov 26 |
+| The package doesn't carry the modprobe.d block: `prepare` keeps writing it, so `pacman -R egpuctl` leaves the block v4 needs (under Outside the package) | Nov 27 |
+| `tools/package.sh` builds the package from master's last commit and checks it, installing nothing; the user installs the checked file with `sudo pacman -U` (planned before: `makepkg -sri`) | Nov 27 |
+| The package's version from `pkgver()`: the program's without its dash, then the commit, `1.0.0dev.r21.g1a2b3c4`; built with makepkg's flags alone (`CMAKE_BUILD_TYPE=None`), and `check()` runs every test | Nov 27 |
+| The first package depends on what the helper links and runs; the tray's dependencies join with the tray | Nov 27 |
+| Claude Code drafts the README for the user's review (step 16) | Nov 27 |
 | Folder names `egpuctl/` and `egpuctl-tray/` in the repository | Nov 14 |
 | Program names egpuctl and egpuctl-tray, renamed from egpu-linklock and egpu-tray | Oct 23 |
 | Every text in texts.h, as `#define` literals the compiler checks, compiled in | Oct 23 |

@@ -1,1 +1,80 @@
 # egpuctl
+
+egpuctl keeps an NVIDIA eGPU on USB4 from resetting the laptop it is plugged into. Before the
+NVIDIA driver loads, it locks the PCIe link of the GPU at one speed, with the hardware's own
+speed changes turned off, and only then loads the driver. It replaces the bash script
+egpu-linklock v4, with v4's checks, register writes, waits and messages.
+
+It is written for one machine: an ASUS Vivobook S 16 OLED (M5606WA) with a GIGABYTE AORUS
+RTX 5060 Ti AI BOX, on Manjaro with the NVIDIA open driver. There, a change of the GPU's link
+speed resets the whole laptop (kernel bug 221319).
+
+Status: in testing. v4 stays the working tool until egpuctl has passed its checks on the laptop.
+A tray program, egpuctl-tray, comes later.
+
+## How it works
+
+Two blocks keep the driver from loading on its own: `/etc/modprobe.d/egpu-linklock.conf`, and
+two kernel parameters in `/etc/default/grub`. `egpuctl prepare` sets them up once; v4 uses the
+same ones. After logging in, once the box has finished connecting, `egpuctl run`:
+
+1. keeps every device on the eGPU's PCIe path out of runtime suspend,
+2. turns ASPM and L1 substates off on its links,
+3. locks the link in Link Control 2 of the switch port above the GPU and of the GPU, retrains
+   it and checks that the GPU still answers,
+4. loads the driver with runtime D3 off, and checks that it undid nothing,
+5. sets the clocks, if asked to.
+
+A failed check before step 4 stops it without loading the driver.
+
+## Commands
+
+    sudo egpuctl run GEN CLOCKS   lock the link and load the driver: sudo egpuctl run 4 none
+    sudo egpuctl status           show the driver blocks, the link state and the lock
+    sudo egpuctl prepare          block automatic loading of the driver, then reboot
+    sudo egpuctl undo             remove those blocks again (the resets come back!)
+    egpuctl help [COMMAND]        what each command does, and its options
+    egpuctl version               show the program and interface version
+
+GEN is the PCIe generation, 1 to 4; CLOCKS is `low`, `p0` or `none`. `run` and `prepare` take
+`--dry-run`, which shows every change it would make and makes none. Every message also goes to
+the journal: `journalctl -t egpuctl`.
+
+## Building and installing
+
+It needs CMake, Ninja, GCC with C23, pciutils, and Python 3 for the tests.
+
+    ./tools/check.sh      every check: GCC's analyzer and clang-tidy, then every test in the
+                          dev, sanitize and release builds
+    ./tools/package.sh    the pacman package, built from the last commit of master, with every
+                          test run on that build, then the package itself checked
+
+package.sh installs nothing; it ends with the command that installs the package it made,
+`sudo pacman -U .../build/package/egpuctl-VERSION-1-x86_64.pkg.tar.zst`. pacman then tracks
+every file, and `sudo pacman -R egpuctl` removes them all.
+
+The tests run on a fake system, in a user and mount namespace of their own, so they never touch
+the real /sys, the journal or the system's programs. A comparison harness runs v4 itself next to
+egpuctl on a simulated laptop and compares what each did.
+
+## If the laptop resets
+
+    sudo journalctl -b -1 -t egpuctl
+
+shows how far the run got in the boot before. Never replug the box while the driver is loaded.
+
+## Going back to v4
+
+v4 and egpuctl use the same blocks, so going back is running v4 instead:
+`sudo ./reference/egpu-linklock-v4.sh run 4 none`. Whichever runs second in a boot finds the
+driver loaded and stops. To remove egpuctl, run `sudo pacman -R egpuctl` without `undo`, as v4
+needs the blocks.
+
+## More
+
+`docs/DESIGN.md` has the whole design: requirements, interfaces, tests and every difference
+from v4. `CHANGELOG.md` sums up what changed.
+
+## License
+
+MIT; see `LICENSE`.
