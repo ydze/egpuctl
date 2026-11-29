@@ -10,6 +10,11 @@
 # (hardware.py), the call also goes into the timeline. Then it runs ROOT/programs/NAME.sh, the
 # test's script for it, if there is one, and exits with 0 unless that script exits. Its own
 # commands and its script's come from /usr/bin, whatever PATH its caller has.
+#
+# modprobe --show-depends, a dry run, is answered apart (since step 17): by the test's
+# ROOT/programs/modprobe-show-depends.sh if there is one, else by kmod.py, which works out what
+# kmod would print from the fake system's configuration. So a test's modprobe.sh sees only the
+# loads.
 
 PATH=/usr/bin
 calls=$fake_root/calls
@@ -40,6 +45,15 @@ pwd -P > "$call/cwd"
 hub=/sys/devices/pci0000:00/.egpuctl-hardware
 if [[ -e $hub ]]; then
     { printf 'call\0%s' "$fake_name"; (($# == 0)) || printf '\0%s' "$@"; } > "$hub"
+fi
+
+if [[ $fake_name == modprobe && ${1-} == --show-depends ]]; then
+    script=$fake_root/programs/modprobe-show-depends.sh
+    if [[ -f $script ]]; then
+        source "$script"
+        exit 0
+    fi
+    exec /usr/bin/python3 -I -B -S "${BASH_SOURCE[0]%/*}/kmod.py" "$fake_root" "${@:2}"
 fi
 
 script=$fake_root/programs/$fake_name.sh

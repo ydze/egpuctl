@@ -6,7 +6,9 @@ lines (apart from the changes under Feature parity in docs/DESIGN.md), and with 
 result line and its data too. The states: not root and kernel lockdown (v4's preflight), the
 lock record in every state it can be in, supergfxd, the driver autoload blocks, the driver
 loaded with and without the lock, a GPU that doesn't answer, no box, and what nvidia-smi
-prints. Last, R2: status finishes when nobody reads its output.
+prints. Since step 17, whether the block works, as modprobe --show-depends tells it: the fake
+modprobe answers as kmod would (fakesystem/kmod.py), with the NVIDIA driver 620's softdeps and
+the softdep file, or as a scenario says. Last, R2: status finishes when nobody reads its output.
 """
 import json
 import os
@@ -24,10 +26,13 @@ LAPTOP = [GPU, PORT, SWITCH, ROOT_PORT]   # this laptop's PCI path, from the GPU
 BLOCK = "/etc/modprobe.d/egpu-linklock.conf"
 LINK_STATUS, LINK_CONTROL_2 = EXP_AT + 0x12, EXP_AT + 0x30   # where the fakes have them
 
-# The programs status runs: v4's warn_conflicts(), its nvidia-smi query, and after a failure
-# the journal's sync
+# The programs status runs: v4's warn_conflicts(), the check of the block (since step 17), its
+# nvidia-smi query, and after a failure the journal's sync
 IS_ENABLED = ("systemctl", ["is-enabled", "supergfxd.service"])
 IS_ACTIVE = ("systemctl", ["is-active", "supergfxd.service"])
+MODULES = ("nvidia", "nvidia_modeset", "nvidia_drm", "nvidia_uvm")
+SHOW = [("modprobe", ["--show-depends", module]) for module in MODULES]
+CHECKED = (IS_ENABLED, IS_ACTIVE, *SHOW)
 SMI = ("nvidia-smi", ["--query-gpu=pcie.link.gen.current,pcie.link.width.current,pstate,"
                       "clocks.gr,clocks.mem,power.draw", "--format=csv"])
 SYNC = [("journalctl", ["--sync"]), ("sync", [])]
@@ -56,6 +61,21 @@ NO_GPU = ("no-gpu",
           "No NVIDIA GPU on the PCI bus. Is the box on, plugged in and authorized? (boltctl list)")
 FAILED_TEXT = ("The GPU did not come back after retraining. The driver was NOT loaded. Reboot "
                "(box connected) before trying again.")
+SOFTDEP_FILE = "/etc/modprobe.d/egpuctl-softdep.conf"
+WORKS = ("The block works: modprobe would load none of nvidia, nvidia_modeset, nvidia_drm and "
+         "nvidia_uvm (modprobe --show-depends)")
+FIX = (f"'sudo egpuctl prepare', then a reboot, should fix it: prepare writes {BLOCK} as v4 did, "
+       f"and {SOFTDEP_FILE}, without which modprobe skips the install line of a module with a "
+       "softdep")
+
+
+def skipped(asked, loaded):
+    return (f"The block doesn't work: 'modprobe {asked}' would load {loaded}, as modprobe "
+            "--show-depends shows")
+
+
+def unchecked(why):
+    return f"Could not check the block: {why}"
 
 # v4's words for this laptop's Link Control 2, before and after the lock
 PORT_TARGET = "target 16GT/s (Gen4), autonomous speed changes on"
@@ -87,13 +107,15 @@ def lock(*lines):
     return [step("Link lock"), *lines]
 
 
-def blocks(blacklist=True, block=True, driver=False):
-    """v4's "Driver autoload blocks" """
+def blocks(blacklist=True, block=True, driver=False, checked=(info(WORKS),)):
+    """v4's "Driver autoload blocks", and with the block file in place what its check says,
+    CHECKED (since step 17)"""
     return [step("Driver autoload blocks"),
             info("Boot blacklist: active in this boot" if blacklist
                  else "Boot blacklist: not active in this boot"),
             info(f"Block for apps / nvidia-modprobe: in place ({BLOCK})" if block
                  else "Block for apps / nvidia-modprobe: not in place"),
+            *(checked if block else ()),
             info("NVIDIA driver: loaded" if driver else "NVIDIA driver: not loaded")]
 
 
@@ -129,10 +151,11 @@ GPU_LOCKED = dict(GPU_OPEN, target_speed=4, autonomous=False)
 LOCKED_PORTS = (PORT_LOCKED, GPU_LOCKED)
 
 
-def data(lock=None, conflicts=(), blacklist=True, block=True, driver=False, answers=True,
-         link=LINK, ports=(PORT_OPEN, GPU_OPEN), nvidia=None):
+def data(lock=None, conflicts=(), blacklist=True, block=True, works=True, driver=False,
+         answers=True, link=LINK, ports=(PORT_OPEN, GPU_OPEN), nvidia=None):
     return dict(lock=lock or dict(state="none"), conflicts=list(conflicts),
-                blocks=dict(boot_blacklist=blacklist, modprobe_block=block),
+                blocks=dict(boot_blacklist=blacklist, modprobe_block=block,
+                            modprobe_block_works=works if block else None),
                 driver_loaded=driver, gpu=dict(address=GPU, answers=answers), path=LAPTOP,
                 link=link, ports=list(ports), nvidia=nvidia)
 
@@ -176,13 +199,12 @@ def expected(events, json_mode, fails, data_):
     return "".join(out).encode(), "".join(err).encode(), journal
 
 
-def scenario(name, build, events, data_=None, fails=None, calls=(IS_ENABLED, IS_ACTIVE),
-             args=(), prefix=()):
+def scenario(name, build, events, data_=None, fails=None, calls=CHECKED, args=(), prefix=()):
     """Runs status on a fake system that BUILD makes, on the terminal and with --json. Expects
     EVENTS, then the result line with DATA_, or the failure FAILS: (result code, message). The
     programs called are CALLS, then the journal's sync after a failure. PREFIX goes before
     egpuctl's own command."""
-    with tempfile.TemporaryDirectory(dir=os.getcwd()) as folder:
+    with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
         system = fakesys.FakeSystem(os.path.join(folder, "root"))
         build(system)
         for json_mode in (False, True):
@@ -247,7 +269,7 @@ for holder in held:
 scenario("locked by v4, the driver loaded: nvidia-smi's numbers", locked_laptop,
          lock(info(NO_RECORD)) + blocks(driver=True) + link_state(LOCKED_LINES)
          + smi_lines(f"{SMI_HEADER}\n{SMI_VALUES}"),
-         data(driver=True, ports=LOCKED_PORTS, nvidia=NUMBERS), calls=(IS_ENABLED, IS_ACTIVE, SMI))
+         data(driver=True, ports=LOCKED_PORTS, nvidia=NUMBERS), calls=(*CHECKED, SMI))
 
 
 def locked_by_egpuctl(system):
@@ -259,7 +281,7 @@ scenario("locked by egpuctl, the driver loaded: the record applies", locked_by_e
          lock(info(RECORDED), info(APPLIES)) + blocks(driver=True) + link_state(LOCKED_LINES)
          + smi_lines(f"{SMI_HEADER}\n{SMI_VALUES}"),
          data(lock=lock_data("applies"), driver=True, ports=LOCKED_PORTS, nvidia=NUMBERS),
-         calls=(IS_ENABLED, IS_ACTIVE, SMI))
+         calls=(*CHECKED, SMI))
 scenario("the driver loaded without the lock: no nvidia-smi",
          lambda s: fakesys.laptop(s, driver=True),
          lock(info(NO_RECORD)) + blocks(driver=True) + link_state() + [warn(NOT_LOCKED)],
@@ -417,12 +439,12 @@ def services(enabled=(), active=(), installed=True):
 
 WARNED = lock(info(NO_RECORD), *map(warn, SUPERGFXD)) + blocks() + link_state()
 scenario("supergfxd enabled", services(enabled=["supergfxd.service"]), WARNED,
-         data(conflicts=["supergfxd"]), calls=(IS_ENABLED,))
+         data(conflicts=["supergfxd"]), calls=(IS_ENABLED, *SHOW))
 scenario("supergfxd running, not enabled", services(active=["supergfxd.service"]), WARNED,
          data(conflicts=["supergfxd"]))
 scenario("another service enabled", services(enabled=["nvidia-powerd.service"]), READY, data())
 scenario("no systemctl: as in v4, no warning", services(installed=False), READY, data(),
-         calls=())
+         calls=SHOW)
 
 print("== the driver autoload blocks, as v4's cmdline_active() and modconf_active() look")
 
@@ -461,26 +483,111 @@ def block_folder(system):
     os.makedirs(os.path.join(system.modprobe_d, fakesys.BLOCK_FILE))
 
 
-for name, build, active in (
-        ("no block file", block_file(None), False),
+# The block file with only nvidia's line: a load of nvidia_modeset gets past it (since step 17)
+MODESET = (warn(skipped("nvidia_modeset", "nvidia_modeset")), warn(FIX))
+WINDOWS = (warn(unchecked("'modprobe --show-depends nvidia' printed 'install /bin/false? ', "
+                          "which egpuctl can't judge")),)
+NOT_CHECKED = (IS_ENABLED, IS_ACTIVE)
+for name, build, active, checked, works, calls in (
+        ("no block file", block_file(None), False, (), None, NOT_CHECKED),
         ("v4's block without its first line",
-         block_file(fakesys.V4_BLOCK.replace("install nvidia /bin/false\n", "")), False),
-        ("the line commented out", block_file("#install nvidia /bin/false\n"), False),
-        ("the line indented", block_file(" install nvidia /bin/false\n"), False),
-        ("the line alone, without a line break", block_file("install nvidia /bin/false"), True),
-        ("the line with more after it", block_file("install nvidia /bin/false # mine\n"), True),
-        ("the line last, after Windows line breaks",
-         block_file("# mine\r\ninstall nvidia /bin/false\r\n"), True),
+         block_file(fakesys.V4_BLOCK.replace("install nvidia /bin/false\n", "")), False, (), None,
+         NOT_CHECKED),
+        ("the line commented out", block_file("#install nvidia /bin/false\n"), False, (), None,
+         NOT_CHECKED),
+        ("the line indented", block_file(" install nvidia /bin/false\n"), False, (), None,
+         NOT_CHECKED),
+        ("the line alone, without a line break: modprobe gets past it for nvidia_modeset",
+         block_file("install nvidia /bin/false"), True, MODESET, False, CHECKED[:4]),
+        ("the line with more after it: the same",
+         block_file("install nvidia /bin/false # mine\n"), True, MODESET, False, CHECKED[:4]),
+        ("the line last, after Windows line breaks: install's line can't be judged",
+         block_file("# mine\r\ninstall nvidia /bin/false\r\n"), True, WINDOWS, None, CHECKED[:3]),
         ("over 64 KiB: too long to read", block_file("#" * 70000 + "\n" + fakesys.V4_BLOCK),
-         False),
-        ("a link to v4's block", block_link, True),
-        ("a folder", block_folder, False)):
-    scenario(name, build, lock(info(NO_RECORD)) + blocks(block=active) + link_state(),
-             data(block=active))
+         False, (), None, NOT_CHECKED),
+        ("a link to v4's block", block_link, True, (info(WORKS),), True, CHECKED),
+        ("a folder", block_folder, False, (), None, NOT_CHECKED)):
+    scenario(name, build,
+             lock(info(NO_RECORD)) + blocks(block=active, checked=checked) + link_state(),
+             data(block=active, works=works), calls=calls)
+
+print("== whether the block works, as modprobe --show-depends tells it (since step 17)")
+
+
+def changed(*changes, driver=False):
+    """This laptop, then CHANGES, each a function of the system"""
+    def build(system):
+        fakesys.laptop(system, driver=driver)
+        for change in changes:
+            change(system)
+    return build
+
+
+def driver_620(**which):
+    return lambda system: system.set_driver_620(**which)
+
+
+def softdep_file(system):
+    system.set_softdep_file(fakesys.SOFTDEP)
+
+
+def show_depends(script):
+    return lambda system: system.set_show_depends(script)
+
+
+NVIDIA_SKIPPED = (warn(skipped("nvidia", "nvidia")), warn(FIX))
+for name, build, checked, works, calls in (
+        ("the driver 620: nvidia-utils.conf's softdep and nvidia.ko's own make modprobe skip it",
+         changed(driver_620()), NVIDIA_SKIPPED, False, CHECKED[:3]),
+        ("nvidia-utils.conf's post softdep alone does it", changed(driver_620(module=False)),
+         NVIDIA_SKIPPED, False, CHECKED[:3]),
+        ("nvidia.ko's own alone does it", changed(driver_620(utils=False)), NVIDIA_SKIPPED,
+         False, CHECKED[:3]),
+        ("the driver 620 and the softdep file: it works", changed(driver_620(), softdep_file),
+         (info(WORKS),), True, CHECKED),
+        ("both of prepare's files, but a softdep in a file read first",
+         changed(driver_620(), softdep_file,
+                 lambda s: s.set_file("/etc/modprobe.d/00-mine.conf", "softdep nvidia pre: ctr\n")),
+         (warn(skipped("nvidia", "nvidia")),
+          warn("Both of prepare's files are in place, so something else gets past the block: "
+               "see what 'modprobe --show-depends nvidia' prints")), False, CHECKED[:3]),
+        ("an install line for nvidia read first, which loads it: can't be judged",
+         changed(lambda s: s.set_file("/etc/modprobe.d/00-load.conf",
+                                      "install nvidia /sbin/modprobe --ignore-install nvidia\n")),
+         (warn(unchecked("'modprobe --show-depends nvidia' printed 'install /sbin/modprobe "
+                         "--ignore-install ...', which egpuctl can't judge")),), None, CHECKED[:3]),
+        ("modprobe not installed",
+         changed(lambda s: s.add_program("modprobe", installed=False)),
+         (warn(unchecked("modprobe isn't installed")),), None, NOT_CHECKED),
+        ("modprobe fails", changed(show_depends("echo oops >&2\nexit 1\n")),
+         (warn(unchecked("'modprobe --show-depends nvidia' exited with 1")),), None, CHECKED[:3]),
+        ("a signal ends it", changed(show_depends("kill -KILL $$\n")),
+         (warn(unchecked("'modprobe --show-depends nvidia' didn't finish")),), None, CHECKED[:3]),
+        ("it prints nothing", changed(show_depends("")),
+         (warn(unchecked("'modprobe --show-depends nvidia' printed no install line")),), None,
+         CHECKED[:3]),
+        ("it prints a line kmod doesn't",
+         changed(show_depends("echo 'modprobe: WARNING: \x1b[31mx'\necho 'install /bin/false '\n")),
+         (warn(unchecked("'modprobe --show-depends nvidia' printed 'modprobe: WARNING: ?[31mx', "
+                         "which egpuctl can't judge")),), None, CHECKED[:3]),
+        ("it prints more than egpuctl reads",
+         changed(show_depends("head -c 9000 /dev/zero | tr '\\0' x\n")),
+         (warn(unchecked("'modprobe --show-depends nvidia' printed more than egpuctl reads")),),
+         None, CHECKED[:3]),
+        ("its stderr isn't read", changed(show_depends("echo 'modprobe: WARNING: x' >&2\n"
+                                                       "echo 'install /bin/false '\n")),
+         (info(WORKS),), True, CHECKED)):
+    scenario(name, build, lock(info(NO_RECORD)) + blocks(checked=checked) + link_state(),
+             data(works=works), calls=calls)
+
+scenario("the boot of Nov 28: the driver 620 loaded at boot, past the block",
+         changed(driver_620(), driver=True),
+         lock(info(NO_RECORD)) + blocks(driver=True, checked=NVIDIA_SKIPPED) + link_state()
+         + [warn(NOT_LOCKED)], data(driver=True, works=False), calls=CHECKED[:3])
 
 print("== nvidia-smi: what it prints, line by line, and its values for the JSON")
 LOCKED_EVENTS = lock(info(NO_RECORD)) + blocks(driver=True) + link_state(LOCKED_LINES)
-WITH_SMI = (IS_ENABLED, IS_ACTIVE, SMI)
+WITH_SMI = (*CHECKED, SMI)
 SMI_ERROR = "NVIDIA-SMI has failed because it couldn't communicate with the NVIDIA driver."
 for name, script, lines, nvidia in (
         ("it fails", printing(SMI_ERROR + "\n") + "; exit 9", SMI_ERROR, None),
@@ -508,7 +615,7 @@ scenario("nvidia-smi not installed: as in v4, nothing", no_smi, LOCKED_EVENTS,
          data(driver=True, ports=LOCKED_PORTS))
 
 print("== R2: nobody reads stdout; status still finishes, logs everything and exits with 0")
-with tempfile.TemporaryDirectory(dir=os.getcwd()) as folder:
+with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
     system = fakesys.FakeSystem(os.path.join(folder, "root"))
     fakesys.laptop(system)
     _, _, want_journal = expected(READY, True, None, data())
@@ -519,7 +626,7 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as folder:
                                          stdout=write_end)
     finally:
         os.close(write_end)
-    if (rc, err, journal, calls) == (0, b"", want_journal, [IS_ENABLED, IS_ACTIVE]):
+    if (rc, err, journal, calls) == (0, b"", want_journal, list(CHECKED)):
         ok("status --json into a closed pipe: exit 0, the whole journal, systemctl called")
     else:
         fail("status --json into a closed pipe",

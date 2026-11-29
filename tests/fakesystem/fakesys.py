@@ -8,7 +8,9 @@ egpuctl runs. run.sh mounts them over the real paths.
 Each PCI device has a config file, its configuration space, which egpuctl reads through libpci
 (since step 7). Each program in /usr/bin that egpuctl runs has a fake (since step 8), which
 records its calls (calls()) and does what its test says (add_program()). Since step 9 there is
-a fake /run, for the lock record, and /etc/modprobe.d, with v4's block file. Since step 10 there
+a fake /run, for the lock record, and /etc/modprobe.d, with v4's block file (and since step 17,
+where a test puts them, the softdep file and the driver 620's softdeps, which the fake modprobe's
+--show-depends reads, kmod.py). Since step 10 there
 are the other folders prepare and undo change: /etc/default with the GRUB file, /boot with the
 GRUB menu, which the fake update-grub and grub-mkconfig rebuild, the folders of v4's boot
 service, and /usr/local/sbin; snapshot() tells what is in them. Since step 11 there is a fake
@@ -26,6 +28,8 @@ import os
 import shlex
 import shutil
 import stat
+
+import kmod   # the fake modprobe's --show-depends, next to this file
 
 MARKER = ".egpuctl-fake"   # run.sh checks for it after mounting /sys
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -62,6 +66,42 @@ V4_BLOCK = (
     "install nvidia_modeset /bin/false\n"
     "install nvidia_drm /bin/false\n"
     "install nvidia_uvm /bin/false\n")
+
+# What makes those install lines apply when a module has a softdep (since step 17): the file the
+# user put in /etc/modprobe.d by hand on Nov 28, 2026, which prepare writes too
+SOFTDEP_FILE = "egpuctl-softdep.conf"
+SOFTDEP = (
+    '# Written by "egpuctl prepare"; removed by "egpuctl undo".\n'
+    "# modprobe skips a module's \"install\" line (egpu-linklock.conf) when the module has a "
+    "softdep,\n"
+    "# and it uses only the first softdep line it finds for a module, reading its files sorted by\n"
+    "# name. nvidia.ko 620 brings its own softdep (modules.softdep), and\n"
+    "# nvidia-utils.conf adds another. These empty ones come first, as this file's name sorts\n"
+    '# before both, so the install lines apply again. "egpuctl run" loads the modules with\n'
+    '# "modprobe --ignore-install", which skips their softdeps either way.\n'
+    "softdep nvidia pre:\n"
+    "softdep nvidia_modeset pre:\n"
+    "softdep nvidia_drm pre:\n"
+    "softdep nvidia_uvm pre:\n")
+
+# The NVIDIA driver 620 on the laptop (Nov 28, 2026), each with a softdep for nvidia that makes
+# modprobe skip its install line: nvidia-utils' /usr/lib/modprobe.d/nvidia-utils.conf, and
+# nvidia.ko's own softdep, as depmod put it in modules.softdep. The fake modprobe's
+# --show-depends reads both (kmod.py); egpuctl reads neither.
+NVIDIA_UTILS_CONF = (
+    "# Blacklist nouveau and nova\n"
+    "blacklist nouveau\n"
+    "blacklist nova_core\n"
+    "blacklist nova_drm\n"
+    "\n"
+    "# Make sure that all modules are loaded after the main one.\n"
+    "softdep nvidia post: nvidia-uvm nvidia-drm\n"
+    "\n"
+    "# The destination should not be using tmpfs, so we prefer\n"
+    "# /var/tmp instead of /tmp\n"
+    "options nvidia NVreg_TemporaryFilePath=/var/tmp\n")
+MODULE_SOFTDEP = ("softdep nvidia pre: ecdh_generic ecdsa_generic hmac x509_key_parser drbg "
+                  "jitterentropy_rng ghash_ce aesni_intel aes gcm ctr ghash\n")
 
 # Where /dev/log leads on this machine, into /run: run.sh mounts the test's journal socket
 # there, over an empty file in the fake /run.
@@ -562,6 +602,28 @@ class FakeSystem:
                 os.remove(path)
         if text is not None:
             write(path, text)
+
+    def set_softdep_file(self, text):
+        """/etc/modprobe.d/egpuctl-softdep.conf with TEXT, or None to remove it"""
+        self.set_file(f"/etc/modprobe.d/{SOFTDEP_FILE}", text)
+
+    def set_driver_620(self, utils=True, module=True):
+        """The NVIDIA driver 620's softdeps for nvidia, as on the laptop: UTILS, nvidia-utils.conf
+        in /usr/lib/modprobe.d; MODULE, nvidia.ko's own in modules.softdep"""
+        self.set_file("/usr/lib/modprobe.d/nvidia-utils.conf",
+                      NVIDIA_UTILS_CONF if utils else None)
+        self.set_file(f"/{kmod.MODULE_FOLDER}/modules.softdep",
+                      MODULE_SOFTDEP if module else None)
+
+    def set_show_depends(self, script):
+        """What the fake modprobe does for --show-depends, in place of kmod.py: SCRIPT, bash
+        code with the module in $2, or None for kmod.py again"""
+        path = os.path.join(self.root, "programs", "modprobe-show-depends.sh")
+        if script is None:
+            if os.path.exists(path):
+                os.remove(path)
+        else:
+            write(path, script)
 
     def set_record(self, text):
         """The lock record, /run/egpuctl/state.json, with TEXT, or None to remove it"""

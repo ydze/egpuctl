@@ -1,7 +1,7 @@
 // test_files.c - unit tests for files.c: reading a file whole, looking for a text in a file of
 // any length, writing a file whole (S6) and removing one.
 //
-// The files are made by the test itself, in a scratch folder in the current directory. The test
+// The files are made by the test itself, in a scratch folder in /tmp. The test
 // runs as the user, so the files it writes have the user as owner; check_blocks.py writes root's
 // files, in the fake system.
 
@@ -18,7 +18,7 @@
 #include "files.h"
 #include "sysfs.h"
 
-static char folder[] = "files-test.XXXXXX";   // mkdtemp() fills in the X's
+static char folder[] = "/tmp/egpuctl-files-test.XXXXXX";   // mkdtemp() fills in the X's
 
 // The path of NAME in the scratch folder. Two static buffers: a call may need two paths.
 static const char *at(const char *name)

@@ -72,7 +72,7 @@ def scenario(name, build, devices, prefix=()):
         want += [f"{address} {r} {shown(r, regs.get(r, 'absent'))}" for r in REGISTERS]
         want += [f"{address} {w} {words[w]}" for w in WORDS]
     want.append("files +0")
-    with tempfile.TemporaryDirectory(dir=os.getcwd()) as folder:
+    with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
         system = fakesys.FakeSystem(os.path.join(folder, "root"))
         build(system)
         rc, out, err, journal, calls = run([*prefix, driver]
@@ -335,7 +335,7 @@ def write_scenario(name, build, writes, prefix=()):
     args, want = [], []
     for address, register, value, mask, result in writes:
         args += [address, register, f"{value:x}", f"{mask:x}"]
-    with tempfile.TemporaryDirectory(dir=os.getcwd()) as folder:
+    with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
         system = fakesys.FakeSystem(os.path.join(folder, "root"))
         build(system)
         configs = {}

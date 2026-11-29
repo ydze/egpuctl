@@ -47,7 +47,7 @@ EGPU = found(GPU, PORT, [GPU, GPU_AUDIO], LAPTOP)   # this laptop's eGPU
 def scenario(name, build, address=None, out=None, fails=None):
     """Runs egpu_driver on a fake system that BUILD makes, with ADDRESS for --gpu. Expects OUT,
     as found() makes it, or FAILS: (result code, v4's message)."""
-    with tempfile.TemporaryDirectory(dir=os.getcwd()) as folder:
+    with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
         system = fakesys.FakeSystem(os.path.join(folder, "root"))
         build(system)
         args = [address] if address else []

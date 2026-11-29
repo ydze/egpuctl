@@ -1,7 +1,7 @@
 // test_sysfs.c - unit tests for sysfs.c: reading small files safely, what a path is, links,
 // writing a value, and the parsers.
 //
-// The files are made by the test itself, in a scratch folder in the current directory.
+// The files are made by the test itself, in a scratch folder in /tmp.
 
 #include <fcntl.h>
 #include <signal.h>
@@ -15,8 +15,8 @@
 #include "check.h"
 #include "sysfs.h"
 
-static char folder[] = "sysfs-test.XXXXXX";   // mkdtemp() fills in the X's
-static char made[32][64];                      // the names made in it, for the cleanup
+static char folder[] = "/tmp/egpuctl-sysfs-test.XXXXXX";   // mkdtemp() fills in the X's
+static char made[32][64];                                   // the names made in it, for the cleanup
 static int made_count;
 
 // The path of NAME in the scratch folder. Two static buffers: a call may need two paths.

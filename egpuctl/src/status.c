@@ -40,6 +40,7 @@ static struct {
     bool supergfxd;
     bool boot_blacklist;
     bool block_file;
+    enum host_block block;   // what modprobe says of it, where the block file has its line
     bool driver_loaded;
     struct egpu egpu;
     struct link_state link;
@@ -97,6 +98,11 @@ static void show_blocks(void)
     found.block_file = host_block_file_active();
     if (found.block_file) {
         output_info(TXT_STATUS_BLOCK_IN_PLACE, HOST_BLOCK_FILE);
+        // New (since step 17): whether modprobe runs it, which v4 took for granted
+        found.block = host_check_block();
+        if (found.block == HOST_BLOCK_WORKS) {
+            output_info(TXT_HOST_BLOCK_WORKS);
+        }
     } else {
         output_info(TXT_STATUS_BLOCK_MISSING);
     }
@@ -192,6 +198,11 @@ static void add_found(struct json *json)
     json_begin_object(json, "blocks");
     json_add_bool(json, "boot_blacklist", found.boot_blacklist);
     json_add_bool(json, "modprobe_block", found.block_file);
+    if (found.block_file && found.block != HOST_BLOCK_UNKNOWN) {
+        json_add_bool(json, "modprobe_block_works", found.block == HOST_BLOCK_WORKS);
+    } else {
+        json_add_null(json, "modprobe_block_works");
+    }
     json_end_object(json);
     json_add_bool(json, "driver_loaded", found.driver_loaded);
 

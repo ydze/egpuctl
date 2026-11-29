@@ -25,7 +25,7 @@ static constexpr unsigned UDEV_RELOAD_LIMIT = 10;
 
 // Static: each is 64 KB or more
 static struct files_data grub;          // /etc/default/grub, as read
-static struct files_data block;         // the block file, as read
+static struct files_data block;         // the block file or the softdep file, as read
 static char edited[GRUB_EDITED_SIZE];   // /etc/default/grub, as it is to be
 
 // Why a file couldn't be read, written or removed, in the C library's words: a warning before
@@ -66,25 +66,43 @@ static void write_grub(size_t length)
 
 // ---- prepare
 
-// v4: [[ -f $MODCONF && "$(<"$MODCONF")" == "$MODCONF_TEXT" ]], or else the file written
-static void put_block_file(bool dry_run)
+// One of the files in /etc/modprobe.d that prepare writes: its path, what it holds, its test,
+// and its name in what prepare says
+struct modprobe_file {
+    const char *path;
+    const char *text;
+    size_t length;
+    bool (*in_place)(const char *text, size_t length);
+    const char *name;
+};
+
+static const struct modprobe_file BLOCK_FILE = {
+    HOST_BLOCK_FILE, HOST_BLOCK_TEXT, sizeof HOST_BLOCK_TEXT - 1, host_block_text_in_place,
+    TXT_PREPARE_BLOCK,
+};
+static const struct modprobe_file SOFTDEP_FILE = {
+    HOST_SOFTDEP_FILE, HOST_SOFTDEP_TEXT, sizeof HOST_SOFTDEP_TEXT - 1,
+    host_softdep_text_in_place, TXT_PREPARE_SOFTDEP,
+};
+
+// v4: [[ -f $MODCONF && "$(<"$MODCONF")" == "$MODCONF_TEXT" ]], or else the file written; the
+// same for the softdep file (since step 17)
+static void put_file(const struct modprobe_file *file, bool dry_run)
 {
-    if (files_read(HOST_BLOCK_FILE, &block) == FILES_OK
-        && host_block_text_in_place(block.data, block.length)) {
-        output_info(TXT_PREPARE_BLOCK_IN_PLACE, HOST_BLOCK_FILE);
+    if (files_read(file->path, &block) == FILES_OK && file->in_place(block.data, block.length)) {
+        output_info(TXT_PREPARE_IN_PLACE, file->name, file->path);
         return;
     }
     if (dry_run) {
-        output_info(TXT_PREPARE_BLOCK_WOULD_CREATE, HOST_BLOCK_FILE);
+        output_info(TXT_PREPARE_BLOCK_WOULD_CREATE, file->path);
         return;
     }
-    const int error =
-        files_write(HOST_BLOCK_FILE, HOST_BLOCK_TEXT, sizeof HOST_BLOCK_TEXT - 1, &FILES_NEW);
+    const int error = files_write(file->path, file->text, file->length, &FILES_NEW);
     if (error != 0) {
-        warn_error(HOST_BLOCK_FILE, error);
-        output_fail(RESULT_FILE_WRITE_FAILED, TXT_FILES_WRITE_FAILED, HOST_BLOCK_FILE);
+        warn_error(file->path, error);
+        output_fail(RESULT_FILE_WRITE_FAILED, TXT_FILES_WRITE_FAILED, file->path);
     }
-    output_info(TXT_PREPARE_BLOCK_CREATED, HOST_BLOCK_FILE);
+    output_info(TXT_PREPARE_BLOCK_CREATED, file->path);
 }
 
 // For a dry run: each line that would change, as it would read. Any byte that isn't printable
@@ -167,7 +185,8 @@ void blocks_prepare(const struct args *args)
         output_step(0, 0, TXT_PREPARE_STEP);
     }
     read_grub();
-    put_block_file(dry_run);
+    put_file(&BLOCK_FILE, dry_run);
+    put_file(&SOFTDEP_FILE, dry_run);
     add_params(dry_run);
     update_menu(dry_run);
     if (dry_run) {
@@ -246,6 +265,11 @@ void blocks_undo(void)
         remove_file(HOST_BLOCK_FILE);
     } else {
         output_info(TXT_UNDO_BLOCK_ABSENT, HOST_BLOCK_FILE);
+    }
+    // prepare's own file since step 17, which v4 never wrote: removed where it is, and nothing
+    // said where it isn't, as for v4's boot service
+    if (files_is_file(HOST_SOFTDEP_FILE)) {
+        remove_file(HOST_SOFTDEP_FILE);
     }
     read_grub();
     remove_params();

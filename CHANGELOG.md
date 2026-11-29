@@ -19,6 +19,12 @@ New:
   (its sysfs inode), NVIDIA's vendor ID and the same switch port above it.
 - `help COMMAND`, `version`, and `--gpu ADDRESS` and `--force` in place of `EGPU_GPU` and
   `EGPU_FORCE`.
+- `prepare` also writes `/etc/modprobe.d/egpuctl-softdep.conf`, and `undo` removes it. modprobe
+  skips a module's `install` line when the module has a softdep, as the NVIDIA driver 620 has;
+  this file's empty softdeps come first, so the block for apps works again.
+- `status` and `run` check that the block works, with `modprobe --show-depends` for each of the
+  four modules, where v4 only looked for the block file's line. `run` warns where it doesn't,
+  and gives a fourth reason when the driver is loaded already.
 
 Changed:
 

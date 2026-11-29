@@ -51,7 +51,7 @@ def go(program, mode="both", limit=5, args=(), script=None, installed=True):
     """Runs PROGRAM through the driver on a fake system where its fake runs SCRIPT, bash.
     Returns the driver's report (a dict, with its exit code), stderr, the journal, the calls
     the fakes recorded (fakesys.Call), and what a script wrote to "$fake_root/note"."""
-    with tempfile.TemporaryDirectory(dir=os.getcwd()) as folder:
+    with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
         system = fakesys.FakeSystem(os.path.join(folder, "root"))
         system.add_program(program, script=script, installed=installed)
         rc, out, err, journal, _ = run([driver, "run", program, mode, str(limit), *args],
@@ -106,7 +106,7 @@ def scenario(name, program, end, args=(), mode="both", limit=5, script=None, ins
 
 def listing(name, missing=()):
     """Lists the programs on a fake system where those named in MISSING aren't installed"""
-    with tempfile.TemporaryDirectory(dir=os.getcwd()) as folder:
+    with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
         system = fakesys.FakeSystem(os.path.join(folder, "root"))
         for program in missing:
             system.add_program(program, installed=False)

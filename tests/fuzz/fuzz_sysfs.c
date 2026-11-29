@@ -10,7 +10,7 @@
 #include "fuzz.h"
 #include "sysfs.h"
 
-static char folder[] = "fuzz-sysfs.XXXXXX";
+static char folder[] = "/tmp/egpuctl-fuzz-sysfs.XXXXXX";
 static char file_path[sizeof folder + 8];
 static char link_path[sizeof folder + 8];
 

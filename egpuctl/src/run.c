@@ -215,6 +215,7 @@ static void record_run(enum result_code code, const char *text)
 
 // v4's explain_loaded(): the driver is loaded already, so the link can't be changed safely.
 // The message says which block is missing, and when the driver loaded, from the kernel log.
+// New (since step 17): with both in place, whether modprobe gets past the block for apps.
 [[noreturn]] static void fail_driver_loaded(void)
 {
     char when[sizeof TXT_RUN_LOADED_AT + 24] = "";   // room for any number of seconds
@@ -227,6 +228,9 @@ static void record_run(enum result_code code, const char *text)
     }
     if (!host_boot_blacklist_active()) {
         output_fail(RESULT_DRIVER_ALREADY_LOADED, TXT_RUN_LOADED_NO_BLACKLIST, when);
+    }
+    if (host_check_block() == HOST_BLOCK_SKIPPED) {
+        output_fail(RESULT_DRIVER_ALREADY_LOADED, TXT_RUN_LOADED_SKIPPED, when);
     }
     output_fail(RESULT_DRIVER_ALREADY_LOADED, TXT_RUN_LOADED, when);
 }
@@ -289,6 +293,10 @@ static void check(const struct args *args)
     }
     if (!host_block_file_active()) {
         output_warn(TXT_RUN_NOT_BLOCKED);
+    } else {
+        // New (since step 17): whether modprobe runs it. Its warnings say what is wrong; the
+        // driver isn't loaded yet, so the run goes on, as after v4's warning above.
+        (void)host_check_block();
     }
 
     char list[EGPU_LIST_SIZE];

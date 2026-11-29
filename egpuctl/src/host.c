@@ -5,6 +5,8 @@
 #include <string.h>
 #include <unistd.h>
 
+#include "args.h"
+#include "files.h"
 #include "output.h"
 #include "program.h"
 #include "sysfs.h"
@@ -27,6 +29,13 @@ static char file_text[FILE_SIZE];
 
 // systemctl asks systemd, which answers at once unless it hangs (R1)
 static constexpr unsigned SYSTEMCTL_LIMIT = 10;
+
+// modprobe --show-depends reads its configuration and the module indexes and prints, within
+// milliseconds (R1)
+static constexpr unsigned SHOW_DEPENDS_LIMIT = 10;
+
+const char *const host_modules[HOST_MODULES] = { "nvidia", "nvidia_modeset", "nvidia_drm",
+                                                 "nvidia_uvm" };
 
 void host_preflight(void)
 {
@@ -62,16 +71,19 @@ bool host_block_text_blocks(const char *text)
     }
 }
 
-bool host_block_text_in_place(const char *text, size_t length)
+// "$(<FILE)" == WANTED, for LENGTH bytes of TEXT as the file and WANTED, which ends with one line
+// break, its LENGTH including it
+[[nodiscard]] static bool text_in_place(const char *text, size_t length, const char *wanted,
+                                        size_t wanted_length)
 {
-    static constexpr size_t WANTED = sizeof HOST_BLOCK_TEXT - 2;   // without its line break
+    const size_t without_break = wanted_length - 1;
     size_t matched = 0;
     for (size_t i = 0; i < length; i++) {
         if (text[i] == '\0') {
             continue;   // $(<) drops NUL bytes
         }
-        if (matched < WANTED) {
-            if (text[i] != HOST_BLOCK_TEXT[matched]) {
+        if (matched < without_break) {
+            if (text[i] != wanted[matched]) {
                 return false;
             }
             matched++;
@@ -79,7 +91,17 @@ bool host_block_text_in_place(const char *text, size_t length)
             return false;   // only line breaks may follow, which $(<) removes
         }
     }
-    return matched == WANTED;
+    return matched == without_break;
+}
+
+bool host_block_text_in_place(const char *text, size_t length)
+{
+    return text_in_place(text, length, HOST_BLOCK_TEXT, sizeof HOST_BLOCK_TEXT - 1);
+}
+
+bool host_softdep_text_in_place(const char *text, size_t length)
+{
+    return text_in_place(text, length, HOST_SOFTDEP_TEXT, sizeof HOST_SOFTDEP_TEXT - 1);
 }
 
 bool host_boot_blacklist_active(void)
@@ -122,4 +144,183 @@ bool host_warn_conflicts(void)
         output_warn(TXT_HOST_SUPERGFXD_3);
     }
     return found;
+}
+
+// ---- whether the block works
+
+// LINE, LENGTH bytes, starts with WORD
+[[nodiscard]] static bool starts_with(const char *line, size_t length, const char *word)
+{
+    const size_t n = strlen(word);
+    return length >= n && memcmp(line, word, n) == 0;
+}
+
+// The one of host_modules that NAME, LENGTH bytes, names, or nullptr. A module's name is its
+// file's up to the first '.', with '-' for '_', as kmod reads it (path_to_modname()).
+[[nodiscard]] static const char *nvidia_module(const char *name, size_t length)
+{
+    for (size_t i = 0; i < HOST_MODULES; i++) {
+        const char *module = host_modules[i];
+        size_t at = 0;
+        while (at < length && module[at] != '\0'
+               && (name[at] == module[at] || (name[at] == '-' && module[at] == '_'))) {
+            at++;
+        }
+        if (module[at] == '\0' && (at == length || name[at] == '.')) {
+            return module;
+        }
+    }
+    return nullptr;
+}
+
+// What one line of modprobe --show-depends says, LENGTH bytes at LINE
+[[nodiscard]] static struct host_depends_verdict judge_line(const char *line, size_t length,
+                                                            bool *install)
+{
+    static constexpr char INSMOD[] = "insmod ";
+    static constexpr char BUILTIN[] = "builtin ";
+    static constexpr char INSTALL[] = "install ";
+    static constexpr char BLOCKING[] = "install /bin/false";
+    struct host_depends_verdict verdict = { .depends = HOST_DEPENDS_BLOCKED, .line = line,
+                                            .line_length = length };
+    if (starts_with(line, length, INSMOD)) {
+        // "insmod PATH OPTIONS": the module's file is the last part of PATH
+        const char *path = line + sizeof INSMOD - 1;
+        const char *end = memchr(path, ' ', length - (sizeof INSMOD - 1));
+        const size_t path_length = end != nullptr ? (size_t)(end - path)
+                                                  : length - (sizeof INSMOD - 1);
+        const char *file = path;
+        for (size_t i = 0; i < path_length; i++) {
+            if (path[i] == '/') {
+                file = path + i + 1;
+            }
+        }
+        verdict.module = nvidia_module(file, path_length - (size_t)(file - path));
+        if (path_length == 0) {
+            verdict.depends = HOST_DEPENDS_UNKNOWN;
+        } else if (verdict.module != nullptr) {
+            verdict.depends = HOST_DEPENDS_LOADS;
+        }
+    } else if (starts_with(line, length, BUILTIN)) {
+        // "builtin NAME"
+        verdict.module = nvidia_module(line + sizeof BUILTIN - 1, length - (sizeof BUILTIN - 1));
+        if (length == sizeof BUILTIN - 1) {
+            verdict.depends = HOST_DEPENDS_UNKNOWN;
+        } else if (verdict.module != nullptr) {
+            verdict.depends = HOST_DEPENDS_LOADS;
+        }
+    } else if (starts_with(line, length, INSTALL)) {
+        // "install COMMAND OPTIONS": only /bin/false, which fails, blocks the load
+        *install = true;
+        if (!starts_with(line, length, BLOCKING)
+            || (length > sizeof BLOCKING - 1 && line[sizeof BLOCKING - 1] != ' ')) {
+            verdict.depends = HOST_DEPENDS_UNKNOWN;
+        }
+    } else {
+        verdict.depends = HOST_DEPENDS_UNKNOWN;
+    }
+    return verdict;
+}
+
+struct host_depends_verdict host_parse_depends(const char *output, size_t length)
+{
+    struct host_depends_verdict unknown = { .depends = HOST_DEPENDS_BLOCKED };
+    bool install = false;
+    size_t at = 0;
+    while (at < length) {
+        const char *line = output + at;
+        const char *end = memchr(line, '\n', length - at);
+        const size_t line_length = end != nullptr ? (size_t)(end - line) : length - at;
+        at += line_length + 1;
+        const struct host_depends_verdict verdict = judge_line(line, line_length, &install);
+        if (verdict.depends == HOST_DEPENDS_LOADS) {
+            return verdict;
+        }
+        if (verdict.depends == HOST_DEPENDS_UNKNOWN && unknown.depends == HOST_DEPENDS_BLOCKED) {
+            unknown = verdict;
+        }
+    }
+    if (unknown.depends == HOST_DEPENDS_UNKNOWN) {
+        return unknown;
+    }
+    if (!install) {
+        return (struct host_depends_verdict){ .depends = HOST_DEPENDS_UNKNOWN };
+    }
+    return (struct host_depends_verdict){ .depends = HOST_DEPENDS_BLOCKED };
+}
+
+// Whether the block file and the softdep file hold what prepare writes there, as prepare tests
+// them, so prepare would change neither. modprobe follows a link, as files_read() does.
+[[nodiscard]] static bool prepare_files_in_place(void)
+{
+    static struct files_data file;   // static: it's over 64 KB
+    return files_read(HOST_BLOCK_FILE, &file) == FILES_OK
+           && host_block_text_in_place(file.data, file.length)
+           && files_read(HOST_SOFTDEP_FILE, &file) == FILES_OK
+           && host_softdep_text_in_place(file.data, file.length);
+}
+
+// The warning for a line of what modprobe printed that egpuctl can't judge
+static void warn_line(const char *module, const struct host_depends_verdict *verdict)
+{
+    if (verdict->line == nullptr) {
+        output_warn(TXT_HOST_UNCHECKED_NO_INSTALL, module);
+        return;
+    }
+    // args_show() takes a C string; a longer line is cut where it would be shown anyway.
+    char line[ARGS_SHOWN_MAX + 2];
+    const size_t n = verdict->line_length < sizeof line - 1 ? verdict->line_length
+                                                            : sizeof line - 1;
+    memcpy(line, verdict->line, n);
+    line[n] = '\0';
+    char shown[ARGS_SHOWN_SIZE];
+    args_show(shown, line);
+    output_warn(TXT_HOST_UNCHECKED_LINE, module, shown);
+}
+
+enum host_block host_check_block(void)
+{
+    if (!program_installed(PROGRAM_MODPROBE)) {
+        output_warn(TXT_HOST_UNCHECKED_NO_MODPROBE);
+        return HOST_BLOCK_UNKNOWN;
+    }
+    static struct program_result result;   // static: it's over 8 KB
+    for (size_t i = 0; i < HOST_MODULES; i++) {
+        const char *module = host_modules[i];
+        // Its stderr isn't read: kmod warns there about lines of its configuration it passes over,
+        // while what it would do goes to stdout.
+        (void)program_run(PROGRAM_MODPROBE,
+                          (const char *const[]){ "--show-depends", module, nullptr },
+                          PROGRAM_STDOUT, SHOW_DEPENDS_LIMIT, &result);
+        if (result.end != PROGRAM_EXITED) {
+            output_warn(TXT_HOST_UNCHECKED_ENDED, module);
+            return HOST_BLOCK_UNKNOWN;
+        }
+        if (result.status != 0) {
+            output_warn(TXT_HOST_UNCHECKED_EXIT, module, result.status);
+            return HOST_BLOCK_UNKNOWN;
+        }
+        if (result.cut) {
+            output_warn(TXT_HOST_UNCHECKED_CUT, module);
+            return HOST_BLOCK_UNKNOWN;
+        }
+        const struct host_depends_verdict verdict = host_parse_depends(result.output,
+                                                                       result.length);
+        switch (verdict.depends) {
+        case HOST_DEPENDS_BLOCKED:
+            continue;
+        case HOST_DEPENDS_LOADS:
+            output_warn(TXT_HOST_BLOCK_SKIPPED, module, verdict.module);
+            if (prepare_files_in_place()) {
+                output_warn(TXT_HOST_BLOCK_FIX_OTHER, module);
+            } else {
+                output_warn(TXT_HOST_BLOCK_FIX, HOST_BLOCK_FILE, HOST_SOFTDEP_FILE);
+            }
+            return HOST_BLOCK_SKIPPED;
+        case HOST_DEPENDS_UNKNOWN:
+            warn_line(module, &verdict);
+            return HOST_BLOCK_UNKNOWN;
+        }
+    }
+    return HOST_BLOCK_WORKS;
 }

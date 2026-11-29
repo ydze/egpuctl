@@ -128,7 +128,7 @@ else:
 
 # ---- The program in the package: its own version, and the hardening test
 
-with tempfile.TemporaryDirectory(dir=os.getcwd()) as tmp:
+with tempfile.TemporaryDirectory(prefix="egpuctl-") as tmp:
     egpuctl = os.path.join(tmp, "egpuctl")
     if program is not None:
         with open(egpuctl, "wb") as f:

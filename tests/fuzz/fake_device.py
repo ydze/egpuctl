@@ -17,7 +17,7 @@ import fakesys  # noqa: E402
 
 RUN = os.path.join(HERE, "..", "fakesystem", "run.sh")
 
-with tempfile.TemporaryDirectory(dir=os.getcwd()) as folder:
+with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
     system = fakesys.FakeSystem(os.path.join(folder, "root"))
     system.add_device(fakesys.GPU, None, fakesys.NVIDIA, 0x2d04, fakesys.VGA,
                       pcie=fakesys.Pcie(fakesys.TYPE_ENDPOINT, target=5, **fakesys.GPU_LINK))

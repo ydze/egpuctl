@@ -29,7 +29,7 @@ static constexpr size_t PARAMS_LENGTH = sizeof GRUB_PARAMS - 1;
 static char params_space[sizeof GRUB_PARAMS + 1];   // awk's p " "
 static regex_t cmdline;                             // v4's ^(GRUB_CMDLINE_LINUX_DEFAULT=["'])
 
-static char folder[] = "fuzz-grub.XXXXXX";
+static char folder[] = "/tmp/egpuctl-fuzz-grub.XXXXXX";
 static char menu_path[sizeof folder + 8];
 
 static void remove_folder(void)

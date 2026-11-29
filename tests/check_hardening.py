@@ -93,7 +93,7 @@ else:
 def logged_time(environment):
     """Runs egpuctl on a fake system with a GEN it doesn't take, which it logs, in ENVIRONMENT.
     Gives the time glibc's syslog() wrote into the message, in seconds into the day."""
-    with tempfile.TemporaryDirectory(dir=os.getcwd()) as tmp:
+    with tempfile.TemporaryDirectory(prefix="egpuctl-") as tmp:
         root = fakesys.FakeSystem(os.path.join(tmp, "root")).root
         journal = os.path.join(tmp, "journal.log")
         subprocess.run(["bash", RUN, root, journal, egpuctl, "run", "9", "none"],

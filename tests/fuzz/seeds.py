@@ -3,8 +3,9 @@ FOLDER/NAME, one file each.
 
 They come from this laptop's fake system (fakesystem/fakesys.py), so each target starts from
 what egpuctl reads on the laptop: its command lines, sysfs values and paths, the lock record,
-nvidia-smi's answers, the kernel's command line, the block file, the GRUB file, the kernel log
-and the eGPU path's configuration spaces. A few more sit at the limits egpuctl keeps (C2), so
+nvidia-smi's answers, the kernel's command line, the block file and the softdep file, what
+modprobe --show-depends prints, the GRUB file, the kernel log and the eGPU path's configuration
+spaces. A few more sit at the limits egpuctl keeps (C2), so
 that inputs made from them cross them: the longest argument shown, the most devices on a path,
 the longest string the JSON reader keeps, a kernel log line longer than any record, a GRUB file
 over several of the chunks the menu's search reads.
@@ -141,7 +142,26 @@ def smi_outputs():
     return [(name, text.encode()) for name, text in found]
 
 
-def host_files():
+def show_depends(scratch):
+    """What the fake modprobe's --show-depends prints for each of the four modules on the
+    laptop with the NVIDIA driver 620, before the softdep file and after it, as program.c keeps
+    it (since step 17): kmod.py's, which check_fakesys.py compares with the laptop's own"""
+    found = []
+    for label, softdep in (("the driver 620", None), ("with the softdep file", fakesys.SOFTDEP)):
+        folder = tempfile.mkdtemp(dir=scratch)
+        try:
+            system = fakesys.FakeSystem(os.path.join(folder, "root"))
+            system.set_driver_620()
+            system.set_softdep_file(softdep)
+            for module in ("nvidia", "nvidia_modeset", "nvidia_drm", "nvidia_uvm"):
+                out, _, _ = fakesys.kmod.show_depends(system.root, module)
+                found.append((f"--show-depends {module}, {label}", out.rstrip("\n")))
+        finally:
+            shutil.rmtree(folder)
+    return found
+
+
+def host_files(scratch):
     found = [
         ("the kernel's command line", fakesys.CMDLINE + "\n"),
         ("v4's block file", fakesys.V4_BLOCK),
@@ -150,6 +170,12 @@ def host_files():
         ("v4's block file with NUL bytes", "\0" + fakesys.V4_BLOCK.replace("nvidia_drm",
                                                                          "nvidia\0_drm")),
         ("another block", "install nvidia /bin/true\n# install nvidia /bin/false\n"),
+        ("the softdep file", fakesys.SOFTDEP),
+        ("the softdep file, its line break removed", fakesys.SOFTDEP.rstrip("\n")),
+        *show_depends(scratch),
+        ("an install line that loads nvidia",
+         "install /sbin/modprobe --ignore-install nvidia NVreg_TemporaryFilePath=/var/tmp "),
+        ("builtin nvidia", "builtin nvidia_uvm\ninstall /bin/false "),
     ]
     return [(name, text.encode()) for name, text in found]
 
@@ -218,7 +244,7 @@ def seeds(scratch):
         "args": command_lines(),
         "egpu": paths(),
         "grub": grub_files(),
-        "host": host_files(),
+        "host": host_files(scratch),
         "json": json_lines(),
         "kmsg": kernel_logs(),
         "nvidia": smi_outputs(),

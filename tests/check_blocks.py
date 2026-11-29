@@ -7,7 +7,9 @@ file in the folders prepare and undo change (/etc/default, /etc/modprobe.d, /etc
 /etc/udev/rules.d, /usr/local/sbin and /boot, with their permissions) with what v4 does, apart
 from the changes under Feature parity in docs/DESIGN.md. What the GRUB file must become comes
 from v4's own sed and awk, taken from V4 and run on a scratch copy of the file; the block
-file's text and the kernel parameters are compared with V4's too.
+file's text and the kernel parameters are compared with V4's too. Since step 17 prepare also
+writes the softdep file, which undo removes; the fake systems here start as prepare leaves the
+laptop now, with both files, unless a scenario says otherwise, as for this laptop as v4 left it.
 
 The failures come from the system, as they would on the laptop: a folder in the way of a file,
 a file bind-mounted onto itself, which can't be removed (EBUSY), and a file size limit
@@ -32,6 +34,7 @@ from fakesys import PARAMS, V4_BLOCK  # noqa: E402
 egpuctl, v4 = sys.argv[1], sys.argv[2]
 
 BLOCK = "/etc/modprobe.d/egpu-linklock.conf"
+SOFTDEP = "/etc/modprobe.d/egpuctl-softdep.conf"
 GRUB = "/etc/default/grub"
 BACKUP = "/etc/default/grub.egpu-backup"
 MENU = "/boot/grub/grub.cfg"
@@ -49,9 +52,12 @@ UNDO_CALLS = RELOADS + [UPDATE_GRUB]
 PREPARE = "Blocking automatic loading of the NVIDIA driver"
 PREPARE_DRY = PREPARE + " (dry run)"
 IN_PLACE = f"Block for apps / nvidia-modprobe: already in place ({BLOCK})"
+SOFTDEP_IN_PLACE = f"Block for modules with a softdep: already in place ({SOFTDEP})"
 PARAMS_IN_PLACE = f"Boot parameters: already in {GRUB}"
 UP_TO_DATE = "GRUB menu already up to date"
 CREATED = f"Created {BLOCK}"
+SOFTDEP_CREATED = f"Created {SOFTDEP}"
+SOFTDEP_WOULD_CREATE = f"Would create {SOFTDEP}"
 ADDED = f"Added to the kernel command line: {PARAMS}"
 BACKED_UP = f"Backup of the old file: {BACKUP}"
 WOULD_CREATE = f"Would create {BLOCK}"
@@ -122,7 +128,7 @@ V4_AWK = from_v4(r"awk -v p=\"\$PARAMS\" '(.*?)' \"\$GRUB_FILE\"")
 
 def v4_edit(tool, data):
     """What v4's sed (prepare) or awk (undo) makes of a GRUB file of DATA, bytes"""
-    with tempfile.TemporaryDirectory(dir=os.getcwd()) as tmp:
+    with tempfile.TemporaryDirectory(prefix="egpuctl-") as tmp:
         path = os.path.join(tmp, "grub")
         with open(path, "wb") as f:
             f.write(data)
@@ -232,8 +238,9 @@ def scenario(name, build, events, fails=None, calls=(), changes=None, command="p
     else:
         closing, done = PREPARE_CLOSING, PREPARE_DONE
     for json_mode in ((False, True) if command == "prepare" else (False,)):
-        with tempfile.TemporaryDirectory(dir=os.getcwd()) as folder:
+        with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
             system = fakesys.FakeSystem(os.path.join(folder, "root"))
+            system.set_softdep_file(fakesys.SOFTDEP)   # as prepare leaves it since step 17
             build(system)
             before = system.snapshot()
             want_files = dict(before)
@@ -272,14 +279,17 @@ def grub_of(before):
     return mode, data
 
 
-def prepared(block=True, params=True, menu=True):
-    """What prepare changes: the block file written (BLOCK), the parameters added after a
-    backup (PARAMS) and the menu rebuilt (MENU)"""
+def prepared(block=True, softdep=None, params=True, menu=True):
+    """What prepare changes: the block file written (BLOCK), the softdep file written (SOFTDEP,
+    by default as BLOCK), the parameters added after a backup (PARAMS) and the menu rebuilt
+    (MENU)"""
     def changes(before):
         found = {}
         mode, data = grub_of(before)
         if block:
             found[BLOCK] = file_state(V4_BLOCK)
+        if block if softdep is None else softdep:
+            found[SOFTDEP] = file_state(fakesys.SOFTDEP)
         if params:
             found[BACKUP] = ("file", mode, data)
             data = v4_edit("sed", data)
@@ -291,15 +301,15 @@ def prepared(block=True, params=True, menu=True):
 
 
 def undone(block=True, params=True, service=False):
-    """What undo changes: the boot service removed (SERVICE), the block file removed (BLOCK),
-    the parameters removed (PARAMS), and the menu rebuilt"""
+    """What undo changes: the boot service removed (SERVICE), the block file and the softdep
+    file removed (BLOCK), the parameters removed (PARAMS), and the menu rebuilt"""
     def changes(before):
         found = {}
         mode, data = grub_of(before)
         if service:
             found[RULE] = found[UNIT] = None
         if block:
-            found[BLOCK] = None
+            found[BLOCK] = found[SOFTDEP] = None
         if params:
             data = v4_edit("awk", data)
             found[GRUB] = ("file", mode, data)
@@ -310,16 +320,22 @@ def undone(block=True, params=True, service=False):
 
 # ---- fake systems: as v4 left them unless a build changes them
 
-def as_v4_left_it(system):
+def as_prepare_leaves_it(system):
     pass
 
 
+def as_v4_left_it(system):
+    """Without the softdep file, which v4 never wrote"""
+    system.set_softdep_file(None)
+
+
 def grub(text, mode=0o644, block=True):
-    """The GRUB file with TEXT and permissions MODE, the menu built from it; no block file
-    unless BLOCK"""
+    """The GRUB file with TEXT and permissions MODE, the menu built from it; neither the block
+    file nor the softdep file unless BLOCK"""
     def build(system):
         if not block:
             system.set_block_file(None)
+            system.set_softdep_file(None)
         system.set_file(GRUB, text, mode)
         system.rebuild_menu()
     return build
@@ -365,21 +381,29 @@ for what, good in (("its MODCONF_TEXT is the fake block file's, with printf's li
     else:
         fail(what)
 
-print("== prepare: this laptop as v4 left it, and a fresh one")
-ALL_IN_PLACE = [info(IN_PLACE), info(PARAMS_IN_PLACE), info(UP_TO_DATE)]
+print("== prepare: this laptop as prepare leaves it, as v4 left it, and a fresh one")
+ALL_IN_PLACE = [info(IN_PLACE), info(SOFTDEP_IN_PLACE), info(PARAMS_IN_PLACE), info(UP_TO_DATE)]
 NOTHING_TO_DO = [step(PREPARE), *ALL_IN_PLACE]
-FRESH_DONE = [step(PREPARE), info(CREATED), info(ADDED), info(BACKED_UP), *updating()]
+FRESH_DONE = [step(PREPARE), info(CREATED), info(SOFTDEP_CREATED), info(ADDED), info(BACKED_UP),
+              *updating()]
 FRESH_LINE = f"GRUB_CMDLINE_LINUX_DEFAULT='{PARAMS} quiet splash udev.log_priority=3'"
-scenario("as v4 left it: all in place", as_v4_left_it, NOTHING_TO_DO)
-scenario("as v4 left it, --dry-run", as_v4_left_it, [step(PREPARE_DRY), *ALL_IN_PLACE],
-         args=("--dry-run",))
+FRESH_DRY = [step(PREPARE_DRY), info(WOULD_CREATE), info(SOFTDEP_WOULD_CREATE), info(WOULD_ADD),
+             info(f"Line 6 would read: {FRESH_LINE}"), info(WOULD_BACK_UP),
+             info("Would update the GRUB menu with update-grub")]
+scenario("as prepare leaves it: all in place", as_prepare_leaves_it, NOTHING_TO_DO)
+scenario("as prepare leaves it, --dry-run", as_prepare_leaves_it,
+         [step(PREPARE_DRY), *ALL_IN_PLACE], args=("--dry-run",))
+scenario("as v4 left it: the softdep file added (since step 17)", as_v4_left_it,
+         [step(PREPARE), info(IN_PLACE), info(SOFTDEP_CREATED), info(PARAMS_IN_PLACE),
+          info(UP_TO_DATE)],
+         changes=lambda before: {SOFTDEP: file_state(fakesys.SOFTDEP)})
+scenario("as v4 left it, --dry-run", as_v4_left_it,
+         [step(PREPARE_DRY), info(IN_PLACE), info(SOFTDEP_WOULD_CREATE), info(PARAMS_IN_PLACE),
+          info(UP_TO_DATE)], args=("--dry-run",))
 scenario("a fresh laptop", fresh, FRESH_DONE, calls=[UPDATE_GRUB], changes=prepared())
-scenario("a fresh laptop, --dry-run: what would change", fresh,
-         [step(PREPARE_DRY), info(WOULD_CREATE), info(WOULD_ADD),
-          info(f"Line 6 would read: {FRESH_LINE}"), info(WOULD_BACK_UP),
-          info("Would update the GRUB menu with update-grub")], args=("--dry-run",))
+scenario("a fresh laptop, --dry-run: what would change", fresh, FRESH_DRY, args=("--dry-run",))
 for args in (["--json"], ["--dry-run", "--json"]):
-    with tempfile.TemporaryDirectory(dir=os.getcwd()) as folder:
+    with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
         system = fakesys.FakeSystem(os.path.join(folder, "root"))
         fresh(system)
         check_json_lines(f"prepare {' '.join(args)}",
@@ -388,7 +412,7 @@ for args in (["--json"], ["--dry-run", "--json"]):
 print("== prepare's backup keeps the times, as cp -a; prepare again changes nothing; undo then")
 print("   gives back the GRUB file byte for byte")
 TIMES = (1_000_000_000_000_000_500, 1_200_000_000_000_000_250)   # access, modification
-with tempfile.TemporaryDirectory(dir=os.getcwd()) as folder:
+with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
     system = fakesys.FakeSystem(os.path.join(folder, "root"))
     fresh(system)
     with open(system.path(GRUB), "rb") as f:
@@ -409,13 +433,16 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as folder:
     rc = run([egpuctl, "undo"], system.root)[0]
     with open(system.path(GRUB), "rb") as f:
         back = f.read()
-    if rc == 0 and back == original and not os.path.lexists(system.path(BLOCK)):
-        ok("undo after prepare: the GRUB file as it was, the block file gone")
+    if rc == 0 and back == original and not os.path.lexists(system.path(BLOCK)) \
+            and not os.path.lexists(system.path(SOFTDEP)):
+        ok("undo after prepare: the GRUB file as it was, the block file and the softdep file "
+           "gone")
     else:
         fail("undo after prepare", f"exit {rc}, the GRUB file {back!r:.300}")
 
 print("== prepare: the block file, as v4 compares it with its text")
-REPLACED = [step(PREPARE), info(CREATED), info(PARAMS_IN_PLACE), info(UP_TO_DATE)]
+REPLACED = [step(PREPARE), info(CREATED), info(SOFTDEP_IN_PLACE), info(PARAMS_IN_PLACE),
+            info(UP_TO_DATE)]
 for name, data in (("with more line breaks at its end", V4_BLOCK + "\n\n"),
                    ("without its last line break", V4_BLOCK[:-1]),
                    ("with a NUL byte, which bash's $(<) dropped",
@@ -440,6 +467,34 @@ scenario("a folder in its place: v4's message", folder_at(BLOCK),
          [step(PREPARE), warn(f"{BLOCK}: Is a directory")],
          fails=("file-write-failed", f"Could not write {BLOCK}"))
 
+print("== prepare: the softdep file (since step 17), compared as the block file")
+SOFTDEP_REPLACED = [step(PREPARE), info(IN_PLACE), info(SOFTDEP_CREATED), info(PARAMS_IN_PLACE),
+                    info(UP_TO_DATE)]
+for name, data in (("with more line breaks at its end", fakesys.SOFTDEP + "\n\n"),
+                   ("without its last line break", fakesys.SOFTDEP[:-1])):
+    scenario(f"its text {name}: in place", put(SOFTDEP, data), NOTHING_TO_DO)
+for name, data in (("a line changed", fakesys.SOFTDEP.replace("pre:\n", "post:\n", 1)),
+                   ("only its softdeps", "softdep nvidia pre:\nsoftdep nvidia_modeset pre:\n"
+                                         "softdep nvidia_drm pre:\nsoftdep nvidia_uvm pre:\n"),
+                   ("v4's block file's text", V4_BLOCK)):
+    scenario(f"a softdep file with {name}: replaced", put(SOFTDEP, data), SOFTDEP_REPLACED,
+             changes=lambda before: {SOFTDEP: file_state(fakesys.SOFTDEP)})
+scenario("a link to its text: in place, as modprobe follows it",
+         then(put("/etc/modprobe.d/real", fakesys.SOFTDEP), link(SOFTDEP, "real")),
+         NOTHING_TO_DO)
+scenario("a link to another text: the link replaced, never followed (S6)",
+         then(put("/etc/modprobe.d/real", "# mine\n"), link(SOFTDEP, "real")), SOFTDEP_REPLACED,
+         changes=lambda before: {SOFTDEP: file_state(fakesys.SOFTDEP)})
+scenario("a folder in its place: it can't be written", folder_at(SOFTDEP),
+         [step(PREPARE), info(IN_PLACE), warn(f"{SOFTDEP}: Is a directory")],
+         fails=("file-write-failed", f"Could not write {SOFTDEP}"))
+scenario("it can't be written: the block file written, as it comes first",
+         then(put(BLOCK, None), put(SOFTDEP, None)),
+         [step(PREPARE), info(CREATED), warn(f"{SOFTDEP}: File too large")],
+         fails=("file-write-failed", f"Could not write {SOFTDEP}"),
+         changes=lambda before: {BLOCK: file_state(V4_BLOCK)},
+         prefix=size_limit(len(V4_BLOCK)))
+
 print("== prepare: the GRUB file, as v4's grep finds the parameters and its sed adds them")
 scenario("no GRUB file: v4's message, before anything changes",
          then(put(BLOCK, None), put(GRUB, None)), [step(PREPARE)], fails=NOT_FOUND)
@@ -450,12 +505,15 @@ for name, text in (("no GRUB_CMDLINE_LINUX_DEFAULT line", FRESH.replace(BARE_LIN
                    ("its value without quotes", FRESH.replace(BARE_LINE, BARE_LINE.replace(
                        "'quiet splash udev.log_priority=3'", "quiet"))),
                    ("export in front", FRESH.replace(BARE_LINE, "export " + BARE_LINE))):
-    scenario(f"{name}: v4's message", grub(text), [step(PREPARE), info(IN_PLACE)],
-             fails=NO_CMDLINE)
+    scenario(f"{name}: v4's message", grub(text),
+             [step(PREPARE), info(IN_PLACE), info(SOFTDEP_IN_PLACE)], fails=NO_CMDLINE)
 scenario("no such line and no block file: the block file comes first, as in v4",
-         grub(FRESH.replace(BARE_LINE, ""), block=False), [step(PREPARE), info(CREATED)],
-         fails=NO_CMDLINE, changes=lambda before: {BLOCK: file_state(V4_BLOCK)})
-ADDED_ONLY = [step(PREPARE), info(IN_PLACE), info(ADDED), info(BACKED_UP), *updating()]
+         grub(FRESH.replace(BARE_LINE, ""), block=False),
+         [step(PREPARE), info(CREATED), info(SOFTDEP_CREATED)], fails=NO_CMDLINE,
+         changes=lambda before: {BLOCK: file_state(V4_BLOCK),
+                                 SOFTDEP: file_state(fakesys.SOFTDEP)})
+ADDED_ONLY = [step(PREPARE), info(IN_PLACE), info(SOFTDEP_IN_PLACE), info(ADDED),
+              info(BACKED_UP), *updating()]
 for name, text in (("double quotes", FRESH.replace(BARE_LINE, BARE_LINE.replace("'", '"'))),
                    ("two such lines", FRESH + 'GRUB_CMDLINE_LINUX_DEFAULT="nomodeset"\n'),
                    ("an empty value", FRESH.replace(BARE_LINE, "GRUB_CMDLINE_LINUX_DEFAULT=''\n")),
@@ -468,14 +526,15 @@ for name, text in (("double quotes", FRESH.replace(BARE_LINE, BARE_LINE.replace(
              changes=prepared(block=False))
 scenario("two lines with odd bytes, --dry-run: each as it would read, control codes as '?'",
          grub(FRESH + "GRUB_CMDLINE_LINUX_DEFAULT='a\x1b[31m b'\r\n"),
-         [step(PREPARE_DRY), info(IN_PLACE), info(WOULD_ADD),
+         [step(PREPARE_DRY), info(IN_PLACE), info(SOFTDEP_IN_PLACE), info(WOULD_ADD),
           info(f"Line 6 would read: {FRESH_LINE}"),
           info(f"Line 22 would read: GRUB_CMDLINE_LINUX_DEFAULT='{PARAMS} a?[31m b'?"),
           info(WOULD_BACK_UP), info("Would update the GRUB menu with update-grub")],
          args=("--dry-run",))
 scenario("the parameters only in a comment: already in, as for v4's grep -F",
          grub(FRESH + f"# {PARAMS}\n"),
-         [step(PREPARE), info(IN_PLACE), info(PARAMS_IN_PLACE), *updating()],
+         [step(PREPARE), info(IN_PLACE), info(SOFTDEP_IN_PLACE), info(PARAMS_IN_PLACE),
+          *updating()],
          calls=[UPDATE_GRUB])
 scenario("the parameters in GRUB_CMDLINE_LINUX: already in, and in the menu",
          grub(FRESH.replace('GRUB_CMDLINE_LINUX=""', f'GRUB_CMDLINE_LINUX="{PARAMS}"')),
@@ -506,7 +565,8 @@ scenario("a byte longer: too long to edit (C2)", grub(padded(65537)), [step(PREP
 EVERY_LINE = "GRUB_CMDLINE_LINUX_DEFAULT=''\n" * (65536 // 30)
 for args, title in (((), PREPARE), (("--dry-run",), PREPARE_DRY)):
     scenario(f"every line of 64 KiB such a line: the edit doesn't fit (C2) {' '.join(args)}",
-             grub(EVERY_LINE), [step(title), info(IN_PLACE)], fails=EDIT_FAILED, args=args)
+             grub(EVERY_LINE), [step(title), info(IN_PLACE), info(SOFTDEP_IN_PLACE)],
+             fails=EDIT_FAILED, args=args)
 
 print("== prepare: the backup")
 scenario("an older backup: replaced", then(grub(FRESH), put(BACKUP, "an older backup\n")),
@@ -516,16 +576,17 @@ scenario("the backup a link: replaced, never followed (S6)",
          ADDED_ONLY, calls=[UPDATE_GRUB], changes=prepared(block=False))
 scenario("a folder in the backup's place: v4's message, the GRUB file as it was",
          then(grub(FRESH), folder_at(BACKUP)),
-         [step(PREPARE), info(IN_PLACE), warn(f"{BACKUP}: Is a directory")],
+         [step(PREPARE), info(IN_PLACE), info(SOFTDEP_IN_PLACE), warn(f"{BACKUP}: Is a directory")],
          fails=("backup-failed", f"Could not back up {GRUB}"))
 scenario("the new GRUB file can't be written: v4's message, the old one as it was",
-         grub(FRESH), [step(PREPARE), info(IN_PLACE), warn(f"{GRUB}: File too large")],
+         grub(FRESH), [step(PREPARE), info(IN_PLACE), info(SOFTDEP_IN_PLACE),
+                       warn(f"{GRUB}: File too large")],
          fails=EDIT_FAILED, changes=lambda before: {BACKUP: before[rel(GRUB)]},
          prefix=size_limit(len(FRESH)))
 
 print("== prepare: the GRUB menu, rebuilt only if it lacks the parameters")
 STALE = put(MENU, fakesys.menu(FRESH), 0o600)   # a menu built before the parameters were added
-MENU_ONLY = [step(PREPARE), info(IN_PLACE), info(PARAMS_IN_PLACE)]
+MENU_ONLY = [step(PREPARE), info(IN_PLACE), info(SOFTDEP_IN_PLACE), info(PARAMS_IN_PLACE)]
 
 
 def rebuilt(before):
@@ -561,9 +622,19 @@ scenario("not root", fresh, [], fails=NOT_ROOT, prefix=AS_USER)
 scenario("kernel lockdown, as in v4", then(fresh, lambda system: system.set_lockdown("integrity")),
          [], fails=LOCKDOWN)
 
-print("== undo: as v4 left the laptop, and with v3's or v4's boot service still there")
-UNDO = [step(SETUP), step(BLOCKS), removed(BLOCK), info(REMOVED_PARAMS), *updating()]
-undo("as v4 left it", as_v4_left_it, UNDO, calls=UNDO_CALLS, changes=undone())
+print("== undo: as prepare leaves the laptop, as v4 left it, and with v3's or v4's boot service")
+UNDO = [step(SETUP), step(BLOCKS), removed(BLOCK), removed(SOFTDEP), info(REMOVED_PARAMS),
+        *updating()]
+V4_UNDO = [step(SETUP), step(BLOCKS), removed(BLOCK), info(REMOVED_PARAMS), *updating()]
+undo("as prepare leaves it", as_prepare_leaves_it, UNDO, calls=UNDO_CALLS, changes=undone())
+undo("as v4 left it: nothing said of the softdep file, as for v4's boot service", as_v4_left_it,
+     V4_UNDO, calls=UNDO_CALLS, changes=undone())
+undo("the softdep file a link: the link removed, never followed",
+     then(put("/etc/modprobe.d/real", fakesys.SOFTDEP), link(SOFTDEP, "real")), UNDO,
+     calls=UNDO_CALLS, changes=undone())
+undo("a folder in the softdep file's place: left, as for v4's boot service", folder_at(SOFTDEP),
+     V4_UNDO, calls=UNDO_CALLS,
+     changes=lambda before: {**undone()(before), SOFTDEP: before[rel(SOFTDEP)]})
 undo("with v4's boot service", lambda system: system.set_boot_service(),
      [step(SETUP), removed(RULE), removed(UNIT), *UNDO[1:]], calls=UNDO_CALLS,
      changes=undone(service=True))
@@ -596,26 +667,31 @@ for name, text, mode in (
     undo(f"the parameters {name}", grub(text, mode), UNDO, calls=UNDO_CALLS, changes=undone())
 
 print("== undo: what stops it, with v4's messages")
-undo("no GRUB file: after the block file", put(GRUB, None), [step(SETUP), step(BLOCKS),
-                                                            removed(BLOCK)],
-     fails=NOT_FOUND, calls=RELOADS, changes=lambda before: {BLOCK: None})
-undo("the block file can't be removed", as_v4_left_it,
+undo("no GRUB file: after the block file and the softdep file", put(GRUB, None),
+     [step(SETUP), step(BLOCKS), removed(BLOCK), removed(SOFTDEP)],
+     fails=NOT_FOUND, calls=RELOADS, changes=lambda before: {BLOCK: None, SOFTDEP: None})
+undo("the block file can't be removed", as_prepare_leaves_it,
      [step(SETUP), step(BLOCKS), warn(f"{BLOCK}: Device or resource busy")],
      fails=("file-remove-failed", f"Could not remove {BLOCK}"), calls=RELOADS,
      prefix=mounted_on_itself(BLOCK))
+undo("the softdep file can't be removed", as_prepare_leaves_it,
+     [step(SETUP), step(BLOCKS), removed(BLOCK), warn(f"{SOFTDEP}: Device or resource busy")],
+     fails=("file-remove-failed", f"Could not remove {SOFTDEP}"), calls=RELOADS,
+     changes=lambda before: {BLOCK: None}, prefix=mounted_on_itself(SOFTDEP))
 undo("the boot service's rule can't be removed", lambda system: system.set_boot_service(),
      [step(SETUP), warn(f"{RULE}: Device or resource busy")],
      fails=("file-remove-failed", f"Could not remove {RULE}"), prefix=mounted_on_itself(RULE))
-undo("the new GRUB file can't be written: the old one as it was", as_v4_left_it,
-     [step(SETUP), step(BLOCKS), removed(BLOCK), warn(f"{GRUB}: File too large")],
-     fails=EDIT_FAILED, calls=RELOADS, changes=lambda before: {BLOCK: None},
+undo("the new GRUB file can't be written: the old one as it was", as_prepare_leaves_it,
+     [step(SETUP), step(BLOCKS), removed(BLOCK), removed(SOFTDEP), warn(f"{GRUB}: File too large")],
+     fails=EDIT_FAILED, calls=RELOADS, changes=lambda before: {BLOCK: None, SOFTDEP: None},
      prefix=size_limit(len(v4_edit("awk", PREPARED.encode())) - 1))
 undo("update-grub fails", program("update-grub", FAILING_UPDATE),
-     [step(SETUP), step(BLOCKS), removed(BLOCK), info(REMOVED_PARAMS),
+     [step(SETUP), step(BLOCKS), removed(BLOCK), removed(SOFTDEP), info(REMOVED_PARAMS),
       info("Updating the GRUB menu with update-grub"), info(GRUB_ERROR)],
      fails=UPDATE_FAILED, calls=UNDO_CALLS,
-     changes=lambda before: {BLOCK: None, GRUB: file_state(v4_edit("awk", PREPARED.encode()))})
-undo("not root", as_v4_left_it, [], fails=NOT_ROOT, prefix=AS_USER)
+     changes=lambda before: {BLOCK: None, SOFTDEP: None,
+                             GRUB: file_state(v4_edit("awk", PREPARED.encode()))})
+undo("not root", as_prepare_leaves_it, [], fails=NOT_ROOT, prefix=AS_USER)
 undo("kernel lockdown, as in v4", lambda system: system.set_lockdown("confidentiality"), [],
      fails=LOCKDOWN)
 
@@ -640,17 +716,14 @@ def holding(system):
 scenario("while another egpuctl holds the lock: busy, before anything", then(fresh, holding),
          [], fails=BUSY)
 scenario("--dry-run while another egpuctl holds the lock: as ever, as it takes none",
-         then(fresh, holding),
-         [step(PREPARE_DRY), info(WOULD_CREATE), info(WOULD_ADD),
-          info(f"Line 6 would read: {FRESH_LINE}"), info(WOULD_BACK_UP),
-          info("Would update the GRUB menu with update-grub")], args=("--dry-run",))
+         then(fresh, holding), FRESH_DRY, args=("--dry-run",))
 undo("while another egpuctl holds the lock: busy, before anything", holding, [], fails=BUSY)
 for holder in held:
     holder.close()
 
 # A run started while prepare rebuilds the menu, from the fake update-grub, while prepare holds
 # the lock
-with tempfile.TemporaryDirectory(dir=os.getcwd()) as folder:
+with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
     system = fakesys.FakeSystem(os.path.join(folder, "root"))
     fresh(system)
     system.add_program("update-grub", fakesys.GRUB_REBUILD
@@ -665,7 +738,7 @@ else:
     fail("a run during prepare", f"prepare's exit {rc}, the run printed {inner!r}")
 
 print("== R2: nobody reads stdout; prepare still finishes, logs everything and exits with 0")
-with tempfile.TemporaryDirectory(dir=os.getcwd()) as folder:
+with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
     system = fakesys.FakeSystem(os.path.join(folder, "root"))
     fresh(system)
     _, _, want_journal = expected(FRESH_DONE, True, None, None, PREPARE_DONE)

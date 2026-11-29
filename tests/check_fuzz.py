@@ -54,7 +54,7 @@ def command(fuzz_dir, name, *args):
 def replay(fuzz_dir):
     print("== every fuzz target on its seeds and on inputs made from them (fuzz/replay.c)")
     started = time.monotonic()
-    with tempfile.TemporaryDirectory(dir=os.getcwd()) as folder:
+    with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
         counts = seeds.write(os.path.join(folder, "seeds"))
         running = {}
         for name, (max_length, mutations) in TARGETS.items():

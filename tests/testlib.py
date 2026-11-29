@@ -43,7 +43,7 @@ def run(command, root=None, stdout=subprocess.PIPE):
     Returns (exit code, stdout, stderr, journal, calls): the journal as a list of
     "TAG FACILITY.SEVERITY TEXT" strings, such as "egpuctl user.err FAIL: ...", and the
     programs this run called as (name, arguments) pairs, such as ("journalctl", ["--sync"])."""
-    with tempfile.TemporaryDirectory(dir=os.getcwd()) as tmp:
+    with tempfile.TemporaryDirectory(prefix="egpuctl-") as tmp:
         if root is None:
             root = fakesys.FakeSystem(os.path.join(tmp, "root")).root
         fakesys.forget_calls(root)

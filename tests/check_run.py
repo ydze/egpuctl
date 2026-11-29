@@ -190,6 +190,29 @@ RETRAIN = from_v4(r'wr "\$DSP" (CAP_EXP\+10\.w=\S+) ')
 MODULES = from_v4(r"^NV_MODULES=\(([^)]*)\)").split()
 NVIDIA_PARAMETER = from_v4(r"load_mod nvidia (\S+) \|\|")
 IGNORE_INSTALL = from_v4(r'modprobe (--ignore-install) "\$@"')
+# Since step 17: whether the block works, modprobe's dry run for each of v4's modules
+SHOW = [("modprobe", ["--show-depends", module]) for module in MODULES]
+
+
+def block_calls(system):
+    """The calls of the block's check on SYSTEM: SHOW where the block file has its line, as v4's
+    modconf_active() looks (grep '^install nvidia /bin/false'), and the fake modprobe's
+    --show-depends tells that the block works for each module, as kmod.py does by default"""
+    try:
+        with open(os.path.join(system.modprobe_d, fakesys.BLOCK_FILE), "rb") as f:
+            text = f.read(65537)
+    except OSError:
+        return []
+    if len(text) > 65536 or not re.search(rb"(?m)^install nvidia /bin/false", text):
+        return []
+    return list(SHOW)
+
+
+def checks_calls(system):
+    """The programs run's checks start on SYSTEM: v4's udevadm settle, where it is installed,
+    then the block's check"""
+    udevadm = os.access(os.path.join(system.root, "usr", "bin", "udevadm"), os.X_OK)
+    return ([SETTLE] if udevadm else []) + block_calls(system)
 SETTLE_AFTER_LOAD = ("udevadm", from_v4(r"udevadm (settle --timeout=30) ").split())
 PERSISTENCE = from_v4(r"nvidia-smi (-pm 1) ")
 LOW_CLOCKS = from_v4(r"nvidia-smi (-lgc 210,1000) ")
@@ -710,7 +733,7 @@ def model_run(system, gen=4, clocks="none", path=LAPTOP, unreadable=(), absent=(
     installed; UDEVADM: whether udevadm is."""
     regs = Registers(system, unreadable, absent, read_only)
     events, awake = [], []
-    calls = [SETTLE] if udevadm else []
+    calls = ([SETTLE] if udevadm else []) + block_calls(system)
     gpu, port = path[0], path[1]
     lock = lock_write(gen)
     lnkctl2 = None     # [port's, GPU's] once the lock is written on both
@@ -1071,14 +1094,16 @@ def record_state(got, want, started, ended):
 
 
 def scenario(name, build, events, fails=None, done=None, args=("4", "none"),
-             modes=(True, False), calls=(SETTLE,), prefix=(), changes=None, outputs=(False, True),
-             restore=None, seconds=None, setup=None, locks=True, record=None):
+             modes=(True, False), calls=checks_calls, prefix=(), changes=None,
+             outputs=(False, True), restore=None, seconds=None, setup=None, locks=True,
+             record=None):
     """Runs run ARGS on a fake system that BUILD makes, then SETUP, with --dry-run and without
     (MODES), on the terminal and with --json (OUTPUTS), each on a fresh system. Expects
     EVENTS(system, dry), then the failure FAILS, (result code, message) or a function of the
     system that gives it; or else, for a run that succeeds, its text DONE; or else the dry run's
     end. The programs called are CALLS, or a function of the system that gives them, then the
-    journal's sync after a failure. Afterwards every file of the fake system must be as it was,
+    journal's sync after a failure; by default those of the checks, with the block's check
+    (checks_calls()). Afterwards every file of the fake system must be as it was,
     but for what a run without --dry-run writes: CHANGES(system), {path: bytes, or the state of
     a new path}; the run lock in /run/egpuctl, unless it stops before it takes it (LOCKS
     false); and the lock record, its members without time and uptime as RECORD(system) gives
@@ -1087,7 +1112,7 @@ def scenario(name, build, events, fails=None, done=None, args=("4", "none"),
     global scenarios
     for dry in modes:
         for json_mode in outputs:
-            with tempfile.TemporaryDirectory(dir=os.getcwd()) as folder:
+            with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
                 system = fakesys.FakeSystem(os.path.join(folder, "root"))
                 build(system)
                 if setup is not None:
@@ -1182,7 +1207,7 @@ for mode in ("integrity", "confidentiality"):
 print("== udevadm settle, as v4 runs it before the checks")
 scenario("udevadm missing: nothing runs, as in v4",
          lambda s: (fakesys.laptop(s), s.add_program("udevadm", installed=False)),
-         dry_run(udevadm=False), modes=(True,), calls=())
+         dry_run(udevadm=False), modes=(True,))
 scenario("udevadm settle fails: the run goes on, as in v4",
          lambda s: (fakesys.laptop(s), s.add_program("udevadm", "exit 1")), dry_run(),
          modes=(True,))
@@ -1210,11 +1235,12 @@ def driver_loaded(block=True, blacklist=True, box=True, kernel_log=None):
 
 
 BOOT = fakesys.kernel_log(*fakesys.BOOT_LOG)
+EARLY = (SETTLE,)   # the calls of a run that stops before the block's check
 scenario("both blocks in place", driver_loaded(), first_step, fails=loaded(LOADED))
 scenario("no block file", driver_loaded(block=False), first_step,
          fails=loaded(LOADED_NO_BLOCK))
 scenario("no boot blacklist", driver_loaded(blacklist=False), first_step,
-         fails=loaded(LOADED_NO_BLACKLIST))
+         fails=loaded(LOADED_NO_BLACKLIST), calls=EARLY)
 scenario("neither", driver_loaded(block=False, blacklist=False), first_step,
          fails=loaded(LOADED_NO_BLOCK))
 scenario("no box: the driver comes first, as in v4", driver_loaded(box=False), first_step,
@@ -1255,13 +1281,14 @@ def second_gpu(system):
                       pcie=Pcie(TYPE_ENDPOINT, target=5, **fakesys.GPU_LINK))
 
 
-scenario("no box", lambda s: fakesys.laptop(s, box=False), first_step, fails=NO_GPU)
-scenario("several GPUs", second_gpu, first_step, fails=SEVERAL)
+scenario("no box", lambda s: fakesys.laptop(s, box=False), first_step, fails=NO_GPU,
+         calls=EARLY)
+scenario("several GPUs", second_gpu, first_step, fails=SEVERAL, calls=EARLY)
 scenario("several GPUs, --gpu picks one", second_gpu, dry_run(), args=("4", "none", "--gpu", GPU),
          modes=(True,))
 scenario("--gpu not on the bus", fakesys.laptop, first_step,
          fails=("gpu-not-found", NOT_FOUND.replace("$GPU", "0000:05:00.0")),
-         args=("4", "none", "--gpu", "0000:05:00.0"))
+         args=("4", "none", "--gpu", "0000:05:00.0"), calls=EARLY)
 
 print("== the GPU bound to a driver, and the port above it")
 
@@ -1274,9 +1301,9 @@ def bound(driver):
 
 
 scenario("bound to vfio-pci", bound("vfio-pci"), first_step,
-         fails=("gpu-bound", BOUND.replace("$drv", "vfio-pci")))
+         fails=("gpu-bound", BOUND.replace("$drv", "vfio-pci")), calls=EARLY)
 scenario("bound to a driver with control codes in its name", bound("bad\x1b[31mname"),
-         first_step, fails=("gpu-bound", BOUND.replace("$drv", "bad?[31mname")))
+         first_step, fails=("gpu-bound", BOUND.replace("$drv", "bad?[31mname")), calls=EARLY)
 
 
 def port_silent(system):
@@ -1285,7 +1312,7 @@ def port_silent(system):
 
 
 scenario("the port reads as all ones", port_silent, first_step,
-         fails=("port-unreadable", PORT_UNREADABLE.replace("$DSP", PORT)))
+         fails=("port-unreadable", PORT_UNREADABLE.replace("$DSP", PORT)), calls=EARLY)
 
 # A GPU in a slot below a root port, as in a desktop: no switch above it
 DESKTOP_GPU, DESKTOP_AUDIO = "0000:01:00.0", "0000:01:00.1"
@@ -1305,7 +1332,7 @@ def desktop(system):
 
 scenario("a root port above the GPU", desktop, first_step,
          fails=("not-switch-port", NOT_SWITCH.replace("$DSP", ROOT_PORT)
-                .replace('$(type_name "$pt")', "root port")))
+                .replace('$(type_name "$pt")', "root port")), calls=EARLY)
 scenario("a root port above the GPU, --force", desktop,
          dry_run(path=DESKTOP, functions=[DESKTOP_GPU, DESKTOP_AUDIO]),
          args=("4", "none", "--force"), modes=(True,))
@@ -1318,6 +1345,50 @@ scenario("no block file", lambda s: (fakesys.laptop(s), s.set_block_file(None)),
 scenario("CLx on and no block file",
          lambda s: (fakesys.laptop(s, clx=True), s.set_block_file(None)),
          dry_run(warnings=(CLX, NOT_BLOCKED)), modes=(True,))
+
+print("== whether the block works, as modprobe --show-depends tells it (since step 17): a warning "
+      "in the checks, and a fourth explanation when the driver is loaded")
+SKIPPED = ("The block doesn't work: 'modprobe nvidia' would load nvidia, as modprobe "
+           "--show-depends shows")
+FIX = ("'sudo egpuctl prepare', then a reboot, should fix it: prepare writes "
+       "/etc/modprobe.d/egpu-linklock.conf as v4 did, and /etc/modprobe.d/egpuctl-softdep.conf, "
+       "without which modprobe skips the install line of a module with a softdep")
+UNCHECKED = "Could not check the block: 'modprobe --show-depends nvidia' exited with 1"
+LOADED_SKIPPED = (
+    "The NVIDIA driver is already loaded${when}, so the link can't be changed safely.\n"
+    "    Both blocks are in place, but modprobe gets past the block for apps (see above), so\n"
+    "    the driver may have loaded on its own. Fix the block as said above, then reboot.")
+FIRST_CHECK = [SETTLE, SHOW[0]]   # the calls of a check that stops at nvidia
+
+
+def driver_620(softdep=False):
+    def build(system):
+        system.set_driver_620()
+        if softdep:
+            system.set_softdep_file(fakesys.SOFTDEP)
+    return build
+
+
+def failing_check(system):
+    system.set_show_depends("exit 1\n")
+
+
+scenario("the driver 620's softdeps: the block doesn't work, a warning",
+         then(fakesys.laptop, driver_620()), dry_run(warnings=(SKIPPED, FIX)), modes=(True,),
+         calls=FIRST_CHECK)
+scenario("the driver 620's softdeps and the softdep file: it works, nothing said",
+         then(fakesys.laptop, driver_620(softdep=True)), dry_run(), modes=(True,))
+scenario("CLx on, and the check fails: both warnings, in v4's order",
+         then(lambda s: fakesys.laptop(s, clx=True), failing_check),
+         dry_run(warnings=(CLX, UNCHECKED)), modes=(True,), calls=FIRST_CHECK)
+scenario("the driver loaded, both blocks in place, but the driver 620's softdeps: the fourth "
+         "explanation", then(driver_loaded(), driver_620()),
+         lambda s, dry: first_step(s, dry) + [warn(SKIPPED), warn(FIX)],
+         fails=loaded(LOADED_SKIPPED), calls=FIRST_CHECK)
+scenario("the driver loaded, and the check fails: its warning, then v4's third explanation",
+         then(driver_loaded(), failing_check),
+         lambda s, dry: first_step(s, dry) + [warn(UNCHECKED)], fails=loaded(LOADED),
+         calls=FIRST_CHECK, modes=(True,))
 
 print("== GEN above what the link supports")
 scenario("GEN 4 on a port of Gen3", laptop_with(**{PORT: dict(max_speed=3, speed=3)}),
@@ -1426,7 +1497,7 @@ LAPTOP_PLAN = [
     "Would leave clocks and power at driver defaults",
     "Would record how the run ended in /run/egpuctl/state.json",
 ]
-with tempfile.TemporaryDirectory(dir=os.getcwd()) as folder:
+with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
     laptop_system = fakesys.laptop(fakesys.FakeSystem(os.path.join(folder, "root")))
     modelled = [what[0] for kind, *what in plan(laptop_system)[0] if kind == "info"]
 if modelled == LAPTOP_PLAN:
@@ -1468,6 +1539,10 @@ LAPTOP_BYTES = {PORT: [(0x80, 0x40, 0x60), (0xa0, 0x04, 0x24)], GPU: [(0xa0, 0x0
 LAPTOP_AWAKE = [GPU, PORT, SWITCH, ROOT_PORT, GPU, GPU_AUDIO]
 LAPTOP_CALLS = [
     ("udevadm", ["settle", "--timeout=10"]),
+    ("modprobe", ["--show-depends", "nvidia"]),     # the block's check (since step 17)
+    ("modprobe", ["--show-depends", "nvidia_modeset"]),
+    ("modprobe", ["--show-depends", "nvidia_drm"]),
+    ("modprobe", ["--show-depends", "nvidia_uvm"]),
     ("journalctl", ["--sync"]), ("sync", []),       # right before the retrain (R4)
     ("journalctl", ["--sync"]), ("sync", []),       # before the driver loads (R4)
     ("modprobe", ["--ignore-install", "nvidia", "NVreg_DynamicPowerManagement=0x00"]),
@@ -1490,7 +1565,7 @@ LAPTOP_END = ([step(4, "Loading the NVIDIA driver with runtime D3 off")]
 LAPTOP_RECORD = dict(v=1, version="1.0.0-dev", gpu=GPU, port=PORT, gen=4, clocks="none", ok=True,
                      code="done", text="Setup finished: Gen4 lock, clocks=none", port_lnkctl2=0x24,
                      gpu_lnkctl2=0x24)
-with tempfile.TemporaryDirectory(dir=os.getcwd()) as folder:
+with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
     laptop_system = fakesys.laptop(fakesys.FakeSystem(os.path.join(folder, "root")))
     stops = model_run(laptop_system)
     whole = model_run(laptop_system, load=Load())
@@ -1505,7 +1580,8 @@ with tempfile.TemporaryDirectory(dir=os.getcwd()) as folder:
     modelled = {device: diff for device, diff in modelled.items() if diff}
     record = dict(whole.record)
     inode_right = record.pop("inode") == laptop_system.inode(GPU)
-if (stops.failure, stops.calls[-1], stops.awake) == (LOAD_FAILED, LAPTOP_CALLS[5], LAPTOP_AWAKE):
+NVIDIA_LOAD = next(call for call in LAPTOP_CALLS if call[1][:2] == [IGNORE_INSTALL, "nvidia"])
+if (stops.failure, stops.calls[-1], stops.awake) == (LOAD_FAILED, NVIDIA_LOAD, LAPTOP_AWAKE):
     ok("the model of v4's rules: with nothing loaded, this laptop's run stops at nvidia's load")
 else:
     fail("the model of v4's rules, nothing loaded",
@@ -1672,7 +1748,7 @@ scenario("SIGTERM during the lock: the same", signal_at_sync("TERM"),
 scenario("SIGHUP during the lock, ignored as under nohup: it stops nothing",
          signal_at_sync("HUP"), **real_run(), prefix=NOHUP)
 
-with tempfile.TemporaryDirectory(dir=os.getcwd()) as folder:
+with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
     system = fakesys.laptop(fakesys.FakeSystem(os.path.join(folder, "root")))
     system.add_program("udevadm", "kill -INT $PPID\n")
     want_after = expected_files(system, everything(system), {}, True)
@@ -1755,7 +1831,7 @@ scenario("Ctrl+C as the driver loads: step 4 goes on, then the run stops before 
          fakesys.laptop,
          **real_run(load=Load(script="kill -INT $PPID\n", interrupted="SIGINT")),
          prefix=DEFAULT_SIGNALS, outputs=(False,))
-with tempfile.TemporaryDirectory(dir=os.getcwd()) as folder:
+with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
     system = fakesys.laptop(fakesys.FakeSystem(os.path.join(folder, "root")))
     real_run(load=Load())["setup"](system)
     system.add_program("nvidia-smi", "kill -INT $PPID\n")
@@ -1795,7 +1871,7 @@ scenario("neither udevadm nor nvidia-smi installed: no settle, and v4's warning"
 
 print("== H7: one egpuctl at a time changes the system, through the run lock in /run/egpuctl")
 for json_mode in (False, True):
-    with tempfile.TemporaryDirectory(dir=os.getcwd()) as folder:
+    with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
         system = fakesys.laptop(fakesys.FakeSystem(os.path.join(folder, "root")))
         with system.hold_run_lock():
             snapshot = everything(system)
@@ -1823,7 +1899,7 @@ def nested(system):
     system.add_program("udevadm", f"[[ $2 == --timeout=10 ]] || exit 0\n{started}")
 
 
-with tempfile.TemporaryDirectory(dir=os.getcwd()) as folder:
+with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
     system = fakesys.laptop(fakesys.FakeSystem(os.path.join(folder, "root")))
     nested(system)
     rc, out, _, _, _ = run([egpuctl, "run", "4", "none", "--json"], system.root)
@@ -1866,7 +1942,7 @@ def record_folder(system):
 
 
 for json_mode in (False, True):
-    with tempfile.TemporaryDirectory(dir=os.getcwd()) as folder:
+    with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
         system = fakesys.FakeSystem(os.path.join(folder, "root"))
         record_folder(system)
         model = real_run()
@@ -1884,7 +1960,7 @@ for json_mode in (False, True):
 for name, bad, reason in (("/run/egpuctl a link", "folder", "Not a directory"),
                           ("the lock a link", "lock", "Too many levels of symbolic links"),
                           ("the lock a folder", "lock folder", "Is a directory")):
-    with tempfile.TemporaryDirectory(dir=os.getcwd()) as folder:
+    with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
         system = fakesys.laptop(fakesys.FakeSystem(os.path.join(folder, "root")))
         os.makedirs(os.path.join(system.run, "elsewhere"))
         if bad == "folder":
@@ -1907,7 +1983,7 @@ for name, bad, reason in (("/run/egpuctl a link", "folder", "Not a directory"),
             changed.append(name)
 
 print("== the lock record, as status reads it back, and a second run leaves it")
-with tempfile.TemporaryDirectory(dir=os.getcwd()) as folder:
+with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
     system = fakesys.laptop(fakesys.FakeSystem(os.path.join(folder, "root")))
     real_run(load=Load())["setup"](system)
     rc = run([egpuctl, "run", "4", "none"], system.root)[0]
@@ -1944,7 +2020,7 @@ def read_terminal(fd, chunks):
         chunks.append(data)
 
 
-with tempfile.TemporaryDirectory(dir=os.getcwd()) as folder:
+with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
     system = fakesys.laptop(fakesys.FakeSystem(os.path.join(folder, "root")))
     model = real_run(load=Load())
     model["setup"](system)
@@ -1971,7 +2047,7 @@ else:
 
 print("== R4: the journal synced right before the retrain, after the lock's writes, and before "
       "the driver loads")
-with tempfile.TemporaryDirectory(dir=os.getcwd()) as folder:
+with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
     system = fakesys.laptop(fakesys.FakeSystem(os.path.join(folder, "root")))
     # At each sync the fake journalctl keeps a copy of the port's and the GPU's config files.
     system.add_program("journalctl", at_sync(f'cp {config_file(PORT)} "$call/port"\n'
@@ -2007,11 +2083,11 @@ else:
 print("== JSON lines, and R2: nobody reads stdout; a run still finishes and logs it all")
 for args in (["4", "none", "--dry-run", "--json"], ["4", "none", "--json"],
              ["4", "fast", "--json"]):
-    with tempfile.TemporaryDirectory(dir=os.getcwd()) as folder:
+    with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
         system = fakesys.laptop(fakesys.FakeSystem(os.path.join(folder, "root")))
         check_json_lines("run " + " ".join(args), run([egpuctl, "run"] + args, system.root)[1])
 for dry, label in ((True, "run --dry-run --json"), (False, "run --json")):
-    with tempfile.TemporaryDirectory(dir=os.getcwd()) as folder:
+    with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
         system = fakesys.laptop(fakesys.FakeSystem(os.path.join(folder, "root")))
         model = real_run(load=Load())
         if not dry:
@@ -2019,7 +2095,7 @@ for dry, label in ((True, "run --dry-run --json"), (False, "run --json")):
         before_run = everything(system)
         if dry:
             want_events, want_end, want_done = dry_run()(system, True), None, None
-            want_calls, want_after, want_record = [SETTLE], before_run, None
+            want_calls, want_after, want_record = checks_calls(system), before_run, None
         else:
             want_events, want_end = model["events"](system, False), model["fails"](system)
             want_done, want_record = model["done"], model["record"](system)

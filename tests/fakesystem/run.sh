@@ -11,7 +11,7 @@
 # one JSON string per line. With ROOT/hardware.json, hardware.py simulates the hardware, serving
 # /sys/devices/pci0000:00 from the start to the end of COMMAND. Nothing real is read, written or
 # run. If any fake isn't in place, COMMAND doesn't run and run.sh exits with 125. Otherwise it
-# exits with COMMAND's exit code. Its scratch folder goes in the current directory.
+# exits with COMMAND's exit code. Its scratch folder goes in /tmp (in $TMPDIR, if set).
 set -euo pipefail
 here=$(dirname "$(readlink -f "$0")")
 root=$(readlink -f "$1")
@@ -33,7 +33,7 @@ if [[ ! -e $root/sys/.egpuctl-fake || ! -f $root/proc/cmdline || ! -e $root/dev/
     echo "run.sh: $root is not a fake system" >&2
     exit 125
 fi
-work=$(mktemp -d "$PWD/fakesystem.XXXXXX")
+work=$(mktemp -d -t egpuctl-fakesystem.XXXXXX)
 trap 'rm -rf "$work"' EXIT
 : > "$out"
 

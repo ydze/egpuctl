@@ -164,6 +164,34 @@ SPEEDS = {1: "2.5GT/s (Gen1)", 2: "5GT/s (Gen2)", 3: "8GT/s (Gen3)", 4: "16GT/s 
 NAMES = "egpuctl's names"
 R4 = "R4: the journal synced before the retrain"
 RECORD = "the run lock and the lock record"
+CHECKED = "the block's check with modprobe --show-depends"
+SOFTDEP_ADDED = "prepare's softdep file"
+
+# Since step 17: whether the block works, modprobe's dry run for each of v4's modules, where the
+# block file has v4's line. The fake modprobe answers it as kmod would (kmod.py); this laptop has
+# no softdep in the harness, so the block works. And the softdep file, which prepare writes.
+BLOCK_CHECK = [("call", "modprobe", "--show-depends", module)
+               for module in v4_text(r"^NV_MODULES=\(([^)]*)\)").split()]
+WORKS = ("The block works: modprobe would load none of nvidia, nvidia_modeset, nvidia_drm and "
+         "nvidia_uvm (modprobe --show-depends)")
+NOT_BLOCKED = as_egpuctl(v4_text(r'modconf_active \|\| warn "(.*)"$').replace("$CMD", V4_CMD))
+BLOCK_IN_PLACE = "Block for apps / nvidia-modprobe: in place ("
+SOFTDEP = "etc/modprobe.d/egpuctl-softdep.conf"
+
+
+def with_block_check(events, changes):
+    """EVENTS, egpuctl's run worked out from v4's, with the block's check where run makes it:
+    before the GPU's line in the checks, unless v4 warned that the block file isn't in place;
+    or, with the driver loaded and both blocks in place, before v4's third explanation. CHANGES
+    gets its name where it is."""
+    at = index_of(events, lambda e: e[0] == "msg" and (
+        re.match(r"GPU \S+ \(functions: ", e[3]) is not None
+        or e[3].startswith("FAIL: The NVIDIA driver is already loaded")
+        and "so the link can't be changed safely" in e[3]))
+    if at is None or warning(NOT_BLOCKED) in events[:at]:
+        return events
+    changes.append(CHECKED)
+    return events[:at] + BLOCK_CHECK + events[at:]
 
 # ---- running v4 or egpuctl on a simulated laptop
 
@@ -275,7 +303,7 @@ def launch(system, who, args, stdout=subprocess.PIPE, prefix=(), environment=())
                *args]
     fakesys.forget_calls(system.root)
     before = everything(system)
-    with tempfile.TemporaryDirectory(dir=os.getcwd()) as tmp:
+    with tempfile.TemporaryDirectory(prefix="egpuctl-") as tmp:
         log = os.path.join(tmp, "journal.log")
         started, start = clocks(), time.monotonic()
         p = subprocess.run(["bash", RUN, system.root, log] + command, stdout=stdout,
@@ -491,7 +519,7 @@ def expect_run(run, gen=4, clocks_="none", port=PORT, gpu=GPU, edit=None, change
     the run leaves aren't worked out, but for the lock record. SHELL_ERRORS: v4's stderr has
     bash's own errors, which egpuctl doesn't repeat."""
     want = expect_from(run, shell_errors=shell_errors)
-    events = want.events
+    events = want.events = with_block_check(want.events, want.changes)
     # R4: egpuctl syncs the journal right before the retrain, once the lock is written on both
     # and the link has finished training, so a reset there leaves step 3 in the journal. What
     # the hardware does as the GPU's Link Control 2 is written comes before it.
@@ -602,9 +630,10 @@ def dry_run(run, system, gen=4, port=PORT):
                 and info(PIN_CLOCKS) not in events:
             events.append(info(KEEP_CLOCKS))
         events.append(info(WOULD_RECORD))
+    changes = [NAMES, "the dry run, which plans what v4 did"]
+    events = with_block_check(events, changes)
     return Expected(1 if failed else 0, events, "" if failed else "== " + DRY_DONE,
-                    result_of(events, DRY_DONE), dict(run.before), None,
-                    [NAMES, "the dry run, which plans what v4 did"])
+                    result_of(events, DRY_DONE), dict(run.before), None, changes)
 
 
 # ---- comparing
@@ -810,7 +839,7 @@ class Scenario:
 
     def __init__(self, name):
         self.name, self.lines = name, []
-        self.folder = tempfile.mkdtemp(dir=os.getcwd())
+        self.folder = tempfile.mkdtemp(prefix="egpuctl-")
 
     def system(self, build):
         system = System(os.path.join(tempfile.mkdtemp(dir=self.folder), "root"))
@@ -1309,6 +1338,10 @@ def expect_status(run, lock_lines, smi="none"):
     at = events.index(info(SETUP_STEP))
     events[at:at + 2] = [info("== Link lock"), *lock_lines]
     want.changes.append("status: the lock record for v4's automatic setup")
+    block = index_of(events, lambda e: e[0] == "msg" and e[3].startswith(BLOCK_IN_PLACE))
+    if block is not None:
+        events[block + 1:block + 1] = [*BLOCK_CHECK, info(WORKS)]
+        want.changes.append(CHECKED)
     call = index_of(events, lambda e: e[:2] == ("call", "nvidia-smi"))
     if call is not None and smi == "lines":
         events[call + 1:call + 1] = [info(line) for line in v4_said(run).splitlines()]
@@ -1382,6 +1415,14 @@ def expect_blocks(run, command):
         if want.closing.endswith("\n" + closing):
             want.closing = want.closing.removesuffix("\n" + closing)
             want.changes.append("prepare's closing text without install")
+        # Since step 17, the softdep file right after the block file, which v4 never wrote
+        block = index_of(events, lambda e: e[0] == "msg" and (
+            e[3].startswith("Block for apps / nvidia-modprobe: already in place (")
+            or e[3] == "Created /etc/modprobe.d/egpu-linklock.conf"))
+        if block is not None:
+            events.insert(block + 1, info(f"Created /{SOFTDEP}"))
+            want.files[SOFTDEP] = ("file", stat.S_IFREG | 0o644, fakesys.SOFTDEP.encode())
+            want.changes.append(SOFTDEP_ADDED)
     elif info(REMOVED_COPY) in events:
         events.remove(info(REMOVED_COPY))
         reload_ = events.index(("call", "udevadm", "control", "--reload")) + 1

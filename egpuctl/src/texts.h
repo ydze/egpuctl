@@ -60,7 +60,8 @@
     "  - the last lock, from /run/egpuctl/state.json, and whether it still applies\n" \
     "  - a warning if supergfxd (ASUS GPU switching) is enabled or running\n" \
     "  - the driver autoload blocks: the boot blacklist, the block file in\n" \
-    "    /etc/modprobe.d, and whether the NVIDIA driver is loaded\n" \
+    "    /etc/modprobe.d and whether modprobe runs it (modprobe --show-depends),\n" \
+    "    and whether the NVIDIA driver is loaded\n" \
     "  - the PCI path from the GPU to the laptop, the link speed and width, and for\n" \
     "    the port above the GPU and the GPU itself: target speed, autonomous speed\n" \
     "    changes, ASPM and L1 substates\n" \
@@ -77,6 +78,8 @@
     "'egpuctl run' loads the driver on purpose. Reboot afterwards. It sets up:\n" \
     "  - /etc/modprobe.d/egpu-linklock.conf, which makes every automatic attempt to\n" \
     "    load the driver fail (udev, and apps that load it through nvidia-modprobe)\n" \
+    "  - /etc/modprobe.d/egpuctl-softdep.conf, without which modprobe skips that\n" \
+    "    block for a module with a softdep, as the NVIDIA driver 620 has one\n" \
     "  - kernel parameters in /etc/default/grub: a boot blacklist for the driver, and\n" \
     "    USB4 low-power states (CLx) off\n" \
     "Before it changes /etc/default/grub, it saves a copy as grub.egpu-backup next to\n" \
@@ -90,11 +93,11 @@
     "sudo egpuctl undo\n" \
     "sudo egpuctl uninstall   (the same, under v4's name)\n" \
     "\n" \
-    "Removes the driver autoload blocks that 'egpuctl prepare' set up, the file\n" \
-    "/etc/modprobe.d/egpu-linklock.conf and the kernel parameters, then rebuilds the\n" \
-    "GRUB menu. If egpu-linklock v3 or v4 left its boot service behind, it removes\n" \
-    "that too, but it leaves their copy in /usr/local/sbin for you to delete. Reboot\n" \
-    "afterwards.\n" \
+    "Removes the driver autoload blocks that 'egpuctl prepare' set up, the files\n" \
+    "egpu-linklock.conf and egpuctl-softdep.conf in /etc/modprobe.d and the kernel\n" \
+    "parameters, then rebuilds the GRUB menu. If egpu-linklock v3 or v4 left its boot\n" \
+    "service behind, it removes that too, but it leaves their copy in\n" \
+    "/usr/local/sbin for you to delete. Reboot afterwards.\n" \
     "\n" \
     "Without the link lock, the NVIDIA driver loads at boot as before, and rendering\n" \
     "on the eGPU will reset the laptop again.\n" \
@@ -172,6 +175,42 @@
 #define TXT_HOST_SUPERGFXD_2 \
     "it tries to load the driver, changes its power management and starts nvidia-powerd."
 #define TXT_HOST_SUPERGFXD_3 "Turn it off with:  sudo systemctl disable --now supergfxd"
+
+// Whether the block works, as "modprobe --show-depends" tells it. New in egpuctl (since step 17):
+// v4 only looked whether the block file has its line.
+#define TXT_HOST_BLOCK_WORKS \
+    "The block works: modprobe would load none of nvidia, nvidia_modeset, nvidia_drm and " \
+    "nvidia_uvm (modprobe --show-depends)"
+// %s: the module asked for; %s: the NVIDIA module a load of it would load
+#define TXT_HOST_BLOCK_SKIPPED \
+    "The block doesn't work: 'modprobe %s' would load %s, as modprobe --show-depends shows"
+// After TXT_HOST_BLOCK_SKIPPED, where prepare would change the block file or the softdep file.
+// %s: the block file; %s: the softdep file
+#define TXT_HOST_BLOCK_FIX \
+    "'sudo egpuctl prepare', then a reboot, should fix it: prepare writes %s as v4 did, and %s, " \
+    "without which modprobe skips the install line of a module with a softdep"
+// After TXT_HOST_BLOCK_SKIPPED, where both are as prepare writes them. %s: the module asked for
+#define TXT_HOST_BLOCK_FIX_OTHER \
+    "Both of prepare's files are in place, so something else gets past the block: see what " \
+    "'modprobe --show-depends %s' prints"
+#define TXT_HOST_UNCHECKED_NO_MODPROBE "Could not check the block: modprobe isn't installed"
+// %s: the module asked for; %d: modprobe's exit code
+#define TXT_HOST_UNCHECKED_EXIT \
+    "Could not check the block: 'modprobe --show-depends %s' exited with %d"
+// A signal ended it, it ran past its limit or it couldn't start, which program.c has said. %s:
+// the module asked for
+#define TXT_HOST_UNCHECKED_ENDED \
+    "Could not check the block: 'modprobe --show-depends %s' didn't finish"
+// %s: the module asked for
+#define TXT_HOST_UNCHECKED_CUT \
+    "Could not check the block: 'modprobe --show-depends %s' printed more than egpuctl reads"
+// %s: the module asked for; %s: the line, as args_show() shows it
+#define TXT_HOST_UNCHECKED_LINE \
+    "Could not check the block: 'modprobe --show-depends %s' printed '%s', which egpuctl can't " \
+    "judge"
+// %s: the module asked for
+#define TXT_HOST_UNCHECKED_NO_INSTALL \
+    "Could not check the block: 'modprobe --show-depends %s' printed no install line"
 
 // ---- finding the eGPU (egpu.c), v4's discover()
 
@@ -334,11 +373,14 @@
 
 #define TXT_PREPARE_STEP "Blocking automatic loading of the NVIDIA driver"
 #define TXT_PREPARE_STEP_DRY TXT_PREPARE_STEP TXT_DRY_RUN_STEP
-// %s: the block file
-#define TXT_PREPARE_BLOCK_IN_PLACE "Block for apps / nvidia-modprobe: already in place (%s)"
-// %s: the block file
+// %s: TXT_PREPARE_BLOCK or TXT_PREPARE_SOFTDEP; %s: its file
+#define TXT_PREPARE_IN_PLACE "%s: already in place (%s)"
+#define TXT_PREPARE_BLOCK "Block for apps / nvidia-modprobe"
+// New (since step 17)
+#define TXT_PREPARE_SOFTDEP "Block for modules with a softdep"
+// %s: the block file, or the softdep file
 #define TXT_PREPARE_BLOCK_CREATED "Created %s"
-// %s: the block file
+// %s: the block file, or the softdep file
 #define TXT_PREPARE_BLOCK_WOULD_CREATE "Would create %s"
 // %s: the GRUB file
 #define TXT_PREPARE_PARAMS_IN_PLACE "Boot parameters: already in %s"
@@ -415,6 +457,12 @@
     "'sudo egpuctl status'\n" \
     "    shows the state. Otherwise send the output of:\n" \
     "        journalctl -b -o short-monotonic | grep -m8 -iE 'nvidia|NVRM|egpuctl'"
+// New (since step 17): both blocks in place, but modprobe gets past the one for apps, which the
+// warnings before it say. %s: TXT_RUN_LOADED_AT, or "".
+#define TXT_RUN_LOADED_SKIPPED \
+    "The NVIDIA driver is already loaded%s, so the link can't be changed safely.\n" \
+    "    Both blocks are in place, but modprobe gets past the block for apps (see above), so\n" \
+    "    the driver may have loaded on its own. Fix the block as said above, then reboot."
 // %lld: when the driver loaded, in seconds after boot
 #define TXT_RUN_LOADED_AT " (it was loaded %lld s after boot)"
 

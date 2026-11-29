@@ -22,7 +22,7 @@ devices = "/sys/bus/pci/devices"
 
 def scenario(name, build, queries):
     """Builds a fake system with BUILD, then runs every (query, path, expected line)."""
-    with tempfile.TemporaryDirectory(dir=os.getcwd()) as folder:
+    with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
         system = fakesys.FakeSystem(os.path.join(folder, "root"))
         build(system)
         command = [driver]
@@ -106,5 +106,71 @@ scenario("empty", lambda s: None, [
     ("yes-no", "/sys/module/thunderbolt/parameters/clx", "missing"),
     ("read", "/sys/.egpuctl-fake", "ok "),
 ])
+
+# ---- the fake modprobe's --show-depends (kmod.py), since step 17, against what the laptop's
+# modprobe printed on Nov 28, 2026, with v4's block file and the NVIDIA driver 620: before the
+# softdep file, and after it. Those lines were pasted from a terminal, which kept the space at the
+# end of some and not of others; kmod's print_action() ends each insmod and install line with one
+# after the options (module_options_concat()), and a builtin line without, so each line is
+# compared without it, and the fake's must have it where kmod's has.
+LIB = "insmod /lib/modules/7.4.0-rc2-3-MANJARO"
+CRYPTO = ["builtin ecdh_generic", "builtin ecdsa_generic", "builtin hmac",
+          "builtin x509_key_parser", "builtin drbg", "builtin jitterentropy_rng",
+          f"{LIB}/kernel/lib/crypto/gf128mul.ko.zst",
+          f"{LIB}/kernel/arch/x86/crypto/aesni-intel.ko.zst",
+          f"{LIB}/kernel/drivers/crypto/padlock-aes.ko.zst", f"{LIB}/kernel/crypto/gcm.ko.zst",
+          "builtin ctr"]
+NVIDIA_LOADED = f"{LIB}/extramodules/nvidia.ko.zst NVreg_TemporaryFilePath=/var/tmp"
+NVIDIA_BLOCKED = "install /bin/false NVreg_TemporaryFilePath=/var/tmp"
+DRM_HELPERS = [f"{LIB}/kernel/drivers/platform/wmi/wmi.ko.zst",
+               f"{LIB}/kernel/drivers/acpi/video.ko.zst",
+               f"{LIB}/kernel/drivers/media/cec/core/cec.ko.zst",
+               f"{LIB}/kernel/drivers/gpu/drm/display/drm_display_helper.ko.zst",
+               f"{LIB}/kernel/drivers/gpu/drm/ttm/ttm.ko.zst",
+               f"{LIB}/kernel/drivers/gpu/drm/drm_ttm_helper.ko.zst"]
+
+
+def show_depends(name, build, module, want):
+    with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
+        system = fakesys.FakeSystem(os.path.join(folder, "root"))
+        build(system)
+        rc, out, err, journal, calls = run(["/usr/bin/modprobe", "--show-depends", module],
+                                           system.root)
+    lines = out.decode("ascii", "replace").split("\n")
+    problems = []
+    if rc != 0 or err or journal or calls != [("modprobe", ["--show-depends", module])]:
+        problems.append(f"exit {rc}, stderr {err!r:.200}, journal {journal}, calls {calls}")
+    if lines[-1] != "" or any(line.endswith(" ") == line.startswith("builtin ")
+                              for line in lines[:-1]):
+        problems.append(f"not every line ends as kmod's: {out!r:.300}")
+    got = [line.rstrip(" ") for line in lines[:-1]]
+    if got != want:
+        problems += [f"got  {line}" for line in got] + [f"want {line}" for line in want]
+    if problems:
+        fail(name, "\n".join(problems))
+    else:
+        ok(f"{name}: {len(want)} lines, as the laptop's modprobe printed them")
+
+
+def driver_620(system):
+    system.set_driver_620()
+
+
+def fixed(system):
+    system.set_driver_620()
+    system.set_softdep_file(fakesys.SOFTDEP)
+
+
+print("== the fake modprobe --show-depends, against the laptop's (Nov 28, 2026)")
+show_depends("nvidia, the driver 620: its own softdep comes first, and loads it", driver_620,
+             "nvidia", CRYPTO + [NVIDIA_LOADED])
+show_depends("nvidia_drm, the driver 620: nvidia loads as its dependency", driver_620,
+             "nvidia_drm", DRM_HELPERS + CRYPTO + [NVIDIA_LOADED, "install /bin/false",
+                                                   "install /bin/false"])
+show_depends("nvidia, with the softdep file: blocked", fixed, "nvidia", [NVIDIA_BLOCKED])
+show_depends("nvidia_drm, with the softdep file: blocked", fixed, "nvidia_drm",
+             DRM_HELPERS + [NVIDIA_BLOCKED, "install /bin/false", "install /bin/false"])
+show_depends("nvidia_uvm, with the softdep file: blocked", fixed, "nvidia_uvm",
+             [NVIDIA_BLOCKED, "install /bin/false"])
 
 finish()
