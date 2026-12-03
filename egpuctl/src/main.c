@@ -43,10 +43,15 @@ static void print_help(FILE *out, const struct command_info *topic)
     case ARGS_OK:
     case ARGS_UNKNOWN_COMMAND:
         break;   // handled above
+    case ARGS_NO_ACTION:
+        output_fail(RESULT_BAD_ARGUMENTS, TXT_ARGS_NO_ACTION, args->info->name, args->info->needs);
+    case ARGS_TWO_ACTIONS:
+        output_fail(RESULT_BAD_ARGUMENTS, TXT_ARGS_TWO_ACTIONS, args->info->name,
+                    args->first_action, shown);
+    case ARGS_BAD_PLAN:
+        output_fail(RESULT_BAD_ARGUMENTS, TXT_ARGS_BAD_PLAN, args->info->plans);
     case ARGS_BAD_GEN:
         output_fail(RESULT_BAD_ARGUMENTS, TXT_ARGS_GEN);
-    case ARGS_BAD_CLOCKS:
-        output_fail(RESULT_BAD_ARGUMENTS, TXT_ARGS_CLOCKS);
     case ARGS_BAD_GPU:
         output_fail(RESULT_BAD_ARGUMENTS, TXT_ARGS_GPU);
     case ARGS_UNEXPECTED:
@@ -92,25 +97,20 @@ int main(int argc, char *argv[])
         }
         return EXIT_DONE;
 
-    case COMMAND_INSTALL:
-        // Not a failure message, but it fails, so a script that still calls it notices.
-        (void)fprintf(stderr, "%s\n", TXT_INSTALL_GONE);
-        return EXIT_FAILED;
-
     case COMMAND_STATUS:
         status_command(&args);
         return EXIT_DONE;
 
-    case COMMAND_PREPARE:
-        blocks_prepare(&args);
-        return EXIT_DONE;
-
-    case COMMAND_UNDO:
-        blocks_undo();
-        return EXIT_DONE;
-
-    case COMMAND_RUN:
+    case COMMAND_LINK:   // --lock GEN, or with --plan its dry run
         run_command(&args);
+        return EXIT_DONE;
+
+    case COMMAND_SYSTEM:
+        if (args.action == ACTION_PREPARE) {
+            blocks_prepare(&args);
+        } else {
+            blocks_restore(&args);
+        }
         return EXIT_DONE;
     }
     return EXIT_FAILED;   // not reached: every command returns or exits above

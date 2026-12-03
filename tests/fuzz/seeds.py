@@ -30,18 +30,19 @@ SMI_VALUES = "4, 4, P8, 180 MHz, 405 MHz, 4.79 W"
 
 def command_lines():
     lines = [
-        ["run", "4", "none"], ["run", "4", "none", "--dry-run"], ["run", "4", "low", "--json"],
-        ["run", "3", "p0", "--dry-run", "--json", "--gpu", GPU, "--force"],
+        ["link", "--lock", "4"], ["link", "--plan", "lock", "4"], ["link", "--lock", "4", "--json"],
+        ["link", "--plan", "lock", "3", "--json", "--gpu", GPU, "--force"],
         ["status"], ["status", "--json", "--gpu", GPU],
-        ["prepare"], ["prepare", "--dry-run", "--json"],
-        ["undo"], ["uninstall"], ["install"],
-        ["help"], ["help", "run"], ["-h"], ["status", "--help"],
+        ["system", "--prepare"], ["system", "--plan", "prepare", "--json"],
+        ["system", "--restore"], ["system", "--plan", "restore"],
+        ["help"], ["link", "help"], ["-h"], ["status", "--help"], ["help", "help"],
         ["version"], ["version", "--json"],
         # wrong ones, each in its own way
-        ["frobnicate"], ["run", "5", "none"], ["run", "4", "fast"], ["run", "4"],
+        ["frobnicate"], ["run", "4", "none"], ["link", "--lock", "5"], ["link", "--lock"],
+        ["link"], ["link", "--lock", "4", "--plan", "lock", "4"], ["link", "--plan", "prepare"],
+        ["system", "--prepare", "--restore"], ["system", "--plan"], ["help", "link"],
         ["status", "--force"], ["status", "--gpu", "0000:03:00"], ["status", "--gpu"],
-        ["version", "--json", "--json"], ["help", "run", "extra"], ["status", "a" * 41],
-        ["status", "\x1b[31mred"],
+        ["version", "--json", "--json"], ["status", "a" * 41], ["status", "\x1b[31mred"],
     ]
     return [(" ".join(line)[:40], "\0".join(line).encode()) for line in lines]
 

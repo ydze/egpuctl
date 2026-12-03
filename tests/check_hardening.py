@@ -96,7 +96,7 @@ def logged_time(environment):
     with tempfile.TemporaryDirectory(prefix="egpuctl-") as tmp:
         root = fakesys.FakeSystem(os.path.join(tmp, "root")).root
         journal = os.path.join(tmp, "journal.log")
-        subprocess.run(["bash", RUN, root, journal, egpuctl, "run", "9", "none"],
+        subprocess.run(["bash", RUN, root, journal, egpuctl, "link", "--lock", "9"],
                        env=environment, capture_output=True, cwd=tmp, check=False)
         with open(journal, encoding="utf-8") as f:
             first = json.loads(f.readline() or '""')

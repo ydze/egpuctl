@@ -7,8 +7,8 @@
 //
 // No text ends with a line break; the code that prints it adds one. In a text over several
 // lines, every line but the last ends with \n. Names are TXT_HELP... for help texts and
-// TXT_... for the rest, grouped by command. The command names the program matches (run,
-// status, ...) aren't texts; they stay in the code.
+// TXT_... for the rest, grouped by command. The command, action and option names the program
+// matches (link, --lock, ...) aren't texts; they stay in the code.
 
 #ifndef EGPUCTL_TEXTS_H
 #define EGPUCTL_TEXTS_H
@@ -19,36 +19,39 @@
     "egpuctl - keeps the NVIDIA eGPU stable on this AMD laptop by locking its PCIe link\n" \
     "speed before the NVIDIA driver loads.\n" \
     "\n" \
-    "  sudo egpuctl run GEN CLOCKS   lock the link and load the driver\n" \
-    "  sudo egpuctl status           show the driver blocks, the link state and the lock\n" \
-    "  sudo egpuctl prepare          block automatic loading of the driver, then reboot\n" \
-    "  sudo egpuctl undo             remove those blocks again (the resets come back!)\n" \
-    "  egpuctl help [COMMAND]        show this, or what one command does\n" \
-    "  egpuctl version               show the program and interface version"
+    "  sudo egpuctl link --lock GEN        lock the link, then load the driver\n" \
+    "  sudo egpuctl link --plan lock GEN   show what --lock would do, change nothing\n" \
+    "  sudo egpuctl status                 show the blocks, the link and the lock\n" \
+    "  sudo egpuctl system --prepare       block automatic loading of the driver\n" \
+    "  sudo egpuctl system --restore       remove the blocks (the resets come back!)\n" \
+    "  sudo egpuctl system --plan prepare  show what --prepare would change\n" \
+    "  sudo egpuctl system --plan restore  show what --restore would change\n" \
+    "  egpuctl help                        show this\n" \
+    "  egpuctl COMMAND help                show what COMMAND does, and its options\n" \
+    "  egpuctl version                     show the program and interface version"
 
-#define TXT_HELP_RUN \
-    "sudo egpuctl run GEN CLOCKS [--dry-run] [--json] [--gpu ADDRESS] [--force]\n" \
+#define TXT_HELP_LINK \
+    "sudo egpuctl link --lock GEN [--json] [--gpu ADDRESS] [--force]\n" \
+    "sudo egpuctl link --plan lock GEN [--json] [--gpu ADDRESS] [--force]\n" \
     "\n" \
-    "Locks the eGPU's PCIe link, then loads the NVIDIA driver by hand. Run it after\n" \
-    "logging in, once the box has settled. In this order, it:\n" \
+    "--lock locks the eGPU's PCIe link, then loads the NVIDIA driver by hand. Run it\n" \
+    "after logging in, once the box has settled. In this order, it:\n" \
     "  1. keeps every port on the eGPU path out of runtime suspend\n" \
     "  2. turns off ASPM and L1 substates on the eGPU's PCIe links\n" \
     "  3. locks the GPU link to one PCIe speed and disables autonomous speed changes\n" \
     "     (Link Control 2), retrains it, and checks the GPU still answers\n" \
     "  4. loads the driver with runtime D3 off and re-checks that nothing was undone\n" \
-    "  5. optionally limits clocks/power (\"low\") or pins the GPU in P0 (\"p0\")\n" \
+    "  5. turns on persistence mode, and leaves clocks and power at driver defaults\n" \
     "If a check before step 4 fails, it stops without loading the driver. Ctrl+C\n" \
     "during step 3 or 4 waits until that step's checks are done, then stops the run\n" \
     "there. It records how the run ended in /run/egpuctl/state.json, which 'egpuctl\n" \
     "status' shows. Every message also goes to the journal (journalctl -t egpuctl).\n" \
     "\n" \
-    "  GEN    = 1, 2, 3 or 4  (PCIe generation for the GPU link)\n" \
-    "  CLOCKS = low  (clocks 210-1000 MHz + minimum power limit)\n" \
-    "           p0   (GPU pinned at high clocks, no P-state changes)\n" \
-    "           none (driver defaults)\n" \
+    "--plan lock does every check and shows each register write --lock would make,\n" \
+    "with its old and new value, and the programs it would run, but changes nothing.\n" \
     "\n" \
-    "  --dry-run       do every check and show each planned register write, with its\n" \
-    "                  old and new value, but change nothing\n" \
+    "  GEN             1, 2, 3 or 4: the PCIe generation to lock the link at; the\n" \
+    "                  link runs through USB4, but its speed is PCIe's (4: 16 GT/s)\n" \
     "  --json          print JSON lines instead of text (for egpuctl-tray)\n" \
     "  --gpu ADDRESS   pick the GPU if there are several, such as 0000:03:00.0\n" \
     "  --force         skip the check that the port above the GPU is a switch port"
@@ -71,11 +74,15 @@
     "  --json          print one JSON object instead of text\n" \
     "  --gpu ADDRESS   pick the GPU if there are several, such as 0000:03:00.0"
 
-#define TXT_HELP_PREPARE \
-    "sudo egpuctl prepare [--dry-run] [--json]\n" \
+#define TXT_HELP_SYSTEM \
+    "sudo egpuctl system --prepare [--json]\n" \
+    "sudo egpuctl system --restore [--json]\n" \
+    "sudo egpuctl system --plan prepare [--json]\n" \
+    "sudo egpuctl system --plan restore [--json]\n" \
     "\n" \
-    "Blocks automatic loading of the NVIDIA driver, so the eGPU stays untouched until\n" \
-    "'egpuctl run' loads the driver on purpose. Reboot afterwards. It sets up:\n" \
+    "--prepare blocks automatic loading of the NVIDIA driver, so the eGPU stays\n" \
+    "untouched until 'egpuctl link --lock' loads the driver on purpose. Reboot\n" \
+    "afterwards. It sets up:\n" \
     "  - /etc/modprobe.d/egpu-linklock.conf, which makes every automatic attempt to\n" \
     "    load the driver fail (udev, and apps that load it through nvidia-modprobe)\n" \
     "  - /etc/modprobe.d/egpuctl-softdep.conf, without which modprobe skips that\n" \
@@ -86,35 +93,25 @@
     "it. It rebuilds the GRUB menu only if the menu lacks the parameters, and it\n" \
     "leaves alone what is already in place.\n" \
     "\n" \
-    "  --dry-run   show what would change, but change nothing\n" \
-    "  --json      print JSON lines instead of text"
-
-#define TXT_HELP_UNDO \
-    "sudo egpuctl undo\n" \
-    "sudo egpuctl uninstall   (the same, under v4's name)\n" \
+    "--restore removes those blocks again: both files in /etc/modprobe.d and the\n" \
+    "kernel parameters, then it rebuilds the GRUB menu. If egpu-linklock v3 or v4\n" \
+    "left its boot service behind, it removes that too, but it leaves their copy in\n" \
+    "/usr/local/sbin for you to delete. Reboot afterwards. Without the link lock,\n" \
+    "the NVIDIA driver loads at boot as before, and rendering on the eGPU will reset\n" \
+    "the laptop again. egpuctl itself comes with its package:\n" \
+    "'sudo pacman -R egpuctl' removes it.\n" \
     "\n" \
-    "Removes the driver autoload blocks that 'egpuctl prepare' set up, the files\n" \
-    "egpu-linklock.conf and egpuctl-softdep.conf in /etc/modprobe.d and the kernel\n" \
-    "parameters, then rebuilds the GRUB menu. If egpu-linklock v3 or v4 left its boot\n" \
-    "service behind, it removes that too, but it leaves their copy in\n" \
-    "/usr/local/sbin for you to delete. Reboot afterwards.\n" \
+    "--plan prepare and --plan restore show what --prepare or --restore would\n" \
+    "change, but change nothing.\n" \
     "\n" \
-    "Without the link lock, the NVIDIA driver loads at boot as before, and rendering\n" \
-    "on the eGPU will reset the laptop again.\n" \
-    "\n" \
-    "egpuctl itself comes with its package: 'sudo pacman -R egpuctl' removes it."
-
-// The text after the synopsis is what the install command prints (TXT_INSTALL_GONE, below).
-#define TXT_HELP_INSTALL \
-    "sudo egpuctl install\n" \
-    "\n" \
-    TXT_INSTALL_GONE
+    "  --json   print JSON lines instead of text"
 
 #define TXT_HELP_HELP \
-    "egpuctl help [COMMAND]\n" \
+    "egpuctl help\n" \
+    "egpuctl COMMAND help\n" \
     "\n" \
-    "Shows the overview, or what COMMAND does: run, status, prepare, undo, install,\n" \
-    "help or version. 'egpuctl COMMAND --help' (or -h) does the same."
+    "Shows the overview, or what COMMAND does: link, status, system, help or\n" \
+    "version. -h and --help do the same as help."
 
 #define TXT_HELP_VERSION \
     "egpuctl version [--json]\n" \
@@ -129,16 +126,6 @@
 // %s: the program version, such as "1.0.0-dev"; %d: the interface version
 #define TXT_VERSION "egpuctl %s (interface %d)"
 
-// ---- install
-
-#define TXT_INSTALL_GONE \
-    "'install' is gone. In egpu-linklock v3 and v4, it set up a boot service that\n" \
-    "locked the link whenever the eGPU appeared. That hung the login screen when the\n" \
-    "box reconnected after the driver had loaded, so with egpuctl you lock by hand:\n" \
-    "  sudo egpuctl prepare      once: block automatic driver loading, then reboot\n" \
-    "  sudo egpuctl run 4 none   after each login, once the box has settled\n" \
-    "The program itself comes with the egpuctl package."
-
 // ---- the environment (main.c, S2): emptied before anything else. New in egpuctl: glibc's
 // clearenv() never fails, but should it, egpuctl stops.
 
@@ -147,12 +134,21 @@
 // ---- arguments (S3): args.c checks them, main.c reports what is wrong
 
 #define TXT_ARGS_GEN "GEN must be 1, 2, 3 or 4"
-#define TXT_ARGS_CLOCKS "CLOCKS must be low, p0 or none"
 #define TXT_ARGS_GPU "--gpu needs a full PCI address, such as 0000:03:00.0"
 // %s: the command as typed; %s: the argument, as args_show() shows it
 #define TXT_ARGS_UNEXPECTED "egpuctl %s doesn't take '%s'"
 // %s: the option
 #define TXT_ARGS_REPEATED "%s is given twice"
+// New in step 18, with the actions. %s: the command; %s: TXT_ARGS_NEEDS_... for it
+#define TXT_ARGS_NO_ACTION "egpuctl %s needs %s"
+#define TXT_ARGS_NEEDS_LINK "--lock GEN or --plan lock GEN"
+#define TXT_ARGS_NEEDS_SYSTEM "--prepare, --restore, --plan prepare or --plan restore"
+// %s: the command; %s: the action given first; %s: the one after it
+#define TXT_ARGS_TWO_ACTIONS "egpuctl %s takes one action at a time, not both %s and %s"
+// %s: TXT_ARGS_PLANS_... for the command
+#define TXT_ARGS_BAD_PLAN "--plan needs what to plan after it: %s"
+#define TXT_ARGS_PLANS_LINK "lock"
+#define TXT_ARGS_PLANS_SYSTEM "prepare or restore"
 
 // ---- the checks before a command reads or changes the hardware: v4's preflight() (host.c)
 
@@ -160,10 +156,12 @@
 #define TXT_PREFLIGHT_LOCKDOWN \
     "Kernel lockdown is on (usually because of Secure Boot), which blocks PCI register writes."
 
-// ---- the run lock (runlock.c, H7): one run, prepare or undo at a time. New in egpuctl.
+// ---- the run lock (runlock.c, H7): one link --lock, system --prepare or system --restore at a
+// time. New in egpuctl.
 
 #define TXT_RUNLOCK_BUSY \
-    "Another egpuctl run, prepare or undo is running. Try again once it has finished."
+    "Another egpuctl link --lock, system --prepare or system --restore is running. Try again " \
+    "once it has finished."
 // %s: the lock file. After a warning with the reason.
 #define TXT_RUNLOCK_FAILED "Could not take the run lock %s"
 
@@ -187,12 +185,12 @@
 // After TXT_HOST_BLOCK_SKIPPED, where prepare would change the block file or the softdep file.
 // %s: the block file; %s: the softdep file
 #define TXT_HOST_BLOCK_FIX \
-    "'sudo egpuctl prepare', then a reboot, should fix it: prepare writes %s as v4 did, and %s, " \
-    "without which modprobe skips the install line of a module with a softdep"
+    "'sudo egpuctl system --prepare', then a reboot, should fix it: it writes %s as v4 did, " \
+    "and %s, without which modprobe skips the install line of a module with a softdep"
 // After TXT_HOST_BLOCK_SKIPPED, where both are as prepare writes them. %s: the module asked for
 #define TXT_HOST_BLOCK_FIX_OTHER \
-    "Both of prepare's files are in place, so something else gets past the block: see what " \
-    "'modprobe --show-depends %s' prints"
+    "Both files of system --prepare are in place, so something else gets past the block: see " \
+    "what 'modprobe --show-depends %s' prints"
 #define TXT_HOST_UNCHECKED_NO_MODPROBE "Could not check the block: modprobe isn't installed"
 // %s: the module asked for; %d: modprobe's exit code
 #define TXT_HOST_UNCHECKED_EXIT \
@@ -291,7 +289,7 @@
 // %lld: when it ran, in seconds after boot; %s: its failure message
 #define TXT_RECORD_FAILED "In this boot, the last run FAILED (%lld s after boot): %s"
 #define TXT_RECORD_NONE \
-    "In this boot: no lock recorded ('sudo egpuctl run 4 none' locks the link and loads the " \
+    "In this boot: no lock recorded ('sudo egpuctl link --lock 4' locks the link and loads the " \
     "driver)"
 // %s: the record's file
 #define TXT_RECORD_UNREADABLE "The lock record %s can't be read"
@@ -330,8 +328,8 @@
 // The text of the result line. %s: the GPU
 #define TXT_STATUS_DONE "Status of the eGPU at %s"
 
-// ---- files in /etc and /boot (files.c), for prepare and undo. Before a failure, a warning
-// gives its reason, as v4's tools printed theirs before its message.
+// ---- files in /etc and /boot (files.c), for system --prepare and --restore. Before a failure,
+// a warning gives its reason, as v4's tools printed theirs before its message.
 
 // %s: the file; %s: the reason, in the C library's words
 #define TXT_FILES_ERROR "%s: %s"
@@ -360,16 +358,19 @@
 #define TXT_GRUB_WOULD_UPDATE "Would update the GRUB menu with %s"
 #define TXT_GRUB_NO_TOOL "Neither update-grub nor grub-mkconfig found"
 #define TXT_GRUB_UPDATE_FAILED "Updating GRUB failed"
+// A dry run's edit of the GRUB file: each line it would change. %zu: the line's number in the
+// GRUB file; %s: the line as it would read
+#define TXT_GRUB_LINE_WOULD_READ "Line %zu would read: %s"
 
-// ---- dry runs (prepare and run): every step's title ends in TXT_DRY_RUN_STEP, and the result
-// is TXT_DRY_RUN_DONE, on the terminal after v4's "== "
+// ---- dry runs (link --plan and system --plan): every step's title ends in TXT_DRY_RUN_STEP,
+// and the result is TXT_DRY_RUN_DONE, on the terminal after v4's "== "
 
 #define TXT_DRY_RUN_STEP " (dry run)"
 #define TXT_DRY_RUN_DONE "Dry run: nothing was changed."
 #define TXT_DRY_RUN_CLOSING "== " TXT_DRY_RUN_DONE
 
-// ---- prepare (blocks.c), v4's cmd_prepare() and apply_blocks(). Its dry run says "Would ..."
-// where prepare changes something.
+// ---- system --prepare (blocks.c), v4's cmd_prepare() and apply_blocks(). Its dry run, --plan
+// prepare, says "Would ..." where prepare changes something.
 
 #define TXT_PREPARE_STEP "Blocking automatic loading of the NVIDIA driver"
 #define TXT_PREPARE_STEP_DRY TXT_PREPARE_STEP TXT_DRY_RUN_STEP
@@ -388,8 +389,6 @@
 #define TXT_PREPARE_PARAMS_ADDED "Added to the kernel command line: %s"
 // %s: the kernel parameters
 #define TXT_PREPARE_PARAMS_WOULD_ADD "Would add to the kernel command line: %s"
-// %zu: the line's number in the GRUB file; %s: the line as it would read
-#define TXT_PREPARE_LINE_WOULD_READ "Line %zu would read: %s"
 // %s: the backup
 #define TXT_PREPARE_BACKUP_MADE "Backup of the old file: %s"
 // %s: the backup
@@ -401,31 +400,42 @@
 #define TXT_PREPARE_DONE "Done. Reboot now."
 #define TXT_PREPARE_CLOSING \
     "== " TXT_PREPARE_DONE " After the reboot the eGPU stays unused until you run:\n" \
-    "       sudo egpuctl run 4 none"
+    "       sudo egpuctl link --lock 4"
 
-// ---- undo (blocks.c), v4's cmd_uninstall() and remove_blocks()
+// ---- system --restore (blocks.c), v4's cmd_uninstall() and remove_blocks(). Its dry run,
+// --plan restore, new in step 18, says "Would ..." where restore changes something.
 
-#define TXT_UNDO_STEP_SETUP "Removing the automatic setup"
-#define TXT_UNDO_STEP_BLOCKS "Removing the driver-autoload blocks"
+#define TXT_RESTORE_STEP_SETUP "Removing the automatic setup"
+#define TXT_RESTORE_STEP_SETUP_DRY TXT_RESTORE_STEP_SETUP TXT_DRY_RUN_STEP
+#define TXT_RESTORE_STEP_BLOCKS "Removing the driver-autoload blocks"
+#define TXT_RESTORE_STEP_BLOCKS_DRY TXT_RESTORE_STEP_BLOCKS TXT_DRY_RUN_STEP
 // %s: the file
-#define TXT_UNDO_REMOVED "Removed %s"
+#define TXT_RESTORE_REMOVED "Removed %s"
+// %s: the file
+#define TXT_RESTORE_WOULD_REMOVE "Would remove %s"
 // %s: the copy of itself that egpu-linklock v3 or v4 installed. New: v4 removed it.
-#define TXT_UNDO_COPY_KEPT \
+#define TXT_RESTORE_COPY_KEPT \
     "Kept %s, which egpu-linklock installed: delete it by hand once you no longer need it"
+// %s: the same
+#define TXT_RESTORE_COPY_WOULD_KEEP \
+    "Would keep %s, which egpu-linklock installed: delete it by hand once you no longer need it"
 // %s: the block file
-#define TXT_UNDO_BLOCK_ABSENT "%s is not there; nothing to remove"
+#define TXT_RESTORE_BLOCK_ABSENT "%s is not there; nothing to remove"
 // %s: the kernel parameters
-#define TXT_UNDO_PARAMS_REMOVED "Removed from the kernel command line: %s"
+#define TXT_RESTORE_PARAMS_REMOVED "Removed from the kernel command line: %s"
+// %s: the kernel parameters
+#define TXT_RESTORE_PARAMS_WOULD_REMOVE "Would remove from the kernel command line: %s"
 // %s: the GRUB file
-#define TXT_UNDO_PARAMS_ABSENT "The boot parameters are not in %s; nothing to remove"
+#define TXT_RESTORE_PARAMS_ABSENT "The boot parameters are not in %s; nothing to remove"
 // The result line's text, and v4's closing text on the terminal
-#define TXT_UNDO_DONE "Done. Reboot to return to the normal setup."
-#define TXT_UNDO_CLOSING \
-    "== " TXT_UNDO_DONE " Note: without the link lock, the NVIDIA\n" \
+#define TXT_RESTORE_DONE "Done. Reboot to return to the normal setup."
+#define TXT_RESTORE_CLOSING \
+    "== " TXT_RESTORE_DONE " Note: without the link lock, the NVIDIA\n" \
     "   driver loads at boot as before, and rendering on the eGPU will reset the laptop again."
 
-// ---- run (run.c), v4's cmd_run(): its checks, then five steps. Where v4 named its own
-// commands, these name egpuctl's: prepare for v4's install, egpuctl's journal tag for v4's.
+// ---- link --lock (run.c), v4's cmd_run(): its checks, then five steps. Where v4 named its own
+// commands, these name egpuctl's: system --prepare for v4's install, link --lock for its run,
+// and egpuctl's journal tag for v4's.
 
 // The steps. %s: the speed to lock at, such as "16GT/s (Gen4)"; %s: CLOCKS
 #define TXT_RUN_STEP_CHECKS "Checks"
@@ -444,12 +454,12 @@
     "    The boot blacklist only stops automatic loading. Apps that use the NVIDIA libraries " \
     "load\n" \
     "    the driver through NVIDIA's helper (nvidia-modprobe), and that ignores the blacklist.\n" \
-    "    Fix: run 'sudo egpuctl prepare', which blocks that too, then reboot."
+    "    Fix: run 'sudo egpuctl system --prepare', which blocks that too, then reboot."
 #define TXT_RUN_LOADED_NO_BLACKLIST \
     "The NVIDIA driver is already loaded%s.\n" \
     "    The boot parameters are not active in this boot (they are missing from /proc/cmdline).\n" \
-    "    Check that 'update-grub' finished without errors ('sudo egpuctl prepare' runs it " \
-    "again),\n" \
+    "    Check that 'update-grub' finished without errors ('sudo egpuctl system --prepare' " \
+    "runs it again),\n" \
     "    then reboot."
 #define TXT_RUN_LOADED \
     "The NVIDIA driver is already loaded%s, so the link can't be changed safely.\n" \
@@ -468,17 +478,17 @@
 
 // %s: the driver, as the GPU's driver link names it
 #define TXT_RUN_GPU_BOUND \
-    "The GPU is already bound to the '%s' driver. Run 'sudo egpuctl prepare', reboot, then " \
-    "try again."
+    "The GPU is already bound to the '%s' driver. Run 'sudo egpuctl system --prepare', reboot, " \
+    "then try again."
 // %s: the port above the GPU
 #define TXT_RUN_PORT_UNREADABLE "Cannot read the PCIe capability of %s"
 // %s: the port; %s: its Device/Port Type, in v4's words
 #define TXT_RUN_NOT_SWITCH_PORT "%s above the GPU is a %s, not an eGPU switch port. Stopping."
 #define TXT_RUN_CLX_ON \
-    "USB4 low-power states (CLx) are still enabled; 'sudo egpuctl prepare' + reboot turns " \
-    "them off"
+    "USB4 low-power states (CLx) are still enabled; 'sudo egpuctl system --prepare' + reboot " \
+    "turns them off"
 #define TXT_RUN_NOT_BLOCKED \
-    "Driver autoload is not fully blocked; run 'sudo egpuctl prepare' and reboot"
+    "Driver autoload is not fully blocked; run 'sudo egpuctl system --prepare' and reboot"
 // %s: the GPU; %s: its functions, with a space between
 #define TXT_RUN_GPU "GPU %s (functions: %s)"
 // %u: GEN
@@ -555,26 +565,13 @@
 #define TXT_RUN_PORT_CHANGED_LOADED \
     "%s, the port above the GPU %s, changed since the lock." TXT_RUN_LOST_END
 
-// Step 5, v4's set_clocks()
+// Step 5, v4's set_clocks() for CLOCKS none, which link --lock does since step 18
 #define TXT_RUN_SMI_MISSING "nvidia-smi not found; clocks untouched"
 #define TXT_RUN_PERSISTENCE_FAILED "Could not enable persistence mode"
 #define TXT_RUN_DEFAULT_CLOCKS "Clocks and power left at driver defaults"
-#define TXT_RUN_LOW_CLOCKS "GPU clocks limited to 210-1000 MHz"
-#define TXT_RUN_LOW_CLOCKS_FAILED "Could not limit GPU clocks"
-// %u: the power limit, in watts
-#define TXT_RUN_MIN_POWER "Power limit set to the minimum, %u W"
-#define TXT_RUN_MIN_POWER_FAILED "Could not lower the power limit"
-#define TXT_RUN_MIN_POWER_UNREADABLE "Could not read the minimum power limit"
-// %u: the lowest graphics clock; %u: the highest; in MHz
-#define TXT_RUN_P0_CLOCKS "GPU clocks pinned to %u-%u MHz"
-#define TXT_RUN_P0_CLOCKS_FAILED "Could not pin GPU clocks"
-// %u: the memory clock, in MHz
-#define TXT_RUN_MEMORY_CLOCK "Memory clock pinned to %u MHz"
-#define TXT_RUN_MEMORY_CLOCK_FAILED "Could not pin the memory clock"
-#define TXT_RUN_MAX_CLOCKS_UNREADABLE "Could not read the maximum clocks; P0 pinning skipped"
 
 // The run's last message, and the text of its result line and of the lock record. %u: GEN;
-// %s: CLOCKS
+// %s: CLOCKS, "none"
 #define TXT_RUN_DONE "Setup finished: Gen%u lock, clocks=%s"
 // v4's closing text, when stdout is a terminal. Where v4 said "this script", egpuctl names
 // itself; its journal tag is egpuctl's. %s: the speed of the lock
@@ -601,22 +598,14 @@
 #define TXT_RUN_NO_CHANGE " (no change)"
 // Stands in for what a file holds when it can't be read
 #define TXT_RUN_UNREADABLE "unreadable"
-// %s: the program and its arguments
-#define TXT_RUN_WOULD_RUN "Would run %s"
 // What the run checks after a step's writes, which a dry run can't. %s: the speed to lock at
 #define TXT_RUN_WOULD_CHECK_LOCK \
     "Would then wait for the link to train and check that the GPU answers, at %s or below"
 #define TXT_RUN_WOULD_CHECK_DRIVER \
     "Would then keep the path awake, restore the lock and turn ASPM off again where the " \
     "driver changed them, and check that the GPU still answers"
-// What step 5 would do with the clocks, whose values it learns from nvidia-smi only then.
-// %u: the lowest graphics clock p0 pins, in MHz, unless the maximum is lower
+// What step 5 would do with the clocks
 #define TXT_RUN_WOULD_KEEP_CLOCKS "Would leave clocks and power at driver defaults"
-#define TXT_RUN_WOULD_MIN_POWER \
-    "Would set the power limit to its minimum, rounded up to whole watts"
-#define TXT_RUN_WOULD_PIN_CLOCKS \
-    "Would pin the GPU clocks from the lower of their maximum and %u MHz up to their " \
-    "maximum, and the memory clock at its maximum"
 // %s: the lock record's file
 #define TXT_RUN_WOULD_RECORD "Would record how the run ended in %s"
 
@@ -630,6 +619,8 @@
 #define TXT_PROGRAM_ABANDONED \
     "%s did not finish within %u s and could not be stopped: it is waiting in the kernel, " \
     "so it was left running"
+// A dry run's plan of a program: %s: the program and its arguments
+#define TXT_PROGRAM_WOULD_RUN "Would run %s"
 
 // ---- output (output.c)
 

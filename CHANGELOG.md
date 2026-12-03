@@ -3,28 +3,34 @@
 ## 1.0.0-dev, not released yet
 
 The first version of egpuctl, a C23 program that replaces the bash script egpu-linklock v4. It
-keeps v4's commands, checks, register writes, waits and messages; a comparison harness runs v4
-itself next to egpuctl on a simulated laptop and allows only these differences.
+keeps v4's checks, register writes, waits and messages; a comparison harness runs v4 itself next
+to egpuctl on a simulated laptop and allows only these differences.
 
 New:
 
-- `--dry-run` for `run` and `prepare`: every write and program planned, each register with its
-  value now and after the write, and nothing changed.
-- `--json` for `run`, `status`, `prepare` and `version`: one JSON object per line, for the tray.
-- The lock record, `/run/egpuctl/state.json`: how the last run of this boot ended. `status`
+- A command line of its own: `link --lock GEN` locks the link and loads the driver, as v4's
+  `run GEN none`; `system --prepare` and `system --restore` put the driver blocks in place and
+  remove them, as v4's `prepare` and `uninstall`; `status`, `help`, `COMMAND help` and
+  `version`. v4's command names are unknown commands, which print the overview and exit with 1.
+- `--plan`: `link --plan lock GEN`, `system --plan prepare` and `system --plan restore` show
+  every write and program planned, each register with its value now and after the write, and
+  change nothing.
+- `--json` for `link`, `status`, `system` and `version`: one JSON object per line, for the tray.
+- The lock record, `/run/egpuctl/state.json`: how the last lock of this boot ended. `status`
   shows it, and whether the lock still applies.
-- One run at a time: `run`, `prepare` and `undo` take a lock in `/run/egpuctl`, and a second one
-  stops with "Another egpuctl run, prepare or undo is running".
+- One at a time: `link --lock`, `system --prepare` and `system --restore` take a lock in
+  `/run/egpuctl`, and a second one stops with "Another egpuctl link --lock, system --prepare or
+  system --restore is running".
 - Before each step's writes and before the retrain, the GPU is checked again: the same device
   (its sysfs inode), NVIDIA's vendor ID and the same switch port above it.
-- `help COMMAND`, `version`, and `--gpu ADDRESS` and `--force` in place of `EGPU_GPU` and
-  `EGPU_FORCE`.
-- `prepare` also writes `/etc/modprobe.d/egpuctl-softdep.conf`, and `undo` removes it. modprobe
-  skips a module's `install` line when the module has a softdep, as the NVIDIA driver 620 has;
-  this file's empty softdeps come first, so the block for apps works again.
-- `status` and `run` check that the block works, with `modprobe --show-depends` for each of the
-  four modules, where v4 only looked for the block file's line. `run` warns where it doesn't,
-  and gives a fourth reason when the driver is loaded already.
+- `--gpu ADDRESS` and `--force` in place of `EGPU_GPU` and `EGPU_FORCE`.
+- `system --prepare` also writes `/etc/modprobe.d/egpuctl-softdep.conf`, and `system --restore`
+  removes it. modprobe skips a module's `install` line when the module has a softdep, as the
+  NVIDIA driver 620 has; this file's empty softdeps come first, so the block for apps works
+  again.
+- `status` and `link --lock` check that the block works, with `modprobe --show-depends` for each
+  of the four modules, where v4 only looked for the block file's line. The lock warns where it
+  doesn't, and gives a fourth reason when the driver is loaded already.
 
 Changed:
 
@@ -40,10 +46,11 @@ Changed:
 - Files in /etc are written whole, a temporary file and then a rename, and a link in the way is
   replaced, never followed.
 - Wrong arguments stop egpuctl before it does anything.
-- `undo` (also `uninstall`) keeps v4's copy in /usr/local/sbin, and says so.
+- `system --restore` keeps v4's copy in /usr/local/sbin, and says so.
 
 Dropped:
 
-- `install` and the boot service: the lock runs by hand once the box has settled. `install` says
-  so and points to `prepare`.
+- `install` and the boot service: the lock runs by hand once the box has settled.
+- v4's clocks `low` and `p0`: the lock leaves the clocks at the driver's defaults, as v4's
+  `none`. A `clock` command is to set them from the driver's own list.
 - The `EGPU_*` environment variables: egpuctl reads no environment at all.

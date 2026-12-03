@@ -83,21 +83,39 @@ SEVERAL = v4_text(r'(Choose one: sudo EGPU_GPU=<address> \.\.\.)"')
 
 def as_egpuctl(text):
     """v4's TEXT as egpuctl words it (Feature parity: commands named inside messages, program
-    name, journal tag): egpuctl's commands where v4 named its own, prepare for install, and
-    egpuctl's tag in the reset hints and in the search for the driver's messages"""
-    return (text.replace(f"'{V4_CMD} install' (or 'prepare')", "'sudo egpuctl prepare'")
-            .replace(f"{V4_CMD} install", "sudo egpuctl prepare")
+    name, journal tag): egpuctl's commands where v4 named its own, system --prepare for install
+    and prepare, link --lock 4 for run 4 none (since step 18), and egpuctl's tag in the reset
+    hints and in the search for the driver's messages"""
+    return (text.replace(f"'{V4_CMD} install' (or 'prepare')", "'sudo egpuctl system --prepare'")
+            .replace(f"{V4_CMD} install", "sudo egpuctl system --prepare")
+            .replace(f"{V4_CMD} run 4 none", "sudo egpuctl link --lock 4")
             .replace(V4_CMD, "sudo egpuctl")
             .replace("|egpu-linklock'", "|egpuctl'")
             .replace("-t egpu-linklock   (how far this script got)",
                      "-t egpuctl   (how far egpuctl got)"))
 
 
+def as_egpuctl_args(args, dry=False):
+    """v4's command line ARGS as egpuctl takes it since step 18: run GEN none as link --lock GEN,
+    prepare as system --prepare, uninstall and undo as system --restore, with DRY their plans,
+    --plan; the options after them as they are. Any other as it is."""
+    command, *rest = args or ("",)
+    if command == "run":
+        gen, clocks_, *rest = rest
+        if clocks_ != "none":
+            raise Inconsistent(f"egpuctl has no run {gen} {clocks_} since step 18")
+        return ("link", *(("--plan", "lock") if dry else ("--lock",)), gen, *rest)
+    if command in ("prepare", "uninstall", "undo"):
+        word = "prepare" if command == "prepare" else "restore"
+        return ("system", *(("--plan", word) if dry else ("--" + word,)), *rest)
+    return tuple(args)
+
+
 # The result codes (Interface): v4's stopping points, by its message as egpuctl words it
 CODES = [
     (r"Please run with sudo\.", "not-root"),
     (r"Kernel lockdown is on", "lockdown"),
-    (r"Another egpuctl run, prepare or undo is running", "busy"),
+    (r"Another egpuctl link --lock, system --prepare or system --restore is running", "busy"),
     (r"The NVIDIA driver is already loaded", "driver-already-loaded"),
     (r"No NVIDIA GPU on the PCI bus", "no-gpu"),
     (r"Several NVIDIA GPUs found", "several-gpus"),
@@ -114,7 +132,8 @@ CODES = [
     (r"since the checks\.|no longer answers as an NVIDIA GPU|is no longer the port above",
      "gpu-changed"),
     (r"^Stopped by SIG", "interrupted"),
-    (r"must be|doesn't take|is given twice|--gpu needs", "bad-arguments"),
+    (r"must be|doesn't take|is given twice|--gpu needs|^egpuctl \S+ needs|takes one action|"
+     r"--plan needs", "bad-arguments"),
     (r"/etc/default/grub not found", "grub-file-missing"),
     (r"No GRUB_CMDLINE_LINUX_DEFAULT line", "no-grub-cmdline"),
     (r"Neither update-grub nor grub-mkconfig found", "no-grub-tool"),
@@ -138,16 +157,14 @@ CHECK_LOCK = ("Would then wait for the link to train and check that the GPU answ
 CHECK_DRIVER = ("Would then keep the path awake, restore the lock and turn ASPM off again where "
                 "the driver changed them, and check that the GPU still answers")
 KEEP_CLOCKS = "Would leave clocks and power at driver defaults"
-MIN_POWER = "Would set the power limit to its minimum, rounded up to whole watts"
-PIN_CLOCKS = ("Would pin the GPU clocks from the lower of their maximum and 2000 MHz up to their "
-              "maximum, and the memory clock at its maximum")
 RECORD_FILE = "/run/egpuctl/state.json"
 WOULD_RECORD = f"Would record how the run ended in {RECORD_FILE}"
-NO_RECORD = ("In this boot: no lock recorded ('sudo egpuctl run 4 none' locks the link and loads "
-             "the driver)")
+NO_RECORD = ("In this boot: no lock recorded ('sudo egpuctl link --lock 4' locks the link and "
+             "loads the driver)")
 APPLIES = "The lock still applies: the same GPU, and Link Control 2 still holds it"
 NOT_LOCKED = "nvidia-smi not run: the link isn't locked, so waking the GPU could reset the laptop"
-BUSY = "Another egpuctl run, prepare or undo is running. Try again once it has finished."
+BUSY = ("Another egpuctl link --lock, system --prepare or system --restore is running. Try again "
+        "once it has finished.")
 GPU_GONE = (f"The GPU {GPU} went away or came back since the checks. Nothing more is written, "
             "and the driver was NOT loaded. Run it again once the box has settled.")
 STOPPED_LOCK = ("Stopped by SIGINT, held until the lock was done: the link is locked, but the "
@@ -514,7 +531,7 @@ def lock_files(files):
 
 def expect_run(run, gen=4, clocks_="none", port=PORT, gpu=GPU, edit=None, changes=(),
                files=True, shell_errors=False):
-    """What egpuctl run must do where v4's run did RUN: the always-on changes, then EDIT, a
+    """What egpuctl link --lock must do where v4's run did RUN: the always-on changes, then EDIT, a
     function of the events that gives what they must be with CHANGES. Without FILES, the files
     the run leaves aren't worked out, but for the lock record. SHELL_ERRORS: v4's stderr has
     bash's own errors, which egpuctl doesn't repeat."""
@@ -568,7 +585,7 @@ def shown(text):
 
 
 def dry_run(run, system, gen=4, port=PORT):
-    """What egpuctl run --dry-run must show where v4's run did RUN: its checks as v4 made them,
+    """What egpuctl link --plan lock must show where v4's run did RUN: its checks as v4 made them,
     then for each of v4's five steps the writes v4 made and the programs it ran, as a plan; what
     v4 checked after the writes, said in words. A dry run changes nothing and runs no program but
     udevadm settle, and the journal's sync after a failure."""
@@ -614,20 +631,14 @@ def dry_run(run, system, gen=4, port=PORT):
             events.append(event)
         elif kind == "call" and step == 4 and event[1] in ("modprobe", "udevadm"):
             events.append(info("Would run " + " ".join(event[1:])))
-        elif kind == "call" and step == 5 and event[1] == "nvidia-smi":
-            if event[2:] in (("-pm", "1"), ("-lgc", "210,1000")):
-                events.append(info("Would run nvidia-smi " + " ".join(event[2:])))
-            elif event[2] == "--query-gpu=power.min_limit":
-                events.append(info(MIN_POWER))
-            elif event[2] == "--query-gpu=clocks.max.graphics":
-                events.append(info(PIN_CLOCKS))
+        elif kind == "call" and step == 5 and event[1:] == ("nvidia-smi", "-pm", "1"):
+            events.append(info("Would run nvidia-smi -pm 1"))
         elif kind == "call" and event[1:] in (("journalctl", "--sync"), ("sync",)) \
                 and messages(events) and messages(events)[-1][2] == "err":
             events.append(event)   # the sync after the failure
     failed = any(e[0] == "msg" and e[2] == "err" for e in events)
     if not failed and step == 5:
-        if info("Would run nvidia-smi -pm 1") in events and info(MIN_POWER) not in events \
-                and info(PIN_CLOCKS) not in events:
+        if info("Would run nvidia-smi -pm 1") in events:
             events.append(info(KEEP_CLOCKS))
         events.append(info(WOULD_RECORD))
     changes = [NAMES, "the dry run, which plans what v4 did"]
@@ -907,18 +918,20 @@ def run_modes(s, build, args, modes=("terminal",), gen=4, clocks_="none", label=
               changes=(), files=True, v4_options=None, egpuctl_args=None, reference_build=None,
               port=PORT, gpu=GPU, prefix=(), shell_errors=False):
     """v4's run with ARGS on a system BUILD makes (REFERENCE_BUILD, if given), then egpuctl's
-    with EGPUCTL_ARGS (or ARGS) in each of MODES, each on a fresh system: "terminal", "json" and
-    "dry-run". What egpuctl's must be is v4's run with the always-on changes, then EDIT and
-    CHANGES (expect_run()). Gives v4's run and egpuctl's, by mode."""
+    with EGPUCTL_ARGS (or ARGS), in egpuctl's words (as_egpuctl_args()), in each of MODES, each
+    on a fresh system: "terminal", "json" and "plan" (link --plan lock). What egpuctl's must be
+    is v4's run with the always-on changes, then EDIT and CHANGES (expect_run()). Gives v4's run
+    and egpuctl's, by mode."""
     reference = s.v4(reference_build or build, *args, prefix=prefix, **(v4_options or {}))
     want = expect_run(reference, gen, clocks_, port, gpu, edit, changes, files, shell_errors)
     runs = {}
     for mode in modes:
-        flags = {"terminal": [], "json": ["--json"], "dry-run": ["--dry-run"]}[mode]
-        got = runs[mode] = s.egpuctl(build, *(egpuctl_args or args), *flags, prefix=prefix)
-        name = ", ".join(part for part in (label, "on the terminal" if mode == "terminal"
-                                           else "--" + mode) if part)
-        if mode == "dry-run":
+        command = as_egpuctl_args(egpuctl_args or args, dry=mode == "plan")
+        flags = ["--json"] if mode == "json" else []
+        got = runs[mode] = s.egpuctl(build, *command, *flags, prefix=prefix)
+        name = ", ".join(part for part in (label, {"terminal": "on the terminal", "json": "--json",
+                                                   "plan": "--plan lock"}[mode]) if part)
+        if mode == "plan":
             s.check(name, dry_run(reference, s.system(build), gen, port), got)
         else:
             s.check(name, want, got, json_mode=mode == "json")
@@ -926,6 +939,7 @@ def run_modes(s, build, args, modes=("terminal",), gen=4, clocks_="none", label=
 
 
 RUN_4_NONE = ("run", "4", "none")
+LOCK_4 = as_egpuctl_args(RUN_4_NONE)   # link --lock 4
 RETRAIN = ("the retrain", lambda e: is_write(e, PORT, "CAP_EXP+10.w", 0x0020))
 GPU_LOCK = lambda e: is_write(e, GPU, "CAP_EXP+30.w")   # noqa: E731
 SIGINT = ("hw", "SIGINT to the program, as Ctrl+C sends it")
@@ -945,9 +959,10 @@ def cut_at(wanted, *more):
 
 # -- v4's runs on this laptop
 
-@scenario("this laptop, run 4 none: as v4, and the dry run plans exactly v4's writes")
+@scenario("this laptop, link --lock 4 (v4's run 4 none): as v4, and the plan is exactly v4's "
+          "writes")
 def _(s):
-    reference, runs = run_modes(s, laptop(), RUN_4_NONE, modes=("terminal", "json", "dry-run"))
+    reference, runs = run_modes(s, laptop(), RUN_4_NONE, modes=("terminal", "json", "plan"))
     s.expect("v4 locks the link and loads the driver, and the simulator sees no hazard",
              reference.rc == 0 and not hazards(reference), f"exit {reference.rc}")
     s.waits(reference, runs["terminal"], (
@@ -958,18 +973,16 @@ def _(s):
              f"v4's, {reference.took:.1f} s", runs["terminal"].took <= reference.took + 0.3)
 
 
-@scenario("run 4 low, run 4 p0 and run 3 none: the clocks, and GEN 3, which the link trains at")
+@scenario("link --lock 3 (v4's run 3 none): GEN 3, which the link trains at")
 def _(s):
-    for gen, clocks_ in ((4, "low"), (4, "p0"), (3, "none")):
-        run_modes(s, laptop(), ("run", str(gen), clocks_), ("terminal", "dry-run"), gen, clocks_,
-                  label=f"run {gen} {clocks_}")
+    run_modes(s, laptop(), ("run", "3", "none"), ("terminal", "plan"), gen=3)
 
 
 @scenario("ASPM on everywhere: v4's writes turn it off, link by link")
 def _(s):
     aspm = {PORT: dict(aspm=2), GPU: dict(aspm=3), GPU_AUDIO: dict(aspm=2), SWITCH: dict(aspm=1),
             ROOT_PORT: dict(aspm=2)}
-    run_modes(s, laptop(registers(**aspm)), RUN_4_NONE, ("terminal", "dry-run"))
+    run_modes(s, laptop(registers(**aspm)), RUN_4_NONE, ("terminal", "plan"))
 
 
 def odd_power(system):
@@ -984,13 +997,13 @@ def odd_power(system):
 
 @scenario("power/control on, missing, odd and a folder, power states but D0: v4's warnings")
 def _(s):
-    run_modes(s, laptop(odd_power), RUN_4_NONE, ("terminal", "dry-run"), shell_errors=True,
+    run_modes(s, laptop(odd_power), RUN_4_NONE, ("terminal", "plan"), shell_errors=True,
               changes=["power/control: v4's warning, without bash's own error before it"])
 
 
 @scenario("neither nvidia-smi nor udevadm installed: v4's warning, and no settle")
 def _(s):
-    run_modes(s, laptop(without("udevadm"), smi=None), RUN_4_NONE, ("terminal", "dry-run"))
+    run_modes(s, laptop(without("udevadm"), smi=None), RUN_4_NONE, ("terminal", "plan"))
 
 
 def second_gpu(system):
@@ -1006,7 +1019,7 @@ def _(s):
                 for e in events]
     run_modes(s, laptop(second_gpu), RUN_4_NONE, ("terminal", "json"), label="no choice",
               edit=naming, changes=["--gpu, where v4 had EGPU_GPU"])
-    run_modes(s, laptop(second_gpu), RUN_4_NONE, ("terminal", "dry-run"), label="--gpu",
+    run_modes(s, laptop(second_gpu), RUN_4_NONE, ("terminal", "plan"), label="--gpu",
               v4_options=dict(environment=[f"EGPU_GPU={GPU}"]),
               egpuctl_args=(*RUN_4_NONE, "--gpu", GPU), changes=["--gpu, where v4 had EGPU_GPU"])
 
@@ -1015,7 +1028,7 @@ def _(s):
 def _(s):
     build = laptop(base=desktop, hardware=dict(gpu=DESKTOP_GPU, port=ROOT_PORT, box=None))
     run_modes(s, build, RUN_4_NONE, label="no --force", gpu=DESKTOP_GPU, port=ROOT_PORT)
-    run_modes(s, build, RUN_4_NONE, ("terminal", "dry-run"), label="--force", gpu=DESKTOP_GPU,
+    run_modes(s, build, RUN_4_NONE, ("terminal", "plan"), label="--force", gpu=DESKTOP_GPU,
               port=ROOT_PORT, v4_options=dict(environment=["EGPU_FORCE=1"]),
               egpuctl_args=(*RUN_4_NONE, "--force"), changes=["--force, where v4 had EGPU_FORCE"])
 
@@ -1117,13 +1130,13 @@ def _(s):
             ("the port all ones",
              laptop(lambda system: system.set_config(PORT, b"\xff" * fakesys.CONFIG_SIZE))),
             ("a port of Gen3", laptop(registers(**{PORT: dict(max_speed=3, speed=3)})))):
-        run_modes(s, build, RUN_4_NONE, ("terminal", "json", "dry-run"), label=label)
+        run_modes(s, build, RUN_4_NONE, ("terminal", "json", "plan"), label=label)
 
 
 @scenario("USB4 low-power states on, and no block file: v4's warnings")
 def _(s):
     run_modes(s, laptop(lambda system: system.set_block_file(None), clx=True), RUN_4_NONE,
-              ("terminal", "dry-run"))
+              ("terminal", "plan"))
 
 
 @scenario("not root, and kernel lockdown: v4's preflight, before anything")
@@ -1187,7 +1200,7 @@ def _(s):
                                   "answer") if failed else event)
         return edited
     silent = laptop(lambda system: system.set_config(GPU_AUDIO, b"\xff" * fakesys.CONFIG_SIZE))
-    run_modes(s, silent, RUN_4_NONE, ("terminal", "dry-run"), edit=edit,
+    run_modes(s, silent, RUN_4_NONE, ("terminal", "plan"), edit=edit,
               changes=["H3: a register that doesn't answer isn't written"])
 
 
@@ -1226,7 +1239,7 @@ def _(s):
     want = expect_run(reference)
     s.expect("v4 has a closing text on a terminal", want.closing.startswith("== Ready."),
              want.closing)
-    s.check("on a terminal", want, on_terminal(s, laptop(), "egpuctl", RUN_4_NONE))
+    s.check("on a terminal", want, on_terminal(s, laptop(), "egpuctl", LOCK_4))
 
 
 # -- egpuctl's new parts: v4 is the reference for what they keep
@@ -1321,7 +1334,7 @@ def _(s):
     s.expect("v4 runs regardless", reference.rc == 0, f"exit {reference.rc}")
     system = s.system(laptop())
     with system.hold_run_lock():
-        got = s.launch(system, "egpuctl", *RUN_4_NONE)
+        got = s.launch(system, "egpuctl", *LOCK_4)
     want = Expected(1, [failure(BUSY), *SYNC], result=(False, "busy", BUSY),
                     files=dict(got.before), changes=[NAMES, "H7: the run lock"])
     s.check("on the terminal", want, got)
@@ -1372,7 +1385,7 @@ def _(s):
 def _(s):
     mine, theirs = s.system(laptop()), s.system(laptop())
     s.launch(theirs, "v4", *RUN_4_NONE)
-    s.launch(mine, "egpuctl", *RUN_4_NONE)
+    s.launch(mine, "egpuctl", *LOCK_4)
     reference = s.launch(theirs, "v4", "status")
     with open(mine.path(RECORD_FILE), encoding="ascii") as f:
         uptime = json.load(f)["uptime"]
@@ -1393,12 +1406,13 @@ def _(s):
             s.egpuctl(build, "status"))
 
 
-# -- prepare and undo
+# -- system --prepare and --restore, v4's prepare and undo
 
 def expect_blocks(run, command):
-    """What egpuctl prepare or undo (COMMAND) must do where v4 did RUN: update-grub's lines as
-    messages once it has finished, after one that says it runs; for prepare, v4's closing text
-    without its last line, which pointed to install; for undo, v4's copy kept, and said so"""
+    """What egpuctl system --prepare or --restore must do where v4's prepare or undo (COMMAND)
+    did RUN: update-grub's lines as messages once it has finished, after one that says it runs;
+    for prepare, v4's closing text without its last line, which pointed to install; for undo,
+    v4's copy kept, and said so"""
     want = expect_from(run, err_too=False)
     events = want.events
     own_err = terminal(run.events)[1]
@@ -1449,17 +1463,21 @@ def fresh(system):
     system.rebuild_menu()
 
 
-@scenario("prepare: on this laptop as v4 left it, on a fresh one, and with grub-mkconfig")
+PREPARE = as_egpuctl_args(("prepare",))   # system --prepare
+
+
+@scenario("system --prepare (v4's prepare): on this laptop as v4 left it, on a fresh one, and "
+          "with grub-mkconfig")
 def _(s):
     for label, build in (("as v4 left it", laptop()), ("fresh", laptop(fresh)),
                          ("grub-mkconfig", laptop(fresh, without("update-grub")))):
         reference = s.v4(build, "prepare")
         want = expect_blocks(reference, "prepare")
-        s.check(label, want, s.egpuctl(build, "prepare"))
-        s.check(f"{label}, --json", want, s.egpuctl(build, "prepare", "--json"), json_mode=True)
+        s.check(label, want, s.egpuctl(build, *PREPARE))
+        s.check(f"{label}, --json", want, s.egpuctl(build, *PREPARE, "--json"), json_mode=True)
 
 
-@scenario("prepare without /etc/default/grub, or without its line: v4's failures")
+@scenario("system --prepare without /etc/default/grub, or without its line: v4's failures")
 def _(s):
     for label, change in (
             ("no GRUB file", lambda system: system.set_file("/etc/default/grub", None)),
@@ -1467,8 +1485,8 @@ def _(s):
              lambda system: system.set_file("/etc/default/grub", "GRUB_TIMEOUT=5\n"))):
         reference = s.v4(laptop(fresh, change), "prepare")
         want = expect_blocks(reference, "prepare")
-        s.check(label, want, s.egpuctl(laptop(fresh, change), "prepare"))
-        s.check(f"{label}, --json", want, s.egpuctl(laptop(fresh, change), "prepare", "--json"),
+        s.check(label, want, s.egpuctl(laptop(fresh, change), *PREPARE))
+        s.check(f"{label}, --json", want, s.egpuctl(laptop(fresh, change), *PREPARE, "--json"),
                 json_mode=True)
 
 
@@ -1478,13 +1496,15 @@ def boot_service(system):
     system.set_file("/usr/local/sbin/egpu-linklock", script, 0o755)
 
 
-@scenario("undo, and uninstall: on this laptop as v4 left it, and with v4's boot service and copy")
+@scenario("system --restore (v4's undo and uninstall): on this laptop as v4 left it, and with "
+          "v4's boot service and copy")
 def _(s):
     for label, build, command in (("as v4 left it", laptop(), "undo"),
-                                  ("uninstall, v4's other name", laptop(), "uninstall"),
+                                  ("as v4's uninstall", laptop(), "uninstall"),
                                   ("v4's boot service", laptop(boot_service), "undo")):
         reference = s.v4(build, command)
-        s.check(label, expect_blocks(reference, "undo"), s.egpuctl(build, command))
+        restore = as_egpuctl_args((command,))
+        s.check(label, expect_blocks(reference, "undo"), s.egpuctl(build, *restore))
 
 
 # -- the command line
@@ -1493,17 +1513,20 @@ def _(s):
 def _(s):
     system = s.system(laptop())
     overview = s.launch(system, "egpuctl", "help").out
-    help_run = s.launch(system, "egpuctl", "help", "run").out
-    for args in (("run", "5", "none"), ("run", "4", "fast"), ("frobnicate",), (), ("help",),
-                 ("-h",), ("--help",), ("run", "4", "none", "extra")):
+    help_link = s.launch(system, "egpuctl", "link", "help").out
+    # v4's run 4 fast has no counterpart since step 18: link --lock takes no CLOCKS
+    for args in (("run", "5", "none"), ("frobnicate",), (), ("help",), ("-h",), ("--help",),
+                 ("run", "4", "none", "extra")):
+        mine = as_egpuctl_args(args)
         label = " ".join(args) or "no command"
+        label += f" (egpuctl {' '.join(mine)})" if mine != args else ""
         reference = s.v4(laptop(), *args)
         if args[-1:] == ("extra",):
             s.expect("run 4 none extra: v4 ignores what is too many and runs",
                      reference.rc == 0, f"exit {reference.rc}")
-            text = "egpuctl run doesn't take 'extra'"
+            text = "egpuctl link doesn't take 'extra'"
             want = Expected(1, [failure(text), *SYNC], result=(False, "bad-arguments", text),
-                            files=dict(reference.before), err_first=help_run,
+                            files=dict(reference.before), err_first=help_link,
                             changes=[NAMES, "S3: arguments to a fixed grammar"])
         else:
             s.expect(f"{label}: v4 prints its usage on stdout", reference.out.startswith(
@@ -1517,15 +1540,15 @@ def _(s):
             elif args == ("frobnicate",):
                 want.err_first = overview                # the overview, on stderr
             else:
-                want.err_first = help_run                # the command's help, then [X]
-        s.check(label, want, s.egpuctl(laptop(), *args))
+                want.err_first = help_link               # the command's help, then [X]
+        s.check(label, want, s.egpuctl(laptop(), *mine))
         if args[:1] == ("run",):
-            s.check(f"{label}, --json", want, s.egpuctl(laptop(), *args, "--json"),
+            s.check(f"{label}, --json", want, s.egpuctl(laptop(), *mine, "--json"),
                     json_mode=True)
 
 
-@scenario("install: v4 sets up its boot service; egpuctl says why install is gone, and changes "
-          "nothing")
+@scenario("install: v4 sets up its boot service; egpuctl doesn't know it (since step 18), and "
+          "changes nothing")
 def _(s):
     reference = s.v4(laptop(), "install")
     service = ("etc/systemd/system/egpu-linklock.service", "etc/udev/rules.d/99-egpu-linklock.rules",
@@ -1534,9 +1557,9 @@ def _(s):
              and all(path in reference.files and path not in reference.before for path in service),
              f"exit {reference.rc}")
     system = s.system(laptop())
-    gone = s.launch(system, "egpuctl", "help", "install").out.split(b"\n", 2)[2]
+    overview = s.launch(system, "egpuctl", "help").out
     got = s.launch(system, "egpuctl", "install")
-    want = Expected(1, [], err_first=gone, files=dict(got.before),
+    want = Expected(1, [], err_first=overview, files=dict(got.before),
                     changes=[NAMES, "install is gone, with the boot service"])
     s.check("on the terminal", want, got)
 

@@ -1,9 +1,9 @@
 // runlock.h - the run lock (H7): one egpuctl at a time changes the system.
 //
-// run, prepare and undo take it right after v4's preflight, before anything else; status and
-// dry runs, which change nothing, don't. It is an exclusive flock() on /run/egpuctl/lock, held
-// until egpuctl exits, however it exits, so it is never left behind; /run is emptied at every
-// boot anyway. A second egpuctl that would change the system stops with busy instead, whether it
+// link --lock, system --prepare and system --restore take it right after v4's preflight, before
+// anything else; status and the dry runs (--plan), which change nothing, don't. It is an
+// exclusive flock() on /run/egpuctl/lock, held until egpuctl exits, however it exits, so it is
+// never left behind; /run is emptied at every boot anyway. A second egpuctl that would change the system stops with busy instead, whether it
 // comes from a terminal or the tray.
 //
 // /run/egpuctl holds the lock and the lock record (record.h). The first egpuctl of a boot makes

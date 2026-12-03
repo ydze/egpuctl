@@ -35,7 +35,7 @@ enum program {
     PROGRAM_MODPROBE,        // loads the driver
     PROGRAM_UDEVADM,         // waits for udev
     PROGRAM_NVIDIA_SMI,      // the GPU's numbers and clocks
-    PROGRAM_SYSTEMCTL,       // whether supergfxd runs; undo's daemon-reload
+    PROGRAM_SYSTEMCTL,       // whether supergfxd runs; system --restore's daemon-reload
     PROGRAM_UPDATE_GRUB,     // rebuilds the GRUB menu
     PROGRAM_GRUB_MKCONFIG,   // the same, where update-grub is missing
 };
@@ -86,6 +86,10 @@ struct program_result {
 // Every line of what a program printed, each a message, in place of v4 letting it print to the
 // terminal: status's nvidia-smi, prepare's update-grub. A last line that was cut says so (C2).
 void program_show_output(const struct program_result *result);
+
+// For a dry run: "Would run PROGRAM ARGS ...", the program's name and ARGS as program_run() would
+// pass them, as a message. They always fit; were they longer, the line would say it was cut (C2).
+void program_would_run(enum program program, const char *const args[]);
 
 // Whether PROGRAM is installed: its path leads to a regular file that egpuctl may execute, as
 // v4's "command -v" tests it

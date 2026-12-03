@@ -1,11 +1,11 @@
-// run.c - the run command, in v4's order and with v4's lines. See run.h.
+// run.c - link --lock, v4's run, in v4's order and with v4's lines. See run.h.
 //
 // v4's checks, then its five steps, with what egpuctl adds: the run lock before anything else
 // (H7); the target checked again before each step's writes, before the retrain and before step
 // 4's writes (H1); Ctrl+C and termination signals held from the lock's first write until the
 // driver is checked (R3); the journal synced before the retrain too (R4); and the lock record of
-// how the run ended. A dry run goes through all five steps and shows each write instead of
-// making it.
+// how the run ended. A dry run, link --plan lock, goes through all five steps and shows each
+// write instead of making it.
 
 #include "run.h"
 
@@ -21,7 +21,6 @@
 #include "host.h"
 #include "kmsg.h"
 #include "link.h"
-#include "nvidia.h"
 #include "output.h"
 #include "pcie.h"
 #include "pcie_regs.h"
@@ -89,17 +88,8 @@ static const char *const MODULES[][4] = {
 // starts the GPU. One stuck in the driver is abandoned at the limit (R1).
 static constexpr unsigned MODPROBE_LIMIT = 60;
 
-// What step 5 passes to nvidia-smi: persistence mode on, whatever CLOCKS is; low's graphics
-// clocks; and the queries for low's power limit and p0's clocks, each answered with a number on
-// a line. p0 pins the graphics clocks from the lower of their maximum and P0_LOWEST_CLOCK, in
-// MHz, up to their maximum.
+// What step 5 passes to nvidia-smi: persistence mode on
 static const char *const PERSISTENCE[] = { "-pm", "1", nullptr };
-static const char *const LOW_CLOCKS[] = { "-lgc", "210,1000", nullptr };
-static constexpr char MIN_POWER_QUERY[] = "--query-gpu=power.min_limit";
-static constexpr char MAX_GRAPHICS_QUERY[] = "--query-gpu=clocks.max.graphics";
-static constexpr char MAX_MEMORY_QUERY[] = "--query-gpu=clocks.max.memory";
-static constexpr char QUERY_FORMAT[] = "--format=csv,noheader,nounits";
-static constexpr unsigned P0_LOWEST_CLOCK = 2000;
 
 // nvidia-smi's first call wakes the GPU's firmware, which takes a few seconds; a call that hangs
 // in the driver is stopped at the limit (R1).
@@ -110,10 +100,9 @@ static_assert(OUTPUT_MESSAGE_SIZE <= JSON_STRING_SIZE, "a message must fit the l
 
 // What the run was asked to do, the eGPU it found, and the lock it wrote
 static struct {
-    bool dry_run;
+    bool dry_run;             // link --plan lock
     bool force;
     unsigned gen;
-    enum clocks clocks;
     struct egpu egpu;
     long long inode;          // of the GPU's sysfs folder at the checks, for H1
     bool locked;              // step 3 wrote Link Control 2 on the port and the GPU
@@ -202,7 +191,7 @@ static void record_run(enum result_code code, const char *text)
     copy(record.version, sizeof record.version, EGPUCTL_VERSION);
     copy(record.gpu, sizeof record.gpu, run.egpu.gpu);
     copy(record.port, sizeof record.port, run.egpu.port);
-    copy(record.clocks, sizeof record.clocks, args_clocks_name(run.clocks));
+    copy(record.clocks, sizeof record.clocks, args_clocks_name(CLOCKS_NONE));
     copy(record.code, sizeof record.code, result_name(code));
     copy(record.text, sizeof record.text, text);
     const int error = record_write(&record);
@@ -455,38 +444,6 @@ static void show_before(void)
 {
     uint32_t written = 0;
     return write_register_value(address, reg, value, mask, &written);
-}
-
-// "Would run PROGRAM ARGS ...", with the arguments the run passes. They always fit; were they
-// longer, the line would say it was cut (C2).
-static void would_run(enum program program, const char *const args[])
-{
-    char command[PROGRAM_ARGS_SIZE];
-    size_t used = 0;
-    bool cut = false;
-    for (size_t i = 0;; i++) {
-        const char *part = i == 0 ? program_name(program) : args[i - 1];
-        if (part == nullptr) {
-            break;
-        }
-        const size_t length = strlen(part);
-        const size_t space = i > 0 ? 1 : 0;
-        if (used + space + length >= sizeof command) {
-            cut = true;
-            break;
-        }
-        if (space > 0) {
-            command[used++] = ' ';
-        }
-        memcpy(&command[used], part, length);
-        used += length;
-    }
-    command[used] = '\0';
-    if (cut) {
-        output_info(TXT_RUN_WOULD_RUN TXT_OUTPUT_CUT, command);
-    } else {
-        output_info(TXT_RUN_WOULD_RUN, command);
-    }
 }
 
 // ---- step 1: keep the path awake
@@ -884,10 +841,10 @@ static void load_driver(void)
     if (run.dry_run) {
         output_step(4, STEPS, TXT_RUN_STEP_DRIVER TXT_DRY_RUN_STEP);
         for (size_t i = 0; i < ARRAY_SIZE(MODULES); i++) {
-            would_run(PROGRAM_MODPROBE, MODULES[i]);
+            program_would_run(PROGRAM_MODPROBE, MODULES[i]);
         }
         if (program_installed(PROGRAM_UDEVADM)) {
-            would_run(PROGRAM_UDEVADM, SETTLE_AFTER_LOAD);
+            program_would_run(PROGRAM_UDEVADM, SETTLE_AFTER_LOAD);
         }
         output_info(TXT_RUN_WOULD_CHECK_DRIVER);
         return;
@@ -915,125 +872,27 @@ static void load_driver(void)
 
 // ---- step 5: the clocks
 
-// nvidia-smi with ARGS, its output discarded, as v4's nvidia-smi ... >/dev/null 2>&1. True if
-// it exited with 0.
-[[nodiscard]] static bool smi(const char *const args[])
-{
-    static struct program_result result;   // static: it's over 8 KB
-    return program_run(PROGRAM_NVIDIA_SMI, args, PROGRAM_DISCARD, SMI_LIMIT, &result);
-}
-
-// v4: $(nvidia-smi --query-gpu=... --format=csv,noheader,nounits 2>/dev/null | head -n1 |
-// tr -d ' '), then its regular expression, as nvidia_parse_number() reads it. False if it isn't
-// a number, or nvidia-smi didn't end by itself, within its time limit.
-[[nodiscard]] static bool query_number(const char *query, bool fraction, unsigned *value)
-{
-    static struct program_result result;   // static: it's over 8 KB
-    (void)program_run(PROGRAM_NVIDIA_SMI, (const char *const[]){ query, QUERY_FORMAT, nullptr },
-                      PROGRAM_STDOUT, SMI_LIMIT, &result);
-    if (result.end != PROGRAM_EXITED && result.end != PROGRAM_SIGNALED) {
-        return false;
-    }
-    return nvidia_parse_number(&result, fraction, value);
-}
-
-// v4's low: the graphics clocks limited to 210-1000 MHz, then the power limit set to its
-// minimum, rounded up to whole watts
-static void limit_clocks(void)
-{
-    if (smi(LOW_CLOCKS)) {
-        output_info(TXT_RUN_LOW_CLOCKS);
-    } else {
-        output_warn(TXT_RUN_LOW_CLOCKS_FAILED);
-    }
-    unsigned watts = 0;
-    if (!query_number(MIN_POWER_QUERY, true, &watts)) {
-        output_warn(TXT_RUN_MIN_POWER_UNREADABLE);
-        return;
-    }
-    char limit[16];
-    (void)snprintf(limit, sizeof limit, "%u", watts);
-    if (smi((const char *const[]){ "-pl", limit, nullptr })) {
-        output_info(TXT_RUN_MIN_POWER, watts);
-    } else {
-        output_warn(TXT_RUN_MIN_POWER_FAILED);
-    }
-}
-
-// v4's p0: the graphics clocks pinned from the lower of their maximum and P0_LOWEST_CLOCK up to
-// their maximum, the memory clock at its maximum; both maximums read first
-static void pin_clocks(void)
-{
-    unsigned graphics = 0;
-    unsigned memory = 0;
-    const bool have_graphics = query_number(MAX_GRAPHICS_QUERY, false, &graphics);
-    const bool have_memory = query_number(MAX_MEMORY_QUERY, false, &memory);
-    if (!have_graphics || !have_memory) {
-        output_warn(TXT_RUN_MAX_CLOCKS_UNREADABLE);
-        return;
-    }
-    const unsigned lowest = graphics < P0_LOWEST_CLOCK ? graphics : P0_LOWEST_CLOCK;
-    char range[32];
-    (void)snprintf(range, sizeof range, "%u,%u", lowest, graphics);
-    if (smi((const char *const[]){ "-lgc", range, nullptr })) {
-        output_info(TXT_RUN_P0_CLOCKS, lowest, graphics);
-    } else {
-        output_warn(TXT_RUN_P0_CLOCKS_FAILED);
-    }
-    (void)snprintf(range, sizeof range, "%u,%u", memory, memory);
-    if (smi((const char *const[]){ "-lmc", range, nullptr })) {
-        output_info(TXT_RUN_MEMORY_CLOCK, memory);
-    } else {
-        output_warn(TXT_RUN_MEMORY_CLOCK_FAILED);
-    }
-}
-
-// What a dry run says of step 5. The values low and p0 set come from nvidia-smi once the driver
-// is loaded, so it says them in words.
-static void plan_clocks(void)
-{
-    would_run(PROGRAM_NVIDIA_SMI, PERSISTENCE);
-    switch (run.clocks) {
-    case CLOCKS_NONE:
-        output_info(TXT_RUN_WOULD_KEEP_CLOCKS);
-        break;
-    case CLOCKS_LOW:
-        would_run(PROGRAM_NVIDIA_SMI, LOW_CLOCKS);
-        output_info(TXT_RUN_WOULD_MIN_POWER);
-        break;
-    case CLOCKS_P0:
-        output_info(TXT_RUN_WOULD_PIN_CLOCKS, P0_LOWEST_CLOCK);
-        break;
-    }
-}
-
-// v4's set_clocks(), step 5: persistence mode on, then the clocks CLOCKS asks for
+// v4's set_clocks() for CLOCKS none, step 5: persistence mode on, the clocks and the power left
+// at the driver's defaults. v4's low and p0 are gone with run's CLOCKS (step 18).
 static void set_clocks(void)
 {
     output_step(5, STEPS, run.dry_run ? TXT_RUN_STEP_CLOCKS TXT_DRY_RUN_STEP : TXT_RUN_STEP_CLOCKS,
-                args_clocks_name(run.clocks));
+                args_clocks_name(CLOCKS_NONE));
     if (!program_installed(PROGRAM_NVIDIA_SMI)) {
         output_warn(TXT_RUN_SMI_MISSING);
         return;
     }
     if (run.dry_run) {
-        plan_clocks();
+        program_would_run(PROGRAM_NVIDIA_SMI, PERSISTENCE);
+        output_info(TXT_RUN_WOULD_KEEP_CLOCKS);
         return;
     }
-    if (!smi(PERSISTENCE)) {
+    // v4: nvidia-smi -pm 1 >/dev/null 2>&1
+    static struct program_result result;   // static: it's over 8 KB
+    if (!program_run(PROGRAM_NVIDIA_SMI, PERSISTENCE, PROGRAM_DISCARD, SMI_LIMIT, &result)) {
         output_warn(TXT_RUN_PERSISTENCE_FAILED);
     }
-    switch (run.clocks) {
-    case CLOCKS_NONE:
-        output_info(TXT_RUN_DEFAULT_CLOCKS);
-        break;
-    case CLOCKS_LOW:
-        limit_clocks();
-        break;
-    case CLOCKS_P0:
-        pin_clocks();
-        break;
-    }
+    output_info(TXT_RUN_DEFAULT_CLOCKS);
 }
 
 // ---- the end
@@ -1042,7 +901,7 @@ static void set_clocks(void)
 // On a terminal, v4's closing text; with --json, the result line.
 static void finish(void)
 {
-    const char *clocks = args_clocks_name(run.clocks);
+    const char *clocks = args_clocks_name(CLOCKS_NONE);
     char done[OUTPUT_MESSAGE_SIZE];
     (void)snprintf(done, sizeof done, TXT_RUN_DONE, run.gen, clocks);
     output_info(TXT_RUN_DONE, run.gen, clocks);
@@ -1061,10 +920,9 @@ static void finish(void)
 
 void run_command(const struct args *args)
 {
-    run.dry_run = args->dry_run;
+    run.dry_run = args->plan;
     run.force = args->force;
     run.gen = args->gen;
-    run.clocks = args->clocks;
 
     host_preflight();
     if (!run.dry_run) {

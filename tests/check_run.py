@@ -1,19 +1,19 @@
-"""check_run.py EGPUCTL V4: egpuctl run on fake systems: v4's checks and five steps, the dry run,
-the run lock and the lock record.
+"""check_run.py EGPUCTL V4: egpuctl link --lock on fake systems: v4's checks and five steps, its
+dry run link --plan lock, the run lock and the lock record.
 
-Builds this laptop in many states and runs run on each, on the terminal and with --json, each
-on a fresh system. stdout, stderr, the journal, the programs called and every file of the fake
-system afterwards are compared byte for byte with what v4 does, apart from the changes under
-Feature parity in docs/DESIGN.md. v4's messages, its step titles, its writes in setpci's
-notation, its waits, its modules and its nvidia-smi calls are taken from V4 itself, with
-egpuctl's commands where v4 named its own.
+Builds this laptop in many states and runs link --lock (v4's run GEN none, since step 18) on
+each, on the terminal and with --json, each on a fresh system. stdout, stderr, the journal, the
+programs called and every file of the fake system afterwards are compared byte for byte with
+what v4 does, apart from the changes under Feature parity in docs/DESIGN.md. v4's messages,
+its step titles, its writes in setpci's notation, its waits, its modules and its nvidia-smi
+call are taken from V4 itself, with egpuctl's commands where v4 named its own.
 
 The checks, in v4's order: the command line, not root and kernel lockdown (v4's preflight),
 udevadm settle, the driver loaded already (each of v4's three explanations, with the time from
 the kernel log or without it), no eGPU, a GPU bound to a driver, the port above it, USB4
 low-power states and the block file, and GEN above the link's speed.
 
-Without --dry-run, v4's five steps. What the run writes, says, runs and records is worked out
+link --lock: v4's five steps. What the run writes, says, runs and records is worked out
 here from the fake devices' registers by v4's rules (model_run()), a model checked against this
 laptop's run written out by hand; every file must then hold exactly what the run wrote, the
 lock record too. Here the fake system doesn't play the hardware's part (the comparison harness,
@@ -27,17 +27,18 @@ nothing unless a scenario says so, so a run that gets through step 3 stops at st
 driver-load-failed, without step 4's waits. Where it loads the modules, their folders appear in
 /sys/module, and as nvidia loads it acts as the driver might: it changes Link Control 2 or ASPM,
 takes the link down, brings the GPU back, or sends a signal. The fake nvidia-smi answers step
-5's calls.
+5's call, persistence mode; the clocks stay at driver defaults.
 
-The dry run: each write v4's five steps would make, with what is there and what the write would
-leave, by the same rules (plan()); the programs they would run; and registers that can't be
-written. A dry run changes no file, and runs no program but udevadm settle, and the journal's
-sync after a failure.
+link --plan lock, the dry run: each write v4's five steps would make, with what is there and
+what the write would leave, by the same rules (plan()); the programs they would run; and
+registers that can't be written. A dry run changes no file, and runs no program but udevadm
+settle, and the journal's sync after a failure.
 
-Then the run lock (H7): a run while another egpuctl holds it stops with busy, as does a run,
-prepare or undo started while a run goes on; a dry run takes none. The lock record: written
-from step 1 on, root's and readable by all whatever the umask, with a link or a folder in its
-way; a run that stops in its checks leaves it as it was; status reads it back. Last, v4's
+Then the run lock (H7): a lock while another egpuctl holds it stops with busy, as does a lock,
+system --prepare or system --restore started while a lock goes on; a dry run takes none. The
+lock record: written from step 1 on, root's and readable by all whatever the umask, with a link
+or a folder in its way; a run that stops in its checks leaves it as it was; status reads it
+back. Last, v4's
 closing text on a terminal, R4's syncs, and R2: a run finishes when nobody reads what it prints.
 """
 import dataclasses
@@ -47,7 +48,6 @@ import re
 import shlex
 import signal
 import stat
-import subprocess
 import sys
 import tempfile
 import threading
@@ -89,15 +89,16 @@ def from_v4(pattern, lines=False):
 
 def as_egpuctl(text):
     """v4's TEXT as egpuctl words it (Feature parity): where v4 named its own commands,
-    egpuctl's, with prepare for v4's install, and egpuctl's journal tag for v4's"""
-    return (text.replace("'$CMD install' (or 'prepare')", "'$CMD prepare'")
-            .replace("$CMD install", "$CMD prepare")
+    egpuctl's, with system --prepare for v4's install and prepare and link --lock 4 for its
+    run 4 none (since step 18), and egpuctl's journal tag for v4's"""
+    return (text.replace("'$CMD install' (or 'prepare')", "'$CMD system --prepare'")
+            .replace("$CMD install", "$CMD system --prepare")
+            .replace("$CMD run 4 none", "$CMD link --lock 4")
             .replace("$CMD", "sudo egpuctl")
             .replace("|egpu-linklock'", "|egpuctl'"))
 
 
 GEN_MESSAGE = from_v4(r'die "(GEN must be 1, 2, 3 or 4)"')
-CLOCKS_MESSAGE = from_v4(r'die "(CLOCKS must be low, p0 or none)"')
 NOT_ROOT = ("not-root", from_v4(r'die "(Please run with sudo\.)"'))
 LOCKDOWN = ("lockdown", from_v4(r'die "(Kernel lockdown is on .*?)"'))
 LOADED_NO_BLOCK = as_egpuctl(from_v4(r'if ! modconf_active; then\n\s*die "(.*?)"$', True))
@@ -141,19 +142,11 @@ GPU_LOST_AFTER_LOAD = ("gpu-lost-after-load",
                        from_v4(r'check_alive \|\| die "(The GPU stopped answering .*?)"$'))
 ABOVE_LOCK = from_v4(r'\(\( cur <= gen \)\) \|\| warn "(.*)"$')
 
-# Step 5, v4's set_clocks(), and the end of the run
+# Step 5, v4's set_clocks() with CLOCKS none, and the end of the run. Since step 18 link --lock
+# does what v4's run GEN none did, and nothing else: v4's low and p0 have no counterpart.
+CLOCKS = "none"
 PM_FAILED = from_v4(r'nvidia-smi -pm 1 .*\|\| warn "(.*?)"$')
 DEFAULT_CLOCKS = from_v4(r'none\) log "(.*?)" ;;')
-LOW_DONE = from_v4(r'nvidia-smi -lgc 210,1000 .*?then log "(.*?)";')
-LOW_FAILED = from_v4(r'nvidia-smi -lgc 210,1000 .*?else warn "(.*?)";')
-POWER_DONE = from_v4(r'nvidia-smi -pl "\$pl" .*?then log "(.*?)";')
-POWER_FAILED = from_v4(r'nvidia-smi -pl "\$pl" .*?else warn "(.*?)";')
-POWER_UNREADABLE = from_v4(r'warn "(Could not read the minimum power limit)"')
-P0_DONE = from_v4(r'nvidia-smi -lgc "\$lo,\$mg" .*?then log "(.*?)";')
-P0_FAILED = from_v4(r'nvidia-smi -lgc "\$lo,\$mg" .*?else warn "(.*?)";')
-MEMORY_DONE = from_v4(r'nvidia-smi -lmc "\$mm,\$mm" .*?then log "(.*?)";')
-MEMORY_FAILED = from_v4(r'nvidia-smi -lmc "\$mm,\$mm" .*?else warn "(.*?)";')
-MAX_UNREADABLE = from_v4(r'warn "(Could not read the maximum clocks; .*?)"')
 SETUP_FINISHED = from_v4(r'log "(Setup finished: .*?)"$')
 # v4's closing text, which it prints when stdout is a terminal; egpuctl's names itself where
 # v4 said "this script", with its journal tag
@@ -215,17 +208,6 @@ def checks_calls(system):
     return ([SETTLE] if udevadm else []) + block_calls(system)
 SETTLE_AFTER_LOAD = ("udevadm", from_v4(r"udevadm (settle --timeout=30) ").split())
 PERSISTENCE = from_v4(r"nvidia-smi (-pm 1) ")
-LOW_CLOCKS = from_v4(r"nvidia-smi (-lgc 210,1000) ")
-P0_LOWEST = from_v4(r"lo=\$\(\( mg < (\d+) \?")
-POWER_QUERY = from_v4(r"pl=\$\(nvidia-smi (\S+ \S+) 2>/dev/null")
-GRAPHICS_QUERY = from_v4(r"mg=\$\(nvidia-smi (\S+ \S+) 2>/dev/null")
-MEMORY_QUERY = from_v4(r"mm=\$\(nvidia-smi (\S+ \S+) 2>/dev/null")
-FIRST_LINE = from_v4(r"pl=\$\(nvidia-smi \S+ \S+ 2>/dev/null \| (head -n1 \| tr -d ' ')\)")
-POWER_PATTERN = from_v4(r"\[\[ \$pl =~ (\S+) \]\]")
-CLOCK_PATTERN = from_v4(r"\[\[ \$mg =~ (\S+) &&")
-ROUND_UP = from_v4(r"pl=\$\(awk -v x=\"\$pl\" '(.*?)'\)")
-if FIRST_LINE != "head -n1 | tr -d ' '":   # what v4_number() does with an answer
-    sys.exit(f"check_run.py: v4 reads nvidia-smi's answers with {FIRST_LINE!r}")
 
 # egpuctl's own words for what is new: the dry run, --gpu, the target checked again (H1), a
 # write that fails, a signal held during the lock or the driver's load (R3), and the run lock
@@ -236,9 +218,6 @@ SEVERAL = ("several-gpus", "Several NVIDIA GPUs found (0000:03:00.0 0000:0a:00.0
 CHECK_DRIVER = ("Would then keep the path awake, restore the lock and turn ASPM off again where "
                 "the driver changed them, and check that the GPU still answers")
 KEEP_CLOCKS = "Would leave clocks and power at driver defaults"
-MIN_POWER = "Would set the power limit to its minimum, rounded up to whole watts"
-PIN_CLOCKS = (f"Would pin the GPU clocks from the lower of their maximum and {P0_LOWEST} MHz up "
-              "to their maximum, and the memory clock at its maximum")
 WOULD_RECORD = f"Would record how the run ended in {RECORD_FILE}"
 CHANGED_END = (" Nothing more is written, and the driver was NOT loaded. Run it again once the "
                "box has settled.")
@@ -252,7 +231,8 @@ GPU_GONE_LOADED = ("gpu-lost-after-load",
 PORT_CHANGED_LOADED = ("gpu-lost-after-load",
                        f"{PORT}, the port above the GPU {GPU}, changed since the lock.{LOST_END}")
 WRITE_REFUSED = "the write failed"
-BUSY = ("busy", "Another egpuctl run, prepare or undo is running. Try again once it has finished.")
+BUSY = ("busy", "Another egpuctl link --lock, system --prepare or system --restore is running. "
+        "Try again once it has finished.")
 RECORD_WRITE_FAILED = f"Could not write the lock record {RECORD_FILE}: "
 
 
@@ -276,9 +256,9 @@ def would_write(device, write, now, then):
             + (" (no change)" if now == then else ""))
 
 
-def finished(gen, clocks):
+def finished(gen):
     """v4's last message, and the text of the result line and of the lock record"""
-    return SETUP_FINISHED.replace("$gen", str(gen)).replace("$clocks", clocks)
+    return SETUP_FINISHED.replace("$gen", str(gen)).replace("$clocks", CLOCKS)
 
 
 # ---- run's messages, as (kind, ...), and what output.c makes of them
@@ -493,8 +473,7 @@ def lock_write(gen):
     return f"CAP_EXP+30.w={LOCK_BITS | gen:04x}:{LOCK_MASK}"
 
 
-def plan(system, gen=4, clocks="none", path=LAPTOP, smi=True, udevadm=True, unreadable=(),
-         absent=()):
+def plan(system, gen=4, path=LAPTOP, smi=True, udevadm=True, unreadable=(), absent=()):
     """v4's five steps on SYSTEM, as a dry run shows them: v4's writes, worked out from the fake
     devices' registers, and the programs v4 runs. UNREADABLE and ABSENT as for Registers; SMI
     and UDEVADM: whether nvidia-smi and udevadm are installed. Gives the events and how the dry
@@ -551,17 +530,11 @@ def plan(system, gen=4, clocks="none", path=LAPTOP, smi=True, udevadm=True, unre
     events.append(info(CHECK_DRIVER))
 
     # 5/5 the clocks, then the lock record
-    events.append(step(5, dry(STEP_CLOCKS.replace("$clocks", clocks))))
+    events.append(step(5, dry(STEP_CLOCKS.replace("$clocks", CLOCKS))))
     if not smi:
         events.append(warn(SMI_MISSING))
     else:
-        events.append(info(f"Would run nvidia-smi {PERSISTENCE}"))
-        if clocks == "none":
-            events.append(info(KEEP_CLOCKS))
-        elif clocks == "low":
-            events += [info(f"Would run nvidia-smi {LOW_CLOCKS}"), info(MIN_POWER)]
-        else:
-            events.append(info(PIN_CLOCKS))
+        events += [info(f"Would run nvidia-smi {PERSISTENCE}"), info(KEEP_CLOCKS)]
     events.append(info(WOULD_RECORD))
     return events, None
 
@@ -629,41 +602,12 @@ class Load:
 
 @dataclasses.dataclass
 class Smi:
-    """What the fake nvidia-smi does in step 5: each setting exits with its code, and each query
-    prints its text"""
+    """What the fake nvidia-smi does in step 5: -pm exits with PM (since step 18, the only call
+    link --lock makes)"""
     pm: int = 0
-    lgc: int = 0
-    pl: int = 0
-    lmc: int = 0
-    min_power: str = "62.50\n"
-    max_graphics: str = "3090\n"
-    max_memory: str = "14001\n"
 
     def fake(self):
-        queries = ((POWER_QUERY, self.min_power), (GRAPHICS_QUERY, self.max_graphics),
-                   (MEMORY_QUERY, self.max_memory))
-        return ("case $1 in\n"
-                f"    -pm) exit {self.pm} ;;\n"
-                f"    -lgc) exit {self.lgc} ;;\n"
-                f"    -pl) exit {self.pl} ;;\n"
-                f"    -lmc) exit {self.lmc} ;;\n"
-                + "".join(f"    {query.split()[0]}) printf '%s' {shlex.quote(text)} ;;\n"
-                          for query, text in queries)
-                + "esac\n")
-
-
-def v4_number(output, pattern, round_up=False):
-    """What v4 makes of a query's OUTPUT: its first line, without spaces (head -n1 | tr -d ' '),
-    if it matches PATTERN; with ROUND_UP, rounded up as v4's own awk program does it. None if
-    it doesn't match."""
-    value = output.split("\n")[0].replace(" ", "")
-    if not re.search(pattern, value):
-        return None
-    if round_up:
-        return int(subprocess.run(["awk", "-v", f"x={value}", ROUND_UP], capture_output=True,
-                                  text=True, check=True,
-                                  env={"LC_ALL": "C", "PATH": "/usr/bin"}).stdout)
-    return int(value)
+        return f"case $1 in\n    -pm) exit {self.pm} ;;\nesac\n"
 
 
 def smi_call(arguments):
@@ -689,14 +633,14 @@ class Outcome:
     replaced: dict
 
 
-def record_of(system, gen, clocks, end, lnkctl2, path=LAPTOP):
+def record_of(system, gen, end, lnkctl2, path=LAPTOP):
     """The lock record of a run that got to step 1 and ended with END, (code, text), without time
     and uptime, which scenario() checks on their own. LNKCTL2: what it wrote to Link Control 2
     of the port and the GPU, or None before the lock. Its members in the order egpuctl writes
     them, apart from those two."""
     code, text = end
     members = dict(v=1, version=VERSION, gpu=path[0], inode=system.inode(path[0]), port=path[1],
-                   gen=gen, clocks=clocks, ok=code == "done", code=code, text=text)
+                   gen=gen, clocks=CLOCKS, ok=code == "done", code=code, text=text)
     if lnkctl2 is not None:
         members.update(port_lnkctl2=lnkctl2[0], gpu_lnkctl2=lnkctl2[1])
     return members
@@ -721,9 +665,9 @@ def keep_awake_events(system, path, awake):
     return events
 
 
-def model_run(system, gen=4, clocks="none", path=LAPTOP, unreadable=(), absent=(), read_only=(),
-              at_sync=None, read_only_at_sync=(), changed_at_sync=None, after_lock=None,
-              load=None, smi=Smi(), udevadm=True):
+def model_run(system, gen=4, path=LAPTOP, unreadable=(), absent=(), read_only=(), at_sync=None,
+              read_only_at_sync=(), changed_at_sync=None, after_lock=None, load=None, smi=Smi(),
+              udevadm=True):
     """v4's five steps on SYSTEM, as the run makes them: an Outcome. UNREADABLE, ABSENT and
     READ_ONLY as for Registers. At the sync before the retrain, the fake journalctl writes
     AT_SYNC(system), {(device, register): value}, into config files, and puts those of the
@@ -740,9 +684,9 @@ def model_run(system, gen=4, clocks="none", path=LAPTOP, unreadable=(), absent=(
     modules, replaced = [], {}
 
     def done(failure):
-        end = failure or ("done", finished(gen, clocks))
+        end = failure or ("done", finished(gen))
         return Outcome(events, failure, regs.changed, awake, calls,
-                       record_of(system, gen, clocks, end, lnkctl2, path), modules, replaced)
+                       record_of(system, gen, end, lnkctl2, path), modules, replaced)
 
     def write(device, notation):
         made, event = regs.write(device, notation, dry=False)
@@ -859,42 +803,16 @@ def model_run(system, gen=4, clocks="none", path=LAPTOP, unreadable=(), absent=(
     if load.interrupted is not None:
         return done(interrupted_loaded(load.interrupted))
 
-    # 5/5 the clocks, through nvidia-smi
-    events.append(step(5, STEP_CLOCKS.replace("$clocks", clocks)))
+    # 5/5 persistence mode through nvidia-smi; the clocks stay at driver defaults
+    events.append(step(5, STEP_CLOCKS.replace("$clocks", CLOCKS)))
     if smi is None:
         events.append(warn(SMI_MISSING))
     else:
         calls.append(smi_call(PERSISTENCE))
         if smi.pm:
             events.append(warn(PM_FAILED))
-        if clocks == "none":
-            events.append(info(DEFAULT_CLOCKS))
-        elif clocks == "low":
-            calls.append(smi_call(LOW_CLOCKS))
-            events.append(warn(LOW_FAILED) if smi.lgc else info(LOW_DONE))
-            calls.append(smi_call(POWER_QUERY))
-            watts = v4_number(smi.min_power, POWER_PATTERN, round_up=True)
-            if watts is None:
-                events.append(warn(POWER_UNREADABLE))
-            else:
-                calls.append(("nvidia-smi", ["-pl", str(watts)]))
-                events.append(warn(POWER_FAILED) if smi.pl
-                              else info(POWER_DONE.replace("$pl", str(watts))))
-        else:
-            calls += [smi_call(GRAPHICS_QUERY), smi_call(MEMORY_QUERY)]
-            graphics = v4_number(smi.max_graphics, CLOCK_PATTERN)
-            memory = v4_number(smi.max_memory, CLOCK_PATTERN)
-            if graphics is None or memory is None:
-                events.append(warn(MAX_UNREADABLE))
-            else:
-                lowest = min(graphics, int(P0_LOWEST))
-                calls.append(("nvidia-smi", ["-lgc", f"{lowest},{graphics}"]))
-                events.append(warn(P0_FAILED) if smi.lgc else info(
-                    P0_DONE.replace("$lo", str(lowest)).replace("$mg", str(graphics))))
-                calls.append(("nvidia-smi", ["-lmc", f"{memory},{memory}"]))
-                events.append(warn(MEMORY_FAILED) if smi.lmc
-                              else info(MEMORY_DONE.replace("$mm", str(memory))))
-    events.append(info(finished(gen, clocks)))
+        events.append(info(DEFAULT_CLOCKS))
+    events.append(info(finished(gen)))
     calls.extend(SYNC)
     return done(None)
 
@@ -931,13 +849,13 @@ def dry_run(path=LAPTOP, functions=LAPTOP_FUNCTIONS, warnings=(), **model):
     return events
 
 
-def real_run(path=LAPTOP, functions=LAPTOP_FUNCTIONS, warnings=(), gen=4, clocks="none",
-             load=None, smi=Smi(), udevadm=True, **model):
-    """For scenario(): a run without --dry-run that passes every check, with the fake modprobe,
-    nvidia-smi and udevadm as LOAD, SMI and UDEVADM say, and what model_run() says it does then"""
+def real_run(path=LAPTOP, functions=LAPTOP_FUNCTIONS, warnings=(), gen=4, load=None, smi=Smi(),
+             udevadm=True, **model):
+    """For scenario(): link --lock that passes every check, with the fake modprobe, nvidia-smi
+    and udevadm as LOAD, SMI and UDEVADM say, and what model_run() says it does then"""
     def outcome(system):
-        return model_run(system, gen=gen, clocks=clocks, path=path, load=load, smi=smi,
-                         udevadm=udevadm, **model)
+        return model_run(system, gen=gen, path=path, load=load, smi=smi, udevadm=udevadm,
+                         **model)
 
     def setup(system):
         if load is not None:
@@ -957,7 +875,7 @@ def real_run(path=LAPTOP, functions=LAPTOP_FUNCTIONS, warnings=(), gen=4, clocks
                              found.modules)
 
     return dict(events=events, fails=lambda system: outcome(system).failure,
-                done=finished(gen, clocks), changes=changes,
+                done=finished(gen), changes=changes,
                 calls=lambda system: outcome(system).calls,
                 record=lambda system: outcome(system).record, setup=setup, modes=(False,))
 
@@ -1093,18 +1011,18 @@ def record_state(got, want, started, ended):
             (json.dumps(members, separators=(",", ":")) + "\n").encode())
 
 
-def scenario(name, build, events, fails=None, done=None, args=("4", "none"),
-             modes=(True, False), calls=checks_calls, prefix=(), changes=None,
-             outputs=(False, True), restore=None, seconds=None, setup=None, locks=True,
-             record=None):
-    """Runs run ARGS on a fake system that BUILD makes, then SETUP, with --dry-run and without
-    (MODES), on the terminal and with --json (OUTPUTS), each on a fresh system. Expects
+def scenario(name, build, events, fails=None, done=None, args=("4",), modes=(True, False),
+             calls=checks_calls, prefix=(), changes=None, outputs=(False, True), restore=None,
+             seconds=None, setup=None, locks=True, record=None):
+    """Runs link --plan lock ARGS and link --lock ARGS (MODES: True for the plan, False for the
+    lock), ARGS being GEN and any options, on a fake system that BUILD makes, then SETUP, on the
+    terminal and with --json (OUTPUTS), each on a fresh system. Expects
     EVENTS(system, dry), then the failure FAILS, (result code, message) or a function of the
     system that gives it; or else, for a run that succeeds, its text DONE; or else the dry run's
     end. The programs called are CALLS, or a function of the system that gives them, then the
     journal's sync after a failure; by default those of the checks, with the block's check
     (checks_calls()). Afterwards every file of the fake system must be as it was,
-    but for what a run without --dry-run writes: CHANGES(system), {path: bytes, or the state of
+    but for what link --lock writes: CHANGES(system), {path: bytes, or the state of
     a new path}; the run lock in /run/egpuctl, unless it stops before it takes it (LOCKS
     false); and the lock record, its members without time and uptime as RECORD(system) gives
     them, if a run writes one. RESTORE(system) first undoes what a fake program moved.
@@ -1125,11 +1043,11 @@ def scenario(name, build, events, fails=None, done=None, args=("4", "none"),
                 after = (snapshot if dry else
                          expected_files(system, snapshot, changes(system) if changes else {},
                                         locks))
-                label = f"{name}{', --dry-run' if dry else ''}{', --json' if json_mode else ''}"
+                label = f"{name}{', --plan' if dry else ''}{', --json' if json_mode else ''}"
                 out, err, journal = expected(want, json_mode, failure,
                                              None if dry or failure else done)
-                command = ([*prefix, egpuctl, "run", *args] + (["--dry-run"] if dry else [])
-                           + (["--json"] if json_mode else []))
+                command = ([*prefix, egpuctl, "link", *(["--plan", "lock"] if dry else ["--lock"]),
+                            *args] + (["--json"] if json_mode else []))
                 start, started = time.monotonic(), clocks_now()
                 check(label, command, 1 if failure else 0, out, err, journal, root=system.root,
                       calls=called + (SYNC if failure else []))
@@ -1179,18 +1097,19 @@ def then(*builds):
 
 
 print("== the command line: v4's messages, before anything is read or run (S3)")
-help_run = run([egpuctl, "help", "run"])[1]
+help_link = run([egpuctl, "link", "help"])[1]
 for args, message in (
-        (["run"], GEN_MESSAGE),
-        (["run", "5", "none"], GEN_MESSAGE),
-        (["run", "4", "fast"], CLOCKS_MESSAGE),
-        (["run", "4", "none", "extra"], "egpuctl run doesn't take 'extra'"),
-        (["run", "4", "none", "--dry-run", "--dry-run"], "--dry-run is given twice")):
-    check(" ".join(args), [egpuctl] + args, 1, err=help_run + f"\n[X] {message}\n".encode(),
+        (["link", "--lock"], GEN_MESSAGE),
+        (["link", "--lock", "5"], GEN_MESSAGE),
+        (["link", "--plan", "lock", "0"], GEN_MESSAGE),
+        (["link", "--lock", "4", "none"], "egpuctl link doesn't take 'none'"),
+        (["link", "--lock", "4", "extra"], "egpuctl link doesn't take 'extra'"),
+        (["link", "--plan", "lock", "4", "--force", "--force"], "--force is given twice")):
+    check(" ".join(args), [egpuctl] + args, 1, err=help_link + f"\n[X] {message}\n".encode(),
           journal=[f"egpuctl user.err FAIL: {message}"], calls=SYNC)
 for args, message in (
-        (["run", "4", "fast", "--json"], CLOCKS_MESSAGE),
-        (["run", "--json", "4", "none", "--gpu", "03:00.0"],
+        (["link", "--lock", "fast", "--json"], GEN_MESSAGE),
+        (["link", "--json", "--lock", "4", "--gpu", "03:00.0"],
          "--gpu needs a full PCI address, such as 0000:03:00.0")):
     check(" ".join(args), [egpuctl] + args, 1, result(False, "bad-arguments", message),
           journal=[f"egpuctl user.err FAIL: {message}"], calls=SYNC)
@@ -1284,11 +1203,11 @@ def second_gpu(system):
 scenario("no box", lambda s: fakesys.laptop(s, box=False), first_step, fails=NO_GPU,
          calls=EARLY)
 scenario("several GPUs", second_gpu, first_step, fails=SEVERAL, calls=EARLY)
-scenario("several GPUs, --gpu picks one", second_gpu, dry_run(), args=("4", "none", "--gpu", GPU),
+scenario("several GPUs, --gpu picks one", second_gpu, dry_run(), args=("4", "--gpu", GPU),
          modes=(True,))
 scenario("--gpu not on the bus", fakesys.laptop, first_step,
          fails=("gpu-not-found", NOT_FOUND.replace("$GPU", "0000:05:00.0")),
-         args=("4", "none", "--gpu", "0000:05:00.0"), calls=EARLY)
+         args=("4", "--gpu", "0000:05:00.0"), calls=EARLY)
 
 print("== the GPU bound to a driver, and the port above it")
 
@@ -1335,7 +1254,7 @@ scenario("a root port above the GPU", desktop, first_step,
                 .replace('$(type_name "$pt")', "root port")), calls=EARLY)
 scenario("a root port above the GPU, --force", desktop,
          dry_run(path=DESKTOP, functions=[DESKTOP_GPU, DESKTOP_AUDIO]),
-         args=("4", "none", "--force"), modes=(True,))
+         args=("4", "--force"), modes=(True,))
 
 print("== USB4 low-power states and the block file: v4's warnings")
 scenario("CLx on", lambda s: fakesys.laptop(s, clx=True), dry_run(warnings=(CLX,)),
@@ -1350,7 +1269,7 @@ print("== whether the block works, as modprobe --show-depends tells it (since st
       "in the checks, and a fourth explanation when the driver is loaded")
 SKIPPED = ("The block doesn't work: 'modprobe nvidia' would load nvidia, as modprobe "
            "--show-depends shows")
-FIX = ("'sudo egpuctl prepare', then a reboot, should fix it: prepare writes "
+FIX = ("'sudo egpuctl system --prepare', then a reboot, should fix it: it writes "
        "/etc/modprobe.d/egpu-linklock.conf as v4 did, and /etc/modprobe.d/egpuctl-softdep.conf, "
        "without which modprobe skips the install line of a module with a softdep")
 UNCHECKED = "Could not check the block: 'modprobe --show-depends nvidia' exited with 1"
@@ -1395,7 +1314,7 @@ scenario("GEN 4 on a port of Gen3", laptop_with(**{PORT: dict(max_speed=3, speed
          lambda s, dry: checks(dry=dry),
          fails=("gen-too-high", GEN_TOO_HIGH.replace("$gen", "4")))
 scenario("GEN 3 on a port of Gen3", laptop_with(**{PORT: dict(max_speed=3, speed=3)}),
-         dry_run(gen=3), args=("3", "none"), modes=(True,))
+         dry_run(gen=3), args=("3",), modes=(True,))
 
 
 def gpu_silent(system):
@@ -1405,7 +1324,7 @@ def gpu_silent(system):
 
 scenario("the GPU reads as all ones: its speed is 0, as in v4", gpu_silent,
          lambda s, dry: checks(dry=dry),
-         fails=("gen-too-high", GEN_TOO_HIGH.replace("$gen", "1")), args=("1", "none"))
+         fails=("gen-too-high", GEN_TOO_HIGH.replace("$gen", "1")), args=("1",))
 
 print("== H1: the target checked again before the first write")
 
@@ -1420,7 +1339,7 @@ scenario("the GPU doesn't answer as NVIDIA's: nothing is written, and the run is
          gpu_not_nvidia,
          lambda s, dry: (checks(dry=dry) + before(s, dry=dry)
                          + [step(1, STEP_AWAKE + (DRY if dry else ""))]),
-         fails=GPU_SILENT, record=lambda s: record_of(s, 4, "none", GPU_SILENT, None))
+         fails=GPU_SILENT, record=lambda s: record_of(s, 4, GPU_SILENT, None))
 
 # ---- systems for the dry run and the run
 
@@ -1468,7 +1387,8 @@ L1SS_ON = {GPU: dict(l1ss=0x4000000f), GPU_AUDIO: dict(l1ss=0x5), PORT: dict(l1s
            ROOT_PORT: dict(l1ss=0x3)}
 LOCKED = {PORT: dict(target=4, autonomous=False), GPU: dict(target=4, autonomous=False)}
 
-print("== the dry run: each write of v4's five steps, from the registers by v4's rules")
+print("== link --plan lock, the dry run: each write of v4's five steps, from the registers by "
+      "v4's rules")
 # The model above, against the plan for this laptop written out by hand
 LAPTOP_PLAN = [
     "Would write 0000:03:00.0 power/control=on: auto -> on",
@@ -1506,9 +1426,9 @@ else:
     fail("the model of v4's rules for this laptop",
          "\n".join(f"got  {g!r}\nwant {w!r}" for g, w in zip(modelled, LAPTOP_PLAN) if g != w))
 
-for gen, clocks in ((4, "none"), (1, "low"), (2, "p0"), (3, "none"), (4, "low"), (4, "p0")):
-    scenario(f"this laptop, {gen} {clocks}", fakesys.laptop, dry_run(gen=gen, clocks=clocks),
-             args=(str(gen), clocks), modes=(True,))
+for gen in (4, 1, 2, 3):
+    scenario(f"this laptop, GEN {gen}", fakesys.laptop, dry_run(gen=gen), args=(str(gen),),
+             modes=(True,))
 scenario("ASPM on everywhere: the retrain starts from the port with ASPM off",
          laptop_with(**ASPM_ON), dry_run(), modes=(True,))
 scenario("L1 PM Substates, enabled and not", laptop_with(**L1SS_ON), dry_run(), modes=(True,))
@@ -1530,7 +1450,7 @@ scenario("the GPU's Link Control 2 can't be read: v4's failure, after a warning"
          gpu_lnkctl2_absent_after_checks, dry_run(unreadable=GPU_CUT),
          fails=lambda s: plan(s, unreadable=GPU_CUT)[1], modes=(True,))
 
-print("== without --dry-run: steps 1 to 3, the lock; the fake modprobe loads nothing")
+print("== link --lock: steps 1 to 3, the lock; the fake modprobe loads nothing")
 # The model above, against this laptop's run written out by hand: the lock on the port and the
 # GPU, the retrain on the port, each byte that changes, power/control "on" on every device on
 # the path and every function of the GPU, in step 1 and again in step 4, the programs called,
@@ -1601,7 +1521,7 @@ else:
 
 scenario("this laptop", fakesys.laptop, **real_run())
 scenario("GEN 3: the link stays at Gen4, so the lock didn't take", fakesys.laptop,
-         **real_run(gen=3), args=("3", "none"))
+         **real_run(gen=3), args=("3",))
 scenario("the link trained below GEN: v4's warning", laptop_with(**{GPU: dict(speed=3)}),
          **real_run())
 scenario("ASPM on everywhere: off, then the links say so", laptop_with(**ASPM_ON),
@@ -1629,7 +1549,7 @@ scenario("power/control a folder: v4's warning", power_control_folder, **real_ru
 scenario("power states but D0: v4's warnings", power_states, **real_run())
 scenario("a root port above the GPU, --force", desktop,
          **real_run(path=DESKTOP, functions=[DESKTOP_GPU, DESKTOP_AUDIO]),
-         args=("4", "none", "--force"))
+         args=("4", "--force"))
 scenario("the link keeps training: v4's two warnings, after its waits (R1)",
          laptop_with(**{PORT: dict(training=True)}), **real_run(), outputs=(False,),
          seconds=(WAITS, WAITS + 3))
@@ -1752,7 +1672,7 @@ with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
     system = fakesys.laptop(fakesys.FakeSystem(os.path.join(folder, "root")))
     system.add_program("udevadm", "kill -INT $PPID\n")
     want_after = expected_files(system, everything(system), {}, True)
-    got = run([*DEFAULT_SIGNALS, egpuctl, "run", "4", "none"], system.root)
+    got = run([*DEFAULT_SIGNALS, egpuctl, "link", "--lock", "4"], system.root)
     untouched = everything(system) == want_after
 if got == (128 + signal.SIGINT, b"", b"", [], [SETTLE]) and untouched:
     ok("Ctrl+C before the lock, during udevadm settle: egpuctl ends at once, as in v4, and "
@@ -1835,7 +1755,7 @@ with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
     system = fakesys.laptop(fakesys.FakeSystem(os.path.join(folder, "root")))
     real_run(load=Load())["setup"](system)
     system.add_program("nvidia-smi", "kill -INT $PPID\n")
-    rc, out, _, _, calls = run([*DEFAULT_SIGNALS, egpuctl, "run", "4", "none"], system.root)
+    rc, out, _, _, calls = run([*DEFAULT_SIGNALS, egpuctl, "link", "--lock", "4"], system.root)
     recorded = os.path.lexists(record_path(system))
     loaded_all = all(os.path.isdir(os.path.join(system.sys, "module", m)) for m in MODULES)
 if (rc, calls[-1], recorded, loaded_all) == (128 + signal.SIGINT, smi_call(PERSISTENCE), False,
@@ -1846,24 +1766,8 @@ else:
     fail("Ctrl+C in step 5", f"exit {rc}, last call {calls[-1:]}, recorded {recorded}, "
          f"modules {loaded_all}, stdout ends {out[-60:]!r}")
 
-print("== step 5: the clocks, as v4's set_clocks() sets them through nvidia-smi")
-scenario("low: the clocks limited, and the power limit its minimum, rounded up", fakesys.laptop,
-         **real_run(load=Load(), clocks="low"), args=("4", "low"), outputs=(False,))
-scenario("low: a minimum of whole watts, after spaces and before another line; neither "
-         "setting takes", fakesys.laptop,
-         **real_run(load=Load(), clocks="low", smi=Smi(lgc=1, pl=1, min_power=" 100.00 \n90\n")),
-         args=("4", "low"), outputs=(False,))
-scenario("low: a minimum that isn't a number", fakesys.laptop,
-         **real_run(load=Load(), clocks="low", smi=Smi(min_power="[N/A]\n")),
-         args=("4", "low"), outputs=(False,))
-scenario("p0: the clocks pinned from 2000 MHz up to their maximum", fakesys.laptop,
-         **real_run(load=Load(), clocks="p0"), args=("4", "p0"), outputs=(False,))
-scenario("p0: a maximum below 2000 MHz; neither pin takes", fakesys.laptop,
-         **real_run(load=Load(), clocks="p0", smi=Smi(lgc=1, lmc=1, max_graphics="1800\n")),
-         args=("4", "p0"), outputs=(False,))
-scenario("p0: a maximum it can't read", fakesys.laptop,
-         **real_run(load=Load(), clocks="p0", smi=Smi(max_memory="")), args=("4", "p0"),
-         outputs=(False,))
+print("== step 5: persistence mode, as v4's set_clocks() turns it on with CLOCKS none; the "
+      "clocks stay at driver defaults")
 scenario("persistence mode fails: v4's warning, and on", fakesys.laptop,
          **real_run(load=Load(), smi=Smi(pm=1)), outputs=(False,))
 scenario("neither udevadm nor nvidia-smi installed: no settle, and v4's warning", fakesys.laptop,
@@ -1876,45 +1780,50 @@ for json_mode in (False, True):
         with system.hold_run_lock():
             snapshot = everything(system)
             out, err, journal = expected([], json_mode, BUSY)
-            check(f"a run while another egpuctl holds the lock: busy, before anything"
+            check(f"link --lock while another egpuctl holds the lock: busy, before anything"
                   f"{', --json' if json_mode else ''}",
-                  [egpuctl, "run", "4", "none"] + (["--json"] if json_mode else []), 1, out, err,
-                  journal, root=system.root, calls=SYNC)
+                  [egpuctl, "link", "--lock", "4"] + (["--json"] if json_mode else []), 1, out,
+                  err, journal, root=system.root, calls=SYNC)
             if everything(system) != snapshot:
                 changed.append(f"busy{', --json' if json_mode else ''}")
 held = []
-scenario("a dry run while another egpuctl holds the lock: as ever, as it takes none",
+scenario("link --plan lock while another egpuctl holds the lock: as ever, as it takes none",
          fakesys.laptop, dry_run(), modes=(True,), setup=lambda s: held.append(s.hold_run_lock()))
 for holder in held:
     holder.close()
 
 
+NESTED = {"lock": "link --lock 4 --json", "prepare": "system --prepare --json",
+          "restore": "system --restore"}
+
+
 def nested(system):
-    """A fake udevadm that, at the settle before the checks, while the run holds the lock,
-    starts egpuctl's run, prepare and undo, and keeps what each printed and how it ended"""
+    """A fake udevadm that, at the settle before the checks, while link --lock holds the lock,
+    starts each of egpuctl's NESTED commands, and keeps what each printed and how it ended"""
     started = "".join(
-        f'{shlex.quote(egpuctl)} {command} > "$call/{command.split()[0]}" 2>&1; '
-        f'echo "exit $?" >> "$call/{command.split()[0]}"\n'
-        for command in ("run 4 none --json", "prepare --json", "undo"))
+        f'{shlex.quote(egpuctl)} {command} > "$call/{name}" 2>&1; '
+        f'echo "exit $?" >> "$call/{name}"\n'
+        for name, command in NESTED.items())
     system.add_program("udevadm", f"[[ $2 == --timeout=10 ]] || exit 0\n{started}")
 
 
 with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
     system = fakesys.laptop(fakesys.FakeSystem(os.path.join(folder, "root")))
     nested(system)
-    rc, out, _, _, _ = run([egpuctl, "run", "4", "none", "--json"], system.root)
+    rc, out, _, _, _ = run([egpuctl, "link", "--lock", "4", "--json"], system.root)
     inner = {}
-    for name in ("run", "prepare", "undo"):
+    for name in NESTED:
         with open(os.path.join(system.root, "calls", "0", name), "rb") as f:
             inner[name] = f.read()
 json_busy = result(False, *BUSY) + b"exit 1\n"
-if (rc, inner) == (1, {"run": json_busy, "prepare": json_busy,
-                       "undo": f"\n[X] {BUSY[1]}\nexit 1\n".encode()}) \
+if (rc, inner) == (1, {"lock": json_busy, "prepare": json_busy,
+                       "restore": f"\n[X] {BUSY[1]}\nexit 1\n".encode()}) \
         and out.endswith(result(False, *LOAD_FAILED)):
-    ok("run, prepare and undo started while a run goes on: busy, each; the run goes on")
+    ok("link --lock, system --prepare and system --restore started while a lock goes on: busy, "
+       "each; the lock goes on")
 else:
-    fail("run, prepare and undo during a run", f"exit {rc}, they printed {inner}, the run ended "
-         f"{out[-200:]!r}")
+    fail("link --lock, system --prepare and --restore during a lock", f"exit {rc}, they printed "
+         f"{inner}, the lock ended {out[-200:]!r}")
 
 print("== the lock record: from step 1 on, root's and readable by all, written whole (S6)")
 UMASK = ("/usr/bin/bash", "-c", 'umask 077; exec "$@"', "umask")
@@ -1951,7 +1860,7 @@ for json_mode in (False, True):
         out, err, journal = expected(want, json_mode, LOAD_FAILED)
         check(f"a folder where the record goes: a warning, the run's own result stands"
               f"{', --json' if json_mode else ''}",
-              [egpuctl, "run", "4", "none"] + (["--json"] if json_mode else []), 1, out, err,
+              [egpuctl, "link", "--lock", "4"] + (["--json"] if json_mode else []), 1, out, err,
               journal, root=system.root, calls=model["calls"](system) + SYNC)
         leftovers = [name for name in os.listdir(run_folder(system))
                      if name.startswith("state.json.")]
@@ -1978,7 +1887,7 @@ for name, bad, reason in (("/run/egpuctl a link", "folder", "Not a directory"),
         failure = ("file-write-failed", "Could not take the run lock /run/egpuctl/lock")
         out, err, journal = expected([warn(f"{path}: {reason}")], False, failure)
         check(f"{name}: the run stops before anything, as it can't take the lock",
-              [egpuctl, "run", "4", "none"], 1, out, err, journal, root=system.root, calls=SYNC)
+              [egpuctl, "link", "--lock", "4"], 1, out, err, journal, root=system.root, calls=SYNC)
         if everything(system) != snapshot:
             changed.append(name)
 
@@ -1986,17 +1895,17 @@ print("== the lock record, as status reads it back, and a second run leaves it")
 with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
     system = fakesys.laptop(fakesys.FakeSystem(os.path.join(folder, "root")))
     real_run(load=Load())["setup"](system)
-    rc = run([egpuctl, "run", "4", "none"], system.root)[0]
+    rc = run([egpuctl, "link", "--lock", "4"], system.root)[0]
     with open(record_path(system), "rb") as f:
         written = f.read()
     status = run([egpuctl, "status", "--json"], system.root)[1]
     lock = json.loads(status.splitlines()[-1]).get("lock") if status else None
-    again = run([egpuctl, "run", "4", "none"], system.root)
+    again = run([egpuctl, "link", "--lock", "4"], system.root)
     with open(record_path(system), "rb") as f:
         kept = f.read()
 members = json.loads(written)
-want_lock = dict(state="applies", ok=True, code="done", text=finished(4, "none"), gen=4,
-                 clocks="none", time=members.get("time"), uptime=members.get("uptime"), gpu=GPU)
+want_lock = dict(state="applies", ok=True, code="done", text=finished(4), gen=4, clocks=CLOCKS,
+                 time=members.get("time"), uptime=members.get("uptime"), gpu=GPU)
 if (rc, lock, again[0], kept) == (0, want_lock, 1, written) \
         and again[2].endswith(f"\n[X] {loaded(LOADED, None)[1]}\n".encode()):
     ok("status finds the record of a run that locked the link, and it applies; a second run "
@@ -2032,7 +1941,7 @@ with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
     reader = threading.Thread(target=read_terminal, args=(master, chunks))
     reader.start()
     try:
-        rc, _, err, journal, _ = run([egpuctl, "run", "4", "none"], system.root, stdout=slave)
+        rc, _, err, journal, _ = run([egpuctl, "link", "--lock", "4"], system.root, stdout=slave)
     finally:
         os.close(slave)
         reader.join()
@@ -2052,7 +1961,7 @@ with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
     # At each sync the fake journalctl keeps a copy of the port's and the GPU's config files.
     system.add_program("journalctl", at_sync(f'cp {config_file(PORT)} "$call/port"\n'
                                              f'cp {config_file(GPU)} "$call/gpu"\n'))
-    rc, _, _, _, calls = run([egpuctl, "run", "4", "none"], system.root)
+    rc, _, _, _, calls = run([egpuctl, "link", "--lock", "4"], system.root)
     syncs = [n for n, call in enumerate(calls) if call == ("journalctl", ["--sync"])]
 
     def held_value(n, device, register):
@@ -2081,12 +1990,12 @@ else:
        f"the run lock: {scenarios} runs, every file of sys, run, etc and boot")
 
 print("== JSON lines, and R2: nobody reads stdout; a run still finishes and logs it all")
-for args in (["4", "none", "--dry-run", "--json"], ["4", "none", "--json"],
-             ["4", "fast", "--json"]):
+for args in (["--plan", "lock", "4", "--json"], ["--lock", "4", "--json"],
+             ["--lock", "fast", "--json"]):
     with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
         system = fakesys.laptop(fakesys.FakeSystem(os.path.join(folder, "root")))
-        check_json_lines("run " + " ".join(args), run([egpuctl, "run"] + args, system.root)[1])
-for dry, label in ((True, "run --dry-run --json"), (False, "run --json")):
+        check_json_lines("link " + " ".join(args), run([egpuctl, "link"] + args, system.root)[1])
+for dry, label in ((True, "link --plan lock 4 --json"), (False, "link --lock 4 --json")):
     with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
         system = fakesys.laptop(fakesys.FakeSystem(os.path.join(folder, "root")))
         model = real_run(load=Load())
@@ -2106,8 +2015,8 @@ for dry, label in ((True, "run --dry-run --json"), (False, "run --json")):
         os.close(read_end)
         started = clocks_now()
         try:
-            rc, _, err, journal, calls = run([egpuctl, "run", "4", "none", "--json"]
-                                             + (["--dry-run"] if dry else []),
+            rc, _, err, journal, calls = run([egpuctl, "link", *(["--plan", "lock"] if dry
+                                                                 else ["--lock"]), "4", "--json"],
                                              system.root, stdout=write_end)
         finally:
             os.close(write_end)

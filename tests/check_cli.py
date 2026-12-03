@@ -1,11 +1,12 @@
 """check_cli.py EGPUCTL DESIGN_MD: egpuctl as the user and the tray see it.
 
-Help, version, unknown commands, install, grammar errors on the terminal and as JSON, the
-journal, the programs called (a failure syncs the journal, as v4's flush_logs() does), and R2
-(a reader that went away). Every run goes through the fake journal and the fake programs.
-egpuctl is started here only with help, version, status, install and unknown commands;
-unit/test_args.c covers the grammar of run, prepare and undo. check_status.py tests status
-itself, check_blocks.py prepare and undo, and check_run.py run, on fake systems.
+Help, version, unknown commands (v4's and egpuctl's old names among them, since step 18),
+grammar errors on the terminal and as JSON, the journal, the programs called (a failure syncs the
+journal, as v4's flush_logs() does), and R2 (a reader that went away). Every run goes through the
+fake journal and the fake programs. egpuctl is started here only with help, version, status,
+unknown commands, and command lines of link and system it refuses before doing anything;
+unit/test_args.c covers the whole grammar. check_status.py tests status itself, check_blocks.py
+system, and check_run.py link, on fake systems.
 """
 import os
 import re
@@ -22,15 +23,17 @@ match = re.search(r"The general help reads:\n\n```\n(.*?)\n```",
 overview = (match.group(1) + "\n").encode()
 
 SYNOPSIS = {
-    "run": "sudo egpuctl run GEN CLOCKS [--dry-run] [--json] [--gpu ADDRESS] [--force]",
+    "link": "sudo egpuctl link --lock GEN [--json] [--gpu ADDRESS] [--force]",
     "status": "sudo egpuctl status [--json] [--gpu ADDRESS]",
-    "prepare": "sudo egpuctl prepare [--dry-run] [--json]",
-    "undo": "sudo egpuctl undo",
-    "uninstall": "sudo egpuctl undo",
-    "install": "sudo egpuctl install",
-    "help": "egpuctl help [COMMAND]",
+    "system": "sudo egpuctl system --prepare [--json]",
+    "help": "egpuctl help",
     "version": "egpuctl version [--json]",
 }
+
+NEEDS_LINK = "egpuctl link needs --lock GEN or --plan lock GEN"
+NEEDS_SYSTEM = "egpuctl system needs --prepare, --restore, --plan prepare or --plan restore"
+GEN = "GEN must be 1, 2, 3 or 4"
+GPU = "--gpu needs a full PCI address, such as 0000:03:00.0"
 
 
 def logged(message):
@@ -43,7 +46,7 @@ for args in ([], ["help"], ["-h"], ["--help"]):
 
 helps = {}
 for topic, synopsis in SYNOPSIS.items():
-    rc, out, err, journal, calls = run([egpuctl, "help", topic])
+    rc, out, err, journal, calls = run([egpuctl, topic, "help"])
     helps[topic] = out
     text = out.decode("ascii", "replace")
     lines = text.split("\n")[:-1]
@@ -62,19 +65,23 @@ for topic, synopsis in SYNOPSIS.items():
     if any(b > 0x7e for b in out):
         problems.append("not ASCII")
     if problems:
-        fail(f"help {topic}", "\n".join(problems))
+        fail(f"{topic} help", "\n".join(problems))
     else:
-        ok(f"help {topic}: {len(lines)} lines, widest {widest} columns")
-if helps["uninstall"] == helps["undo"]:
-    ok("help uninstall = help undo")
-else:
-    fail("help uninstall differs from help undo")
+        ok(f"{topic} help: {len(lines)} lines, widest {widest} columns")
+if any(helps[topic] == overview for topic in helps):
+    fail("a command's help is the overview")
 
-for args, topic in ((["-h", "run"], "run"), (["--help", "prepare"], "prepare"),
-                    (["help", "-h"], "help"), (["--help", "--help"], "help"),
+# -h and --help as help; help anywhere after the command, whatever else is there
+for args, topic in ((["link", "-h"], "link"), (["link", "--help"], "link"),
+                    (["link", "--lock", "9", "--bogus", "help"], "link"),
+                    (["link", "--plan", "-h"], "link"),
+                    (["system", "--prepare", "--restore", "--help"], "system"),
+                    (["system", "--plan", "help"], "system"),
                     (["status", "--help"], "status"), (["status", "--force", "-h"], "status"),
                     (["version", "-h"], "version"), (["version", "--json", "--help"], "version"),
-                    (["install", "--help"], "install")):
+                    (["help", "help"], "help"), (["help", "-h"], "help"),
+                    (["--help", "--help"], "help"), (["-h", "help"], "help"),
+                    (["help", "link", "help"], "help")):
     check(" ".join(args), [egpuctl] + args, 0, helps[topic], calls=[])
 
 print("== version")
@@ -86,27 +93,54 @@ check("version --json", [egpuctl, "version", "--json"], 0,
 print("== unknown commands: the overview on stderr, nothing in the journal (as in v4)")
 check("unknown command", [egpuctl, "frobnicate"], 1, err=overview, calls=[])
 check("empty command", [egpuctl, ""], 1, err=overview, calls=[])
-check("help with an unknown topic", [egpuctl, "help", "frobnicate"], 1, err=overview, calls=[])
 check("--json before the command", [egpuctl, "--json", "version"], 1, err=overview, calls=[])
-
-print("== install: its explanation, not a failure message")
-synopsis_and_text = helps["install"].split(b"\n", 2)   # the synopsis, an empty line, the text
-check("install", [egpuctl, "install"], 1,
-      err=synopsis_and_text[2] if len(synopsis_and_text) == 3
-      else b"(help install printed no text)", calls=[])
+check("--plan before the command", [egpuctl, "--plan", "lock", "4"], 1, err=overview, calls=[])
+# v4's commands, and egpuctl's own until step 18
+for args in (["run", "4", "none"], ["run", "4", "none", "--dry-run"], ["prepare"],
+             ["prepare", "--json"], ["undo"], ["uninstall"], ["install"], ["lock", "4"]):
+    check(" ".join(args), [egpuctl] + args, 1, err=overview, calls=[])
 
 print("== grammar errors on the terminal: the help, then [X], the journal and its sync")
 for args, topic, message in (
         (["status", "--force"], "status", "egpuctl status doesn't take '--force'"),
-        (["status", "--gpu"], "status", "--gpu needs a full PCI address, such as 0000:03:00.0"),
-        (["status", "--gpu", "0000:03:00"], "status",
-         "--gpu needs a full PCI address, such as 0000:03:00.0"),
+        (["status", "--gpu"], "status", GPU),
+        (["status", "--gpu", "0000:03:00"], "status", GPU),
+        (["status", "--lock", "4"], "status", "egpuctl status doesn't take '--lock'"),
         (["status", "\x1b[31mred"], "status", "egpuctl status doesn't take '?[31mred'"),
         (["status", "a" * 5000], "status", "egpuctl status doesn't take '" + "a" * 40 + "...'"),
         (["version", "extra"], "version", "egpuctl version doesn't take 'extra'"),
-        (["help", "run", "extra"], "help", "egpuctl help doesn't take 'extra'"),
+        (["help", "link"], "help", "egpuctl help doesn't take 'link'"),
+        (["help", "frobnicate"], "help", "egpuctl help doesn't take 'frobnicate'"),
         (["help", "--json"], "help", "egpuctl help doesn't take '--json'"),
-        (["install", "4"], "install", "egpuctl install doesn't take '4'")):
+        (["link"], "link", NEEDS_LINK),
+        (["link", "--force", "--gpu", "0000:03:00.0"], "link", NEEDS_LINK),
+        (["link", "--lock"], "link", GEN),
+        (["link", "--lock", "5"], "link", GEN),
+        (["link", "--lock", "4", "none"], "link", "egpuctl link doesn't take 'none'"),
+        (["link", "4"], "link", "egpuctl link doesn't take '4'"),
+        (["link", "--lock", "4", "--dry-run"], "link", "egpuctl link doesn't take '--dry-run'"),
+        (["link", "--unlock"], "link", "egpuctl link doesn't take '--unlock'"),
+        (["link", "--lock", "4", "--lock", "3"], "link", "--lock is given twice"),
+        (["link", "--lock", "4", "--plan", "lock", "4"], "link",
+         "egpuctl link takes one action at a time, not both --lock and --plan"),
+        (["link", "--plan"], "link", "--plan needs what to plan after it: lock"),
+        (["link", "--plan", "prepare"], "link", "--plan needs what to plan after it: lock"),
+        (["link", "--plan", "lock", "0"], "link", GEN),
+        (["link", "--lock", "4", "--gpu", "03:00.0"], "link", GPU),
+        (["system"], "system", NEEDS_SYSTEM),
+        (["system", "prepare"], "system", "egpuctl system doesn't take 'prepare'"),
+        (["system", "--undo"], "system", "egpuctl system doesn't take '--undo'"),
+        (["system", "--prepare", "--restore"], "system",
+         "egpuctl system takes one action at a time, not both --prepare and --restore"),
+        (["system", "--plan", "restore", "--prepare"], "system",
+         "egpuctl system takes one action at a time, not both --plan and --prepare"),
+        (["system", "--prepare", "--prepare"], "system", "--prepare is given twice"),
+        (["system", "--plan"], "system", "--plan needs what to plan after it: prepare or restore"),
+        (["system", "--plan", "lock"], "system",
+         "--plan needs what to plan after it: prepare or restore"),
+        (["system", "--restore", "--gpu", "0000:03:00.0"], "system",
+         "egpuctl system doesn't take '--gpu'"),
+        (["system", "--prepare", "--force"], "system", "egpuctl system doesn't take '--force'")):
     check(" ".join(args)[:40], [egpuctl] + args, 1,
           err=helps[topic] + f"\n[X] {message}\n".encode(), journal=logged(message), calls=SYNC)
 
@@ -114,18 +148,31 @@ print("== grammar errors with --json: only the result line, the journal and its 
 for args, message in (
         (["status", "--json", "--force"], "egpuctl status doesn't take '--force'"),
         (["status", "--force", "--json"], "egpuctl status doesn't take '--force'"),
-        (["status", "--json", "--gpu"], "--gpu needs a full PCI address, such as 0000:03:00.0"),
+        (["status", "--json", "--gpu"], GPU),
         (["version", "--json", "--json"], "--json is given twice"),
         (["version", "--json", "extra"], "egpuctl version doesn't take 'extra'"),
-        (["status", "--json", 'a"b\\c'], "egpuctl status doesn't take 'a\"b\\c'")):
+        (["status", "--json", 'a"b\\c'], "egpuctl status doesn't take 'a\"b\\c'"),
+        (["link", "--json"], NEEDS_LINK),
+        (["link", "--lock", "9", "--json"], GEN),
+        (["link", "--json", "--plan", "lock", "4", "--lock", "4"],
+         "egpuctl link takes one action at a time, not both --plan and --lock"),
+        (["link", "--lock", "4", "--json", "--gpu"], GPU),
+        (["system", "--json"], NEEDS_SYSTEM),
+        (["system", "--plan", "undo", "--json"],
+         "--plan needs what to plan after it: prepare or restore"),
+        (["system", "--json", "--restore", "--json"], "--json is given twice"),
+        (["system", "--restore", "--json", "--prepare"],
+         "egpuctl system takes one action at a time, not both --restore and --prepare")):
     check(" ".join(args), [egpuctl] + args, 1, result(False, "bad-arguments", message),
           journal=logged(message), calls=SYNC)
-for args in (["version", "--json"], ["status", "--json"], ["status", "--json", "--force"]):
+for args in (["version", "--json"], ["status", "--json"], ["status", "--json", "--force"],
+             ["link", "--json"], ["system", "--json", "--plan"]):
     check_json_lines(" ".join(args), run([egpuctl] + args)[1])
 
 print("== R2: nobody reads stdout; egpuctl isn't killed by SIGPIPE (check_status.py: status)")
 for args, want_rc, want_journal, want_calls in (
         (["help"], 0, [], []),
+        (["link", "help"], 0, [], []),
         (["version", "--json"], 0, [], [])):
     read_end, write_end = os.pipe()
     os.close(read_end)

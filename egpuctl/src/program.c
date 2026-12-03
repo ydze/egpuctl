@@ -383,6 +383,36 @@ void program_show_output(const struct program_result *result)
     }
 }
 
+void program_would_run(enum program program, const char *const args[])
+{
+    char command[PROGRAM_ARGS_SIZE];
+    size_t used = 0;
+    bool cut = false;
+    for (size_t i = 0;; i++) {
+        const char *part = i == 0 ? programs[program].name : args[i - 1];
+        if (part == nullptr) {
+            break;
+        }
+        const size_t length = strlen(part);
+        const size_t space = i > 0 ? 1 : 0;
+        if (used + space + length >= sizeof command) {
+            cut = true;
+            break;
+        }
+        if (space > 0) {
+            command[used++] = ' ';
+        }
+        memcpy(&command[used], part, length);
+        used += length;
+    }
+    command[used] = '\0';
+    if (cut) {
+        output_info(TXT_PROGRAM_WOULD_RUN TXT_OUTPUT_CUT, command);
+    } else {
+        output_info(TXT_PROGRAM_WOULD_RUN, command);
+    }
+}
+
 bool program_installed(enum program program)
 {
     // As bash's "command -v": a regular file that egpuctl may execute. The kernel says no, too,

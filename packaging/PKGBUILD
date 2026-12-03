@@ -17,7 +17,7 @@ license=(MIT)
 # glibc and pciutils (libpci) it links; the rest are the programs it runs: sync, modprobe,
 # journalctl, udevadm and systemctl, nvidia-smi, grub-mkconfig
 depends=(glibc pciutils coreutils kmod systemd nvidia-utils grub)
-optdepends=("update-grub: prepare and undo rebuild the GRUB menu with it, else grub-mkconfig")
+optdepends=("update-grub: system --prepare and --restore rebuild the GRUB menu with it, else grub-mkconfig")
 makedepends=(cmake ninja git)
 # The tests are Python; besides, they need unprivileged user namespaces, which the kernel has
 checkdepends=(python)

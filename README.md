@@ -16,35 +16,42 @@ A tray program, egpuctl-tray, comes later.
 
 Two blocks keep the driver from loading on its own: `/etc/modprobe.d/egpu-linklock.conf`, with
 `egpuctl-softdep.conf` next to it so that modprobe honours it, and two kernel parameters in
-`/etc/default/grub`. `egpuctl prepare` sets them up once; v4 uses the same block file and
-parameters. modprobe skips a module's `install` line when the module has a softdep, as the
+`/etc/default/grub`. `egpuctl system --prepare` sets them up once; v4 uses the same block file
+and parameters. modprobe skips a module's `install` line when the module has a softdep, as the
 NVIDIA driver 620 has one; the softdep file's empty softdeps come first, so modprobe runs it.
 `egpuctl status` asks modprobe itself (`modprobe --show-depends`) whether the block works.
 
-After logging in, once the box has finished connecting, `egpuctl run`:
+After logging in, once the box has finished connecting, `egpuctl link --lock 4`:
 
 1. keeps every device on the eGPU's PCIe path out of runtime suspend,
 2. turns ASPM and L1 substates off on its links,
 3. locks the link in Link Control 2 of the switch port above the GPU and of the GPU, retrains
    it and checks that the GPU still answers,
 4. loads the driver with runtime D3 off, and checks that it undid nothing,
-5. sets the clocks, if asked to.
+5. turns persistence mode on, and leaves the clocks at the driver's defaults.
 
 A failed check before step 4 stops it without loading the driver.
 
 ## Commands
 
-    sudo egpuctl run GEN CLOCKS   lock the link and load the driver: sudo egpuctl run 4 none
-    sudo egpuctl status           show the driver blocks and whether they work, the link state
-                                  and the lock
-    sudo egpuctl prepare          block automatic loading of the driver, then reboot
-    sudo egpuctl undo             remove those blocks again (the resets come back!)
-    egpuctl help [COMMAND]        what each command does, and its options
-    egpuctl version               show the program and interface version
+    sudo egpuctl link --lock GEN        lock the link, then load the driver: link --lock 4
+    sudo egpuctl link --plan lock GEN   show what --lock would do, change nothing
+    sudo egpuctl status                 show the driver blocks and whether they work, the
+                                        link state and the lock
+    sudo egpuctl system --prepare       block automatic loading of the driver, then reboot
+    sudo egpuctl system --restore       remove those blocks again (the resets come back!)
+    sudo egpuctl system --plan prepare  show what --prepare would change
+    sudo egpuctl system --plan restore  show what --restore would change
+    egpuctl help                        the overview
+    egpuctl COMMAND help                what COMMAND does, and its options
+    egpuctl version                     show the program and interface version
 
-GEN is the PCIe generation, 1 to 4; CLOCKS is `low`, `p0` or `none`. `run` and `prepare` take
-`--dry-run`, which shows every change it would make and makes none. Every message also goes to
-the journal: `journalctl -t egpuctl`.
+GEN is the PCIe generation, 1 to 4. `--plan` shows every change the action after it would make,
+and makes none. Every message also goes to the journal: `journalctl -t egpuctl`.
+
+Until December 2026 the commands kept v4's names: `run 4 none` is now `link --lock 4`, `prepare`
+is `system --prepare`, `undo` is `system --restore`, and `--dry-run` is `--plan`. `clock`, which
+sets the GPU's clocks, and `link --unlock` come next.
 
 ## Building and installing
 
@@ -74,8 +81,8 @@ shows how far the run got in the boot before. Never replug the box while the dri
 
 v4 and egpuctl use the same blocks, so going back is running v4 instead:
 `sudo ./reference/egpu-linklock-v4.sh run 4 none`. Whichever runs second in a boot finds the
-driver loaded and stops. To remove egpuctl, run `sudo pacman -R egpuctl` without `undo`, as v4
-needs the blocks; the softdep file stays too, and keeps v4's block working.
+driver loaded and stops. To remove egpuctl, run `sudo pacman -R egpuctl` without
+`system --restore`, as v4 needs the blocks; the softdep file stays too, and keeps v4's block working.
 
 ## More
 

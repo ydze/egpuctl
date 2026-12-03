@@ -1,4 +1,4 @@
-// files.c - the files prepare and undo change. See files.h.
+// files.c - the files system --prepare and --restore change. See files.h.
 
 #include "files.h"
 

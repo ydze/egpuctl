@@ -52,7 +52,8 @@ CONTENTS = {
 METADATA = {".BUILDINFO", ".MTREE", ".PKGINFO"}
 # The dependencies, as the PKGBUILD lists them: written out again, so a change shows in both
 DEPENDS = ["glibc", "pciutils", "coreutils", "kmod", "systemd", "nvidia-utils", "grub"]
-OPTDEPENDS = ["update-grub: prepare and undo rebuild the GRUB menu with it, else grub-mkconfig"]
+OPTDEPENDS = ["update-grub: system --prepare and --restore rebuild the GRUB menu with it, else "
+              "grub-mkconfig"]
 # pkgver-pkgrel, as pkgver() makes it: the program's version without its dash, then the commit
 PKGVER = re.compile(r"(\d+\.\d+\.\d+)([a-z0-9]*)\.r(\d+)\.g([0-9a-f]{7,})-([1-9]\d*)")
 

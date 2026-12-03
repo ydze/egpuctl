@@ -43,7 +43,7 @@ NUMBERS = dict(link_gen="4", link_width="4", pstate="P8", graphics_clock="210 MH
                memory_clock="405 MHz", power_draw="9.87 W")
 
 # What status says, in v4's words where v4 had them
-NO_RECORD = ("In this boot: no lock recorded ('sudo egpuctl run 4 none' locks the link and "
+NO_RECORD = ("In this boot: no lock recorded ('sudo egpuctl link --lock 4' locks the link and "
              "loads the driver)")
 DONE_TEXT = "Setup finished: Gen4 lock, clocks=none"
 RECORDED = f"In this boot: {DONE_TEXT} (754 s after boot)"
@@ -64,9 +64,9 @@ FAILED_TEXT = ("The GPU did not come back after retraining. The driver was NOT l
 SOFTDEP_FILE = "/etc/modprobe.d/egpuctl-softdep.conf"
 WORKS = ("The block works: modprobe would load none of nvidia, nvidia_modeset, nvidia_drm and "
          "nvidia_uvm (modprobe --show-depends)")
-FIX = (f"'sudo egpuctl prepare', then a reboot, should fix it: prepare writes {BLOCK} as v4 did, "
-       f"and {SOFTDEP_FILE}, without which modprobe skips the install line of a module with a "
-       "softdep")
+FIX = (f"'sudo egpuctl system --prepare', then a reboot, should fix it: it writes {BLOCK} as v4 "
+       f"did, and {SOFTDEP_FILE}, without which modprobe skips the install line of a module with "
+       "a softdep")
 
 
 def skipped(asked, loaded):
@@ -545,12 +545,12 @@ for name, build, checked, works, calls in (
          False, CHECKED[:3]),
         ("the driver 620 and the softdep file: it works", changed(driver_620(), softdep_file),
          (info(WORKS),), True, CHECKED),
-        ("both of prepare's files, but a softdep in a file read first",
+        ("both of system --prepare's files, but a softdep in a file read first",
          changed(driver_620(), softdep_file,
                  lambda s: s.set_file("/etc/modprobe.d/00-mine.conf", "softdep nvidia pre: ctr\n")),
          (warn(skipped("nvidia", "nvidia")),
-          warn("Both of prepare's files are in place, so something else gets past the block: "
-               "see what 'modprobe --show-depends nvidia' prints")), False, CHECKED[:3]),
+          warn("Both files of system --prepare are in place, so something else gets past the "
+               "block: see what 'modprobe --show-depends nvidia' prints")), False, CHECKED[:3]),
         ("an install line for nvidia read first, which loads it: can't be judged",
          changed(lambda s: s.set_file("/etc/modprobe.d/00-load.conf",
                                       "install nvidia /sbin/modprobe --ignore-install nvidia\n")),

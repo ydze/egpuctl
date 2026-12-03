@@ -1,5 +1,5 @@
-// files.h - the files prepare and undo change in /etc and /boot: read whole, searched, written
-// whole and removed (S6).
+// files.h - the files system --prepare and --restore change in /etc and /boot: read whole,
+// searched, written whole and removed (S6).
 //
 // Every file read here can be written only by root, and is read for what it holds, as v4 read
 // it: a link at the end of a path is followed, as v4's [[ -f ]], grep and sed follow one, and

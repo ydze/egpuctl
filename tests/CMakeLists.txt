@@ -16,11 +16,12 @@
 #                            with (S4), their output, and time limits, a stuck program too (R1)
 #   status                   egpuctl status on fake systems, as v4's cmd_status(), with its
 #                            lock record, and its JSON
-#   blocks                   egpuctl prepare and undo on fake systems, as v4's cmd_prepare()
-#                            and cmd_uninstall(): output, programs and every file they change
-#   run                      egpuctl run on fake systems: v4's checks and five steps, the dry
-#                            run's plan of every write, which changes nothing, the run lock
-#                            (H7) and the lock record
+#   blocks                   egpuctl system --prepare and --restore on fake systems, as v4's
+#                            cmd_prepare() and cmd_uninstall(): output, programs and every file
+#                            they change; their plans, which change nothing
+#   run                      egpuctl link --lock on fake systems: v4's checks and five steps,
+#                            link --plan lock's plan of every write, which changes nothing, the
+#                            run lock (H7) and the lock record
 #   harness                  the comparison harness: v4 itself and egpuctl, each on a copy of a
 #                            simulated laptop (fakesystem/hardware.py), compared: what they
 #                            print, log, run and write, and every file afterwards
@@ -33,7 +34,7 @@
 #
 # Every test that starts a program runs it on a fake system (fakesystem/run.sh): a private
 # user and mount namespace with a fake /sys, /proc/cmdline, /run, kernel log, journal and
-# system programs, and fakes of the folders prepare and undo change in /etc, /usr/local and
+# system programs, and fakes of the folders system changes in /etc, /usr/local and
 # /boot, mounted over the real ones, so no test reads or changes the real system, writes to
 # the real journal or runs a real system program.
 

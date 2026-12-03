@@ -3,38 +3,37 @@
 //
 // The input is a command line, the arguments after "egpuctl", split at its NUL bytes, each in a
 // buffer of its own size, so a read past an argument's end shows. What args_parse() makes of it
-// is checked against the grammar of args.h, written out here a second time:
-//   - a command line it takes is in the grammar: walking the arguments given finds exactly what
-//     it found, each option at most once, GEN before CLOCKS;
-//   - one it refuses names an argument it was given, or none, with a reason that fits that one;
-//   - --json is seen even then, when the command takes it.
+// is checked against the grammar of args.h, written out here a second time (since step 18, with
+// the actions):
+//   - help, -h or --help after a command gives that command's help, whatever else is there;
+//   - --json is seen even when the command line is wrong, if the command takes it;
+//   - otherwise a model walks the arguments as the grammar reads them, and must find the same:
+//     the same result, the same argument at fault (or none), and for a command line it takes,
+//     the same action, GEN and options.
 // args_show() must keep the first 40 characters, each printable or '?', then "..."; and
 // args_is_pci_address() and args_parse_clocks() must agree with naive versions.
 
 #include "args.h"
 #include "fuzz.h"
 
-// The grammar: every name a command answers to, what it takes besides options (run: GEN and
-// CLOCKS; help: one COMMAND at most), and its options
+// The grammar: every name a command answers to, its options, and its actions: link's --lock GEN,
+// system's --prepare and --restore, and for both --plan with an action's name after it
 static const struct row {
     const char *name;
     enum command command;
-    int positionals;
-    bool dry_run;
     bool json;
     bool gpu;
     bool force;
+    bool lock;     // --lock GEN, --plan lock GEN
+    bool system;   // --prepare, --restore, --plan prepare, --plan restore
 } grammar[] = {
-    { "run", COMMAND_RUN, 2, true, true, true, true },
-    { "status", COMMAND_STATUS, 0, false, true, true, false },
-    { "prepare", COMMAND_PREPARE, 0, true, true, false, false },
-    { "undo", COMMAND_UNDO, 0, false, false, false, false },
-    { "uninstall", COMMAND_UNDO, 0, false, false, false, false },
-    { "install", COMMAND_INSTALL, 0, false, false, false, false },
-    { "help", COMMAND_HELP, 1, false, false, false, false },
-    { "-h", COMMAND_HELP, 1, false, false, false, false },
-    { "--help", COMMAND_HELP, 1, false, false, false, false },
-    { "version", COMMAND_VERSION, 0, false, true, false, false },
+    { "link", COMMAND_LINK, true, true, true, true, false },
+    { "status", COMMAND_STATUS, true, true, false, false, false },
+    { "system", COMMAND_SYSTEM, true, false, false, false, true },
+    { "help", COMMAND_HELP, false, false, false, false, false },
+    { "-h", COMMAND_HELP, false, false, false, false, false },
+    { "--help", COMMAND_HELP, false, false, false, false, false },
+    { "version", COMMAND_VERSION, true, false, false, false, false },
 };
 
 [[nodiscard]] static const struct row *lookup(const char *name)
@@ -49,25 +48,27 @@ static const struct row {
 
 [[nodiscard]] static bool is_help(const char *arg)
 {
-    return strcmp(arg, "-h") == 0 || strcmp(arg, "--help") == 0;
-}
-
-[[nodiscard]] static bool is_option(const char *arg)
-{
-    return arg[0] == '-' && arg[1] == '-';
-}
-
-// Whether ROW's command takes the option ARG
-[[nodiscard]] static bool takes(const struct row *row, const char *arg)
-{
-    return (strcmp(arg, "--dry-run") == 0 && row->dry_run)
-           || (strcmp(arg, "--json") == 0 && row->json) || (strcmp(arg, "--gpu") == 0 && row->gpu)
-           || (strcmp(arg, "--force") == 0 && row->force);
+    return strcmp(arg, "help") == 0 || strcmp(arg, "-h") == 0 || strcmp(arg, "--help") == 0;
 }
 
 [[nodiscard]] static bool naive_gen(const char *arg)
 {
     return strlen(arg) == 1 && arg[0] >= '1' && arg[0] <= '4';
+}
+
+// The action ROW's command takes that ARG names: as an option, or after --plan as a WORD
+[[nodiscard]] static enum action naive_action(const struct row *row, const char *arg, bool word)
+{
+    if (row->lock && strcmp(arg, word ? "lock" : "--lock") == 0) {
+        return ACTION_LOCK;
+    }
+    if (row->system && strcmp(arg, word ? "prepare" : "--prepare") == 0) {
+        return ACTION_PREPARE;
+    }
+    if (row->system && strcmp(arg, word ? "restore" : "--restore") == 0) {
+        return ACTION_RESTORE;
+    }
+    return ACTION_NONE;
 }
 
 [[nodiscard]] static bool naive_clocks(const char *arg, enum clocks *clocks)
@@ -84,110 +85,102 @@ static const struct row {
     return true;
 }
 
-// A command line args_parse() took: its arguments after the command, walked once, must be
-// exactly what it found
-static void check_taken(const struct row *row, int count, char *const tokens[],
-                        const struct args *args)
+// What the grammar makes of a command line
+struct model {
+    enum args_error error;
+    int bad;             // the argument at fault, as an index into the tokens; -1: none
+    const char *first;   // ARGS_TWO_ACTIONS: the action given first
+    enum action action;
+    bool plan;
+    unsigned gen;
+    bool json;
+    bool force;
+    const char *gpu;     // the ADDRESS, or nullptr
+};
+
+static struct model refuse(struct model model, enum args_error error, int bad)
 {
-    bool dry_run = false;
+    model.error = error;
+    model.bad = bad;
+    return model;
+}
+
+// The grammar of args.h, from the first argument after the command to the first that is wrong
+[[nodiscard]] static struct model walk(const struct row *row, int count, char *const tokens[])
+{
+    struct model m = { .error = ARGS_OK, .bad = -1 };
+    const bool actions = row->lock || row->system;
+    const char *action_given = nullptr;
     bool json = false;
     bool gpu = false;
     bool force = false;
-    int positionals = 0;
-    for (int i = 0; i < count; i++) {
+    int i = 0;
+    while (i < count) {
         const char *token = tokens[i];
-        if (strcmp(token, "--gpu") == 0) {
-            FUZZ_CHECK(row->gpu && !gpu && i + 1 < count);
-            FUZZ_CHECK(fuzz_is_pci_address(tokens[i + 1]) && strcmp(tokens[i + 1], args->gpu) == 0);
-            gpu = true;
+        const bool plan = actions && strcmp(token, "--plan") == 0;
+        enum action action = naive_action(row, token, false);
+        if (plan || action != ACTION_NONE) {
+            if (action_given != nullptr) {
+                m.first = action_given;
+                return refuse(m, strcmp(token, action_given) == 0 ? ARGS_REPEATED
+                                                                  : ARGS_TWO_ACTIONS, i);
+            }
+            action_given = token;
+            int next = i + 1;
+            if (plan) {
+                if (next == count) {
+                    return refuse(m, ARGS_BAD_PLAN, -1);
+                }
+                action = naive_action(row, tokens[next], true);
+                if (action == ACTION_NONE) {
+                    return refuse(m, ARGS_BAD_PLAN, next);
+                }
+                m.plan = true;
+                next++;
+            }
+            m.action = action;
+            if (action == ACTION_LOCK) {
+                if (next == count) {
+                    return refuse(m, ARGS_BAD_GEN, -1);
+                }
+                if (!naive_gen(tokens[next])) {
+                    return refuse(m, ARGS_BAD_GEN, next);
+                }
+                m.gen = (unsigned)(tokens[next][0] - '0');
+                next++;
+            }
+            i = next;
+            continue;
+        }
+        bool *seen = strcmp(token, "--json") == 0 && row->json     ? &json
+                   : strcmp(token, "--gpu") == 0 && row->gpu       ? &gpu
+                   : strcmp(token, "--force") == 0 && row->force   ? &force
+                                                                   : nullptr;
+        if (seen == nullptr) {
+            return refuse(m, ARGS_UNEXPECTED, i);
+        }
+        if (*seen) {
+            return refuse(m, ARGS_REPEATED, i);
+        }
+        *seen = true;
+        if (seen == &gpu) {
+            if (i + 1 == count) {
+                return refuse(m, ARGS_BAD_GPU, -1);
+            }
+            if (!fuzz_is_pci_address(tokens[i + 1])) {
+                return refuse(m, ARGS_BAD_GPU, i + 1);
+            }
+            m.gpu = tokens[i + 1];
             i++;
-            continue;
         }
-        bool *seen = strcmp(token, "--dry-run") == 0 ? &dry_run
-                   : strcmp(token, "--json") == 0    ? &json
-                   : strcmp(token, "--force") == 0   ? &force
-                                                     : nullptr;
-        if (seen != nullptr) {
-            FUZZ_CHECK(takes(row, token) && !*seen);
-            *seen = true;
-            continue;
-        }
-        FUZZ_CHECK(!is_option(token) && positionals < row->positionals);
-        enum clocks clocks = CLOCKS_NONE;
-        if (row->command == COMMAND_RUN && positionals == 0) {
-            FUZZ_CHECK(naive_gen(token) && args->gen == (unsigned)(token[0] - '0'));
-        } else if (row->command == COMMAND_RUN) {
-            FUZZ_CHECK(naive_clocks(token, &clocks) && args->clocks == clocks);
-        } else {
-            const struct row *topic = lookup(token);
-            FUZZ_CHECK(topic != nullptr && args->topic != nullptr
-                       && args->topic->command == topic->command
-                       && strcmp(args->topic->name, token) == 0);
-        }
-        positionals++;
+        i++;
     }
-    FUZZ_CHECK(row->command != COMMAND_RUN || positionals == 2);
-    FUZZ_CHECK(row->command == COMMAND_HELP ? positionals == 1 || args->topic == nullptr
-                                            : args->topic == nullptr);
-    FUZZ_CHECK(args->command == row->command && args->bad_arg == nullptr);
-    FUZZ_CHECK(args->dry_run == dry_run && args->json == json && args->force == force);
-    FUZZ_CHECK(gpu || args->gpu[0] == '\0');
-}
-
-// A command line args_parse() refused: the argument it names, TOKENS[AT] or none if AT is -1,
-// must fit the reason
-static void check_refused(const struct row *row, int count, char *const tokens[], int at,
-                          enum args_error error)
-{
-    // What comes before it, or before the end if it names none: how many arguments that aren't
-    // options, and whether its own text came before as an option, not as --gpu's ADDRESS
-    const char *bad = at >= 0 ? tokens[at] : nullptr;
-    const int before = at >= 0 ? at : count;
-    int positionals = 0;
-    bool repeated = false;
-    for (int i = 0; i < before; i++) {
-        const bool option = is_option(tokens[i]);
-        repeated = repeated || (option && bad != nullptr && strcmp(tokens[i], bad) == 0);
-        if (strcmp(tokens[i], "--gpu") == 0) {
-            i++;   // its ADDRESS
-        } else if (!option) {
-            positionals++;
-        }
+    if (actions && action_given == nullptr) {
+        return refuse(m, ARGS_NO_ACTION, -1);
     }
-    enum clocks clocks = CLOCKS_NONE;
-    switch (error) {
-    case ARGS_OK:
-        FUZZ_CHECK(false);
-        break;
-    case ARGS_UNKNOWN_COMMAND:   // only help's COMMAND here; an unknown command is checked before
-        FUZZ_CHECK(row->command == COMMAND_HELP && bad != nullptr && !is_option(bad)
-                   && lookup(bad) == nullptr && positionals == 0);
-        break;
-    case ARGS_BAD_GEN:
-        FUZZ_CHECK(row->command == COMMAND_RUN);
-        FUZZ_CHECK(bad == nullptr ? positionals == 0
-                                  : !is_option(bad) && !naive_gen(bad) && positionals == 0);
-        break;
-    case ARGS_BAD_CLOCKS:
-        FUZZ_CHECK(row->command == COMMAND_RUN);
-        FUZZ_CHECK(bad == nullptr ? positionals == 1
-                                  : !is_option(bad) && !naive_clocks(bad, &clocks)
-                                        && positionals == 1);
-        break;
-    case ARGS_BAD_GPU:
-        FUZZ_CHECK(row->gpu);
-        FUZZ_CHECK(bad == nullptr ? count > 0 && strcmp(tokens[count - 1], "--gpu") == 0
-                                  : at > 0 && strcmp(tokens[at - 1], "--gpu") == 0
-                                        && !fuzz_is_pci_address(bad));
-        break;
-    case ARGS_UNEXPECTED:
-        FUZZ_CHECK(bad != nullptr);
-        FUZZ_CHECK(is_option(bad) ? !takes(row, bad) : positionals >= row->positionals);
-        break;
-    case ARGS_REPEATED:
-        FUZZ_CHECK(bad != nullptr && takes(row, bad) && repeated);
-        break;
-    }
+    m.json = json;
+    m.force = force;
+    return m;
 }
 
 static void check_parse(int argc, char *const argv[])
@@ -217,7 +210,7 @@ static void check_parse(int argc, char *const argv[])
         help = help || is_help(tokens[i]);
         json = json || strcmp(tokens[i], "--json") == 0;
     }
-    // -h or --help after the command asks for its help, whatever else is there
+    // help, -h or --help after the command asks for its help, whatever else is there
     if (help) {
         FUZZ_CHECK(error == ARGS_OK && args.command == COMMAND_HELP && args.topic == args.info
                    && !args.json);
@@ -225,18 +218,20 @@ static void check_parse(int argc, char *const argv[])
     }
     // --json is seen even when the command line is wrong, if the command takes it
     FUZZ_CHECK(args.json == (json && row->json));
-    if (error == ARGS_OK) {
-        check_taken(row, count, tokens, &args);
+
+    const struct model want = walk(row, count, tokens);
+    FUZZ_CHECK(error == want.error);
+    FUZZ_CHECK(args.bad_arg == (want.bad >= 0 ? tokens[want.bad] : nullptr));
+    if (error == ARGS_TWO_ACTIONS) {
+        FUZZ_CHECK(args.first_action != nullptr && strcmp(args.first_action, want.first) == 0);
+    }
+    if (error != ARGS_OK) {
         return;
     }
-    int at = -1;
-    for (int i = 0; i < count; i++) {
-        if (tokens[i] == args.bad_arg) {
-            at = i;
-        }
-    }
-    FUZZ_CHECK(args.bad_arg == nullptr || at >= 0);
-    check_refused(row, count, tokens, at, error);
+    FUZZ_CHECK(args.command == row->command && args.topic == nullptr);
+    FUZZ_CHECK(args.action == want.action && args.plan == want.plan && args.gen == want.gen);
+    FUZZ_CHECK(args.json == want.json && args.force == want.force);
+    FUZZ_CHECK(want.gpu != nullptr ? strcmp(args.gpu, want.gpu) == 0 : args.gpu[0] == '\0');
 }
 
 // args_show(): the first ARGS_SHOWN_MAX characters, each printable ASCII or '?', then "..." if

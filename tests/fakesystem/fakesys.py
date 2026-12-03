@@ -11,7 +11,7 @@ records its calls (calls()) and does what its test says (add_program()). Since s
 a fake /run, for the lock record, and /etc/modprobe.d, with v4's block file (and since step 17,
 where a test puts them, the softdep file and the driver 620's softdeps, which the fake modprobe's
 --show-depends reads, kmod.py). Since step 10 there
-are the other folders prepare and undo change: /etc/default with the GRUB file, /boot with the
+are the other folders prepare and restore change: /etc/default with the GRUB file, /boot with the
 GRUB menu, which the fake update-grub and grub-mkconfig rebuild, the folders of v4's boot
 service, and /usr/local/sbin; snapshot() tells what is in them. Since step 11 there is a fake
 /dev/kmsg, the kernel log (set_kernel_log()), and set_pcie() changes a device's link registers.
@@ -50,7 +50,7 @@ PARAMS = "modprobe.blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm thunder
 CMDLINE = ("BOOT_IMAGE=/boot/vmlinuz-7.2-x86_64 root=UUID=00000000-0000-0000-0000-000000000000 rw "
            f"{PARAMS} quiet splash")
 
-# The folders prepare and undo change, from the fake system's root; run.sh mounts each over the
+# The folders prepare and restore change, from the fake system's root; run.sh mounts each over the
 # real one, and snapshot() tells what is in them.
 CHANGED = ("etc/default", "etc/modprobe.d", "etc/systemd/system", "etc/udev/rules.d",
            "usr/local/sbin", "boot")
@@ -499,7 +499,7 @@ class FakeSystem:
         self.set_file("/etc/systemd/system/egpu-linklock.service", V4_UNIT)
 
     def snapshot(self):
-        """Everything in the folders prepare and undo change, by path from the fake system's
+        """Everything in the folders prepare and restore change, by path from the fake system's
         root: ("file", permissions, bytes), ("link", target), ("folder", permissions) or
         ("other", permissions)"""
         found = {}
