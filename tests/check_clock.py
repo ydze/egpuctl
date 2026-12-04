@@ -43,8 +43,8 @@ LOCK_GRAPHICS = smi("-lgc", "180,180")
 RESET_MEMORY = smi("-rmc")
 RESET_GRAPHICS = smi("-rgc")
 
-# What the fake nvidia-smi prints where it succeeds; the real one's words may differ, and egpuctl
-# shows them as they are
+# What nvidia-smi prints where it succeeds, the laptop's on Dec 4 word for word; egpuctl shows its
+# lines as they are, whatever they say
 SET_MEMORY = f'Memory clocks set to "(memClkMin 405, memClkMax 405)" for GPU 00000000:{GPU[5:]}'
 SET_GRAPHICS = f'GPU clocks set to "(gpuClkMin 180, gpuClkMax 180)" for GPU 00000000:{GPU[5:]}'
 ALL_DONE = "All done."
