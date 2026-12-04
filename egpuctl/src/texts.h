@@ -21,6 +21,8 @@
     "\n" \
     "  sudo egpuctl link --lock GEN        lock the link, then load the driver\n" \
     "  sudo egpuctl link --plan lock GEN   show what --lock would do, change nothing\n" \
+    "  sudo egpuctl clock --lock CLOCKS    lock the GPU and memory clocks at CLOCKS\n" \
+    "  sudo egpuctl clock --unlock         put the clocks back to driver defaults\n" \
     "  sudo egpuctl status                 show the blocks, the link and the lock\n" \
     "  sudo egpuctl system --prepare       block automatic loading of the driver\n" \
     "  sudo egpuctl system --restore       remove the blocks (the resets come back!)\n" \
@@ -56,11 +58,36 @@
     "  --gpu ADDRESS   pick the GPU if there are several, such as 0000:03:00.0\n" \
     "  --force         skip the check that the port above the GPU is a switch port"
 
+#define TXT_HELP_CLOCK \
+    "sudo egpuctl clock --lock CLOCKS [--json] [--gpu ADDRESS]\n" \
+    "sudo egpuctl clock --unlock [--json] [--gpu ADDRESS]\n" \
+    "sudo egpuctl clock --plan lock CLOCKS [--json] [--gpu ADDRESS]\n" \
+    "sudo egpuctl clock --plan unlock [--json] [--gpu ADDRESS]\n" \
+    "\n" \
+    "--lock locks the GPU's graphics clock and its memory clock with nvidia-smi, at\n" \
+    "clocks from the driver's own list of the clocks it supports: both, or neither,\n" \
+    "as it puts both back to the driver's defaults if either can't be locked.\n" \
+    "--unlock, as --lock none, puts both back to the driver's defaults. Run it once\n" \
+    "'egpuctl link --lock' has locked the link and loaded the driver. It stops if the\n" \
+    "driver isn't loaded, the GPU doesn't answer or the link isn't locked: waking the\n" \
+    "GPU on a link that isn't locked could reset the laptop. It records what it set\n" \
+    "in /run/egpuctl/clocks.json, which 'egpuctl status' shows.\n" \
+    "\n" \
+    "--plan lock and --plan unlock do every check, read the driver's list, and show\n" \
+    "the nvidia-smi calls --lock or --unlock would make, but change nothing.\n" \
+    "\n" \
+    "  CLOCKS          low: the lowest memory clock the driver lists, and the lowest\n" \
+    "                  graphics clock it lists with that one; none: the driver's\n" \
+    "                  defaults, as --unlock\n" \
+    "  --json          print JSON lines instead of text (for egpuctl-tray)\n" \
+    "  --gpu ADDRESS   pick the GPU if there are several, such as 0000:03:00.0"
+
 #define TXT_HELP_STATUS \
     "sudo egpuctl status [--json] [--gpu ADDRESS]\n" \
     "\n" \
     "Shows the eGPU's state and changes nothing:\n" \
-    "  - the last lock, from /run/egpuctl/state.json, and whether it still applies\n" \
+    "  - the last lock, from /run/egpuctl/state.json, and whether it still applies;\n" \
+    "    the clocks the last 'egpuctl clock' set, from /run/egpuctl/clocks.json\n" \
     "  - a warning if supergfxd (ASUS GPU switching) is enabled or running\n" \
     "  - the driver autoload blocks: the boot blacklist, the block file in\n" \
     "    /etc/modprobe.d and whether modprobe runs it (modprobe --show-depends),\n" \
@@ -110,7 +137,7 @@
     "egpuctl help\n" \
     "egpuctl COMMAND help\n" \
     "\n" \
-    "Shows the overview, or what COMMAND does: link, status, system, help or\n" \
+    "Shows the overview, or what COMMAND does: link, clock, status, system, help or\n" \
     "version. -h and --help do the same as help."
 
 #define TXT_HELP_VERSION \
@@ -134,6 +161,8 @@
 // ---- arguments (S3): args.c checks them, main.c reports what is wrong
 
 #define TXT_ARGS_GEN "GEN must be 1, 2, 3 or 4"
+// New in step 19
+#define TXT_ARGS_CLOCKS "CLOCKS must be low or none"
 #define TXT_ARGS_GPU "--gpu needs a full PCI address, such as 0000:03:00.0"
 // %s: the command as typed; %s: the argument, as args_show() shows it
 #define TXT_ARGS_UNEXPECTED "egpuctl %s doesn't take '%s'"
@@ -142,12 +171,14 @@
 // New in step 18, with the actions. %s: the command; %s: TXT_ARGS_NEEDS_... for it
 #define TXT_ARGS_NO_ACTION "egpuctl %s needs %s"
 #define TXT_ARGS_NEEDS_LINK "--lock GEN or --plan lock GEN"
+#define TXT_ARGS_NEEDS_CLOCK "--lock CLOCKS, --unlock, --plan lock CLOCKS or --plan unlock"
 #define TXT_ARGS_NEEDS_SYSTEM "--prepare, --restore, --plan prepare or --plan restore"
 // %s: the command; %s: the action given first; %s: the one after it
 #define TXT_ARGS_TWO_ACTIONS "egpuctl %s takes one action at a time, not both %s and %s"
 // %s: TXT_ARGS_PLANS_... for the command
 #define TXT_ARGS_BAD_PLAN "--plan needs what to plan after it: %s"
 #define TXT_ARGS_PLANS_LINK "lock"
+#define TXT_ARGS_PLANS_CLOCK "lock or unlock"
 #define TXT_ARGS_PLANS_SYSTEM "prepare or restore"
 
 // ---- the checks before a command reads or changes the hardware: v4's preflight() (host.c)
@@ -156,12 +187,12 @@
 #define TXT_PREFLIGHT_LOCKDOWN \
     "Kernel lockdown is on (usually because of Secure Boot), which blocks PCI register writes."
 
-// ---- the run lock (runlock.c, H7): one link --lock, system --prepare or system --restore at a
-// time. New in egpuctl.
+// ---- the run lock (runlock.c, H7): one link --lock, clock --lock, clock --unlock, system
+// --prepare or system --restore at a time. New in egpuctl.
 
 #define TXT_RUNLOCK_BUSY \
-    "Another egpuctl link --lock, system --prepare or system --restore is running. Try again " \
-    "once it has finished."
+    "Another egpuctl link --lock, clock --lock, clock --unlock, system --prepare or system " \
+    "--restore is running. Try again once it has finished."
 // %s: the lock file. After a warning with the reason.
 #define TXT_RUNLOCK_FAILED "Could not take the run lock %s"
 
@@ -304,6 +335,20 @@
 // A warning, as the run's own result stands. %s: the record's file; %s: why, in the C
 // library's words
 #define TXT_RECORD_WRITE_FAILED "Could not write the lock record %s: %s"
+
+// The clock record (record.c, since step 19): what the last clock --lock or --unlock in this
+// boot set. status shows it after the lock record, and nothing where there is none; one of a
+// clock command that succeeded as TXT_RECORD_DONE, with its text.
+// %lld: when it ran, in seconds after boot; %s: its failure message
+#define TXT_CLOCK_RECORD_FAILED \
+    "In this boot, the last clock command FAILED (%lld s after boot): %s"
+// %s: the record's file
+#define TXT_CLOCK_RECORD_UNREADABLE "The clock record %s can't be read"
+#define TXT_CLOCK_RECORD_GPU_CHANGED \
+    "Those clocks no longer apply: the GPU went away or came back since"
+// A warning, as the clock command's own result stands. %s: the record's file; %s: why, in the
+// C library's words
+#define TXT_CLOCK_RECORD_WRITE_FAILED "Could not write the clock record %s: %s"
 
 // ---- status (status.c), in v4's order
 
@@ -608,6 +653,80 @@
 #define TXT_RUN_WOULD_KEEP_CLOCKS "Would leave clocks and power at driver defaults"
 // %s: the lock record's file
 #define TXT_RUN_WOULD_RECORD "Would record how the run ended in %s"
+
+// ---- clock --lock and clock --unlock (clock.c), new in step 19: the GPU's clocks through
+// nvidia-smi, from the driver's own list. Their plans, --plan lock and --plan unlock, show the
+// nvidia-smi calls they would make.
+
+// The steps. %s: CLOCKS, "low" or "none"
+#define TXT_CLOCK_STEP_CHECKS "Checks"
+#define TXT_CLOCK_STEP "Clocks: %s"
+
+// The checks: nvidia-smi runs only where status would run it
+#define TXT_CLOCK_NO_DRIVER \
+    "The NVIDIA driver isn't loaded, so there are no clocks to set: 'sudo egpuctl link --lock 4' " \
+    "locks the link and loads it."
+#define TXT_CLOCK_NO_SMI "nvidia-smi not found; clocks untouched"
+// %s: the GPU
+#define TXT_CLOCK_NOT_ANSWERING "The GPU %s doesn't answer on the bus; clocks untouched."
+// %s: the GPU
+#define TXT_CLOCK_NOT_LOCKED \
+    "The link of the GPU %s isn't locked, so waking the GPU could reset the laptop; clocks " \
+    "untouched."
+// %s: the GPU
+#define TXT_CLOCK_GPU "GPU %s: the driver is loaded, and the link is locked"
+
+// The driver's list, for low. Where nvidia-smi fails, its own lines come first.
+#define TXT_CLOCK_LIST_FAILED \
+    "Could not read the clocks the driver supports (nvidia-smi --query-supported-clocks); " \
+    "clocks untouched"
+#define TXT_CLOCK_LIST_CUT \
+    "The list of the clocks the driver supports is longer than egpuctl reads; clocks untouched"
+#define TXT_CLOCK_LIST_EMPTY "The driver lists no clocks it supports; clocks untouched"
+// %s: the line, as args_show() shows it
+#define TXT_CLOCK_LIST_BAD_LINE \
+    "The list of the clocks the driver supports has a line egpuctl can't read, '%s'; clocks " \
+    "untouched"
+// %u: the lowest memory clock; %u: the lowest graphics clock listed with it, both in MHz
+#define TXT_CLOCK_LOWEST \
+    "The lowest clocks the driver lists: memory %u MHz, and graphics %u MHz with it"
+
+// The changes, first the memory clock, then the graphics clock. nvidia-smi's own lines come
+// first, whether it succeeds or fails. %u: the clock in MHz
+#define TXT_CLOCK_MEMORY_LOCKED "Memory clock locked at %u MHz"
+#define TXT_CLOCK_GRAPHICS_LOCKED "Graphics clock locked at %u MHz"
+// low locks both clocks or neither: one that can't be locked is a warning, then both go back to
+// the driver's defaults, then the failure, which says whether they got there.
+#define TXT_CLOCK_MEMORY_FAILED \
+    "Could not lock the memory clock at %u MHz; putting both clocks back to the driver's " \
+    "defaults"
+#define TXT_CLOCK_GRAPHICS_FAILED \
+    "Could not lock the graphics clock at %u MHz; putting both clocks back to the driver's " \
+    "defaults"
+// %u: the memory clock; %u: the graphics clock, in MHz
+#define TXT_CLOCK_LOCK_UNDONE \
+    "Could not lock the clocks low (memory %u MHz, graphics %u MHz); both are back at the " \
+    "driver's defaults"
+#define TXT_CLOCK_LOCK_NOT_UNDONE \
+    "Could not lock the clocks low (memory %u MHz, graphics %u MHz), nor put both back to the " \
+    "driver's defaults: 'sudo egpuctl clock --unlock' tries again"
+// The plan's line after the calls of low
+#define TXT_CLOCK_WOULD_UNDO \
+    "Would put both clocks back to the driver's defaults (-rmc, -rgc) if either can't be locked"
+#define TXT_CLOCK_MEMORY_RESET "Memory clock back at the driver's defaults"
+#define TXT_CLOCK_GRAPHICS_RESET "Graphics clock back at the driver's defaults"
+// Warnings; --unlock tries both clocks, then fails with TXT_CLOCK_RESET_FAILED.
+#define TXT_CLOCK_MEMORY_RESET_FAILED "Could not put the memory clock back to the driver's defaults"
+#define TXT_CLOCK_GRAPHICS_RESET_FAILED \
+    "Could not put the graphics clock back to the driver's defaults"
+#define TXT_CLOCK_RESET_FAILED "Could not put both clocks back to the driver's defaults"
+
+// The last message, and the text of the result line and of the clock record. %u: the memory
+// clock; %u: the graphics clock, in MHz
+#define TXT_CLOCK_DONE_LOW "Clocks locked low: memory %u MHz, graphics %u MHz"
+#define TXT_CLOCK_DONE_NONE "Clocks back at the driver's defaults"
+// The plan's last line before its result. %s: the clock record's file
+#define TXT_CLOCK_WOULD_RECORD "Would record the clocks in %s"
 
 // ---- other programs (program.c): what egpuctl must report of them, as warnings (R1)
 

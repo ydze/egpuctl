@@ -422,6 +422,30 @@ def forget_calls(root):
     os.mkdir(folder)
 
 
+# What the laptop's nvidia-smi printed for --query-supported-clocks=memory,graphics --format=csv
+# on Dec 3, once the link was locked: a header, then 1651 pairs of clocks, the lowest last
+SUPPORTED_CLOCKS = os.path.join(HERE, "supported-clocks.csv")
+
+
+def supported_clocks():
+    """The laptop's list as clock asks for it, --format=csv,noheader,nounits: SUPPORTED_CLOCKS
+    without its header and its units, each line "MEMORY, GRAPHICS" and a line break"""
+    with open(SUPPORTED_CLOCKS, encoding="ascii") as f:
+        lines = f.read().splitlines()[1:]
+    return "".join(line.replace(" MHz", "") + "\n" for line in lines)
+
+
+def clock_record(**changes):
+    """A clock record's line, as egpuctl writes it (record.h): clock --lock low on this laptop's
+    eGPU, with CHANGES. A member set to None is left out."""
+    members = dict(v=1, version="1.0.0-dev", time=1795433115, uptime=1618, gpu="0000:03:00.0",
+                   inode=0, clocks="low", memory=405, graphics=180, ok=True, code="done",
+                   text="Clocks locked low: memory 405 MHz, graphics 180 MHz")
+    members.update(changes)
+    return json.dumps({k: v for k, v in members.items() if v is not None},
+                      separators=(",", ":")) + "\n"
+
+
 def record(**changes):
     """A lock record's line, as egpuctl writes it (record.h): a run that locked this laptop's
     eGPU at Gen4, with CHANGES. A member set to None is left out."""
@@ -628,6 +652,14 @@ class FakeSystem:
     def set_record(self, text):
         """The lock record, /run/egpuctl/state.json, with TEXT, or None to remove it"""
         path = os.path.join(self.run, "egpuctl", "state.json")
+        if os.path.lexists(path):
+            os.remove(path)
+        if text is not None:
+            write(path, text)
+
+    def set_clock_record(self, text):
+        """The clock record, /run/egpuctl/clocks.json, with TEXT, or None to remove it"""
+        path = os.path.join(self.run, "egpuctl", "clocks.json")
         if os.path.lexists(path):
             os.remove(path)
         if text is not None:

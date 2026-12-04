@@ -69,6 +69,14 @@ enum result_code {
     RESULT_GRUB_UPDATE_FAILED,       // grub-update-failed: "Updating GRUB failed"
     RESULT_PCI_ERROR,                // pci-error: libpci stopped with an error (out of memory),
                                      // new in egpuctl
+    // clock's, new in step 19
+    RESULT_DRIVER_NOT_LOADED,        // driver-not-loaded: "The NVIDIA driver isn't loaded, ..."
+    RESULT_NO_NVIDIA_SMI,            // no-nvidia-smi: "nvidia-smi not found; clocks untouched"
+    RESULT_GPU_NOT_ANSWERING,        // gpu-not-answering: "The GPU ... doesn't answer on the bus"
+    RESULT_LINK_NOT_LOCKED,          // link-not-locked: "The link of the GPU ... isn't locked"
+    RESULT_CLOCKS_UNREADABLE,        // clocks-unreadable: the driver's list of clocks can't be
+                                     // read
+    RESULT_CLOCKS_NOT_SET,           // clocks-not-set: nvidia-smi didn't lock or reset a clock
 };
 
 // The name of CODE in the result line, such as "gen-too-high"

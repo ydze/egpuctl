@@ -21,6 +21,21 @@
 //
 // gpu, inode and port are there once the run has found the GPU; port_lnkctl2 and gpu_lnkctl2
 // once it has written the lock. A run that succeeded has them all.
+//
+// Since step 19 the clock record, /run/egpuctl/clocks.json, is the same for the clock command:
+// what the last clock --lock or clock --unlock in this boot set. clock writes it at its end,
+// success or failure, once it has asked nvidia-smi to change a clock; one that stops before, in
+// its checks or on the driver's list, changed nothing and leaves the record as it was:
+//
+//   {"v":1,"version":"1.0.0-dev","time":1795433115,"uptime":1618,"gpu":"0000:03:00.0",
+//    "inode":9813,"clocks":"low","memory":405,"graphics":180,"ok":true,"code":"done",
+//    "text":"Clocks locked low: memory 405 MHz, graphics 180 MHz"}
+//
+//   v, version, time,   as in the lock record, for the clock command
+//   uptime, gpu, inode
+//   clocks              its CLOCKS: "low", or "none" for clock --lock none and clock --unlock
+//   memory, graphics    for low, and only for low: the clocks it locked, or was to lock, in MHz
+//   ok, code, text      its result, as its result line gives it
 
 #ifndef EGPUCTL_RECORD_H
 #define EGPUCTL_RECORD_H
@@ -32,6 +47,7 @@
 #include "pcie.h"   // PCIE_TEXT_SIZE
 
 constexpr char RECORD_FILE[] = "/run/egpuctl/state.json";
+constexpr char CLOCK_RECORD_FILE[] = "/run/egpuctl/clocks.json";
 
 // The longest version, clocks and code kept, each with its NUL
 constexpr size_t RECORD_WORD_SIZE = 32;
@@ -97,5 +113,30 @@ enum record_verdict {
 // The inode number of the sysfs folder of the device at ADDRESS, as the record keeps it for the
 // GPU. False if there is no such device.
 [[nodiscard]] bool record_inode(const char address[static PCI_ADDRESS_SIZE], long long *inode);
+
+// ---- the clock record (since step 19)
+
+struct clock_record {
+    char version[RECORD_WORD_SIZE];
+    long long time;
+    long long uptime;
+    char gpu[PCI_ADDRESS_SIZE];
+    long long inode;
+    char clocks[RECORD_WORD_SIZE];
+    unsigned memory;                 // in MHz, for low; 0 for none
+    unsigned graphics;
+    bool ok;
+    char code[RECORD_WORD_SIZE];
+    char text[JSON_STRING_SIZE];     // every control code in it but the line break is a '?'
+};
+
+// As record_read(), record_parse(), record_format() and record_write(), for the clock record:
+// every member there, of its type and in its range, and only once; memory and graphics exactly
+// when clocks is "low", from 1 to NVIDIA_CLOCK_MAX; ok exactly when code is "done". Only the
+// run lock's holder writes it.
+[[nodiscard]] enum record_status clock_record_read(struct clock_record *record);
+[[nodiscard]] bool clock_record_parse(const char *text, struct clock_record *record);
+[[nodiscard]] bool clock_record_format(const struct clock_record *record, struct json *json);
+[[nodiscard]] int clock_record_write(const struct clock_record *record);
 
 #endif

@@ -4,12 +4,12 @@
 // The input is a command line, the arguments after "egpuctl", split at its NUL bytes, each in a
 // buffer of its own size, so a read past an argument's end shows. What args_parse() makes of it
 // is checked against the grammar of args.h, written out here a second time (since step 18, with
-// the actions):
+// the actions; since step 19, with clock's):
 //   - help, -h or --help after a command gives that command's help, whatever else is there;
 //   - --json is seen even when the command line is wrong, if the command takes it;
 //   - otherwise a model walks the arguments as the grammar reads them, and must find the same:
 //     the same result, the same argument at fault (or none), and for a command line it takes,
-//     the same action, GEN and options.
+//     the same action, GEN or CLOCKS, and options.
 // args_show() must keep the first 40 characters, each printable or '?', then "..."; and
 // args_is_pci_address() and args_parse_clocks() must agree with naive versions.
 
@@ -17,23 +17,26 @@
 #include "fuzz.h"
 
 // The grammar: every name a command answers to, its options, and its actions: link's --lock GEN,
-// system's --prepare and --restore, and for both --plan with an action's name after it
+// clock's --lock CLOCKS and --unlock, system's --prepare and --restore, and for each --plan with
+// an action's name after it
 static const struct row {
     const char *name;
     enum command command;
     bool json;
     bool gpu;
     bool force;
-    bool lock;     // --lock GEN, --plan lock GEN
+    bool link;     // --lock GEN, --plan lock GEN
+    bool clock;    // --lock CLOCKS, --unlock, --plan lock CLOCKS, --plan unlock
     bool system;   // --prepare, --restore, --plan prepare, --plan restore
 } grammar[] = {
-    { "link", COMMAND_LINK, true, true, true, true, false },
-    { "status", COMMAND_STATUS, true, true, false, false, false },
-    { "system", COMMAND_SYSTEM, true, false, false, false, true },
-    { "help", COMMAND_HELP, false, false, false, false, false },
-    { "-h", COMMAND_HELP, false, false, false, false, false },
-    { "--help", COMMAND_HELP, false, false, false, false, false },
-    { "version", COMMAND_VERSION, true, false, false, false, false },
+    { "link", COMMAND_LINK, true, true, true, true, false, false },
+    { "clock", COMMAND_CLOCK, true, true, false, false, true, false },
+    { "status", COMMAND_STATUS, true, true, false, false, false, false },
+    { "system", COMMAND_SYSTEM, true, false, false, false, false, true },
+    { "help", COMMAND_HELP, false, false, false, false, false, false },
+    { "-h", COMMAND_HELP, false, false, false, false, false, false },
+    { "--help", COMMAND_HELP, false, false, false, false, false, false },
+    { "version", COMMAND_VERSION, true, false, false, false, false, false },
 };
 
 [[nodiscard]] static const struct row *lookup(const char *name)
@@ -59,8 +62,11 @@ static const struct row {
 // The action ROW's command takes that ARG names: as an option, or after --plan as a WORD
 [[nodiscard]] static enum action naive_action(const struct row *row, const char *arg, bool word)
 {
-    if (row->lock && strcmp(arg, word ? "lock" : "--lock") == 0) {
+    if ((row->link || row->clock) && strcmp(arg, word ? "lock" : "--lock") == 0) {
         return ACTION_LOCK;
+    }
+    if (row->clock && strcmp(arg, word ? "unlock" : "--unlock") == 0) {
+        return ACTION_UNLOCK;
     }
     if (row->system && strcmp(arg, word ? "prepare" : "--prepare") == 0) {
         return ACTION_PREPARE;
@@ -71,6 +77,20 @@ static const struct row {
     return ACTION_NONE;
 }
 
+// CLOCKS as clock takes it: low or none
+[[nodiscard]] static bool naive_clock_clocks(const char *arg, enum clocks *clocks)
+{
+    if (strcmp(arg, "low") == 0) {
+        *clocks = CLOCKS_LOW;
+    } else if (strcmp(arg, "none") == 0) {
+        *clocks = CLOCKS_NONE;
+    } else {
+        return false;
+    }
+    return true;
+}
+
+// CLOCKS as the lock record keeps it: v4's low, p0 or none
 [[nodiscard]] static bool naive_clocks(const char *arg, enum clocks *clocks)
 {
     if (strcmp(arg, "low") == 0) {
@@ -93,6 +113,7 @@ struct model {
     enum action action;
     bool plan;
     unsigned gen;
+    enum clocks clocks;
     bool json;
     bool force;
     const char *gpu;     // the ADDRESS, or nullptr
@@ -109,7 +130,7 @@ static struct model refuse(struct model model, enum args_error error, int bad)
 [[nodiscard]] static struct model walk(const struct row *row, int count, char *const tokens[])
 {
     struct model m = { .error = ARGS_OK, .bad = -1 };
-    const bool actions = row->lock || row->system;
+    const bool actions = row->link || row->clock || row->system;
     const char *action_given = nullptr;
     bool json = false;
     bool gpu = false;
@@ -139,14 +160,18 @@ static struct model refuse(struct model model, enum args_error error, int bad)
                 next++;
             }
             m.action = action;
-            if (action == ACTION_LOCK) {
+            if (action == ACTION_LOCK) {   // GEN for link, CLOCKS for clock
+                const enum args_error bad = row->link ? ARGS_BAD_GEN : ARGS_BAD_CLOCKS;
                 if (next == count) {
-                    return refuse(m, ARGS_BAD_GEN, -1);
+                    return refuse(m, bad, -1);
                 }
-                if (!naive_gen(tokens[next])) {
-                    return refuse(m, ARGS_BAD_GEN, next);
+                if (row->link ? !naive_gen(tokens[next])
+                              : !naive_clock_clocks(tokens[next], &m.clocks)) {
+                    return refuse(m, bad, next);
                 }
-                m.gen = (unsigned)(tokens[next][0] - '0');
+                if (row->link) {
+                    m.gen = (unsigned)(tokens[next][0] - '0');
+                }
                 next++;
             }
             i = next;
@@ -229,7 +254,8 @@ static void check_parse(int argc, char *const argv[])
         return;
     }
     FUZZ_CHECK(args.command == row->command && args.topic == nullptr);
-    FUZZ_CHECK(args.action == want.action && args.plan == want.plan && args.gen == want.gen);
+    FUZZ_CHECK(args.action == want.action && args.plan == want.plan && args.gen == want.gen
+               && args.clocks == want.clocks);
     FUZZ_CHECK(args.json == want.json && args.force == want.force);
     FUZZ_CHECK(want.gpu != nullptr ? strcmp(args.gpu, want.gpu) == 0 : args.gpu[0] == '\0');
 }

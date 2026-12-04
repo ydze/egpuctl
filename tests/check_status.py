@@ -8,7 +8,8 @@ lock record in every state it can be in, supergfxd, the driver autoload blocks, 
 loaded with and without the lock, a GPU that doesn't answer, no box, and what nvidia-smi
 prints. Since step 17, whether the block works, as modprobe --show-depends tells it: the fake
 modprobe answers as kmod would (fakesystem/kmod.py), with the NVIDIA driver 620's softdeps and
-the softdep file, or as a scenario says. Last, R2: status finishes when nobody reads its output.
+the softdep file, or as a scenario says. Since step 19, the clock record in every state it can
+be in. Last, R2: status finishes when nobody reads its output.
 """
 import json
 import os
@@ -152,8 +153,9 @@ LOCKED_PORTS = (PORT_LOCKED, GPU_LOCKED)
 
 
 def data(lock=None, conflicts=(), blacklist=True, block=True, works=True, driver=False,
-         answers=True, link=LINK, ports=(PORT_OPEN, GPU_OPEN), nvidia=None):
-    return dict(lock=lock or dict(state="none"), conflicts=list(conflicts),
+         answers=True, link=LINK, ports=(PORT_OPEN, GPU_OPEN), nvidia=None, clock=None):
+    return dict(lock=lock or dict(state="none"), clock=clock or dict(state="none"),
+                conflicts=list(conflicts),
                 blocks=dict(boot_blacklist=blacklist, modprobe_block=block,
                             modprobe_block_works=works if block else None),
                 driver_loaded=driver, gpu=dict(address=GPU, answers=answers), path=LAPTOP,
@@ -425,6 +427,96 @@ for name, build in (("a link to a good record", record_link), ("a folder", recor
              lock(warn(UNREADABLE)) + blocks() + link_state(LOCKED_LINES),
              data(lock=dict(state="unreadable"), ports=LOCKED_PORTS))
 
+print("== the clock record (since step 19): what the last clock command in this boot set")
+LOW_TEXT = "Clocks locked low: memory 405 MHz, graphics 180 MHz"
+NONE_TEXT = "Clocks back at the driver's defaults"
+CLOCK_UNREADABLE = "The clock record /run/egpuctl/clocks.json can't be read"
+CLOCK_GPU_CHANGED = "Those clocks no longer apply: the GPU went away or came back since"
+
+
+def clock_data(state, **changes):
+    """clock in the result line, for a record that fakesys.clock_record(**CHANGES) wrote"""
+    members = dict(state=state, ok=True, code="done", text=LOW_TEXT, clocks="low", memory=405,
+                   graphics=180, time=1795433115, uptime=1618, gpu=GPU)
+    members.update(changes)
+    return members
+
+
+def with_clock_record(inode=0, **changes):
+    """This laptop, locked by egpuctl, and a clock record: CHANGES go into it, INODE is added to
+    the GPU's"""
+    def build(system):
+        locked_by_egpuctl(system)
+        system.set_clock_record(fakesys.clock_record(inode=system.inode(GPU) + inode, **changes))
+    return build
+
+
+LOCKED_STATUS = (blocks(driver=True) + link_state(LOCKED_LINES)
+                 + smi_lines(f"{SMI_HEADER}\n{SMI_VALUES}"))
+LOCKED_DATA = dict(lock=lock_data("applies"), driver=True, ports=LOCKED_PORTS, nvidia=NUMBERS)
+CLOCK_FAILED = ("Could not lock the clocks low (memory 405 MHz, graphics 180 MHz); both are back "
+                "at the driver's defaults")
+for name, build, lines, clock in (
+        ("low applies", with_clock_record(),
+         [info(f"In this boot: {LOW_TEXT} (1618 s after boot)")], clock_data("applies")),
+        ("none applies",
+         with_clock_record(clocks="none", memory=None, graphics=None, text=NONE_TEXT),
+         [info(f"In this boot: {NONE_TEXT} (1618 s after boot)")],
+         clock_data("applies", clocks="none", memory=None, graphics=None, text=NONE_TEXT)),
+        ("the last clock command failed",
+         with_clock_record(ok=False, code="clocks-not-set", text=CLOCK_FAILED),
+         [warn(f"In this boot, the last clock command FAILED (1618 s after boot): "
+               f"{CLOCK_FAILED}")],
+         clock_data("failed", ok=False, code="clocks-not-set", text=CLOCK_FAILED)),
+        ("the GPU came back since: a new sysfs inode", with_clock_record(inode=1),
+         [info(f"In this boot: {LOW_TEXT} (1618 s after boot)"), warn(CLOCK_GPU_CHANGED)],
+         clock_data("lost")),
+        ("a member it doesn't know is passed over", with_clock_record(later=1),
+         [info(f"In this boot: {LOW_TEXT} (1618 s after boot)")], clock_data("applies")),
+        ("control codes in its text reach nobody",
+         with_clock_record(ok=False, code="clocks-not-set", text="a\x1b[31mb\x7f\nc"),
+         [warn("In this boot, the last clock command FAILED (1618 s after boot): a?[31mb?\nc")],
+         clock_data("failed", ok=False, code="clocks-not-set", text="a?[31mb?\nc"))):
+    scenario(f"clock record: {name}", build,
+             lock(info(RECORDED), info(APPLIES), *lines) + LOCKED_STATUS,
+             data(**LOCKED_DATA, clock=clock), calls=(*CHECKED, SMI))
+CLOCK_GOOD = fakesys.clock_record()
+for name, text in (
+        ("not JSON", "not a record\n"),
+        ("empty", ""),
+        ("of interface 2", fakesys.clock_record(v=2)),
+        ("without its GPU", fakesys.clock_record(gpu=None)),
+        ("low without its clocks", fakesys.clock_record(memory=None, graphics=None)),
+        ("low with one clock", fakesys.clock_record(graphics=None)),
+        ("none with clocks", fakesys.clock_record(clocks="none")),
+        ("p0, v4's", fakesys.clock_record(clocks="p0", memory=None, graphics=None)),
+        ("a clock of 0 MHz", fakesys.clock_record(memory=0)),
+        ("a clock of a string", fakesys.clock_record(graphics="180")),
+        ("ok, but its code isn't done", fakesys.clock_record(code="busy")),
+        ("failed, but its code is done", fakesys.clock_record(ok=False)),
+        ("a member twice", '{"memory":405,' + CLOCK_GOOD[1:]),
+        ("two lines", CLOCK_GOOD + CLOCK_GOOD)):
+    def unreadable_clock(system, text=text):
+        locked_by_egpuctl(system)
+        system.set_clock_record(text.replace('"inode":0', f'"inode":{system.inode(GPU)}'))
+    scenario(f"a clock record {name}", unreadable_clock,
+             lock(info(RECORDED), info(APPLIES), warn(CLOCK_UNREADABLE)) + LOCKED_STATUS,
+             data(**LOCKED_DATA, clock=dict(state="unreadable")), calls=(*CHECKED, SMI))
+
+
+def clock_record_link(system):
+    """clocks.json is a link to a good record: egpuctl doesn't follow it"""
+    locked_by_egpuctl(system)
+    folder = os.path.join(system.run, "egpuctl")
+    fakesys.write(os.path.join(folder, "real.json"),
+                  fakesys.clock_record(inode=system.inode(GPU)))
+    os.symlink("real.json", os.path.join(folder, "clocks.json"))
+
+
+scenario("a clock record that is a link to a good one", clock_record_link,
+         lock(info(RECORDED), info(APPLIES), warn(CLOCK_UNREADABLE)) + LOCKED_STATUS,
+         data(**LOCKED_DATA, clock=dict(state="unreadable")), calls=(*CHECKED, SMI))
+
 print("== supergfxd, as v4's warn_conflicts() asks systemctl")
 
 
@@ -570,8 +662,8 @@ for name, build, checked, works, calls in (
          changed(show_depends("echo 'modprobe: WARNING: \x1b[31mx'\necho 'install /bin/false '\n")),
          (warn(unchecked("'modprobe --show-depends nvidia' printed 'modprobe: WARNING: ?[31mx', "
                          "which egpuctl can't judge")),), None, CHECKED[:3]),
-        ("it prints more than egpuctl reads",
-         changed(show_depends("head -c 9000 /dev/zero | tr '\\0' x\n")),
+        ("it prints more than egpuctl reads, 64 KiB",
+         changed(show_depends("head -c 70000 /dev/zero | tr '\\0' x\n")),
          (warn(unchecked("'modprobe --show-depends nvidia' printed more than egpuctl reads")),),
          None, CHECKED[:3]),
         ("its stderr isn't read", changed(show_depends("echo 'modprobe: WARNING: x' >&2\n"

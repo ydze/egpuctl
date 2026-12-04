@@ -30,7 +30,8 @@ FAKE_DEVICE = os.path.join(HERE, "fuzz", "fake_device.py")
 
 # Each target: the longest input it takes, and how many inputs the test makes from its seeds.
 # Some take long ones, to reach a limit egpuctl keeps: kmsg a line longer than any record, egpu a
-# path with more devices than any has, grub a GRUB file of FILES_SIZE.
+# path with more devices than any has, grub a GRUB file of FILES_SIZE, nvidia a list of clocks
+# longer than PROGRAM_OUTPUT_SIZE.
 TARGETS = {
     "args": (4096, 200_000),
     "egpu": (8192, 100_000),
@@ -38,7 +39,7 @@ TARGETS = {
     "host": (8192, 100_000),
     "json": (16384, 50_000),
     "kmsg": (40000, 20_000),
-    "nvidia": (8192, 100_000),
+    "nvidia": (72000, 100_000),
     "pcie": (4096, 5_000),
     "record": (16384, 50_000),
     "sysfs": (4096, 20_000),

@@ -139,7 +139,7 @@ static struct planned planned_gpu;
 static void settle(const char *const args[], unsigned limit)
 {
     if (program_installed(PROGRAM_UDEVADM)) {
-        static struct program_result settled;   // static: it's over 8 KB
+        static struct program_result settled;   // static: it's 64 KB
         (void)program_run(PROGRAM_UDEVADM, args, PROGRAM_DISCARD, limit, &settled);
     }
 }
@@ -752,7 +752,7 @@ static void lock_link(void)
 // warning, as v4 gave it: all of it, in one.
 [[nodiscard]] static bool load_module(const char *const args[])
 {
-    static struct program_result loaded;   // static: it's over 8 KB
+    static struct program_result loaded;   // static: it's 64 KB
     (void)program_run(PROGRAM_MODPROBE, args, PROGRAM_STDOUT_STDERR, MODPROBE_LIMIT, &loaded);
     char folder[SYSFS_PATH_SIZE];
     if ((loaded.end == PROGRAM_EXITED || loaded.end == PROGRAM_SIGNALED)
@@ -888,7 +888,7 @@ static void set_clocks(void)
         return;
     }
     // v4: nvidia-smi -pm 1 >/dev/null 2>&1
-    static struct program_result result;   // static: it's over 8 KB
+    static struct program_result result;   // static: it's 64 KB
     if (!program_run(PROGRAM_NVIDIA_SMI, PERSISTENCE, PROGRAM_DISCARD, SMI_LIMIT, &result)) {
         output_warn(TXT_RUN_PERSISTENCE_FAILED);
     }

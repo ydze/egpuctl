@@ -2,23 +2,22 @@
 // version written another way:
 //   - nvidia_parse(), status's query: the input as its output, a header line and one line of
 //     values; the values it keeps must rebuild the second line;
-//   - nvidia_parse_number(), run's clocks: the input as the output of one of v4's queries, as
-//     program_run() gives it (NUL bytes dropped, the line breaks at its end removed), whole or
-//     cut; against v4's own pipeline, head -n1 | tr -d ' ', and its regular expressions through
-//     regex.h, then the number in decimal, rounded up, up to NVIDIA_NUMBER_MAX.
+//   - nvidia_lowest_clocks(), clock's list of supported clocks (since step 19): the input as
+//     what nvidia-smi printed, as program_run() gives it (NUL bytes dropped, the line breaks at
+//     its end removed), whole or cut; against a reader that splits the lines first, matches each
+//     with ^[0-9]+, [0-9]+$ through regex.h, and then picks the lowest memory clock, and the
+//     lowest graphics clock with it, in two passes over all the pairs.
 
 #include <regex.h>
 
 #include "fuzz.h"
 #include "nvidia.h"
 
-static regex_t whole;      // v4's ^[0-9]+$, for the clocks
-static regex_t fraction;   // v4's ^[0-9]+(\.[0-9]+)?$, for the power limit
+static regex_t pair_line;   // a line of the list: ^[0-9]+, [0-9]+$
 
 int LLVMFuzzerInitialize(int *, char ***)
 {
-    if (regcomp(&whole, "^[0-9]+$", REG_EXTENDED | REG_NOSUB) != 0
-        || regcomp(&fraction, "^[0-9]+(\\.[0-9]+)?$", REG_EXTENDED | REG_NOSUB) != 0) {
+    if (regcomp(&pair_line, "^[0-9]+, [0-9]+$", REG_EXTENDED | REG_NOSUB) != 0) {
         abort();
     }
     return 0;
@@ -90,51 +89,87 @@ static void check_query(const char *output)
     FUZZ_CHECK(strcmp(line, newline + 1) == 0);
 }
 
-// ---- run's clocks
+// ---- clock's list
 
-// v4's way: the first line, without its spaces; then its regular expression; then the number
-// in decimal, its whole part at most NVIDIA_NUMBER_MAX, rounded up when the fraction isn't 0.
-// egpuctl adds what C2 needs: a first line that was cut, or is longer than 63 characters without
-// its spaces, gives no number.
-[[nodiscard]] static bool naive_number(const struct program_result *result, bool with_fraction,
-                                       unsigned *value)
+// DIGITS, LENGTH of them, as a clock: without its leading zeros at most 9 digits, and not 0
+[[nodiscard]] static bool naive_clock(const char *digits, size_t length, unsigned *clock)
 {
-    const char *newline = memchr(result->output, '\n', result->length);
-    const size_t length = newline != nullptr ? (size_t)(newline - result->output) : result->length;
-    if (newline == nullptr && result->cut) {
+    while (length > 1 && digits[0] == '0') {
+        digits++;
+        length--;
+    }
+    char text[10];
+    if (length >= sizeof text) {
         return false;
     }
-    char *line = fuzz_string(result->output, length);
-    size_t kept = 0;
-    for (size_t i = 0; i < length; i++) {
-        if (line[i] != ' ') {
-            line[kept++] = line[i];
-        }
+    memcpy(text, digits, length);
+    text[length] = '\0';
+    const unsigned long value = strtoul(text, nullptr, 10);
+    if (value == 0 || value > NVIDIA_CLOCK_MAX) {
+        return false;
     }
-    line[kept] = '\0';
-    bool ok = kept <= 63 && regexec(with_fraction ? &fraction : &whole, line, 0, nullptr, 0) == 0;
-    if (ok) {
-        const char *digits = line;
-        while (digits[0] == '0' && digits[1] >= '0' && digits[1] <= '9') {
-            digits++;
-        }
-        const size_t count = strspn(digits, "0123456789");
-        const char *rest = &digits[count];
-        const bool up = rest[0] == '.' && strspn(&rest[1], "0") != strlen(&rest[1]);
-        const unsigned long long n = count <= 9 ? strtoull(digits, nullptr, 10) + (up ? 1 : 0)
-                                                : NVIDIA_NUMBER_MAX + 1ull;
-        ok = n <= NVIDIA_NUMBER_MAX;
-        if (ok) {
-            *value = (unsigned)n;
-        }
-    }
-    free(line);
-    return ok;
+    *clock = (unsigned)value;
+    return true;
 }
 
-static void check_number(const uint8_t *data, size_t size)
+// The naive reader: every line first, into PAIRS, then the lowest memory clock among them, then
+// the lowest graphics clock among those with it
+[[nodiscard]] static enum nvidia_list naive_lowest(const struct program_result *result,
+                                                   struct nvidia_clocks *lowest, size_t *bad)
 {
-    static struct program_result result;   // static: it's over 8 KB
+    *lowest = (struct nvidia_clocks){};
+    *bad = 0;
+    if (result->cut) {
+        return NVIDIA_LIST_CUT;
+    }
+    if (result->length == 0) {
+        return NVIDIA_LIST_EMPTY;
+    }
+    // A line of the list has at least 4 characters and its line break, so this holds them all
+    struct nvidia_clocks *pairs = calloc(result->length / 4 + 1, sizeof pairs[0]);
+    if (pairs == nullptr) {
+        abort();
+    }
+    size_t count = 0;
+    enum nvidia_list list = NVIDIA_LIST_OK;
+    for (size_t start = 0; start <= result->length;) {
+        const char *newline = memchr(&result->output[start], '\n', result->length - start);
+        const size_t end = newline != nullptr ? (size_t)(newline - result->output)
+                                              : result->length;
+        char *line = fuzz_string(&result->output[start], end - start);
+        const char *comma = strchr(line, ',');
+        const bool ok = regexec(&pair_line, line, 0, nullptr, 0) == 0
+                        && naive_clock(line, (size_t)(comma - line), &pairs[count].memory)
+                        && naive_clock(comma + 2, strlen(comma + 2), &pairs[count].graphics);
+        free(line);
+        if (!ok) {
+            *bad = start;
+            list = NVIDIA_LIST_BAD_LINE;
+            break;
+        }
+        count++;
+        start = end + 1;
+    }
+    if (list == NVIDIA_LIST_OK) {
+        unsigned memory = NVIDIA_CLOCK_MAX + 1;
+        for (size_t i = 0; i < count; i++) {
+            memory = pairs[i].memory < memory ? pairs[i].memory : memory;
+        }
+        unsigned graphics = NVIDIA_CLOCK_MAX + 1;
+        for (size_t i = 0; i < count; i++) {
+            if (pairs[i].memory == memory && pairs[i].graphics < graphics) {
+                graphics = pairs[i].graphics;
+            }
+        }
+        *lowest = (struct nvidia_clocks){ memory, graphics };
+    }
+    free(pairs);
+    return list;
+}
+
+static void check_list(const uint8_t *data, size_t size)
+{
+    static struct program_result result;   // static: it's 64 KB
     result = (struct program_result){ .end = PROGRAM_EXITED };
     for (size_t i = 0; i < size; i++) {
         if (data[i] == '\0') {
@@ -152,12 +187,14 @@ static void check_number(const uint8_t *data, size_t size)
     result.output[result.length] = '\0';
     for (int cut = 0; cut < 2; cut++) {
         result.cut = result.cut || cut == 1;
-        for (int with_fraction = 0; with_fraction < 2; with_fraction++) {
-            unsigned got = 12345;
-            unsigned want = 12345;
-            const bool ok = nvidia_parse_number(&result, with_fraction == 1, &got);
-            FUZZ_CHECK(ok == naive_number(&result, with_fraction == 1, &want) && got == want);
-        }
+        struct nvidia_clocks got = { 12345, 12345 };
+        struct nvidia_clocks want = { 54321, 54321 };
+        size_t got_bad = 12345;
+        size_t want_bad = 54321;
+        const enum nvidia_list list = nvidia_lowest_clocks(&result, &got, &got_bad);
+        FUZZ_CHECK(list == naive_lowest(&result, &want, &want_bad));
+        FUZZ_CHECK(got.memory == want.memory && got.graphics == want.graphics
+                   && got_bad == want_bad);
     }
 }
 
@@ -167,6 +204,6 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     char *output = fuzz_text(data, size, &length);
     check_query(output);
     free(output);
-    check_number(data, size);
+    check_list(data, size);
     return 0;
 }

@@ -62,9 +62,11 @@ enum program_end {
 constexpr size_t PROGRAM_ARGS_MAX = 8;
 constexpr size_t PROGRAM_ARGS_SIZE = 1024;
 
-// The most output egpuctl keeps from one run, with its NUL. modprobe's errors, nvidia-smi's
-// numbers and the GRUB menu's rebuild log fit easily; more is read and dropped, and marked (C2).
-constexpr size_t PROGRAM_OUTPUT_SIZE = 8192;
+// The most output egpuctl keeps from one run, with its NUL: 64 KiB (8 KiB until step 19).
+// modprobe's errors, nvidia-smi's numbers and the GRUB menu's rebuild log fit easily, and so
+// does nvidia-smi's list of the clocks the driver supports, about 18 KB on this laptop; more is
+// read and dropped, and marked (C2). Every program_result is static, as it is that large.
+constexpr size_t PROGRAM_OUTPUT_SIZE = 65536;
 
 struct program_result {
     enum program_end end;

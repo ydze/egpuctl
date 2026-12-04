@@ -4,9 +4,9 @@ Help, version, unknown commands (v4's and egpuctl's old names among them, since 
 grammar errors on the terminal and as JSON, the journal, the programs called (a failure syncs the
 journal, as v4's flush_logs() does), and R2 (a reader that went away). Every run goes through the
 fake journal and the fake programs. egpuctl is started here only with help, version, status,
-unknown commands, and command lines of link and system it refuses before doing anything;
+unknown commands, and command lines of link, clock and system it refuses before doing anything;
 unit/test_args.c covers the whole grammar. check_status.py tests status itself, check_blocks.py
-system, and check_run.py link, on fake systems.
+system, check_run.py link, and check_clock.py clock, on fake systems.
 """
 import os
 import re
@@ -24,6 +24,7 @@ overview = (match.group(1) + "\n").encode()
 
 SYNOPSIS = {
     "link": "sudo egpuctl link --lock GEN [--json] [--gpu ADDRESS] [--force]",
+    "clock": "sudo egpuctl clock --lock CLOCKS [--json] [--gpu ADDRESS]",
     "status": "sudo egpuctl status [--json] [--gpu ADDRESS]",
     "system": "sudo egpuctl system --prepare [--json]",
     "help": "egpuctl help",
@@ -31,8 +32,10 @@ SYNOPSIS = {
 }
 
 NEEDS_LINK = "egpuctl link needs --lock GEN or --plan lock GEN"
+NEEDS_CLOCK = "egpuctl clock needs --lock CLOCKS, --unlock, --plan lock CLOCKS or --plan unlock"
 NEEDS_SYSTEM = "egpuctl system needs --prepare, --restore, --plan prepare or --plan restore"
 GEN = "GEN must be 1, 2, 3 or 4"
+CLOCKS = "CLOCKS must be low or none"
 GPU = "--gpu needs a full PCI address, such as 0000:03:00.0"
 
 
@@ -75,6 +78,8 @@ if any(helps[topic] == overview for topic in helps):
 for args, topic in ((["link", "-h"], "link"), (["link", "--help"], "link"),
                     (["link", "--lock", "9", "--bogus", "help"], "link"),
                     (["link", "--plan", "-h"], "link"),
+                    (["clock", "help"], "clock"), (["clock", "--lock", "p0", "-h"], "clock"),
+                    (["clock", "--plan", "--help"], "clock"),
                     (["system", "--prepare", "--restore", "--help"], "system"),
                     (["system", "--plan", "help"], "system"),
                     (["status", "--help"], "status"), (["status", "--force", "-h"], "status"),
@@ -127,6 +132,28 @@ for args, topic, message in (
         (["link", "--plan", "prepare"], "link", "--plan needs what to plan after it: lock"),
         (["link", "--plan", "lock", "0"], "link", GEN),
         (["link", "--lock", "4", "--gpu", "03:00.0"], "link", GPU),
+        (["clock"], "clock", NEEDS_CLOCK),
+        (["clock", "--gpu", "0000:03:00.0"], "clock", NEEDS_CLOCK),
+        (["clock", "--lock"], "clock", CLOCKS),
+        (["clock", "--lock", "p0"], "clock", CLOCKS),
+        (["clock", "--lock", "LOW"], "clock", CLOCKS),
+        (["clock", "--lock", "4"], "clock", CLOCKS),
+        (["clock", "low"], "clock", "egpuctl clock doesn't take 'low'"),
+        (["clock", "--unlock", "none"], "clock", "egpuctl clock doesn't take 'none'"),
+        (["clock", "--lock", "low", "--force"], "clock", "egpuctl clock doesn't take '--force'"),
+        (["clock", "--lock", "low", "--unlock"], "clock",
+         "egpuctl clock takes one action at a time, not both --lock and --unlock"),
+        (["clock", "--unlock", "--unlock"], "clock", "--unlock is given twice"),
+        (["clock", "--plan"], "clock", "--plan needs what to plan after it: lock or unlock"),
+        (["clock", "--plan", "--unlock"], "clock",
+         "--plan needs what to plan after it: lock or unlock"),
+        (["clock", "--plan", "lock"], "clock", CLOCKS),
+        (["clock", "--plan", "lock", "p0"], "clock", CLOCKS),
+        (["clock", "--plan", "unlock", "--lock", "low"], "clock",
+         "egpuctl clock takes one action at a time, not both --plan and --lock"),
+        (["clock", "--unlock", "--gpu", "0000:3:00.0"], "clock", GPU),
+        (["link", "--lock", "low"], "link", GEN),
+        (["link", "--plan", "unlock"], "link", "--plan needs what to plan after it: lock"),
         (["system"], "system", NEEDS_SYSTEM),
         (["system", "prepare"], "system", "egpuctl system doesn't take 'prepare'"),
         (["system", "--undo"], "system", "egpuctl system doesn't take '--undo'"),
@@ -157,6 +184,11 @@ for args, message in (
         (["link", "--json", "--plan", "lock", "4", "--lock", "4"],
          "egpuctl link takes one action at a time, not both --plan and --lock"),
         (["link", "--lock", "4", "--json", "--gpu"], GPU),
+        (["clock", "--json"], NEEDS_CLOCK),
+        (["clock", "--lock", "high", "--json"], CLOCKS),
+        (["clock", "--json", "--plan", "unlock", "--unlock"],
+         "egpuctl clock takes one action at a time, not both --plan and --unlock"),
+        (["clock", "--unlock", "--json", "--force"], "egpuctl clock doesn't take '--force'"),
         (["system", "--json"], NEEDS_SYSTEM),
         (["system", "--plan", "undo", "--json"],
          "--plan needs what to plan after it: prepare or restore"),
@@ -166,13 +198,14 @@ for args, message in (
     check(" ".join(args), [egpuctl] + args, 1, result(False, "bad-arguments", message),
           journal=logged(message), calls=SYNC)
 for args in (["version", "--json"], ["status", "--json"], ["status", "--json", "--force"],
-             ["link", "--json"], ["system", "--json", "--plan"]):
+             ["link", "--json"], ["clock", "--json", "--lock"], ["system", "--json", "--plan"]):
     check_json_lines(" ".join(args), run([egpuctl] + args)[1])
 
 print("== R2: nobody reads stdout; egpuctl isn't killed by SIGPIPE (check_status.py: status)")
 for args, want_rc, want_journal, want_calls in (
         (["help"], 0, [], []),
         (["link", "help"], 0, [], []),
+        (["clock", "help"], 0, [], []),
         (["version", "--json"], 0, [], [])):
     read_end, write_end = os.pipe()
     os.close(read_end)

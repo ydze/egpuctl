@@ -176,7 +176,7 @@ void grub_update_menu(bool dry_run)
     // v4 let it print to the terminal as it went. Here its lines become messages once it has
     // finished, so a message first says what takes the time.
     output_info(TXT_GRUB_UPDATING, program_name(program));
-    static struct program_result result;   // static: it's over 8 KB
+    static struct program_result result;   // static: it's 64 KB
     const bool exited_0 = program_run(program, args, PROGRAM_STDOUT_STDERR, UPDATE_LIMIT,
                                       &result);
     program_show_output(&result);

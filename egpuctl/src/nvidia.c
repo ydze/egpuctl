@@ -1,4 +1,4 @@
-// nvidia.c - nvidia-smi's numbers. See nvidia.h.
+// nvidia.c - what nvidia-smi prints. See nvidia.h.
 
 #include "nvidia.h"
 
@@ -20,10 +20,6 @@ static_assert(ARRAY_SIZE(value_names) == NVIDIA_VALUES, "a name for every value"
 // nvidia-smi answers within a second, or a few while the driver starts the GPU. A GPU that
 // hangs keeps it waiting in the driver, which the limit ends (R1).
 static constexpr unsigned QUERY_LIMIT = 20;
-
-// The longest first line nvidia_parse_number() reads, with its NUL: far more than any number it
-// takes, whose whole part has at most 9 digits (C2)
-static constexpr size_t NUMBER_LINE_SIZE = 64;
 
 bool nvidia_query(struct program_result *result)
 {
@@ -92,64 +88,80 @@ const char *nvidia_value_name(enum nvidia_value value)
     return value_names[value];
 }
 
-// TEXT as a number, as v4's regular expressions took them: ^[0-9]+$, or with FRACTION
-// ^[0-9]+(\.[0-9]+)?$, rounded up to a whole number, as v4's awk rounded the power limit. In
-// decimal, up to NVIDIA_NUMBER_MAX (C2). False for anything else.
-[[nodiscard]] static bool parse_number(const char *text, bool fraction, unsigned *value)
+// ---- clock's list of supported clocks (since step 19)
+
+// TEXT, LENGTH bytes, as a clock: ^[0-9]+$ in decimal, from 1 to NVIDIA_CLOCK_MAX (C2)
+[[nodiscard]] static bool parse_clock(const char *text, size_t length, unsigned *clock)
 {
-    const char *p = text;
-    if (*p < '0' || *p > '9') {
+    if (length == 0) {
         return false;
     }
-    unsigned whole = 0;
-    for (; *p >= '0' && *p <= '9'; p++) {
-        const unsigned digit = (unsigned)(*p - '0');
-        if (whole > (NVIDIA_NUMBER_MAX - digit) / 10) {
+    unsigned value = 0;
+    for (size_t i = 0; i < length; i++) {
+        if (text[i] < '0' || text[i] > '9') {
             return false;
         }
-        whole = whole * 10 + digit;
-    }
-    bool more = false;   // a fraction that isn't 0
-    if (fraction && *p == '.') {
-        p++;
-        if (*p < '0' || *p > '9') {
+        const unsigned digit = (unsigned)(text[i] - '0');
+        if (value > (NVIDIA_CLOCK_MAX - digit) / 10) {
             return false;
         }
-        for (; *p >= '0' && *p <= '9'; p++) {
-            more = more || *p != '0';
-        }
+        value = value * 10 + digit;
     }
-    if (*p != '\0') {
+    if (value == 0) {
         return false;
     }
-    if (more) {
-        if (whole == NVIDIA_NUMBER_MAX) {
-            return false;   // rounded up, it would be past the largest
-        }
-        whole++;
-    }
-    *value = whole;
+    *clock = value;
     return true;
 }
 
-bool nvidia_parse_number(const struct program_result *result, bool fraction, unsigned *value)
+// LINE, LENGTH bytes, as "MEMORY, GRAPHICS"
+[[nodiscard]] static bool parse_pair(const char *line, size_t length, struct nvidia_clocks *pair)
 {
-    // head -n1 | tr -d ' '
-    char line[NUMBER_LINE_SIZE];
-    size_t length = 0;
-    size_t i = 0;
-    for (; i < result->length && result->output[i] != '\n'; i++) {
-        if (result->output[i] == ' ') {
-            continue;
-        }
-        if (length == sizeof line - 1) {
-            return false;   // longer than any number egpuctl takes (C2)
-        }
-        line[length++] = result->output[i];
+    const char *comma = memchr(line, ',', length);
+    if (comma == nullptr) {
+        return false;
     }
-    if (i == result->length && result->cut) {
-        return false;   // the first line was cut (C2)
+    const size_t memory = (size_t)(comma - line);
+    if (memory + 2 > length || line[memory + 1] != ' ') {
+        return false;   // the comma without the space nvidia-smi writes after it
     }
-    line[length] = '\0';
-    return parse_number(line, fraction, value);
+    return parse_clock(line, memory, &pair->memory)
+           && parse_clock(&line[memory + 2], length - memory - 2, &pair->graphics);
 }
+
+enum nvidia_list nvidia_lowest_clocks(const struct program_result *result,
+                                      struct nvidia_clocks *lowest, size_t *bad)
+{
+    *lowest = (struct nvidia_clocks){};
+    *bad = 0;
+    if (result->cut) {
+        return NVIDIA_LIST_CUT;   // the lowest pair may be in what was dropped
+    }
+    if (result->length == 0) {
+        return NVIDIA_LIST_EMPTY;
+    }
+    struct nvidia_clocks found = {};
+    size_t start = 0;
+    for (;;) {
+        const char *line = &result->output[start];
+        const char *newline = memchr(line, '\n', result->length - start);
+        const size_t length = newline != nullptr ? (size_t)(newline - line)
+                                                 : result->length - start;
+        struct nvidia_clocks pair;
+        if (!parse_pair(line, length, &pair)) {
+            *bad = start;
+            return NVIDIA_LIST_BAD_LINE;
+        }
+        if (found.memory == 0 || pair.memory < found.memory
+            || (pair.memory == found.memory && pair.graphics < found.graphics)) {
+            found = pair;
+        }
+        if (newline == nullptr) {
+            break;
+        }
+        start += length + 1;   // a line break at the very end gives an empty line, a bad one
+    }
+    *lowest = found;
+    return NVIDIA_LIST_OK;
+}
+

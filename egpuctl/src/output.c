@@ -74,6 +74,12 @@ const char *result_name(enum result_code code)
     case RESULT_NO_GRUB_TOOL: return "no-grub-tool";
     case RESULT_GRUB_UPDATE_FAILED: return "grub-update-failed";
     case RESULT_PCI_ERROR: return "pci-error";
+    case RESULT_DRIVER_NOT_LOADED: return "driver-not-loaded";
+    case RESULT_NO_NVIDIA_SMI: return "no-nvidia-smi";
+    case RESULT_GPU_NOT_ANSWERING: return "gpu-not-answering";
+    case RESULT_LINK_NOT_LOCKED: return "link-not-locked";
+    case RESULT_CLOCKS_UNREADABLE: return "clocks-unreadable";
+    case RESULT_CLOCKS_NOT_SET: return "clocks-not-set";
     }
     return "unknown";   // not reached: -Wswitch makes sure every code has its name above
 }
@@ -165,7 +171,7 @@ static void print_result_line(struct json *json, enum result_code code)
 // couldn't start or ran past its time limit.
 void output_sync(void)
 {
-    static struct program_result result;   // static: it's over 8 KB
+    static struct program_result result;   // static: it's 64 KB
     (void)program_run(PROGRAM_JOURNALCTL, (const char *const[]){ "--sync", nullptr },
                       PROGRAM_DISCARD, JOURNAL_SYNC_LIMIT, &result);
     (void)program_run(PROGRAM_SYNC, (const char *const[]){ nullptr }, PROGRAM_DISCARD,

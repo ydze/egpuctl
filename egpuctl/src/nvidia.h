@@ -1,7 +1,6 @@
-// nvidia.h - nvidia-smi's numbers: for status, v4's query and what it printed, read as one GPU's
-// values; and the number one of v4's queries gives, which run's low and p0 read (since step 15,
-// from run.c). Since step 18 nothing calls nvidia_parse_number(): low and p0 went with run's
-// CLOCKS, and step 19's clock command is to read the driver's clocks with it or replace it.
+// nvidia.h - what nvidia-smi prints: for status, v4's query and what it printed, read as one
+// GPU's values; for clock (since step 19), the list of clocks the driver supports, read for its
+// lowest pair.
 
 #ifndef EGPUCTL_NVIDIA_H
 #define EGPUCTL_NVIDIA_H
@@ -42,15 +41,31 @@ struct nvidia_numbers {
 // The value's name in status's JSON, such as "graphics_clock"
 [[nodiscard]] const char *nvidia_value_name(enum nvidia_value value);
 
-// The largest number nvidia_parse_number() takes, far above any clock in MHz or power in W (C2)
-constexpr unsigned NVIDIA_NUMBER_MAX = 999999999;
+// The highest clock nvidia_lowest_clocks() takes, in MHz: far above any GPU's (C2)
+constexpr unsigned NVIDIA_CLOCK_MAX = 999999999;
 
-// For v4's clocks, $(nvidia-smi --query-gpu=... --format=csv,noheader,nounits 2>/dev/null
-// | head -n1 | tr -d ' ') and its regular expression: the first line of RESULT, what nvidia-smi
-// printed on stdout, without its spaces, as ^[0-9]+$, or with FRACTION ^[0-9]+(\.[0-9]+)?$
-// rounded up to a whole number, as v4's awk rounded the power limit. In decimal, up to
-// NVIDIA_NUMBER_MAX, into VALUE. False for anything else, a first line that was cut too (C2).
-[[nodiscard]] bool nvidia_parse_number(const struct program_result *result, bool fraction,
-                                       unsigned *value);
+// A memory clock and a graphics clock, in MHz
+struct nvidia_clocks {
+    unsigned memory;
+    unsigned graphics;
+};
+
+// What nvidia_lowest_clocks() made of the list
+enum nvidia_list {
+    NVIDIA_LIST_OK,
+    NVIDIA_LIST_CUT,        // it was longer than program.c keeps (C2)
+    NVIDIA_LIST_EMPTY,      // it has no line at all
+    NVIDIA_LIST_BAD_LINE,   // a line isn't a pair of clocks
+};
+
+// Reads RESULT, what nvidia-smi --query-supported-clocks=memory,graphics
+// --format=csv,noheader,nounits printed on stdout, as program_run() gives it: one line for each
+// pair of clocks the driver supports, "MEMORY, GRAPHICS", each clock a whole number of MHz, from
+// 1 to NVIDIA_CLOCK_MAX, in decimal, as ^[0-9]+$ finds it. LOWEST gets the lowest memory clock
+// listed, and the lowest graphics clock listed with it; nothing else counts, not even the
+// order. For NVIDIA_LIST_BAD_LINE, *BAD is where the first line egpuctl can't read starts in
+// RESULT's output. Any other result leaves LOWEST zero.
+[[nodiscard]] enum nvidia_list nvidia_lowest_clocks(const struct program_result *result,
+                                                    struct nvidia_clocks *lowest, size_t *bad);
 
 #endif

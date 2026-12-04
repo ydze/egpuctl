@@ -1,0 +1,36 @@
+// clock.h - clock --lock CLOCKS and clock --unlock (since step 19): the GPU's graphics clock
+// and its memory clock, set through nvidia-smi from the driver's own list of the clocks it
+// supports.
+//
+//   clock --lock low    the lowest memory clock the driver lists, and the lowest graphics clock
+//                       it lists with that one: nvidia-smi -i GPU -lmc M,M, then -lgc G,G.
+//                       Both or neither: where either fails, both go back to the driver's
+//                       defaults, -rmc then -rgc, and the command fails.
+//   clock --lock none   the driver's defaults, as clock --unlock
+//   clock --unlock      nvidia-smi -i GPU -rmc, then -rgc, each tried whatever the other did
+//
+// It never sets the power limit. First it takes the run lock (H7), so it can't run while
+// link --lock loads the driver. Then its checks: nvidia-smi only where status would run it, on
+// a GPU whose driver is loaded, that answers on the bus, and whose link is locked, as waking a
+// GPU on a link that isn't locked can change its speed, which resets the laptop. Every
+// nvidia-smi call has a time limit (R1). The journal is synced before the first change and at
+// the end (R4).
+//
+// Once it has asked nvidia-smi to change a clock, how it ended goes into the clock record
+// (record.h), on success or failure; one that stops before, in its checks or on the driver's
+// list, changed nothing and leaves the record as it was.
+//
+// Its plan (clock --plan lock CLOCKS, clock --plan unlock) does every check, reads the driver's
+// list for low, and shows the nvidia-smi calls it would make. It changes nothing: it takes no
+// run lock and writes no record.
+
+#ifndef EGPUCTL_CLOCK_H
+#define EGPUCTL_CLOCK_H
+
+#include "args.h"
+
+// Runs clock --lock or --unlock, or with args->plan its plan, as args_parse() found it, and
+// gives the result line.
+void clock_command(const struct args *args);
+
+#endif

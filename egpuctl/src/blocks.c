@@ -230,7 +230,7 @@ static void reload(enum program program, const char *const args[], unsigned limi
         program_would_run(program, args);
         return;
     }
-    static struct program_result result;   // static: it's over 8 KB
+    static struct program_result result;   // static: it's 64 KB
     (void)program_run(program, args, PROGRAM_STDOUT, limit, &result);
     program_show_output(&result);
 }

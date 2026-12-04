@@ -28,7 +28,7 @@
 #include "output.h"
 #include "program.h"
 
-static struct program_result result;   // static: it's over 8 KB
+static struct program_result result;   // static: it's 64 KB
 static int open_on_exec = -1;           // the file left open on purpose
 
 static const char *end_name(enum program_end end)

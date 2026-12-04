@@ -8,6 +8,7 @@
 
 #include "args.h"
 #include "blocks.h"
+#include "clock.h"
 #include "exit_codes.h"
 #include "output.h"
 #include "run.h"
@@ -52,6 +53,8 @@ static void print_help(FILE *out, const struct command_info *topic)
         output_fail(RESULT_BAD_ARGUMENTS, TXT_ARGS_BAD_PLAN, args->info->plans);
     case ARGS_BAD_GEN:
         output_fail(RESULT_BAD_ARGUMENTS, TXT_ARGS_GEN);
+    case ARGS_BAD_CLOCKS:
+        output_fail(RESULT_BAD_ARGUMENTS, TXT_ARGS_CLOCKS);
     case ARGS_BAD_GPU:
         output_fail(RESULT_BAD_ARGUMENTS, TXT_ARGS_GPU);
     case ARGS_UNEXPECTED:
@@ -103,6 +106,10 @@ int main(int argc, char *argv[])
 
     case COMMAND_LINK:   // --lock GEN, or with --plan its dry run
         run_command(&args);
+        return EXIT_DONE;
+
+    case COMMAND_CLOCK:   // --lock CLOCKS or --unlock, or with --plan its plan
+        clock_command(&args);
         return EXIT_DONE;
 
     case COMMAND_SYSTEM:

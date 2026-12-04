@@ -8,19 +8,15 @@
 
 #define ARRAY_SIZE(array) (sizeof (array) / sizeof (array)[0])
 
-// An action as a bit of command_info's actions. enum action's constants are ints, so the shift
-// takes it as unsigned.
-#define ACTION_BIT(action) (1u << (unsigned)(action))
-
-// Every command. Fields left out are zero: no options, no actions.
+// Every command. Fields left out are zero: no options.
 static const struct command_info commands[] = {
     { .name = "link", .command = COMMAND_LINK, .options = OPTION_JSON | OPTION_GPU | OPTION_FORCE,
-      .actions = ACTION_BIT(ACTION_LOCK), .needs = TXT_ARGS_NEEDS_LINK,
-      .plans = TXT_ARGS_PLANS_LINK, .help = TXT_HELP_LINK },
+      .needs = TXT_ARGS_NEEDS_LINK, .plans = TXT_ARGS_PLANS_LINK, .help = TXT_HELP_LINK },
+    { .name = "clock", .command = COMMAND_CLOCK, .options = OPTION_JSON | OPTION_GPU,
+      .needs = TXT_ARGS_NEEDS_CLOCK, .plans = TXT_ARGS_PLANS_CLOCK, .help = TXT_HELP_CLOCK },
     { .name = "status", .command = COMMAND_STATUS, .options = OPTION_JSON | OPTION_GPU,
       .help = TXT_HELP_STATUS },
     { .name = "system", .command = COMMAND_SYSTEM, .options = OPTION_JSON,
-      .actions = ACTION_BIT(ACTION_PREPARE) | ACTION_BIT(ACTION_RESTORE),
       .needs = TXT_ARGS_NEEDS_SYSTEM, .plans = TXT_ARGS_PLANS_SYSTEM, .help = TXT_HELP_SYSTEM },
     { .name = "help", .command = COMMAND_HELP, .help = TXT_HELP_HELP },
     { .name = "version", .command = COMMAND_VERSION, .options = OPTION_JSON,
@@ -36,16 +32,27 @@ static const struct option_info {
     { "--force", OPTION_FORCE },
 };
 
-// Every action: the option that asks for it, and the word that names it after --plan
+// What an action takes as the argument after it
+enum action_argument {
+    TAKES_NOTHING,
+    TAKES_GEN,      // link's --lock
+    TAKES_CLOCKS,   // clock's --lock
+};
+
+// Every action, with the command that takes it: the option that asks for it, the word that
+// names it after --plan, and what follows it. A command's actions are its rows here.
 static const struct action_info {
+    enum command command;
     const char *option;
     const char *word;
     enum action action;
-    bool takes_gen;   // GEN follows: after the option, or after the word
+    enum action_argument argument;   // after the option, or after the word
 } actions[] = {
-    { "--lock", "lock", ACTION_LOCK, true },
-    { "--prepare", "prepare", ACTION_PREPARE, false },
-    { "--restore", "restore", ACTION_RESTORE, false },
+    { COMMAND_LINK, "--lock", "lock", ACTION_LOCK, TAKES_GEN },
+    { COMMAND_CLOCK, "--lock", "lock", ACTION_LOCK, TAKES_CLOCKS },
+    { COMMAND_CLOCK, "--unlock", "unlock", ACTION_UNLOCK, TAKES_NOTHING },
+    { COMMAND_SYSTEM, "--prepare", "prepare", ACTION_PREPARE, TAKES_NOTHING },
+    { COMMAND_SYSTEM, "--restore", "restore", ACTION_RESTORE, TAKES_NOTHING },
 };
 
 static constexpr char PLAN[] = "--plan";
@@ -92,12 +99,23 @@ static bool is_help(const char *arg)
                                                          const char *arg, bool word)
 {
     for (size_t i = 0; i < ARRAY_SIZE(actions); i++) {
-        if ((info->actions & ACTION_BIT(actions[i].action)) != 0
+        if (actions[i].command == info->command
             && strcmp(arg, word ? actions[i].word : actions[i].option) == 0) {
             return &actions[i];
         }
     }
     return nullptr;
+}
+
+// Whether INFO's command has actions, and so needs one of them
+[[nodiscard]] static bool has_actions(const struct command_info *info)
+{
+    for (size_t i = 0; i < ARRAY_SIZE(actions); i++) {
+        if (actions[i].command == info->command) {
+            return true;
+        }
+    }
+    return false;
 }
 
 // GEN as v4 checks it: ^[1-4]$
@@ -108,6 +126,20 @@ static bool is_help(const char *arg)
     }
     *gen = (unsigned)(arg[0] - '0');
     return true;
+}
+
+// CLOCKS as clock takes it: ^(low|none)$. v4's p0 isn't one (step 19).
+[[nodiscard]] static bool parse_clocks(const char *arg, enum clocks *clocks)
+{
+    if (strcmp(arg, clocks_names[CLOCKS_LOW]) == 0) {
+        *clocks = CLOCKS_LOW;
+        return true;
+    }
+    if (strcmp(arg, clocks_names[CLOCKS_NONE]) == 0) {
+        *clocks = CLOCKS_NONE;
+        return true;
+    }
+    return false;
 }
 
 bool args_parse_clocks(const char *arg, enum clocks *clocks)
@@ -164,18 +196,20 @@ bool args_is_pci_address(const char *text)
         args->plan = true;
     }
     args->action = action->action;
-    if (action->takes_gen) {
-        (*i)++;
-        if (*i >= argc) {
-            args->bad_arg = nullptr;
-            return ARGS_BAD_GEN;   // like v4, a missing GEN gets the same message as a wrong one
-        }
-        args->bad_arg = argv[*i];
-        if (!parse_gen(argv[*i], &args->gen)) {
-            return ARGS_BAD_GEN;
-        }
+    if (action->argument == TAKES_NOTHING) {
+        return ARGS_OK;
     }
-    return ARGS_OK;
+    // Like v4, a missing GEN gets the same message as a wrong one, and so does CLOCKS.
+    const enum args_error bad = action->argument == TAKES_GEN ? ARGS_BAD_GEN : ARGS_BAD_CLOCKS;
+    (*i)++;
+    if (*i >= argc) {
+        args->bad_arg = nullptr;
+        return bad;
+    }
+    args->bad_arg = argv[*i];
+    const bool ok = action->argument == TAKES_GEN ? parse_gen(argv[*i], &args->gen)
+                                                  : parse_clocks(argv[*i], &args->clocks);
+    return ok ? ARGS_OK : bad;
 }
 
 enum args_error args_parse(int argc, char *const argv[], struct args *args)
@@ -219,7 +253,7 @@ enum args_error args_parse(int argc, char *const argv[], struct args *args)
         args->bad_arg = arg;   // the argument at fault, if this one is wrong
 
         // One of the command's actions, or --plan for one of them
-        const bool plan = info->actions != 0 && strcmp(arg, PLAN) == 0;
+        const bool plan = has_actions(info) && strcmp(arg, PLAN) == 0;
         const struct action_info *action = plan ? nullptr : find_action(info, arg, false);
         if (plan || action != nullptr) {
             const char *option = plan ? PLAN : action->option;
@@ -270,7 +304,7 @@ enum args_error args_parse(int argc, char *const argv[], struct args *args)
     }
     args->bad_arg = nullptr;
 
-    if (info->actions != 0 && action_given == nullptr) {
+    if (has_actions(info) && action_given == nullptr) {
         return ARGS_NO_ACTION;
     }
     return ARGS_OK;

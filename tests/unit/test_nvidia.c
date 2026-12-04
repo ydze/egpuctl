@@ -1,7 +1,8 @@
 // test_nvidia.c - unit tests for nvidia.c: reading what v4's nvidia-smi query printed, as
 // program_run() gives it (its last line breaks removed), and the values' names in the JSON; and
-// the numbers run's clocks read. check_status.py runs the query on fake systems, check_run.py
-// the clocks, and fuzz/fuzz_nvidia.c fuzzes both readers.
+// since step 19 the driver's list of supported clocks, which clock reads for its lowest pair.
+// check_status.py runs the query on fake systems, check_clock.py the list, and
+// fuzz/fuzz_nvidia.c fuzzes both readers.
 
 #include <stdio.h>
 #include <string.h>
@@ -45,24 +46,51 @@ static void check_parse(int line, const char *output, const char *want)
 
 static struct program_result result;
 
-// nvidia_parse_number() of OUTPUT, as program_run() gives it, must give WANT, or fail if WANT is
-// -1: with FRACTION as for the power limit, without it as for the clocks.
-static void check_number(int line, const char *output, bool cut, bool fraction, long long want)
+// nvidia_lowest_clocks() of OUTPUT, as program_run() gives it, CUT or not, must give WANT, and
+// for NVIDIA_LIST_OK the pair MEMORY and GRAPHICS, for NVIDIA_LIST_BAD_LINE the bad line at BAD.
+static void check_list(int line, const char *output, bool cut, enum nvidia_list want,
+                       unsigned memory, unsigned graphics, size_t bad)
 {
     result = (struct program_result){ .end = PROGRAM_EXITED, .cut = cut };
     result.length = strlen(output);
     memcpy(result.output, output, result.length + 1);
-    unsigned value = 12345;
-    const bool ok = nvidia_parse_number(&result, fraction, &value);
-    const bool right = want < 0 ? !ok && value == 12345 : ok && value == want;
-    if (!check_that(right, line, "nvidia_parse_number")) {
-        printf("  [%s]%s%s: got %d %u, want %lld\n", output, cut ? " cut" : "",
-               fraction ? " with a fraction" : "", ok, value, want);
+    struct nvidia_clocks got = { 12345, 12345 };
+    size_t got_bad = 12345;
+    const enum nvidia_list list = nvidia_lowest_clocks(&result, &got, &got_bad);
+    const bool pair = want == NVIDIA_LIST_OK ? got.memory == memory && got.graphics == graphics
+                                             : got.memory == 0 && got.graphics == 0;
+    const bool right = list == want && pair && got_bad == (want == NVIDIA_LIST_BAD_LINE ? bad : 0);
+    if (!check_that(right, line, "nvidia_lowest_clocks")) {
+        printf("  [%.200s]%s: got %d %u %u bad %zu, want %d %u %u bad %zu\n", output,
+               cut ? " cut" : "", (int)list, got.memory, got.graphics, got_bad, (int)want, memory,
+               graphics, bad);
     }
 }
 
-#define WATTS(output, want) check_number(__LINE__, output, false, true, want)
-#define MHZ(output, want) check_number(__LINE__, output, false, false, want)
+#define LOWEST(output, memory, graphics) \
+    check_list(__LINE__, output, false, NVIDIA_LIST_OK, memory, graphics, 0)
+#define BAD(output, at) check_list(__LINE__, output, false, NVIDIA_LIST_BAD_LINE, 0, 0, at)
+
+// A list as long as this laptop's, about 18 KB: for each memory clock the laptop's driver
+// lists, graphics clocks from MAX down to 180 MHz in steps of 7 and 8 MHz, as it lists them
+static char long_list[PROGRAM_OUTPUT_SIZE];
+
+static void make_long_list(void)
+{
+    static const unsigned memory[] = { 14001, 13801, 7001, 810, 405 };
+    size_t used = 0;
+    for (size_t m = 0; m < sizeof memory / sizeof memory[0]; m++) {
+        const unsigned top = memory[m] == 405 ? 885 : 3090;
+        for (unsigned step = 0;; step++) {
+            const unsigned graphics = top - step * 15 / 2;
+            if (graphics < 180) {
+                break;
+            }
+            used += (size_t)snprintf(&long_list[used], sizeof long_list - used, "%s%u, %u",
+                                     used > 0 ? "\n" : "", memory[m], graphics);
+        }
+    }
+}
 
 int main(void)
 {
@@ -113,63 +141,63 @@ int main(void)
         CHECK(strcmp(nvidia_value_name((enum nvidia_value)i), names[i]) == 0);
     }
 
-    // The power limit, rounded up to whole watts as v4's awk did, and the clocks in MHz
-    WATTS("63.00", 63);
-    WATTS("62.50", 63);
-    WATTS("70.000001", 71);
-    WATTS("0.0", 0);
-    WATTS("0.01", 1);
-    WATTS("63", 63);
-    MHZ("3090", 3090);
-    MHZ("14001", 14001);
-    MHZ("0", 0);
+    // clock's list (since step 19): this laptop's, the lowest pair last, as its driver lists it
+    make_long_list();
+    CHECK(strlen(long_list) > 16384 && strlen(long_list) < PROGRAM_OUTPUT_SIZE - 1);
+    LOWEST(long_list, 405, 180);
+    LOWEST("14001, 3090\n14001, 3082\n405, 187\n405, 180", 405, 180);
+    LOWEST("405, 180", 405, 180);
 
-    // head -n1 | tr -d ' ': the first line, without its spaces, wherever they are
-    WATTS(" 63.00", 63);
-    WATTS("6 3 . 5", 64);
-    WATTS("63.00\n70.00", 63);
-    MHZ("3090\nNo devices were found", 3090);
-    WATTS("\n63.00", -1);
+    // The lowest memory clock first, then the lowest graphics clock listed with it, wherever
+    // they are in the list
+    LOWEST("405, 180\n14001, 3090", 405, 180);
+    LOWEST("405, 885\n405, 180\n405, 187", 405, 180);
+    LOWEST("810, 100\n405, 180", 405, 180);
+    LOWEST("405, 180\n810, 100", 405, 180);
+    LOWEST("405, 187\n405, 180\n810, 100\n14001, 1", 405, 180);
+    LOWEST("405, 180\n405, 180", 405, 180);
 
-    // Not v4's numbers: ^[0-9]+$, and with a fraction ^[0-9]+(\.[0-9]+)?$
-    WATTS("", -1);
-    WATTS("[N/A]", -1);
-    WATTS("63.", -1);
-    WATTS(".5", -1);
-    WATTS("63.0.0", -1);
-    WATTS("-63", -1);
-    WATTS("+63", -1);
-    WATTS("63 W", -1);
-    WATTS("6e1", -1);
-    WATTS("63,00", -1);
-    WATTS("63.00\t", -1);
-    MHZ("3090.0", -1);
-    MHZ("0x10", -1);
+    // In decimal, from 1 to NVIDIA_CLOCK_MAX; leading zeros don't count
+    LOWEST("0405, 00180", 405, 180);
+    LOWEST("1, 1", 1, 1);
+    LOWEST("999999999, 999999999", 999999999, 999999999);
+    LOWEST("000000000000000999999999, 7", 999999999, 7);
+    BAD("1000000000, 180", 0);
+    BAD("405, 4294967296", 0);
+    BAD("0, 180", 0);
+    BAD("405, 0", 0);
+    BAD("405, 000", 0);
 
-    // In decimal, up to NVIDIA_NUMBER_MAX, rounded up too; leading zeros don't count
-    MHZ("0999", 999);
-    MHZ("999999999", 999999999);
-    MHZ("000000000000000999999999", 999999999);
-    MHZ("1000000000", -1);
-    MHZ("4294967296", -1);
-    MHZ("99999999999999999999999", -1);
-    WATTS("999999998.5", 999999999);
-    WATTS("999999999.0", 999999999);
-    WATTS("999999999.1", -1);
+    // No list
+    check_list(__LINE__, "", false, NVIDIA_LIST_EMPTY, 0, 0, 0);
+    check_list(__LINE__, "405, 180", true, NVIDIA_LIST_CUT, 0, 0, 0);
+    check_list(__LINE__, "", true, NVIDIA_LIST_CUT, 0, 0, 0);
 
-    // A first line longer than any number taken, or cut (C2)
-    char longest[64];
-    memset(longest, '0', sizeof longest - 2);
-    longest[sizeof longest - 2] = '7';
-    longest[sizeof longest - 1] = '\0';
-    MHZ(longest, 7);   // 63 characters
-    char longer[65];
-    memset(longer, '0', sizeof longer - 2);
-    longer[sizeof longer - 2] = '7';
-    longer[sizeof longer - 1] = '\0';
-    MHZ(longer, -1);   // 64
-    check_number(__LINE__, "3090", true, false, -1);
-    check_number(__LINE__, "3090\n12", true, false, 3090);   // only a later line was cut
+    // Lines that aren't "MEMORY, GRAPHICS": the first one is where it starts
+    BAD("No devices were found", 0);
+    BAD("memory [MHz], graphics [MHz]\n405, 180", 0);
+    BAD("405 MHz, 180 MHz", 0);
+    BAD("[N/A], [N/A]", 0);
+    BAD("405,180", 0);
+    BAD("405 , 180", 0);
+    BAD("405,  180", 0);
+    BAD(" 405, 180", 0);
+    BAD("405, 180 ", 0);
+    BAD("405, 180, 7", 0);
+    BAD("405, ", 0);
+    BAD("405,", 0);
+    BAD(", 180", 0);
+    BAD("405", 0);
+    BAD("-405, 180", 0);
+    BAD("+405, 180", 0);
+    BAD("0x10, 180", 0);
+    BAD("405, 180\r", 0);
+    BAD("405\t, 180", 0);
+    BAD("405, 180\n810, x", 9);
+    BAD("405, 180\n810, 180\nAll done.", 18);
+    BAD("\n405, 180", 0);
+    BAD("405, 180\n\n810, 180", 9);
+    BAD("405, 180\n", 9);   // program_run() removes it; one that is there is an empty line
 
     return check_summary();
 }

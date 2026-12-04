@@ -2,13 +2,14 @@
 FOLDER/NAME, one file each.
 
 They come from this laptop's fake system (fakesystem/fakesys.py), so each target starts from
-what egpuctl reads on the laptop: its command lines, sysfs values and paths, the lock record,
-nvidia-smi's answers, the kernel's command line, the block file and the softdep file, what
-modprobe --show-depends prints, the GRUB file, the kernel log and the eGPU path's configuration
-spaces. A few more sit at the limits egpuctl keeps (C2), so
-that inputs made from them cross them: the longest argument shown, the most devices on a path,
-the longest string the JSON reader keeps, a kernel log line longer than any record, a GRUB file
-over several of the chunks the menu's search reads.
+what egpuctl reads on the laptop: its command lines, sysfs values and paths, the lock record and
+the clock record, nvidia-smi's answers and its list of supported clocks, the kernel's command
+line, the block file and the softdep file, what modprobe --show-depends prints, the GRUB file,
+the kernel log and the eGPU path's configuration spaces. A few more sit at the limits egpuctl
+keeps (C2), so that inputs made from them cross them: the longest argument shown, the most
+devices on a path, the longest string the JSON reader keeps, a kernel log line longer than any
+record, a GRUB file over several of the chunks the menu's search reads, a list of clocks longer
+than egpuctl reads of a program's output.
 """
 import hashlib
 import json
@@ -33,6 +34,8 @@ def command_lines():
         ["link", "--lock", "4"], ["link", "--plan", "lock", "4"], ["link", "--lock", "4", "--json"],
         ["link", "--plan", "lock", "3", "--json", "--gpu", GPU, "--force"],
         ["status"], ["status", "--json", "--gpu", GPU],
+        ["clock", "--lock", "low"], ["clock", "--unlock", "--json"],
+        ["clock", "--plan", "lock", "none", "--gpu", GPU], ["clock", "--plan", "unlock"],
         ["system", "--prepare"], ["system", "--plan", "prepare", "--json"],
         ["system", "--restore"], ["system", "--plan", "restore"],
         ["help"], ["link", "help"], ["-h"], ["status", "--help"], ["help", "help"],
@@ -43,6 +46,8 @@ def command_lines():
         ["system", "--prepare", "--restore"], ["system", "--plan"], ["help", "link"],
         ["status", "--force"], ["status", "--gpu", "0000:03:00"], ["status", "--gpu"],
         ["version", "--json", "--json"], ["status", "a" * 41], ["status", "\x1b[31mred"],
+        ["clock", "--lock", "p0"], ["clock", "--lock", "low", "--unlock"], ["clock", "--plan"],
+        ["clock", "--unlock", "--force"], ["link", "--unlock"],
     ]
     return [(" ".join(line)[:40], "\0".join(line).encode()) for line in lines]
 
@@ -80,6 +85,16 @@ def records():
                                            port=None, port_lnkctl2=None, gpu_lnkctl2=None)),
         ("from a later egpuctl", fakesys.record(more="a member this egpuctl doesn't know")),
         ("the longest text", fakesys.record(ok=False, code="interrupted", text="\x01" * 2047)),
+        # The clock record (since step 19)
+        ("clocks locked low", fakesys.clock_record()),
+        ("clocks back at the defaults", fakesys.clock_record(
+            clocks="none", memory=None, graphics=None,
+            text="Clocks back at the driver's defaults")),
+        ("clocks not set", fakesys.clock_record(
+            ok=False, code="clocks-not-set",
+            text="Could not lock the clocks low (memory 405 MHz, graphics 180 MHz); both are "
+                 "back at the driver's defaults\n\"?\"")),
+        ("the highest clocks", fakesys.clock_record(memory=999999999, graphics=999999999)),
     ]
     return [(name, line.encode()) for name, line in found]
 
@@ -136,9 +151,22 @@ def smi_outputs():
         ("locked and idle", f"{SMI_HEADER}\n4, 4, P8, 210 MHz, 405 MHz, 9.87 W"),
         ("not supported", f"{SMI_HEADER}\n[Not Supported], [N/A], P0, 0 MHz, 0 MHz, [N/A]"),
         ("no GPU", "No devices were found"),
-        ("the minimum power limit", "63.00"),
-        ("the maximum graphics clock", "3090\n"),
-        ("the maximum memory clock", " 14001 "),
+    ]
+    # clock's list of supported clocks (since step 19): the laptop's, as it asks for it
+    laptop = fakesys.supported_clocks()
+    first = laptop.splitlines(keepends=True)
+    found += [
+        ("the laptop's clocks", laptop),
+        ("the laptop's clocks, as program.c keeps them", laptop.rstrip("\n")),
+        ("the laptop's lowest", "".join(first[-3:])),
+        ("one pair", "405, 180"),
+        ("with its header and units", open(fakesys.SUPPORTED_CLOCKS, encoding="ascii").read()),
+        ("Windows line breaks", "".join(first[:20]).replace("\n", "\r\n")),
+        ("leading zeros and the highest", "0405, 0180\n999999999, 999999999\n"),
+        ("not supported", "[N/A], [N/A]"),
+        # More than the 65535 bytes egpuctl keeps of a program's output, and just within them
+        ("over 64 KiB", laptop * 4),
+        ("just within 64 KiB", (laptop * 4)[:65535].rsplit("\n", 1)[0]),
     ]
     return [(name, text.encode()) for name, text in found]
 

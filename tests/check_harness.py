@@ -115,7 +115,8 @@ def as_egpuctl_args(args, dry=False):
 CODES = [
     (r"Please run with sudo\.", "not-root"),
     (r"Kernel lockdown is on", "lockdown"),
-    (r"Another egpuctl link --lock, system --prepare or system --restore is running", "busy"),
+    (r"Another egpuctl link --lock, clock --lock, clock --unlock, system --prepare or system "
+     r"--restore is running", "busy"),
     (r"The NVIDIA driver is already loaded", "driver-already-loaded"),
     (r"No NVIDIA GPU on the PCI bus", "no-gpu"),
     (r"Several NVIDIA GPUs found", "several-gpus"),
@@ -163,8 +164,8 @@ NO_RECORD = ("In this boot: no lock recorded ('sudo egpuctl link --lock 4' locks
              "loads the driver)")
 APPLIES = "The lock still applies: the same GPU, and Link Control 2 still holds it"
 NOT_LOCKED = "nvidia-smi not run: the link isn't locked, so waking the GPU could reset the laptop"
-BUSY = ("Another egpuctl link --lock, system --prepare or system --restore is running. Try again "
-        "once it has finished.")
+BUSY = ("Another egpuctl link --lock, clock --lock, clock --unlock, system --prepare or system "
+        "--restore is running. Try again once it has finished.")
 GPU_GONE = (f"The GPU {GPU} went away or came back since the checks. Nothing more is written, "
             "and the driver was NOT loaded. Run it again once the box has settled.")
 STOPPED_LOCK = ("Stopped by SIGINT, held until the lock was done: the link is locked, but the "

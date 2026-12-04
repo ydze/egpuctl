@@ -1,20 +1,29 @@
-// fuzz_record.c - fuzzes the lock record (record.c): record_parse() and record_format().
+// fuzz_record.c - fuzzes the lock record and the clock record (record.c): record_parse() and
+// record_format(), and since step 19 clock_record_parse() and clock_record_format().
 //
-// First the input as a record's line. One record_parse() refuses leaves the record empty, every
-// member of it to the last byte of each array; one it takes keeps every rule of the format
-// (record.h, State file in docs/DESIGN.md), and record_format() writes it as a line that reads
-// back the same. Then the input as the members of a record run could write, as run fills them:
-// record_format() must write every such record, and record_parse() read it back as written, with
-// each control code of its text but the line break, and each byte outside ASCII, as '?'.
+// For each, first the input as a record's line. One the parser refuses leaves the record empty,
+// every member of it to the last byte of each array; one it takes keeps every rule of the format
+// (record.h, State file in docs/DESIGN.md), and the formatter writes it as a line that reads back
+// the same. Then the input as the members of a record that link --lock, or clock, could write, as
+// it fills them: the formatter must write every such record, and the parser read it back as
+// written, with each control code of its text but the line break, and each byte outside ASCII,
+// as '?'.
 
 #include <limits.h>
 
 #include "fuzz.h"
+#include "nvidia.h"   // NVIDIA_CLOCK_MAX
 #include "record.h"
 
 static struct record record;   // static: each is over 2 KB
 static struct record again;
+static struct clock_record clock_record;
+static struct clock_record clock_again;
 static struct json json;
+
+static const char printable[] =
+    " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`"
+    "abcdefghijklmnopqrstuvwxyz{|}~";
 
 [[nodiscard]] static bool all_zero(const void *bytes, size_t size)
 {
@@ -55,12 +64,19 @@ static struct json json;
     return length > 0 && length < size && strspn(word, allowed) == length;
 }
 
+// A text as the records keep it: shorter than SIZE, with no control code but the line break
+static void check_text(const char *text, size_t size)
+{
+    const size_t length = strnlen(text, size);
+    FUZZ_CHECK(length < size);
+    for (size_t i = 0; i < length; i++) {
+        FUZZ_CHECK(text[i] == '\n' || (text[i] >= 0x20 && text[i] <= 0x7e));
+    }
+}
+
 // The rules of the format, each checked here again
 static void check_rules(const struct record *r)
 {
-    static const char printable[] =
-        " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`"
-        "abcdefghijklmnopqrstuvwxyz{|}~";
     FUZZ_CHECK(is_word(r->version, sizeof r->version, printable));
     FUZZ_CHECK(r->time >= 0 && r->uptime >= 0);
     if (r->has_gpu) {
@@ -73,11 +89,7 @@ static void check_rules(const struct record *r)
                || strcmp(r->clocks, "none") == 0);
     FUZZ_CHECK(is_word(r->code, sizeof r->code, "abcdefghijklmnopqrstuvwxyz-"));
     FUZZ_CHECK(r->ok == (strcmp(r->code, "done") == 0));
-    const size_t text = strnlen(r->text, sizeof r->text);
-    FUZZ_CHECK(text < sizeof r->text);
-    for (size_t i = 0; i < text; i++) {
-        FUZZ_CHECK(r->text[i] == '\n' || (r->text[i] >= 0x20 && r->text[i] <= 0x7e));
-    }
+    check_text(r->text, sizeof r->text);
     FUZZ_CHECK(!r->has_lnkctl2 || r->has_gpu);
     FUZZ_CHECK(!r->ok || r->has_lnkctl2);
     if (r->has_lnkctl2) {
@@ -98,6 +110,57 @@ static void check_parse(const char *text)
     FUZZ_CHECK(record_format(&record, &json));
     memset(&again, 'Z', sizeof again);
     FUZZ_CHECK(record_parse(json.text, &again) && same(&record, &again));
+}
+
+// ---- the clock record's line
+
+[[nodiscard]] static bool clock_is_empty(const struct clock_record *r)
+{
+    return all_zero(r->version, sizeof r->version) && r->time == 0 && r->uptime == 0
+           && all_zero(r->gpu, sizeof r->gpu) && r->inode == 0
+           && all_zero(r->clocks, sizeof r->clocks) && r->memory == 0 && r->graphics == 0
+           && !r->ok && all_zero(r->code, sizeof r->code) && all_zero(r->text, sizeof r->text);
+}
+
+[[nodiscard]] static bool clock_same(const struct clock_record *a, const struct clock_record *b)
+{
+    return strcmp(a->version, b->version) == 0 && a->time == b->time && a->uptime == b->uptime
+           && strcmp(a->gpu, b->gpu) == 0 && a->inode == b->inode
+           && strcmp(a->clocks, b->clocks) == 0 && a->memory == b->memory
+           && a->graphics == b->graphics && a->ok == b->ok && strcmp(a->code, b->code) == 0
+           && strcmp(a->text, b->text) == 0;
+}
+
+static void check_clock_rules(const struct clock_record *r)
+{
+    FUZZ_CHECK(is_word(r->version, sizeof r->version, printable));
+    FUZZ_CHECK(r->time >= 0 && r->uptime >= 0 && r->inode >= 0);
+    FUZZ_CHECK(fuzz_is_pci_address(r->gpu));
+    const bool low = strcmp(r->clocks, "low") == 0;
+    FUZZ_CHECK(low || strcmp(r->clocks, "none") == 0);
+    if (low) {
+        FUZZ_CHECK(r->memory >= 1 && r->memory <= NVIDIA_CLOCK_MAX && r->graphics >= 1
+                   && r->graphics <= NVIDIA_CLOCK_MAX);
+    } else {
+        FUZZ_CHECK(r->memory == 0 && r->graphics == 0);
+    }
+    FUZZ_CHECK(is_word(r->code, sizeof r->code, "abcdefghijklmnopqrstuvwxyz-"));
+    FUZZ_CHECK(r->ok == (strcmp(r->code, "done") == 0));
+    check_text(r->text, sizeof r->text);
+}
+
+static void check_clock_parse(const char *text)
+{
+    memset(&clock_record, 'Z', sizeof clock_record);
+    if (!clock_record_parse(text, &clock_record)) {
+        FUZZ_CHECK(clock_is_empty(&clock_record));
+        return;
+    }
+    check_clock_rules(&clock_record);
+    FUZZ_CHECK(clock_record_format(&clock_record, &json));
+    memset(&clock_again, 'Z', sizeof clock_again);
+    FUZZ_CHECK(clock_record_parse(json.text, &clock_again)
+               && clock_same(&clock_record, &clock_again));
 }
 
 // ---- a record as run writes one, from the input's bytes
@@ -159,6 +222,29 @@ static void next_address(struct bytes *in, char address[static PCI_ADDRESS_SIZE]
     address[PCI_ADDRESS_SIZE - 1] = '\0';
 }
 
+// The text: the rest of the input, its NUL bytes left out
+static void next_text(struct bytes *in, char text[static JSON_STRING_SIZE])
+{
+    size_t length = 0;
+    while (in->pos < in->size && length < JSON_STRING_SIZE - 1) {
+        const uint8_t byte = next_byte(in);
+        if (byte != '\0') {
+            text[length++] = (char)byte;
+        }
+    }
+    text[length] = '\0';
+}
+
+// TEXT as the parser gives it back: each control code but the line break, and each byte outside
+// ASCII, as '?'
+static void clean(char *text)
+{
+    for (size_t i = 0; text[i] != '\0'; i++) {
+        const unsigned char c = (unsigned char)text[i];
+        text[i] = c == '\n' || (c >= 0x20 && c <= 0x7e) ? (char)c : '?';
+    }
+}
+
 static void check_written(const uint8_t *data, size_t size)
 {
     static const char *const clocks[] = { "none", "low", "p0" };
@@ -191,23 +277,51 @@ static void check_written(const uint8_t *data, size_t size)
         record.port_lnkctl2 = (uint32_t)next_bytes(&in, 2);
         record.gpu_lnkctl2 = (uint32_t)next_bytes(&in, 2);
     }
-    // The text: the rest of the input, its NUL bytes left out
-    size_t length = 0;
-    while (in.pos < in.size && length < sizeof record.text - 1) {
-        const uint8_t byte = next_byte(&in);
-        if (byte != '\0') {
-            record.text[length++] = (char)byte;
-        }
-    }
+    next_text(&in, record.text);
 
     FUZZ_CHECK(record_format(&record, &json));
     memset(&again, 'Z', sizeof again);
     FUZZ_CHECK(record_parse(json.text, &again));
-    for (size_t i = 0; i < length; i++) {
-        const unsigned char c = (unsigned char)record.text[i];
-        record.text[i] = c == '\n' || (c >= 0x20 && c <= 0x7e) ? (char)c : '?';
-    }
+    clean(record.text);
     FUZZ_CHECK(same(&record, &again));
+}
+
+// ---- a record as clock writes one, from the input's bytes
+
+static void check_clock_written(const uint8_t *data, size_t size)
+{
+    struct bytes in = { .data = data, .size = size };
+    clock_record = (struct clock_record){};
+    next_word(&in, clock_record.version, sizeof clock_record.version,
+              "0123456789.-abcdefghijklmnopqrstuvwxyz+~ ()");
+    clock_record.time = next_number(&in);
+    clock_record.uptime = next_number(&in);
+    next_address(&in, clock_record.gpu);
+    clock_record.inode = next_number(&in);
+    const unsigned flags = next_byte(&in);
+    const bool low = (flags & 1u) != 0;
+    clock_record.ok = (flags & 2u) != 0;
+    set_word(clock_record.clocks, sizeof clock_record.clocks, low ? "low" : "none");
+    if (low) {
+        clock_record.memory = 1 + (unsigned)(next_bytes(&in, 4) % NVIDIA_CLOCK_MAX);
+        clock_record.graphics = 1 + (unsigned)(next_bytes(&in, 4) % NVIDIA_CLOCK_MAX);
+    }
+    if (clock_record.ok) {
+        set_word(clock_record.code, sizeof clock_record.code, "done");
+    } else {
+        next_word(&in, clock_record.code, sizeof clock_record.code,
+                  "abcdefghijklmnopqrstuvwxyz-");
+        if (strcmp(clock_record.code, "done") == 0) {
+            set_word(clock_record.code, sizeof clock_record.code, "done-not");
+        }
+    }
+    next_text(&in, clock_record.text);
+
+    FUZZ_CHECK(clock_record_format(&clock_record, &json));
+    memset(&clock_again, 'Z', sizeof clock_again);
+    FUZZ_CHECK(clock_record_parse(json.text, &clock_again));
+    clean(clock_record.text);
+    FUZZ_CHECK(clock_same(&clock_record, &clock_again));
 }
 
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
@@ -215,7 +329,9 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     size_t length = 0;
     char *text = fuzz_text(data, size, &length);
     check_parse(text);
+    check_clock_parse(text);
     free(text);
     check_written(data, size);
+    check_clock_written(data, size);
     return 0;
 }

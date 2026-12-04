@@ -15,7 +15,10 @@
 #   programs                 other programs through program.c: their paths, what they start
 #                            with (S4), their output, and time limits, a stuck program too (R1)
 #   status                   egpuctl status on fake systems, as v4's cmd_status(), with its
-#                            lock record, and its JSON
+#                            lock record and clock record, and its JSON
+#   clock                    egpuctl clock --lock and --unlock on fake systems: the checks
+#                            before nvidia-smi, the driver's list of clocks, the calls, the
+#                            plans, which change nothing, the run lock (H7) and the clock record
 #   blocks                   egpuctl system --prepare and --restore on fake systems, as v4's
 #                            cmd_prepare() and cmd_uninstall(): output, programs and every file
 #                            they change; their plans, which change nothing
@@ -77,6 +80,10 @@ add_test(NAME programs
 
 add_test(NAME status
     COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_status.py
+            $<TARGET_FILE:egpuctl>)
+
+add_test(NAME clock
+    COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_clock.py
             $<TARGET_FILE:egpuctl>)
 
 # v4 is read for its texts and its sed and awk, never run here

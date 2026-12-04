@@ -12,15 +12,22 @@ New:
   `run GEN none`; `system --prepare` and `system --restore` put the driver blocks in place and
   remove them, as v4's `prepare` and `uninstall`; `status`, `help`, `COMMAND help` and
   `version`. v4's command names are unknown commands, which print the overview and exit with 1.
+- `clock --lock low` locks the GPU's memory clock and graphics clock at the lowest the driver
+  lists (`nvidia-smi --query-supported-clocks`), and `clock --unlock`, or `clock --lock none`,
+  puts both back to the driver's defaults. It locks both or neither: if either can't be locked,
+  both go back to the driver's defaults. It runs only where the driver is loaded and the link
+  locked, never touches the power limit, and records what it set in `/run/egpuctl/clocks.json`,
+  which `status` shows.
 - `--plan`: `link --plan lock GEN`, `system --plan prepare` and `system --plan restore` show
   every write and program planned, each register with its value now and after the write, and
-  change nothing.
-- `--json` for `link`, `status`, `system` and `version`: one JSON object per line, for the tray.
+  change nothing; `clock --plan lock CLOCKS` and `clock --plan unlock` the nvidia-smi calls.
+- `--json` for `link`, `clock`, `status`, `system` and `version`: one JSON object per line, for
+  the tray.
 - The lock record, `/run/egpuctl/state.json`: how the last lock of this boot ended. `status`
   shows it, and whether the lock still applies.
-- One at a time: `link --lock`, `system --prepare` and `system --restore` take a lock in
-  `/run/egpuctl`, and a second one stops with "Another egpuctl link --lock, system --prepare or
-  system --restore is running".
+- One at a time: `link --lock`, `clock --lock`, `clock --unlock`, `system --prepare` and
+  `system --restore` take a lock in `/run/egpuctl`, and a second one stops with "Another egpuctl
+  link --lock, clock --lock, clock --unlock, system --prepare or system --restore is running".
 - Before each step's writes and before the retrain, the GPU is checked again: the same device
   (its sysfs inode), NVIDIA's vendor ID and the same switch port above it.
 - `--gpu ADDRESS` and `--force` in place of `EGPU_GPU` and `EGPU_FORCE`.
@@ -52,5 +59,6 @@ Dropped:
 
 - `install` and the boot service: the lock runs by hand once the box has settled.
 - v4's clocks `low` and `p0`: the lock leaves the clocks at the driver's defaults, as v4's
-  `none`. A `clock` command is to set them from the driver's own list.
+  `none`, and `clock --lock low` sets the lowest the driver lists instead, without a power
+  limit.
 - The `EGPU_*` environment variables: egpuctl reads no environment at all.

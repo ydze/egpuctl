@@ -1,6 +1,7 @@
 // args.h - the command table and the argument grammar (S3).
 //
-// args_parse() checks every argument before egpuctl does anything. The grammar (since step 18):
+// args_parse() checks every argument before egpuctl does anything. The grammar (since step 18;
+// clock since step 19):
 //
 //   egpuctl [help]                       -h and --help mean help
 //   egpuctl COMMAND help                 that command's help; -h and --help do the same
@@ -8,17 +9,20 @@
 //   egpuctl status [--json] [--gpu ADDRESS]
 //   egpuctl link ACTION [--json] [--gpu ADDRESS] [--force]
 //       ACTION   --lock GEN, or --plan lock GEN
+//   egpuctl clock ACTION [--json] [--gpu ADDRESS]
+//       ACTION   --lock CLOCKS, --unlock, --plan lock CLOCKS or --plan unlock
 //   egpuctl system ACTION [--json]
 //       ACTION   --prepare, --restore, --plan prepare or --plan restore
 //
 //   GEN       1, 2, 3 or 4
+//   CLOCKS    low or none
 //   ADDRESS   a full PCI address in lowercase, such as 0000:03:00.0 (v4's pattern)
 //
 // The command comes first. A command that has actions takes exactly one; then its options, in
-// any order, each at most once. --lock takes GEN as the next argument; --plan takes the action
-// to plan, and then that action's own argument; --gpu takes ADDRESS. help, -h or --help
-// anywhere after a command shows that command's help instead, whatever else is there. Anything
-// else is an error.
+// any order, each at most once. link's --lock takes GEN as the next argument, clock's --lock
+// CLOCKS; --plan takes the action to plan, and then that action's own argument; --gpu takes
+// ADDRESS. help, -h or --help anywhere after a command shows that command's help instead,
+// whatever else is there. Anything else is an error.
 
 #ifndef EGPUCTL_ARGS_H
 #define EGPUCTL_ARGS_H
@@ -30,13 +34,16 @@ enum command {
     COMMAND_VERSION,
     COMMAND_STATUS,
     COMMAND_LINK,
+    COMMAND_CLOCK,
     COMMAND_SYSTEM,
 };
 
-// What link and system are asked to do
+// What link, clock and system are asked to do
 enum action {
     ACTION_NONE,      // the commands without actions
-    ACTION_LOCK,      // link --lock GEN: v4's run, with clocks at the driver's defaults
+    ACTION_LOCK,      // link --lock GEN: v4's run, with clocks at the driver's defaults;
+                      // clock --lock CLOCKS: the clocks CLOCKS asks for
+    ACTION_UNLOCK,    // clock --unlock: the clocks back at the driver's defaults
     ACTION_PREPARE,   // system --prepare: v4's prepare
     ACTION_RESTORE,   // system --restore: v4's uninstall
 };
@@ -53,8 +60,8 @@ struct command_info {
     const char *name;           // as typed
     enum command command;
     unsigned options;           // the OPTION_... bits it takes
-    unsigned actions;           // the actions it takes, as bits 1u << ACTION_...; 0 for none
-    const char *needs;          // for a command with actions: what to give it, TXT_ARGS_NEEDS_...
+    const char *needs;          // for a command with actions (args.c has them): what to give
+                                // it, TXT_ARGS_NEEDS_...
     const char *plans;          // the same: what --plan takes after it, TXT_ARGS_PLANS_...
     const char *help;           // its help text, TXT_HELP_...
 };
@@ -62,16 +69,20 @@ struct command_info {
 // A full PCI address, such as 0000:03:00.0, with its terminating NUL
 constexpr size_t PCI_ADDRESS_SIZE = sizeof "0000:03:00.0";
 
-// The clocks a run left, as the lock record keeps them: v4's CLOCKS. link --lock leaves them at
-// the driver's defaults, "none"; a record that an earlier egpuctl's run 4 low wrote in this boot
-// says "low" (step 18).
+// CLOCKS: what clock --lock takes, low or none (since step 19), and what the records keep. The
+// lock record keeps v4's CLOCKS: link --lock leaves the clocks at the driver's defaults, "none",
+// but a record that an earlier egpuctl's run 4 low or run 4 p0 wrote in this boot says "low" or
+// "p0" (step 18). The clock record keeps clock's: "low" or "none".
 enum clocks {
-    CLOCKS_NONE,   // driver defaults
-    CLOCKS_LOW,    // v4's low: graphics clocks 210-1000 MHz, minimum power limit
-    CLOCKS_P0,     // v4's p0: GPU pinned at high clocks
+    CLOCKS_NONE,   // the driver's defaults
+    CLOCKS_LOW,    // clock's low: the lowest memory clock the driver lists, and the lowest
+                   // graphics clock it lists with it. In the lock record, v4's low: graphics
+                   // clocks 210-1000 MHz, the power limit at its minimum.
+    CLOCKS_P0,     // v4's p0, in the lock record only: the GPU pinned at high clocks
 };
 
-// CLOCKS as v4 checked it, ^(low|p0|none)$; the lock record keeps it the same way.
+// CLOCKS as v4 checked it, ^(low|p0|none)$, as the lock record keeps it. clock takes only low
+// and none.
 [[nodiscard]] bool args_parse_clocks(const char *arg, enum clocks *clocks);
 
 // CLOCKS as v4 took it: "low", "p0" or "none"
@@ -87,9 +98,10 @@ struct args {
     enum command command;               // what to do
     const struct command_info *info;    // the command typed first, or nullptr
     const struct command_info *topic;   // for help: the command to explain, or nullptr
-    enum action action;                 // for link and system
+    enum action action;                 // for link, clock and system
     bool plan;                          // --plan: show what the action would do, change nothing
-    unsigned gen;                       // --lock: 1-4
+    unsigned gen;                       // link's --lock: 1-4
+    enum clocks clocks;                 // clock's --lock: CLOCKS_LOW or CLOCKS_NONE
     bool json;                          // also set after an error, if the command takes
                                         // --json and it is there, so the error goes out
                                         // as JSON
@@ -104,10 +116,11 @@ struct args {
 enum args_error {
     ARGS_OK,
     ARGS_UNKNOWN_COMMAND,   // the first argument isn't a command
-    ARGS_NO_ACTION,         // link or system without an action
+    ARGS_NO_ACTION,         // link, clock or system without an action
     ARGS_TWO_ACTIONS,       // a second action, such as --plan after --lock
     ARGS_BAD_PLAN,          // --plan without one of the command's actions after it
     ARGS_BAD_GEN,           // GEN is missing or isn't 1-4
+    ARGS_BAD_CLOCKS,        // CLOCKS is missing or isn't low or none
     ARGS_BAD_GPU,           // no full PCI address after --gpu
     ARGS_UNEXPECTED,        // an argument or option the command doesn't take
     ARGS_REPEATED,          // an option given twice

@@ -15,13 +15,16 @@
 
 #define ARRAY_SIZE(array) (sizeof (array) / sizeof (array)[0])
 
-// What became of the last lock: lock.state in the JSON
+// What became of the last lock: lock.state in the JSON; since step 19 also what became of the
+// last clock command, clock.state
 enum lock_state {
     LOCK_NONE,         // no record: no run in this boot
     LOCK_UNREADABLE,   // a record that can't be read
     LOCK_FAILED,       // the last run failed
-    LOCK_APPLIES,      // it locked the link, and the lock still applies
-    LOCK_LOST,         // it locked the link, but the GPU or its Link Control 2 changed since
+    LOCK_APPLIES,      // it locked the link, and the lock still applies; it set the clocks,
+                       // and they still apply to the same GPU
+    LOCK_LOST,         // it locked the link, but the GPU or its Link Control 2 changed since;
+                       // it set the clocks, but the GPU went away or came back since
 };
 
 static const char *const lock_names[] = {
@@ -37,6 +40,8 @@ static_assert(ARRAY_SIZE(lock_names) == LOCK_LOST + 1, "a name for every state")
 static struct {
     enum lock_state lock;
     struct record record;
+    enum lock_state clock;
+    struct clock_record clock_record;
     bool supergfxd;
     bool boot_blacklist;
     bool block_file;
@@ -47,9 +52,9 @@ static struct {
     bool alive;
     bool has_numbers;
     struct nvidia_numbers numbers;
-} found;   // static: it's over 6 KB
+} found;   // static: it's over 8 KB
 
-static struct program_result smi;   // what nvidia-smi printed; static, it's over 8 KB
+static struct program_result smi;   // what nvidia-smi printed; static, it's 64 KB
 
 // v4's "Automatic setup" becomes the lock record: what the last run in this boot did, and
 // whether its lock still applies
@@ -84,6 +89,34 @@ static struct program_result smi;   // what nvidia-smi printed; static, it's ove
         return LOCK_LOST;
     }
     return LOCK_LOST;   // not reached: -Wswitch makes sure every verdict is handled above
+}
+
+// The clock record (since step 19): what the last clock command in this boot set, and whether
+// it still applies, to the same GPU. Without a record, nothing: the lock's line says what the
+// lock left the clocks at.
+[[nodiscard]] static enum lock_state show_clock(struct clock_record *record)
+{
+    switch (clock_record_read(record)) {
+    case RECORD_MISSING:
+        return LOCK_NONE;
+    case RECORD_UNREADABLE:
+        output_warn(TXT_CLOCK_RECORD_UNREADABLE, CLOCK_RECORD_FILE);
+        return LOCK_UNREADABLE;
+    case RECORD_READ:
+        break;
+    }
+    if (!record->ok) {
+        output_warn(TXT_CLOCK_RECORD_FAILED, record->uptime, record->text);
+        return LOCK_FAILED;
+    }
+    output_info(TXT_RECORD_DONE, record->text, record->uptime);
+    // A replug brings the GPU back in a new sysfs folder, with the driver's defaults.
+    long long inode = 0;
+    if (!record_inode(record->gpu, &inode) || inode != record->inode) {
+        output_warn(TXT_CLOCK_RECORD_GPU_CHANGED);
+        return LOCK_LOST;
+    }
+    return LOCK_APPLIES;
 }
 
 // v4's "Driver autoload blocks"
@@ -167,6 +200,31 @@ static void add_lock(struct json *json)
     json_end_object(json);
 }
 
+// clock in the JSON (since step 19): the clock record, as lock has the lock record
+static void add_clock(struct json *json)
+{
+    const struct clock_record *record = &found.clock_record;
+    json_begin_object(json, "clock");
+    json_add_string(json, "state", lock_names[found.clock]);
+    if (found.clock != LOCK_NONE && found.clock != LOCK_UNREADABLE) {
+        json_add_bool(json, "ok", record->ok);
+        json_add_string(json, "code", record->code);
+        json_add_string(json, "text", record->text);
+        json_add_string(json, "clocks", record->clocks);
+        if (record->memory != 0) {   // low: the record has both
+            json_add_int(json, "memory", record->memory);
+            json_add_int(json, "graphics", record->graphics);
+        } else {
+            json_add_null(json, "memory");
+            json_add_null(json, "graphics");
+        }
+        json_add_int(json, "time", record->time);
+        json_add_int(json, "uptime", record->uptime);
+        json_add_string(json, "gpu", record->gpu);
+    }
+    json_end_object(json);
+}
+
 static void add_port(struct json *json, const char *address, const struct link_device *device)
 {
     const struct link_register *control_2 = &device->control_2;
@@ -188,6 +246,7 @@ static void add_port(struct json *json, const char *address, const struct link_d
 static void add_found(struct json *json)
 {
     add_lock(json);
+    add_clock(json);
 
     json_begin_array(json, "conflicts");
     if (found.supergfxd) {
@@ -250,6 +309,7 @@ void status_command(const struct args *args)
 
     output_step(0, 0, TXT_STATUS_STEP_LOCK);
     found.lock = show_lock(&found.record);
+    found.clock = show_clock(&found.clock_record);
     found.supergfxd = host_warn_conflicts();
 
     output_step(0, 0, TXT_STATUS_STEP_BLOCKS);

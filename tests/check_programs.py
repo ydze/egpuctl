@@ -173,12 +173,13 @@ scenario("discarded", "nvidia-smi", "exited 0", mode="discard", ok_=True, script
 scenario("NUL bytes dropped and the last line breaks removed, as bash's $(...) does",
          "nvidia-smi", "exited 0", ok_=True, script=printf(b"a\0b\n\nc\0\n\n\n"),
          output=b"ab\n\nc")
-scenario("8191 bytes: just fits", "update-grub", "exited 0", ok_=True,
-         script="printf '%*s' 8191 ''", output=b" " * 8191)
-scenario("8192 bytes: cut", "update-grub", "exited 0", ok_=True, cut=True,
-         script="printf '%*s' 8192 ''", output=b" " * 8191)
+# PROGRAM_OUTPUT_SIZE, 64 KiB with the NUL since step 19 (8 KiB before)
+scenario("65535 bytes: just fits", "update-grub", "exited 0", ok_=True,
+         script="printf '%*s' 65535 ''", output=b" " * 65535)
+scenario("65536 bytes: cut", "update-grub", "exited 0", ok_=True, cut=True,
+         script="printf '%*s' 65536 ''", output=b" " * 65535)
 scenario("2 MB: cut, and still read to the end", "update-grub", "exited 0", ok_=True, cut=True,
-         script="printf '%*s' 2000000 ''", output=b" " * 8191)
+         script="printf '%*s' 2000000 ''", output=b" " * 65535)
 
 
 print("== how it ends")

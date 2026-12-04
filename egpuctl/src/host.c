@@ -130,7 +130,7 @@ bool host_warn_conflicts(void)
     if (!program_installed(PROGRAM_SYSTEMCTL)) {
         return false;
     }
-    static struct program_result result;   // static: it's over 8 KB
+    static struct program_result result;   // static: it's 64 KB
     const bool found =
         program_run(PROGRAM_SYSTEMCTL, (const char *const[]){ "is-enabled", "supergfxd.service",
                                                               nullptr },
@@ -284,7 +284,7 @@ enum host_block host_check_block(void)
         output_warn(TXT_HOST_UNCHECKED_NO_MODPROBE);
         return HOST_BLOCK_UNKNOWN;
     }
-    static struct program_result result;   // static: it's over 8 KB
+    static struct program_result result;   // static: it's 64 KB
     for (size_t i = 0; i < HOST_MODULES; i++) {
         const char *module = host_modules[i];
         // Its stderr isn't read: kmod warns there about lines of its configuration it passes over,

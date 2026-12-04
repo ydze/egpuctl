@@ -11,6 +11,8 @@ add_library(egpuctl_core STATIC
     src/args.h
     src/blocks.c
     src/blocks.h
+    src/clock.c
+    src/clock.h
     src/egpu.c
     src/egpu.h
     src/exit_codes.h

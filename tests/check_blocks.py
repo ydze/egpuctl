@@ -775,8 +775,8 @@ restore("daemon-reload's stdout shows; its stderr and its failure don't, as in v
         changes=restored())
 
 print("== H7: the run lock, which system --prepare and --restore take after v4's preflight")
-BUSY = ("busy", "Another egpuctl link --lock, system --prepare or system --restore is running. "
-        "Try again once it has finished.")
+BUSY = ("busy", "Another egpuctl link --lock, clock --lock, clock --unlock, system --prepare or "
+        "system --restore is running. Try again once it has finished.")
 held = []   # the locks taken, as another egpuctl would hold them, until the end of these
 
 
