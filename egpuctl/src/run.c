@@ -1,4 +1,5 @@
-// run.c - link --lock, v4's run, in v4's order and with v4's lines. See run.h.
+// run.c - link --lock, v4's run, in v4's order and with v4's lines; since step 20 also link
+// --unlock, at the end, which shares the lock's checks. See run.h.
 //
 // v4's checks, then its five steps, with what egpuctl adds: the run lock before anything else
 // (H7); the target checked again before each step's writes, before the retrain and before step
@@ -11,7 +12,6 @@
 
 #include <errno.h>
 #include <fcntl.h>
-#include <signal.h>
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -27,6 +27,7 @@
 #include "program.h"
 #include "record.h"
 #include "runlock.h"
+#include "signals.h"
 #include "sysfs.h"
 #include "texts.h"
 
@@ -65,15 +66,6 @@ static constexpr long AFTER_RETRAIN = 100;
 static constexpr long AFTER_TRAINING = 300;
 static constexpr long AFTER_SETTLE = 2000;
 
-// R3: the signals held from the lock until the driver is checked, Ctrl+C and those that ask a
-// program to end, by the names a message gives them
-static const struct {
-    int number;
-    const char *name;
-} HELD_SIGNALS[] = {
-    { SIGINT, "SIGINT" }, { SIGTERM, "SIGTERM" }, { SIGHUP, "SIGHUP" }, { SIGQUIT, "SIGQUIT" },
-};
-
 // What step 4 passes to modprobe for each module, in v4's load order (NV_MODULES): the first
 // with runtime D3 off. --ignore-install, as the block file makes every other load fail. The
 // module's name comes second.
@@ -98,14 +90,19 @@ static constexpr unsigned SMI_LIMIT = 60;
 // The record's text is a message, its result line's text.
 static_assert(OUTPUT_MESSAGE_SIZE <= JSON_STRING_SIZE, "a message must fit the lock record");
 
-// What the run was asked to do, the eGPU it found, and the lock it wrote
+// What the run was asked to do, the eGPU it found, and the lock it wrote; since step 20 also
+// what link --unlock found and wrote
 static struct {
-    bool dry_run;             // link --plan lock
+    bool dry_run;             // link --plan lock, or --plan unlock
     bool force;
-    unsigned gen;
+    bool unlock;              // link --unlock
+    unsigned gen;             // 0 for --unlock
     struct egpu egpu;
     long long inode;          // of the GPU's sysfs folder at the checks, for H1
-    bool locked;              // step 3 wrote Link Control 2 on the port and the GPU
+    unsigned port_max;        // for --unlock: the Max Link Speed of the port and of the GPU
+    unsigned gpu_max;
+    bool locked;              // step 3 wrote Link Control 2 on the port and the GPU; --unlock
+                              // wrote it on both
     uint32_t port_lnkctl2;    // what it last wrote there, for the lock record
     uint32_t gpu_lnkctl2;
 } run;   // static: it's over 4 KB
@@ -169,7 +166,8 @@ static void copy(char *to, size_t size, const char *text)
 }
 
 // The lock record of this run, which ends with CODE and TEXT, as its result line gives them:
-// output_fail()'s hook from step 1 on, and the run's last word when it succeeds. A record that
+// output_fail()'s hook from step 1 on, and the run's last word when it succeeds; since step 20
+// the last word of link --unlock, which records only an unlock that succeeded. A record that
 // can't be written is a warning; the run's own result stands.
 static void record_run(enum result_code code, const char *text)
 {
@@ -177,6 +175,7 @@ static void record_run(enum result_code code, const char *text)
     record = (struct record){
         .has_gpu = true,
         .inode = run.inode,
+        .unlock = run.unlock,
         .gen = run.gen,
         .ok = code == RESULT_DONE,
         .has_lnkctl2 = run.locked,
@@ -237,6 +236,9 @@ static void check_unbound(void)
     (void)sysfs_link_name(link, name, sizeof name);
     char shown[ARGS_SHOWN_SIZE];
     args_show(shown, name);
+    if (run.unlock) {   // since step 20: a driver at work on the GPU could change its speed
+        output_fail(RESULT_GPU_BOUND, TXT_UNLOCK_GPU_BOUND, shown);
+    }
     output_fail(RESULT_GPU_BOUND, TXT_RUN_GPU_BOUND, shown);
 }
 
@@ -615,47 +617,19 @@ static void aspm_off(void)
 }
 
 // R3: from the first Link Control 2 write until the driver is checked, Ctrl+C and the signals
-// that ask a program to end are held, so none of them stops the run halfway through the lock or
-// the driver's load. The signals blocked before, which release_signals() puts back:
-static sigset_t mask_before_lock;
-
-static void hold_signals(void)
-{
-    sigset_t held;
-    (void)sigemptyset(&held);
-    for (size_t i = 0; i < ARRAY_SIZE(HELD_SIGNALS); i++) {
-        (void)sigaddset(&held, HELD_SIGNALS[i].number);
-    }
-    (void)sigprocmask(SIG_BLOCK, &held, &mask_before_lock);
-}
-
-// A signal held since the lock began stops the run here, before what comes next: the driver's
-// load at the end of step 3, the clocks once the driver is LOADED and checked. One that egpuctl
-// ignores, as under nohup, or that was blocked before the lock, would not have stopped it, so
-// it doesn't now.
+// that ask a program to end are held (signals.h), so none of them stops the run halfway through
+// the lock or the driver's load. One that came stops the run here, before what comes next: the
+// driver's load at the end of step 3, the clocks once the driver is LOADED and checked.
 static void stop_if_held(bool loaded)
 {
-    sigset_t pending;
-    (void)sigemptyset(&pending);
-    (void)sigpending(&pending);
-    for (size_t i = 0; i < ARRAY_SIZE(HELD_SIGNALS); i++) {
-        const int number = HELD_SIGNALS[i].number;
-        struct sigaction action = {};
-        (void)sigaction(number, nullptr, &action);
-        if (sigismember(&pending, number) == 1 && sigismember(&mask_before_lock, number) == 0
-            && action.sa_handler != SIG_IGN) {
-            if (loaded) {
-                output_fail(RESULT_INTERRUPTED, TXT_RUN_INTERRUPTED_LOADED, HELD_SIGNALS[i].name);
-            }
-            output_fail(RESULT_INTERRUPTED, TXT_RUN_INTERRUPTED, HELD_SIGNALS[i].name);
-        }
+    const char *held = signals_held();
+    if (held == nullptr) {
+        return;
     }
-}
-
-// The driver is checked: the signals act as they did before the lock.
-static void release_signals(void)
-{
-    (void)sigprocmask(SIG_SETMASK, &mask_before_lock, nullptr);
+    if (loaded) {
+        output_fail(RESULT_INTERRUPTED, TXT_RUN_INTERRUPTED_LOADED, held);
+    }
+    output_fail(RESULT_INTERRUPTED, TXT_RUN_INTERRUPTED, held);
 }
 
 // What the lock writes to Link Control 2: target speed GEN, hardware autonomous speed changes
@@ -727,7 +701,7 @@ static void lock_link(void)
         output_info(TXT_RUN_WOULD_CHECK_LOCK, speed);
         return;
     }
-    hold_signals();
+    signals_hold();
     write_lock();
     if (!wait_training()) {
         output_warn(TXT_RUN_STILL_TRAINING);
@@ -867,7 +841,7 @@ static void load_driver(void)
     aspm_off_again();
     check_driver();
     stop_if_held(true);
-    release_signals();
+    signals_release();   // the driver is checked: the signals act as they did before the lock
 }
 
 // ---- step 5: the clocks
@@ -949,4 +923,149 @@ void run_command(const struct args *args)
     pcie_close();
     output_closing(TXT_DRY_RUN_CLOSING);
     output_done(TXT_DRY_RUN_DONE);
+}
+
+// ---- link --unlock (since step 20)
+
+// Its checks, everything before the first write; a failure stops it with nothing changed, and
+// leaves the lock record as it was. A driver at work on the GPU could change the link's speed
+// once it is unlocked, which resets the laptop, so then a reboot is the way back. Then the eGPU,
+// as the lock finds it, with the lock's checks of the GPU and the port. The Max Link Speed of
+// both is read here, so a write never waits on a value it lacks.
+static void check_unlock(const struct args *args)
+{
+    output_step(0, 0, run.dry_run ? TXT_RUN_STEP_CHECKS TXT_DRY_RUN_STEP : TXT_RUN_STEP_CHECKS);
+    if (host_driver_loaded()) {
+        output_fail(RESULT_DRIVER_ALREADY_LOADED, TXT_UNLOCK_DRIVER_LOADED);
+    }
+    const enum egpu_result found = egpu_find(args->gpu, &run.egpu);
+    if (found != EGPU_FOUND) {
+        egpu_fail(found, &run.egpu);
+    }
+    if (!record_inode(run.egpu.gpu, &run.inode)) {   // for H1, as in the lock
+        egpu_fail(EGPU_NOT_FOUND, &run.egpu);
+    }
+    check_unbound();
+    check_port();
+
+    char list[EGPU_LIST_SIZE];
+    egpu_join(list, run.egpu.functions, run.egpu.function_count);
+    output_info(TXT_RUN_GPU, run.egpu.gpu, list);
+    egpu_join(list, run.egpu.path, run.egpu.path_length);
+    output_info(TXT_EGPU_PATH, list);
+
+    run.port_max = pcie_max_speed(run.egpu.port);
+    if (run.port_max == 0) {
+        output_fail(RESULT_WRITE_FAILED, TXT_UNLOCK_NO_MAX, run.egpu.port);
+    }
+    run.gpu_max = pcie_max_speed(run.egpu.gpu);
+    if (run.gpu_max == 0) {
+        output_fail(RESULT_WRITE_FAILED, TXT_UNLOCK_NO_MAX, run.egpu.gpu);
+    }
+}
+
+// Both ends or neither: the GPU's Link Control 2 couldn't be written once the port's was, so the
+// port gets back PORT_BEFORE, what it held before, under the lock's mask; then the failure, which
+// says whether it got there. A dry run that finds the GPU's register unreadable stops as the
+// lock's does.
+[[noreturn]] static void undo_unlock(uint32_t port_before)
+{
+    if (run.dry_run) {
+        output_fail(RESULT_WRITE_FAILED, TXT_UNLOCK_FAILED, run.egpu.gpu);
+    }
+    output_warn(TXT_UNLOCK_GPU_FAILED, run.egpu.gpu, run.egpu.port);
+    uint32_t written = 0;
+    if (write_register_value(run.egpu.port, PCIE_REG_LINK_CONTROL_2, port_before,
+                             PCIE_LINK_CONTROL_2_LOCK, &written)) {
+        output_fail(RESULT_WRITE_FAILED, TXT_UNLOCK_UNDONE, run.egpu.gpu, run.egpu.port);
+    }
+    output_fail(RESULT_WRITE_FAILED, TXT_UNLOCK_NOT_UNDONE, run.egpu.port, run.egpu.gpu,
+                run.egpu.port);
+}
+
+// The unlock: Link Control 2 of the port, then of the GPU, at the PCIe defaults under the lock's
+// mask: the target at the device's own Max Link Speed, hardware autonomous speed changes
+// allowed, as a device starts out. Both or neither (undo_unlock()). No retrain: the link keeps
+// its speed until it next trains (settled in step 20). From here to the end Ctrl+C and the
+// termination signals are held (R3), the journal is synced before the writes (R4), and the
+// target is checked again right before them (H1). A dry run shows the writes.
+static void unlock_link(void)
+{
+    output_step(0, 0, run.dry_run ? TXT_UNLOCK_STEP TXT_DRY_RUN_STEP : TXT_UNLOCK_STEP);
+    if (!run.dry_run) {
+        signals_hold();
+        output_sync();
+    }
+    check_target(BEFORE_LOAD);
+    // What the port holds, for undo_unlock(). One that can't be read isn't written either.
+    uint32_t port_before = 0;
+    (void)pcie_read(run.egpu.port, PCIE_REG_LINK_CONTROL_2, &port_before);
+    // The Max Link Speed field is as wide as the Target Link Speed field, and below bit 5.
+    static_assert(PCIE_LINK_CAPABILITIES_MAX_LINK_SPEED == PCIE_LINK_CONTROL_2_TARGET_LINK_SPEED,
+                  "a Max Link Speed fits Target Link Speed");
+    if (!write_register_value(run.egpu.port, PCIE_REG_LINK_CONTROL_2, run.port_max,
+                              PCIE_LINK_CONTROL_2_LOCK, &run.port_lnkctl2)) {
+        output_fail(RESULT_WRITE_FAILED, TXT_UNLOCK_FAILED, run.egpu.port);
+    }
+    if (!write_register_value(run.egpu.gpu, PCIE_REG_LINK_CONTROL_2, run.gpu_max,
+                              PCIE_LINK_CONTROL_2_LOCK, &run.gpu_lnkctl2)) {
+        undo_unlock(port_before);
+    }
+    run.locked = true;   // both written, for the record
+    if (!run.dry_run) {
+        show_state();
+    }
+}
+
+// The end: the link's speed, where it is below what both ends can do, as nothing retrains it;
+// the last message, the lock record and the journal's sync; with --json, the result line. A
+// signal held since the unlock began is a warning first: the unlock has done all it set out
+// to, so it finishes, and the signal is dropped as egpuctl exits, still holding it. A plan says
+// what it would record instead, and that nothing was changed.
+static void finish_unlock(void)
+{
+    if (run.dry_run) {
+        output_info(TXT_UNLOCK_WOULD_RECORD, RECORD_FILE);
+        pcie_close();
+        output_closing(TXT_DRY_RUN_CLOSING);
+        output_done(TXT_DRY_RUN_DONE);
+        return;
+    }
+    const char *held = signals_held();
+    if (held != nullptr) {
+        output_warn(TXT_UNLOCK_HELD, held);
+    }
+    const unsigned current = pcie_current_speed(run.egpu.gpu);
+    const unsigned full = run.port_max < run.gpu_max ? run.port_max : run.gpu_max;
+    if (current != 0 && current < full) {
+        char now[PCIE_TEXT_SIZE];
+        char can[PCIE_TEXT_SIZE];
+        pcie_speed_text(now, current);
+        pcie_speed_text(can, full);
+        output_info(TXT_UNLOCK_SPEED_STAYS, now, can);
+    }
+    char done[OUTPUT_MESSAGE_SIZE];
+    (void)snprintf(done, sizeof done, TXT_UNLOCK_DONE, run.egpu.port, run.egpu.gpu);
+    output_info("%s", done);
+    record_run(RESULT_DONE, done);
+    output_sync();
+    pcie_close();
+    output_done("%s", done);
+}
+
+void unlock_command(const struct args *args)
+{
+    run.dry_run = args->plan;
+    run.force = args->force;
+    run.unlock = true;
+
+    host_preflight();
+    if (!run.dry_run) {
+        runlock_take();
+    }
+    check_unlock(args);
+    output_step(0, 0, run.dry_run ? TXT_RUN_STEP_BEFORE TXT_DRY_RUN_STEP : TXT_RUN_STEP_BEFORE);
+    show_state();
+    unlock_link();
+    finish_unlock();
 }

@@ -36,6 +36,7 @@ A failed check before step 4 stops it without loading the driver.
 
     sudo egpuctl link --lock GEN        lock the link, then load the driver: link --lock 4
     sudo egpuctl link --plan lock GEN   show what --lock would do, change nothing
+    sudo egpuctl link --unlock          unlock the link again, while no driver is loaded
     sudo egpuctl clock --lock CLOCKS    lock the GPU and memory clocks: clock --lock low
     sudo egpuctl clock --unlock         put the clocks back to the driver's defaults
     sudo egpuctl status                 show the driver blocks and whether they work, the
@@ -51,13 +52,14 @@ A failed check before step 4 stops it without loading the driver.
 GEN is the PCIe generation, 1 to 4. CLOCKS is `low`, the lowest memory clock the driver lists
 and the lowest graphics clock it lists with that one, or `none`, the driver's defaults; `clock`
 runs only once `link --lock` has locked the link and loaded the driver, and `status` shows what
-it set. `--plan` shows every change the action after it would make, and makes none. Every
-message also goes to the journal: `journalctl -t egpuctl`.
+it set. `link --unlock` puts both ends of the link back at their defaults, without retraining
+it, and refuses once the driver is loaded: then only a reboot unlocks the link safely.
+`--plan` shows every change the action after it would make, and makes none. Every message also
+goes to the journal: `journalctl -t egpuctl`.
 
 Until December 2026 the commands kept v4's names: `run 4 none` is now `link --lock 4`, `prepare`
 is `system --prepare`, `undo` is `system --restore`, and `--dry-run` is `--plan`. v4's clocks
 `low` and `p0` gave way to `clock`, which takes the clocks from the driver's own list.
-`link --unlock` comes next.
 
 ## Building and installing
 

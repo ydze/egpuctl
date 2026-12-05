@@ -43,6 +43,8 @@ add_library(egpuctl_core STATIC
     src/run.h
     src/runlock.c
     src/runlock.h
+    src/signals.c
+    src/signals.h
     src/status.c
     src/status.h
     src/sysfs.c

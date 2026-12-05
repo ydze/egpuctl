@@ -20,6 +20,7 @@
     "speed before the NVIDIA driver loads.\n" \
     "\n" \
     "  sudo egpuctl link --lock GEN        lock the link, then load the driver\n" \
+    "  sudo egpuctl link --unlock          unlock the link while no driver is loaded\n" \
     "  sudo egpuctl link --plan lock GEN   show what --lock would do, change nothing\n" \
     "  sudo egpuctl clock --lock CLOCKS    lock the GPU and memory clocks at CLOCKS\n" \
     "  sudo egpuctl clock --unlock         put the clocks back to driver defaults\n" \
@@ -34,7 +35,9 @@
 
 #define TXT_HELP_LINK \
     "sudo egpuctl link --lock GEN [--json] [--gpu ADDRESS] [--force]\n" \
+    "sudo egpuctl link --unlock [--json] [--gpu ADDRESS] [--force]\n" \
     "sudo egpuctl link --plan lock GEN [--json] [--gpu ADDRESS] [--force]\n" \
+    "sudo egpuctl link --plan unlock [--json] [--gpu ADDRESS] [--force]\n" \
     "\n" \
     "--lock locks the eGPU's PCIe link, then loads the NVIDIA driver by hand. Run it\n" \
     "after logging in, once the box has settled. In this order, it:\n" \
@@ -49,8 +52,16 @@
     "there. It records how the run ended in /run/egpuctl/state.json, which 'egpuctl\n" \
     "status' shows. Every message also goes to the journal (journalctl -t egpuctl).\n" \
     "\n" \
-    "--plan lock does every check and shows each register write --lock would make,\n" \
-    "with its old and new value, and the programs it would run, but changes nothing.\n" \
+    "--unlock puts Link Control 2 of the port and the GPU back at the PCIe defaults:\n" \
+    "each at its own top speed, autonomous speed changes allowed. It refuses while a\n" \
+    "driver is at work on the GPU, as the link could then change speed, which resets\n" \
+    "the laptop: reboot to unlock it then. It doesn't retrain the link, which keeps\n" \
+    "its speed until it next trains. Ctrl+C waits until both are written. It records\n" \
+    "the unlock in /run/egpuctl/state.json, in place of the lock.\n" \
+    "\n" \
+    "--plan lock and --plan unlock do every check and show each register write\n" \
+    "--lock or --unlock would make, with its old and new value, and the programs it\n" \
+    "would run, but change nothing.\n" \
     "\n" \
     "  GEN             1, 2, 3 or 4: the PCIe generation to lock the link at; the\n" \
     "                  link runs through USB4, but its speed is PCIe's (4: 16 GT/s)\n" \
@@ -70,8 +81,9 @@
     "--unlock, as --lock none, puts both back to the driver's defaults. Run it once\n" \
     "'egpuctl link --lock' has locked the link and loaded the driver. It stops if the\n" \
     "driver isn't loaded, the GPU doesn't answer or the link isn't locked: waking the\n" \
-    "GPU on a link that isn't locked could reset the laptop. It records what it set\n" \
-    "in /run/egpuctl/clocks.json, which 'egpuctl status' shows.\n" \
+    "GPU on a link that isn't locked could reset the laptop. Ctrl+C waits until both\n" \
+    "clocks are set. It records what it set in /run/egpuctl/clocks.json, which\n" \
+    "'egpuctl status' shows.\n" \
     "\n" \
     "--plan lock and --plan unlock do every check, read the driver's list, and show\n" \
     "the nvidia-smi calls --lock or --unlock would make, but change nothing.\n" \
@@ -170,14 +182,14 @@
 #define TXT_ARGS_REPEATED "%s is given twice"
 // New in step 18, with the actions. %s: the command; %s: TXT_ARGS_NEEDS_... for it
 #define TXT_ARGS_NO_ACTION "egpuctl %s needs %s"
-#define TXT_ARGS_NEEDS_LINK "--lock GEN or --plan lock GEN"
+#define TXT_ARGS_NEEDS_LINK "--lock GEN, --unlock, --plan lock GEN or --plan unlock"
 #define TXT_ARGS_NEEDS_CLOCK "--lock CLOCKS, --unlock, --plan lock CLOCKS or --plan unlock"
 #define TXT_ARGS_NEEDS_SYSTEM "--prepare, --restore, --plan prepare or --plan restore"
 // %s: the command; %s: the action given first; %s: the one after it
 #define TXT_ARGS_TWO_ACTIONS "egpuctl %s takes one action at a time, not both %s and %s"
 // %s: TXT_ARGS_PLANS_... for the command
 #define TXT_ARGS_BAD_PLAN "--plan needs what to plan after it: %s"
-#define TXT_ARGS_PLANS_LINK "lock"
+#define TXT_ARGS_PLANS_LINK "lock or unlock"
 #define TXT_ARGS_PLANS_CLOCK "lock or unlock"
 #define TXT_ARGS_PLANS_SYSTEM "prepare or restore"
 
@@ -187,12 +199,12 @@
 #define TXT_PREFLIGHT_LOCKDOWN \
     "Kernel lockdown is on (usually because of Secure Boot), which blocks PCI register writes."
 
-// ---- the run lock (runlock.c, H7): one link --lock, clock --lock, clock --unlock, system
-// --prepare or system --restore at a time. New in egpuctl.
+// ---- the run lock (runlock.c, H7): one link --lock, link --unlock, clock --lock, clock --unlock,
+// system --prepare or system --restore at a time. New in egpuctl.
 
 #define TXT_RUNLOCK_BUSY \
-    "Another egpuctl link --lock, clock --lock, clock --unlock, system --prepare or system " \
-    "--restore is running. Try again once it has finished."
+    "Another egpuctl link --lock, link --unlock, clock --lock, clock --unlock, system " \
+    "--prepare or system --restore is running. Try again once it has finished."
 // %s: the lock file. After a warning with the reason.
 #define TXT_RUNLOCK_FAILED "Could not take the run lock %s"
 
@@ -654,6 +666,48 @@
 // %s: the lock record's file
 #define TXT_RUN_WOULD_RECORD "Would record how the run ended in %s"
 
+// ---- link --unlock (run.c), new in step 20: Link Control 2 of the port and the GPU back at the
+// PCIe defaults, while no driver is at work on the GPU. Its checks and the link before are the
+// lock's; its plan, --plan unlock, shows the writes in TXT_RUN_WOULD_WRITE's words.
+
+#define TXT_UNLOCK_STEP "Unlocking the GPU link"
+// The checks: with a driver at work on the GPU, the link could change speed once unlocked,
+// which resets the laptop. %s: for TXT_UNLOCK_GPU_BOUND the driver, as the GPU's driver link
+// names it; for TXT_UNLOCK_NO_MAX the device
+#define TXT_UNLOCK_DRIVER_LOADED \
+    "The NVIDIA driver is loaded, so the link stays locked: unlocked, it could change speed, " \
+    "which resets the laptop. Reboot to unlock it."
+#define TXT_UNLOCK_GPU_BOUND \
+    "The GPU is bound to the '%s' driver, so the link stays locked: unlocked, it could change " \
+    "speed, which resets the laptop. Reboot to unlock it."
+#define TXT_UNLOCK_NO_MAX \
+    "Cannot read the Max Link Speed of %s, so its default target is unknown; nothing was changed."
+// The writes, both or neither. %s: the device that couldn't be written
+#define TXT_UNLOCK_FAILED \
+    "Could not unlock the link: Link Control 2 of %s couldn't be written; nothing was changed."
+// A warning, then a failure. %s: the GPU; %s: the port
+#define TXT_UNLOCK_GPU_FAILED "Could not write Link Control 2 on %s; putting %s back as it was"
+#define TXT_UNLOCK_UNDONE \
+    "Could not unlock the link: Link Control 2 of %s couldn't be written, and %s is back as it " \
+    "was, so the link stays as it was."
+// %s: the port; %s: the GPU; %s: the port
+#define TXT_UNLOCK_NOT_UNDONE \
+    "Could not unlock the link, nor put %s back as it was: Link Control 2 of %s couldn't be " \
+    "written, so only %s is unlocked. 'sudo egpuctl link --lock 4' locks both ends again; a " \
+    "reboot unlocks both."
+// R3: Ctrl+C or a termination signal came during the unlock, and was held until both ends were
+// written; a warning before the last message. %s: the signal, such as "SIGINT"
+#define TXT_UNLOCK_HELD \
+    "%s came while egpuctl unlocked the link; held until both ends were back at the defaults"
+// Nothing retrains the link. %s: the speed it is at; %s: the highest both ends can do
+#define TXT_UNLOCK_SPEED_STAYS \
+    "The link stays at %s until it trains again, at a reboot or a replug; both ends can do %s"
+// The last message, and the text of the result line and of the lock record. %s: the port;
+// %s: the GPU
+#define TXT_UNLOCK_DONE "Link unlocked: Link Control 2 back at the defaults on %s and %s"
+// The plan's last line before its result. %s: the lock record's file
+#define TXT_UNLOCK_WOULD_RECORD "Would record the unlock in %s"
+
 // ---- clock --lock and clock --unlock (clock.c), new in step 19: the GPU's clocks through
 // nvidia-smi, from the driver's own list. Their plans, --plan lock and --plan unlock, show the
 // nvidia-smi calls they would make.
@@ -720,6 +774,12 @@
 #define TXT_CLOCK_GRAPHICS_RESET_FAILED \
     "Could not put the graphics clock back to the driver's defaults"
 #define TXT_CLOCK_RESET_FAILED "Could not put both clocks back to the driver's defaults"
+// R3 since step 20: Ctrl+C or a termination signal came while the clocks changed, and was held
+// until both had; a warning before the last message of a command that succeeded. %s: the
+// signal, such as "SIGINT"
+#define TXT_CLOCK_HELD_LOW "%s came while egpuctl set the clocks; held until both were locked"
+#define TXT_CLOCK_HELD_NONE \
+    "%s came while egpuctl set the clocks; held until both were back at the driver's defaults"
 
 // The last message, and the text of the result line and of the clock record. %u: the memory
 // clock; %u: the graphics clock, in MHz

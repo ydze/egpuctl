@@ -25,6 +25,7 @@ enum lock_state {
                        // and they still apply to the same GPU
     LOCK_LOST,         // it locked the link, but the GPU or its Link Control 2 changed since;
                        // it set the clocks, but the GPU went away or came back since
+    LOCK_UNLOCKED,     // since step 20: the last link command unlocked the link
 };
 
 static const char *const lock_names[] = {
@@ -33,8 +34,9 @@ static const char *const lock_names[] = {
     [LOCK_FAILED] = "failed",
     [LOCK_APPLIES] = "applies",
     [LOCK_LOST] = "lost",
+    [LOCK_UNLOCKED] = "unlocked",
 };
-static_assert(ARRAY_SIZE(lock_names) == LOCK_LOST + 1, "a name for every state");
+static_assert(ARRAY_SIZE(lock_names) == LOCK_UNLOCKED + 1, "a name for every state");
 
 // Everything status found, for the result line
 static struct {
@@ -57,7 +59,7 @@ static struct {
 static struct program_result smi;   // what nvidia-smi printed; static, it's 64 KB
 
 // v4's "Automatic setup" becomes the lock record: what the last run in this boot did, and
-// whether its lock still applies
+// whether its lock still applies; since step 20, or that the link was unlocked
 [[nodiscard]] static enum lock_state show_lock(struct record *record)
 {
     switch (record_read(record)) {
@@ -75,6 +77,11 @@ static struct program_result smi;   // what nvidia-smi printed; static, it's 64 
         return LOCK_FAILED;
     }
     output_info(TXT_RECORD_DONE, record->text, record->uptime);
+    if (record->unlock) {
+        // Since step 20. No danger in a lock that is gone, so nothing to check: the link's lines
+        // below show what Link Control 2 holds.
+        return LOCK_UNLOCKED;
+    }
     const char *device = nullptr;
     char now[PCIE_TEXT_SIZE] = "";
     switch (record_applies(record, &device, now)) {
@@ -187,8 +194,13 @@ static void add_lock(struct json *json)
         json_add_bool(json, "ok", record->ok);
         json_add_string(json, "code", record->code);
         json_add_string(json, "text", record->text);
-        json_add_int(json, "gen", record->gen);
-        json_add_string(json, "clocks", record->clocks);
+        if (record->unlock) {   // since step 20: an unlock has neither
+            json_add_null(json, "gen");
+            json_add_null(json, "clocks");
+        } else {
+            json_add_int(json, "gen", record->gen);
+            json_add_string(json, "clocks", record->clocks);
+        }
         json_add_int(json, "time", record->time);
         json_add_int(json, "uptime", record->uptime);
         if (record->has_gpu) {

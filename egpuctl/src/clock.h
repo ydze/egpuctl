@@ -14,7 +14,9 @@
 // a GPU whose driver is loaded, that answers on the bus, and whose link is locked, as waking a
 // GPU on a link that isn't locked can change its speed, which resets the laptop. Every
 // nvidia-smi call has a time limit (R1). The journal is synced before the first change and at
-// the end (R4).
+// the end (R4). From the first change to the end, Ctrl+C and termination signals are held (R3,
+// since step 20), so it never stops with one clock set and the other not: one that came is a
+// warning before the last message, and the command finishes as it would have.
 //
 // Once it has asked nvidia-smi to change a clock, how it ended goes into the clock record
 // (record.h), on success or failure; one that stops before, in its checks or on the driver's

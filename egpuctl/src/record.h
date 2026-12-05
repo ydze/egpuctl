@@ -1,8 +1,8 @@
 // record.h - the lock record, /run/egpuctl/state.json: what the last run in this boot that
-// started the lock did, for status and egpuctl-tray. run writes it at its end, success or
-// failure, once it has got to step 1; a run that stops in its checks changed nothing and leaves
-// the record as it was. status reads it and checks that its lock still applies. /run is emptied
-// at every boot, so a record is always of this boot.
+// started the lock did, for status and egpuctl-tray, or since step 20 the last unlock. run
+// writes it at its end, success or failure, once it has got to step 1; a run that stops in its
+// checks changed nothing and leaves the record as it was. status reads it and checks that its
+// lock still applies. /run is emptied at every boot, so a record is always of this boot.
 //
 // It is one JSON object on one line, as json.c writes it, owned by root and readable by all:
 //
@@ -21,6 +21,21 @@
 //
 // gpu, inode and port are there once the run has found the GPU; port_lnkctl2 and gpu_lnkctl2
 // once it has written the lock. A run that succeeded has them all.
+//
+// Since step 20 link --unlock writes it too, once it has unlocked the link, with "action" in
+// place of gen and clocks; one that fails leaves the record as it was:
+//
+//   {"v":1,"version":"1.0.0-dev","time":1795433400,"uptime":1903,"gpu":"0000:03:00.0",
+//    "inode":9813,"port":"0000:02:00.0","action":"unlock","ok":true,"code":"done",
+//    "text":"Link unlocked: Link Control 2 back at the defaults on 0000:02:00.0 and 0000:03:00.0",
+//    "port_lnkctl2":4,"gpu_lnkctl2":5}
+//
+//   action           "unlock"; "lock", or none, for the lock's record, which has gen and clocks
+//   port_lnkctl2,    Link Control 2 as the unlock wrote it
+//   gpu_lnkctl2
+//
+// An unlock's record has every member but gen and clocks, and ok: only one that succeeded writes
+// it.
 //
 // Since step 19 the clock record, /run/egpuctl/clocks.json, is the same for the clock command:
 // what the last clock --lock or clock --unlock in this boot set. clock writes it at its end,
@@ -60,6 +75,7 @@ struct record {
     char gpu[PCI_ADDRESS_SIZE];
     long long inode;
     char port[PCI_ADDRESS_SIZE];
+    bool unlock;                     // a record of link --unlock, which has no gen and clocks
     unsigned gen;
     char clocks[RECORD_WORD_SIZE];
     bool ok;
@@ -85,8 +101,9 @@ enum record_status {
 [[nodiscard]] bool record_parse(const char *text, struct record *record);
 
 // RECORD as its line, into JSON: the members in the order above, with "v" this egpuctl's
-// interface version, those of has_gpu and has_lnkctl2 only if they are set. False if it doesn't
-// fit, which no record does: even a text made only of escapes fits a line.
+// interface version, those of has_gpu and has_lnkctl2 only if they are set, and for an unlock
+// "action" in place of gen and clocks. False if it doesn't fit, which no record does: even a
+// text made only of escapes fits a line.
 [[nodiscard]] bool record_format(const struct record *record, struct json *json);
 
 // Writes RECORD as RECORD_FILE, whole (S6): its line and a line break, root's and readable by
@@ -102,7 +119,7 @@ enum record_verdict {
                               // longer holds the lock: a reset, or the driver changed it
 };
 
-// Checks RECORD, of a run that succeeded, against the GPU and the registers now: the GPU's
+// Checks RECORD, of a lock that succeeded, against the GPU and the registers now: the GPU's
 // sysfs inode, then Link Control 2 of the port and the GPU under the lock's mask. For
 // RECORD_LNKCTL2_CHANGED, *DEVICE is the record's port or GPU, and NOW what its Link Control 2
 // holds now, in v4's words.

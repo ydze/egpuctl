@@ -458,6 +458,21 @@ def record(**changes):
                       separators=(",", ":")) + "\n"
 
 
+UNLOCKED_TEXT = ("Link unlocked: Link Control 2 back at the defaults on 0000:02:00.0 and "
+                 "0000:03:00.0")
+
+
+def unlock_record(**changes):
+    """An unlock's record, as egpuctl writes it (record.h, since step 20): link --unlock that
+    unlocked this laptop's eGPU, with CHANGES. A member set to None is left out."""
+    members = dict(v=1, version="1.0.0-dev", time=1795433400, uptime=1903, gpu="0000:03:00.0",
+                   inode=0, port="0000:02:00.0", action="unlock", ok=True, code="done",
+                   text=UNLOCKED_TEXT, port_lnkctl2=0x4, gpu_lnkctl2=0x5)
+    members.update(changes)
+    return json.dumps({k: v for k, v in members.items() if v is not None},
+                      separators=(",", ":")) + "\n"
+
+
 class FakeSystem:
     def __init__(self, folder):
         self.root = os.path.abspath(folder)

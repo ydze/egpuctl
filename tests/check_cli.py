@@ -31,7 +31,7 @@ SYNOPSIS = {
     "version": "egpuctl version [--json]",
 }
 
-NEEDS_LINK = "egpuctl link needs --lock GEN or --plan lock GEN"
+NEEDS_LINK = "egpuctl link needs --lock GEN, --unlock, --plan lock GEN or --plan unlock"
 NEEDS_CLOCK = "egpuctl clock needs --lock CLOCKS, --unlock, --plan lock CLOCKS or --plan unlock"
 NEEDS_SYSTEM = "egpuctl system needs --prepare, --restore, --plan prepare or --plan restore"
 GEN = "GEN must be 1, 2, 3 or 4"
@@ -124,13 +124,24 @@ for args, topic, message in (
         (["link", "--lock", "4", "none"], "link", "egpuctl link doesn't take 'none'"),
         (["link", "4"], "link", "egpuctl link doesn't take '4'"),
         (["link", "--lock", "4", "--dry-run"], "link", "egpuctl link doesn't take '--dry-run'"),
-        (["link", "--unlock"], "link", "egpuctl link doesn't take '--unlock'"),
+        (["link", "--unlock", "4"], "link", "egpuctl link doesn't take '4'"),
         (["link", "--lock", "4", "--lock", "3"], "link", "--lock is given twice"),
+        (["link", "--unlock", "--unlock"], "link", "--unlock is given twice"),
         (["link", "--lock", "4", "--plan", "lock", "4"], "link",
          "egpuctl link takes one action at a time, not both --lock and --plan"),
-        (["link", "--plan"], "link", "--plan needs what to plan after it: lock"),
-        (["link", "--plan", "prepare"], "link", "--plan needs what to plan after it: lock"),
+        (["link", "--lock", "4", "--unlock"], "link",
+         "egpuctl link takes one action at a time, not both --lock and --unlock"),
+        (["link", "--unlock", "--plan", "unlock"], "link",
+         "egpuctl link takes one action at a time, not both --unlock and --plan"),
+        (["link", "--plan"], "link", "--plan needs what to plan after it: lock or unlock"),
+        (["link", "--plan", "prepare"], "link",
+         "--plan needs what to plan after it: lock or unlock"),
+        (["link", "--plan", "--unlock"], "link",
+         "--plan needs what to plan after it: lock or unlock"),
         (["link", "--plan", "lock", "0"], "link", GEN),
+        (["link", "--plan", "unlock", "4"], "link", "egpuctl link doesn't take '4'"),
+        (["link", "--unlock", "--dry-run"], "link", "egpuctl link doesn't take '--dry-run'"),
+        (["link", "--unlock", "--gpu", "3:00.0"], "link", GPU),
         (["link", "--lock", "4", "--gpu", "03:00.0"], "link", GPU),
         (["clock"], "clock", NEEDS_CLOCK),
         (["clock", "--gpu", "0000:03:00.0"], "clock", NEEDS_CLOCK),
@@ -153,7 +164,8 @@ for args, topic, message in (
          "egpuctl clock takes one action at a time, not both --plan and --lock"),
         (["clock", "--unlock", "--gpu", "0000:3:00.0"], "clock", GPU),
         (["link", "--lock", "low"], "link", GEN),
-        (["link", "--plan", "unlock"], "link", "--plan needs what to plan after it: lock"),
+        (["link", "--plan", "restore"], "link",
+         "--plan needs what to plan after it: lock or unlock"),
         (["system"], "system", NEEDS_SYSTEM),
         (["system", "prepare"], "system", "egpuctl system doesn't take 'prepare'"),
         (["system", "--undo"], "system", "egpuctl system doesn't take '--undo'"),
@@ -184,6 +196,9 @@ for args, message in (
         (["link", "--json", "--plan", "lock", "4", "--lock", "4"],
          "egpuctl link takes one action at a time, not both --plan and --lock"),
         (["link", "--lock", "4", "--json", "--gpu"], GPU),
+        (["link", "--json", "--unlock", "--lock", "4"],
+         "egpuctl link takes one action at a time, not both --unlock and --lock"),
+        (["link", "--unlock", "--json", "none"], "egpuctl link doesn't take 'none'"),
         (["clock", "--json"], NEEDS_CLOCK),
         (["clock", "--lock", "high", "--json"], CLOCKS),
         (["clock", "--json", "--plan", "unlock", "--unlock"],

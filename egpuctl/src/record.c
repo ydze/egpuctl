@@ -33,6 +33,7 @@ enum member : unsigned {
     MEMBER_TEXT,
     MEMBER_PORT_LNKCTL2,
     MEMBER_GPU_LNKCTL2,
+    MEMBER_ACTION,        // since step 20; it comes after port in the line
 };
 
 static const char *const member_names[] = {
@@ -50,8 +51,13 @@ static const char *const member_names[] = {
     [MEMBER_TEXT] = "text",
     [MEMBER_PORT_LNKCTL2] = "port_lnkctl2",
     [MEMBER_GPU_LNKCTL2] = "gpu_lnkctl2",
+    [MEMBER_ACTION] = "action",
 };
-static_assert(ARRAY_SIZE(member_names) == MEMBER_GPU_LNKCTL2 + 1, "a name for every member");
+static_assert(ARRAY_SIZE(member_names) == MEMBER_ACTION + 1, "a name for every member");
+
+// The lock record's action: link --lock's, which the record may leave out, or link --unlock's
+static constexpr char ACTION_LOCK_WORD[] = "lock";
+static constexpr char ACTION_UNLOCK_WORD[] = "unlock";
 
 // The clock record's, the same way
 enum clock_member : unsigned {
@@ -92,10 +98,12 @@ static_assert(JSON_SIZE >= 6 * JSON_STRING_SIZE + 1024, "a record must always fi
 // Members as bits, so the parser can tell which it has seen
 #define BIT(member) (1u << (member))
 
-// What every record has, then what it has once the run found the GPU, and once it wrote the lock
+// What every record has; then what a lock's record has and an unlock's hasn't; what a record
+// has once the run found the GPU, and once it wrote Link Control 2
 static constexpr unsigned ALWAYS = BIT(MEMBER_V) | BIT(MEMBER_VERSION) | BIT(MEMBER_TIME)
-                                   | BIT(MEMBER_UPTIME) | BIT(MEMBER_GEN) | BIT(MEMBER_CLOCKS)
-                                   | BIT(MEMBER_OK) | BIT(MEMBER_CODE) | BIT(MEMBER_TEXT);
+                                   | BIT(MEMBER_UPTIME) | BIT(MEMBER_OK) | BIT(MEMBER_CODE)
+                                   | BIT(MEMBER_TEXT);
+static constexpr unsigned LOCK_MEMBERS = BIT(MEMBER_GEN) | BIT(MEMBER_CLOCKS);
 static constexpr unsigned GPU_MEMBERS = BIT(MEMBER_GPU) | BIT(MEMBER_INODE) | BIT(MEMBER_PORT);
 static constexpr unsigned LNKCTL2_MEMBERS = BIT(MEMBER_PORT_LNKCTL2) | BIT(MEMBER_GPU_LNKCTL2);
 
@@ -225,6 +233,13 @@ static constexpr unsigned CLOCK_PAIR = BIT(CLOCK_MEMBER_MEMORY) | BIT(CLOCK_MEMB
         }
         record->gpu_lnkctl2 = (uint32_t)number;
         return true;
+    case MEMBER_ACTION:
+        if (!string
+            || (strcmp(text, ACTION_LOCK_WORD) != 0 && strcmp(text, ACTION_UNLOCK_WORD) != 0)) {
+            return false;
+        }
+        record->unlock = strcmp(text, ACTION_UNLOCK_WORD) == 0;
+        return true;
     }
     return false;   // not reached: -Wswitch makes sure every member is taken above
 }
@@ -301,6 +316,13 @@ static void clean_text(char *text)
         return false;
     }
 
+    // A lock's record has its GEN and CLOCKS. An unlock's has neither, and is always of one
+    // that succeeded (since step 20).
+    const unsigned lock = seen & LOCK_MEMBERS;
+    if (record->unlock ? lock != 0 || !record->ok : lock != LOCK_MEMBERS) {
+        return false;
+    }
+
     clean_text(record->text);
     return true;
 }
@@ -355,8 +377,12 @@ bool record_format(const struct record *record, struct json *json)
         json_add_int(json, member_names[MEMBER_INODE], record->inode);
         json_add_string(json, member_names[MEMBER_PORT], record->port);
     }
-    json_add_int(json, member_names[MEMBER_GEN], record->gen);
-    json_add_string(json, member_names[MEMBER_CLOCKS], record->clocks);
+    if (record->unlock) {
+        json_add_string(json, member_names[MEMBER_ACTION], ACTION_UNLOCK_WORD);
+    } else {
+        json_add_int(json, member_names[MEMBER_GEN], record->gen);
+        json_add_string(json, member_names[MEMBER_CLOCKS], record->clocks);
+    }
     json_add_bool(json, member_names[MEMBER_OK], record->ok);
     json_add_string(json, member_names[MEMBER_CODE], record->code);
     json_add_string(json, member_names[MEMBER_TEXT], record->text);

@@ -34,4 +34,22 @@
 // result line. Stops with v4's message where v4's run stopped.
 void run_command(const struct args *args);
 
+// link --unlock (since step 20): Link Control 2 of the port and the GPU back at the PCIe
+// defaults, under the lock's mask: the target at the device's own Max Link Speed, hardware
+// autonomous speed changes allowed, as the device starts out. Only while no driver is at work on
+// the GPU: the NVIDIA driver loaded, or the GPU bound to any driver, stops it, as the link could
+// then change speed, which resets the laptop; a reboot unlocks it then.
+//
+// Its checks are the lock's where they apply: root and lockdown, the run lock (H7), the eGPU,
+// the GPU unbound, the port a switch downstream port unless --force; then the link before. From
+// the first change to the end, Ctrl+C and termination signals are held (R3): one that came is a
+// warning, and the unlock finishes. The journal is synced, the target checked again (H1), then
+// the port's Link Control 2 written, then the GPU's: both or neither, as the port gets its old
+// value back where the GPU's can't be written. It doesn't retrain the link, which keeps its
+// speed until it next trains. Once both are written it records the unlock in the lock record,
+// and syncs the journal (R4); one that fails leaves the record as it was.
+//
+// Its plan, link --plan unlock, does every check and shows the two writes, changing nothing.
+void unlock_command(const struct args *args);
+
 #endif

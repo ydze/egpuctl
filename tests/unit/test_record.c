@@ -2,7 +2,8 @@
 // range, which members come together, members it doesn't know, and the text it shows. Then
 // record_format(), the writer: byte for byte as record.h shows it, and read back as it was
 // written, whatever its text holds. Since step 19 the same for the clock record,
-// clock_record_parse() and clock_record_format(). check_status.py reads records on fake systems
+// clock_record_parse() and clock_record_format(); since step 20 for the unlock's record, which
+// has "action" in place of gen and clocks. check_status.py reads records on fake systems
 // and checks whether their lock applies; check_run.py and check_clock.py check the records link
 // and clock write there.
 
@@ -94,7 +95,7 @@ static bool same(const struct record *a, const struct record *b)
 {
     return strcmp(a->version, b->version) == 0 && a->time == b->time && a->uptime == b->uptime
            && a->has_gpu == b->has_gpu && strcmp(a->gpu, b->gpu) == 0 && a->inode == b->inode
-           && strcmp(a->port, b->port) == 0 && a->gen == b->gen
+           && strcmp(a->port, b->port) == 0 && a->unlock == b->unlock && a->gen == b->gen
            && strcmp(a->clocks, b->clocks) == 0 && a->ok == b->ok
            && strcmp(a->code, b->code) == 0 && strcmp(a->text, b->text) == 0
            && a->has_lnkctl2 == b->has_lnkctl2 && a->port_lnkctl2 == b->port_lnkctl2
@@ -183,6 +184,121 @@ static void check_writer(void)
     memset(want.text, '?', sizeof want.text - 1);
     want.text[sizeof want.text - 1] = '\0';
     ROUND_TRIP(&written, &want);
+}
+
+// ---- the unlock record (since step 20)
+
+// link --unlock that succeeded, member by member, in the order egpuctl writes them
+enum : unsigned { U_V, U_VERSION, U_TIME, U_UPTIME, U_GPU, U_INODE, U_PORT, U_ACTION, U_OK,
+                  U_CODE, U_TEXT, U_PORT_LNKCTL2, U_GPU_LNKCTL2, UNLOCK_MEMBERS };
+static const char *const unlock_members[] = {
+    [U_V] = "\"v\":1",
+    [U_VERSION] = "\"version\":\"1.0.0-dev\"",
+    [U_TIME] = "\"time\":1795433400",
+    [U_UPTIME] = "\"uptime\":1903",
+    [U_GPU] = "\"gpu\":\"0000:03:00.0\"",
+    [U_INODE] = "\"inode\":9813",
+    [U_PORT] = "\"port\":\"0000:02:00.0\"",
+    [U_ACTION] = "\"action\":\"unlock\"",
+    [U_OK] = "\"ok\":true",
+    [U_CODE] = "\"code\":\"done\"",
+    // In parentheses, so clang-tidy takes the two literals as one on purpose
+    [U_TEXT] = ("\"text\":\"Link unlocked: Link Control 2 back at the defaults on 0000:02:00.0 and "
+                "0000:03:00.0\""),
+    [U_PORT_LNKCTL2] = "\"port_lnkctl2\":4",
+    [U_GPU_LNKCTL2] = "\"gpu_lnkctl2\":5",
+};
+static_assert(sizeof unlock_members / sizeof unlock_members[0] == UNLOCK_MEMBERS);
+
+static const char *make_unlock(unsigned skip, const char *more)
+{
+    return make_from(unlock_members, UNLOCK_MEMBERS, skip, more);
+}
+
+static void check_unlock_record(void)
+{
+    // As egpuctl writes it: record.h's line byte for byte, and read back as written
+    static struct record written;
+    written = (struct record){
+        .version = "1.0.0-dev",
+        .time = 1795433400,
+        .uptime = 1903,
+        .has_gpu = true,
+        .gpu = "0000:03:00.0",
+        .inode = 9813,
+        .port = "0000:02:00.0",
+        .unlock = true,
+        .ok = true,
+        .code = "done",
+        .text = "Link unlocked: Link Control 2 back at the defaults on 0000:02:00.0 and "
+                "0000:03:00.0",
+        .has_lnkctl2 = true,
+        .port_lnkctl2 = 0x4,
+        .gpu_lnkctl2 = 0x5,
+    };
+    CHECK(record_format(&written, &line_written)
+          && strcmp(line_written.text, make_unlock(0, nullptr)) == 0);
+    ROUND_TRIP(&written, &written);
+    // ... and what it reads
+    PARSE(make_unlock(0, nullptr), true);
+    CHECK(record.unlock && record.ok && record.has_gpu && record.has_lnkctl2 && record.gen == 0
+          && record.clocks[0] == '\0' && record.port_lnkctl2 == 4 && record.gpu_lnkctl2 == 5
+          && strcmp(record.port, "0000:02:00.0") == 0
+          && strncmp(record.text, "Link unlocked: ", 15) == 0);
+    // A lock's record reads as one: with action "lock", and without action, as before step 20
+    PARSE(make(0, "\"action\":\"lock\""), true);
+    CHECK(!record.unlock && record.gen == 4);
+    PARSE(make(0, nullptr), true);
+    CHECK(!record.unlock);
+
+    // Every member is needed in an unlock's record
+    for (unsigned i = 0; i < UNLOCK_MEMBERS; i++) {
+        PARSE(make_unlock(WITHOUT(i), nullptr), false);
+    }
+    // ... and it has no GEN and no CLOCKS
+    PARSE(make_unlock(0, "\"gen\":4"), false);
+    PARSE(make_unlock(0, "\"clocks\":\"none\""), false);
+    PARSE(make_unlock(0, "\"gen\":4,\"clocks\":\"none\""), false);
+    // ... nor is it ever of one that failed, which leaves the record as it was
+    PARSE(make_unlock(WITHOUT(U_OK) | WITHOUT(U_CODE), "\"ok\":false,\"code\":\"write-failed\""),
+          false);
+    PARSE(make_unlock(WITHOUT(U_GPU) | WITHOUT(U_INODE) | WITHOUT(U_PORT)
+                          | WITHOUT(U_PORT_LNKCTL2) | WITHOUT(U_GPU_LNKCTL2) | WITHOUT(U_OK)
+                          | WITHOUT(U_CODE),
+                      FAILED),
+          false);
+    // A lock's record needs its GEN and CLOCKS, with action "lock" too
+    PARSE(make(WITHOUT(GEN), "\"action\":\"lock\""), false);
+    PARSE(make(WITHOUT(CLOCKS), "\"action\":\"lock\""), false);
+    PARSE(make(WITHOUT(GEN) | WITHOUT(CLOCKS), "\"action\":\"lock\""), false);
+    PARSE(make(WITHOUT(GEN) | WITHOUT(CLOCKS), nullptr), false);
+    // A lock's record of a run that failed, with action "lock"
+    PARSE(make(NO_GPU | WITHOUT(OK) | WITHOUT(CODE), FAILED ",\"action\":\"lock\""), true);
+    CHECK(!record.unlock && !record.ok);
+
+    // The action, its type and its words; once
+    static const char *const actions[] = {
+        "\"action\":\"Unlock\"", "\"action\":\"unlock \"", "\"action\":\"\"",
+        "\"action\":\"relock\"", "\"action\":\"prepare\"", "\"action\":1",
+        "\"action\":true",       "\"action\":null",
+    };
+    for (size_t i = 0; i < sizeof actions / sizeof actions[0]; i++) {
+        PARSE(make_unlock(WITHOUT(U_ACTION), actions[i]), false);
+        PARSE(make(0, actions[i]), false);
+    }
+    PARSE(make_unlock(0, "\"action\":\"unlock\""), false);
+    PARSE(make(0, "\"action\":\"lock\",\"action\":\"lock\""), false);
+    // In another order, and with members it doesn't know
+    PARSE(make_unlock(WITHOUT(U_ACTION), "\"action\":\"unlock\""), true);
+    CHECK(record.unlock);
+    PARSE(make_unlock(WITHOUT(U_V), "\"later\":\"x\",\"v\":1"), true);
+    PARSE(make_unlock(0, "\"later\":[1]"), false);   // but nothing nested
+
+    // The writer leaves out GEN and CLOCKS for an unlock, whatever they hold
+    written.gen = 4;
+    (void)snprintf(written.clocks, sizeof written.clocks, "low");
+    CHECK(record_format(&written, &line_written)
+          && strcmp(line_written.text, make_unlock(0, nullptr)) == 0);
 }
 
 // ---- the clock record (since step 19)
@@ -435,6 +551,7 @@ static void check_clock_record(void)
 int main(void)
 {
     check_writer();
+    check_unlock_record();
     check_clock_record();
 
     // A run that succeeded, as egpuctl writes it

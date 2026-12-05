@@ -49,6 +49,7 @@ static const struct action_info {
     enum action_argument argument;   // after the option, or after the word
 } actions[] = {
     { COMMAND_LINK, "--lock", "lock", ACTION_LOCK, TAKES_GEN },
+    { COMMAND_LINK, "--unlock", "unlock", ACTION_UNLOCK, TAKES_NOTHING },
     { COMMAND_CLOCK, "--lock", "lock", ACTION_LOCK, TAKES_CLOCKS },
     { COMMAND_CLOCK, "--unlock", "unlock", ACTION_UNLOCK, TAKES_NOTHING },
     { COMMAND_SYSTEM, "--prepare", "prepare", ACTION_PREPARE, TAKES_NOTHING },

@@ -4,7 +4,7 @@
 // The input is a command line, the arguments after "egpuctl", split at its NUL bytes, each in a
 // buffer of its own size, so a read past an argument's end shows. What args_parse() makes of it
 // is checked against the grammar of args.h, written out here a second time (since step 18, with
-// the actions; since step 19, with clock's):
+// the actions; since step 19, with clock's; since step 20, with link's --unlock):
 //   - help, -h or --help after a command gives that command's help, whatever else is there;
 //   - --json is seen even when the command line is wrong, if the command takes it;
 //   - otherwise a model walks the arguments as the grammar reads them, and must find the same:
@@ -16,16 +16,16 @@
 #include "args.h"
 #include "fuzz.h"
 
-// The grammar: every name a command answers to, its options, and its actions: link's --lock GEN,
-// clock's --lock CLOCKS and --unlock, system's --prepare and --restore, and for each --plan with
-// an action's name after it
+// The grammar: every name a command answers to, its options, and its actions: link's --lock GEN
+// and --unlock, clock's --lock CLOCKS and --unlock, system's --prepare and --restore, and for
+// each --plan with an action's name after it
 static const struct row {
     const char *name;
     enum command command;
     bool json;
     bool gpu;
     bool force;
-    bool link;     // --lock GEN, --plan lock GEN
+    bool link;     // --lock GEN, --unlock, --plan lock GEN, --plan unlock
     bool clock;    // --lock CLOCKS, --unlock, --plan lock CLOCKS, --plan unlock
     bool system;   // --prepare, --restore, --plan prepare, --plan restore
 } grammar[] = {
@@ -65,7 +65,7 @@ static const struct row {
     if ((row->link || row->clock) && strcmp(arg, word ? "lock" : "--lock") == 0) {
         return ACTION_LOCK;
     }
-    if (row->clock && strcmp(arg, word ? "unlock" : "--unlock") == 0) {
+    if ((row->link || row->clock) && strcmp(arg, word ? "unlock" : "--unlock") == 0) {
         return ACTION_UNLOCK;
     }
     if (row->system && strcmp(arg, word ? "prepare" : "--prepare") == 0) {

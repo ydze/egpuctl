@@ -231,8 +231,9 @@ GPU_GONE_LOADED = ("gpu-lost-after-load",
 PORT_CHANGED_LOADED = ("gpu-lost-after-load",
                        f"{PORT}, the port above the GPU {GPU}, changed since the lock.{LOST_END}")
 WRITE_REFUSED = "the write failed"
-BUSY = ("busy", "Another egpuctl link --lock, clock --lock, clock --unlock, system --prepare or "
-        "system --restore is running. Try again once it has finished.")
+BUSY = ("busy", "Another egpuctl link --lock, link --unlock, clock --lock, clock --unlock, "
+                "system --prepare or system --restore is running. Try again once it has "
+                "finished.")
 RECORD_WRITE_FAILED = f"Could not write the lock record {RECORD_FILE}: "
 
 

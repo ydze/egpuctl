@@ -16,6 +16,7 @@
 #include "program.h"
 #include "record.h"
 #include "runlock.h"
+#include "signals.h"
 #include "texts.h"
 
 // nvidia-smi's first call after a while wakes the GPU's firmware, which takes a few seconds; a
@@ -177,11 +178,14 @@ static void read_lowest(void)
 }
 
 // From here on the command changes the clocks: however it ends goes into the clock record, and
-// the journal is on the disk first (R4).
+// the journal is on the disk first (R4). Then Ctrl+C and the termination signals are held to the
+// end (R3, since step 20), so the command changes both clocks or neither: one that came is a
+// warning at the end of a command that succeeded, and is dropped where it fails (finish()).
 static void begin_changes(void)
 {
     output_on_fail(record_clocks);
     output_sync();
+    signals_hold();
 }
 
 // The memory clock, then the graphics clock, back at the driver's defaults, each tried whatever
@@ -276,11 +280,20 @@ static void finish(void)
         output_done(TXT_DRY_RUN_DONE);
         return;
     }
+    // A signal held since the first change: the command has done all it set out to, so it
+    // finishes and says so; the signal is dropped as egpuctl exits, still holding it.
+    const char *held = signals_held();
     char done[OUTPUT_MESSAGE_SIZE];
     if (task.clocks == CLOCKS_LOW) {
+        if (held != nullptr) {
+            output_warn(TXT_CLOCK_HELD_LOW, held);
+        }
         (void)snprintf(done, sizeof done, TXT_CLOCK_DONE_LOW, task.lowest.memory,
                        task.lowest.graphics);
     } else {
+        if (held != nullptr) {
+            output_warn(TXT_CLOCK_HELD_NONE, held);
+        }
         copy(done, sizeof done, TXT_CLOCK_DONE_NONE);
     }
     output_info("%s", done);

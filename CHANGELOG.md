@@ -18,16 +18,23 @@ New:
   both go back to the driver's defaults. It runs only where the driver is loaded and the link
   locked, never touches the power limit, and records what it set in `/run/egpuctl/clocks.json`,
   which `status` shows.
-- `--plan`: `link --plan lock GEN`, `system --plan prepare` and `system --plan restore` show
-  every write and program planned, each register with its value now and after the write, and
-  change nothing; `clock --plan lock CLOCKS` and `clock --plan unlock` the nvidia-smi calls.
+- `link --unlock` puts Link Control 2 of the port and the GPU back at the PCIe defaults, each at
+  its own top speed with autonomous speed changes allowed, both or neither, without retraining
+  the link. It refuses while the driver is loaded or the GPU is bound to a driver, as the link
+  could then change speed, which resets the laptop, and records the unlock in place of the lock,
+  which `status` shows.
+- `--plan`: `link --plan lock GEN`, `link --plan unlock`, `system --plan prepare` and
+  `system --plan restore` show every write and program planned, each register with its value
+  now and after the write, and change nothing; `clock --plan lock CLOCKS` and
+  `clock --plan unlock` the nvidia-smi calls.
 - `--json` for `link`, `clock`, `status`, `system` and `version`: one JSON object per line, for
   the tray.
-- The lock record, `/run/egpuctl/state.json`: how the last lock of this boot ended. `status`
-  shows it, and whether the lock still applies.
-- One at a time: `link --lock`, `clock --lock`, `clock --unlock`, `system --prepare` and
-  `system --restore` take a lock in `/run/egpuctl`, and a second one stops with "Another egpuctl
-  link --lock, clock --lock, clock --unlock, system --prepare or system --restore is running".
+- The lock record, `/run/egpuctl/state.json`: how the last lock of this boot ended, or that the
+  link was unlocked. `status` shows it, and whether the lock still applies.
+- One at a time: `link --lock`, `link --unlock`, `clock --lock`, `clock --unlock`,
+  `system --prepare` and `system --restore` take a lock in `/run/egpuctl`, and a second one
+  stops with "Another egpuctl link --lock, link --unlock, clock --lock, clock --unlock, system
+  --prepare or system --restore is running".
 - Before each step's writes and before the retrain, the GPU is checked again: the same device
   (its sysfs inode), NVIDIA's vendor ID and the same switch port above it.
 - `--gpu ADDRESS` and `--force` in place of `EGPU_GPU` and `EGPU_FORCE`.
@@ -43,6 +50,8 @@ Changed:
 
 - Ctrl+C and the termination signals are held from the first Link Control 2 write until the
   driver is loaded and checked; one that came stops the run once the step it came in is checked.
+  `clock` and `link --unlock` hold them from their first change to their end, so both clocks,
+  or both ends of the link, change together; one that came is a warning.
 - The journal is also synced right before the link retrains.
 - Every program egpuctl runs has a time limit, a fixed environment and a session of its own. One
   stuck in the kernel is left running and reported.

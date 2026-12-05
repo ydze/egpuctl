@@ -43,7 +43,8 @@ enum action {
     ACTION_NONE,      // the commands without actions
     ACTION_LOCK,      // link --lock GEN: v4's run, with clocks at the driver's defaults;
                       // clock --lock CLOCKS: the clocks CLOCKS asks for
-    ACTION_UNLOCK,    // clock --unlock: the clocks back at the driver's defaults
+    ACTION_UNLOCK,    // clock --unlock: the clocks back at the driver's defaults; link --unlock
+                      // (since step 20): Link Control 2 back at the PCIe defaults
     ACTION_PREPARE,   // system --prepare: v4's prepare
     ACTION_RESTORE,   // system --restore: v4's uninstall
 };

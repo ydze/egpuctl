@@ -104,8 +104,12 @@ int main(int argc, char *argv[])
         status_command(&args);
         return EXIT_DONE;
 
-    case COMMAND_LINK:   // --lock GEN, or with --plan its dry run
-        run_command(&args);
+    case COMMAND_LINK:   // --lock GEN or --unlock, or with --plan its dry run
+        if (args.action == ACTION_UNLOCK) {
+            unlock_command(&args);
+        } else {
+            run_command(&args);
+        }
         return EXIT_DONE;
 
     case COMMAND_CLOCK:   // --lock CLOCKS or --unlock, or with --plan its plan

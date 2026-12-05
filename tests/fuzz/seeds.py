@@ -36,6 +36,7 @@ def command_lines():
         ["status"], ["status", "--json", "--gpu", GPU],
         ["clock", "--lock", "low"], ["clock", "--unlock", "--json"],
         ["clock", "--plan", "lock", "none", "--gpu", GPU], ["clock", "--plan", "unlock"],
+        ["link", "--unlock"], ["link", "--plan", "unlock", "--json", "--gpu", GPU, "--force"],
         ["system", "--prepare"], ["system", "--plan", "prepare", "--json"],
         ["system", "--restore"], ["system", "--plan", "restore"],
         ["help"], ["link", "help"], ["-h"], ["status", "--help"], ["help", "help"],
@@ -47,7 +48,8 @@ def command_lines():
         ["status", "--force"], ["status", "--gpu", "0000:03:00"], ["status", "--gpu"],
         ["version", "--json", "--json"], ["status", "a" * 41], ["status", "\x1b[31mred"],
         ["clock", "--lock", "p0"], ["clock", "--lock", "low", "--unlock"], ["clock", "--plan"],
-        ["clock", "--unlock", "--force"], ["link", "--unlock"],
+        ["clock", "--unlock", "--force"], ["link", "--unlock", "4"],
+        ["link", "--lock", "4", "--unlock"], ["link", "--plan", "unlock", "--unlock"],
     ]
     return [(" ".join(line)[:40], "\0".join(line).encode()) for line in lines]
 
@@ -85,6 +87,10 @@ def records():
                                            port=None, port_lnkctl2=None, gpu_lnkctl2=None)),
         ("from a later egpuctl", fakesys.record(more="a member this egpuctl doesn't know")),
         ("the longest text", fakesys.record(ok=False, code="interrupted", text="\x01" * 2047)),
+        # The unlock's (since step 20), and a lock's with its action
+        ("unlocked", fakesys.unlock_record()),
+        ("unlocked, with gen", fakesys.unlock_record(gen=4)),
+        ("locked, its action given", fakesys.record(action="lock")),
         # The clock record (since step 19)
         ("clocks locked low", fakesys.clock_record()),
         ("clocks back at the defaults", fakesys.clock_record(

@@ -123,6 +123,7 @@ static void check_show(int line, const char *arg, const char *want)
 #define SHOW(arg, want) check_show(__LINE__, arg, want)
 
 #define LOCK .command = COMMAND_LINK, .info = "link", .action = ACTION_LOCK
+#define LINK_UNLOCK .command = COMMAND_LINK, .info = "link", .action = ACTION_UNLOCK
 #define CLOCK_LOCK .command = COMMAND_CLOCK, .info = "clock", .action = ACTION_LOCK
 #define CLOCK_UNLOCK .command = COMMAND_CLOCK, .info = "clock", .action = ACTION_UNLOCK
 #define PREPARE .command = COMMAND_SYSTEM, .info = "system", .action = ACTION_PREPARE
@@ -252,8 +253,6 @@ int main(void)
           .error = ARGS_UNEXPECTED, .info = "link", .bad_arg = "--lock=4");
     PARSE(ARGV("link", "--LOCK", "4"),
           .error = ARGS_UNEXPECTED, .info = "link", .bad_arg = "--LOCK");
-    PARSE(ARGV("link", "--unlock"),
-          .error = ARGS_UNEXPECTED, .info = "link", .bad_arg = "--unlock");
     PARSE(ARGV("link", "--prepare"),
           .error = ARGS_UNEXPECTED, .info = "link", .bad_arg = "--prepare");
     PARSE(ARGV("link", "--restore", "--lock", "4"),
@@ -286,6 +285,44 @@ int main(void)
           .error = ARGS_TWO_ACTIONS, .info = "link", .bad_arg = "--plan", .first_action = "--lock");
     PARSE(ARGV("link", "--plan", "lock", "4", "--plan", "lock", "4"),
           .error = ARGS_REPEATED, .info = "link", .bad_arg = "--plan");
+
+    // link --unlock and --plan unlock (step 20): it takes nothing after it
+    PARSE(ARGV("link", "--unlock"), LINK_UNLOCK);
+    PARSE(ARGV("link", "--plan", "unlock"), LINK_UNLOCK, .plan = true);
+    PARSE(ARGV("link", "--force", "--unlock", "--gpu", "0000:03:00.0", "--json"), LINK_UNLOCK,
+          .json = true, .force = true, .gpu = "0000:03:00.0");
+    PARSE(ARGV("link", "--json", "--plan", "unlock", "--force"), LINK_UNLOCK, .plan = true,
+          .json = true, .force = true);
+    PARSE(ARGV("link", "--unlock", "4"),
+          .error = ARGS_UNEXPECTED, .info = "link", .bad_arg = "4");
+    PARSE(ARGV("link", "--unlock", "none"),
+          .error = ARGS_UNEXPECTED, .info = "link", .bad_arg = "none");
+    PARSE(ARGV("link", "--plan", "unlock", "4"),
+          .error = ARGS_UNEXPECTED, .info = "link", .bad_arg = "4");
+    PARSE(ARGV("link", "unlock"), .error = ARGS_UNEXPECTED, .info = "link", .bad_arg = "unlock");
+    PARSE(ARGV("link", "--UNLOCK"),
+          .error = ARGS_UNEXPECTED, .info = "link", .bad_arg = "--UNLOCK");
+    PARSE(ARGV("link", "--unlock", "--unlock"),
+          .error = ARGS_REPEATED, .info = "link", .bad_arg = "--unlock");
+    PARSE(ARGV("link", "--lock", "4", "--unlock"), .error = ARGS_TWO_ACTIONS, .info = "link",
+          .bad_arg = "--unlock", .first_action = "--lock");
+    PARSE(ARGV("link", "--unlock", "--lock", "4"), .error = ARGS_TWO_ACTIONS, .info = "link",
+          .bad_arg = "--lock", .first_action = "--unlock");
+    PARSE(ARGV("link", "--unlock", "--plan", "unlock"), .error = ARGS_TWO_ACTIONS, .info = "link",
+          .bad_arg = "--plan", .first_action = "--unlock");
+    PARSE(ARGV("link", "--plan", "unlock", "--unlock"), .error = ARGS_TWO_ACTIONS, .info = "link",
+          .bad_arg = "--unlock", .first_action = "--plan");
+    PARSE(ARGV("link", "--plan", "lock", "4", "--plan", "unlock"),
+          .error = ARGS_REPEATED, .info = "link", .bad_arg = "--plan");
+    PARSE(ARGV("link", "--plan", "--unlock"),
+          .error = ARGS_BAD_PLAN, .info = "link", .bad_arg = "--unlock");
+    PARSE(ARGV("link", "--plan", "Unlock"),
+          .error = ARGS_BAD_PLAN, .info = "link", .bad_arg = "Unlock");
+    PARSE(ARGV("link", "--lock", "--unlock"),
+          .error = ARGS_BAD_GEN, .info = "link", .bad_arg = "--unlock");
+    PARSE(ARGV("link", "--unlock", "--gpu"), .error = ARGS_BAD_GPU, .info = "link");
+    PARSE(ARGV("link", "--unlock", "--dry-run"),
+          .error = ARGS_UNEXPECTED, .info = "link", .bad_arg = "--dry-run");
 
     // link: options, anywhere after the command, each at most once
     PARSE(ARGV("link", "--lock", "4", "--json"), LOCK, .gen = 4, .json = true);
@@ -417,10 +454,11 @@ int main(void)
     PARSE(ARGV("clock", "--lock", "high", "--json"),
           .error = ARGS_BAD_CLOCKS, .info = "clock", .bad_arg = "high", .json = true);
 
-    // link and clock take their own --lock: GEN for one, CLOCKS for the other
+    // link and clock take their own --lock: GEN for one, CLOCKS for the other; --unlock is
+    // theirs alone
     PARSE(ARGV("link", "--lock", "low"), .error = ARGS_BAD_GEN, .info = "link", .bad_arg = "low");
-    PARSE(ARGV("link", "--plan", "unlock"),
-          .error = ARGS_BAD_PLAN, .info = "link", .bad_arg = "unlock");
+    PARSE(ARGV("system", "--plan", "unlock"),
+          .error = ARGS_BAD_PLAN, .info = "system", .bad_arg = "unlock");
     PARSE(ARGV("system", "--unlock"),
           .error = ARGS_UNEXPECTED, .info = "system", .bad_arg = "--unlock");
     PARSE(ARGV("status", "--unlock"),

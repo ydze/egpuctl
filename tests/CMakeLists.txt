@@ -19,6 +19,9 @@
 #   clock                    egpuctl clock --lock and --unlock on fake systems: the checks
 #                            before nvidia-smi, the driver's list of clocks, the calls, the
 #                            plans, which change nothing, the run lock (H7) and the clock record
+#   unlock                   egpuctl link --unlock on fake systems: its checks, the two writes,
+#                            both or neither, Ctrl+C held (R3), its plan, which changes nothing,
+#                            the run lock (H7) and the lock record
 #   blocks                   egpuctl system --prepare and --restore on fake systems, as v4's
 #                            cmd_prepare() and cmd_uninstall(): output, programs and every file
 #                            they change; their plans, which change nothing
@@ -84,6 +87,10 @@ add_test(NAME status
 
 add_test(NAME clock
     COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_clock.py
+            $<TARGET_FILE:egpuctl>)
+
+add_test(NAME unlock
+    COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_unlock.py
             $<TARGET_FILE:egpuctl>)
 
 # v4 is read for its texts and its sed and awk, never run here

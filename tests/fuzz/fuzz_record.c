@@ -1,10 +1,11 @@
 // fuzz_record.c - fuzzes the lock record and the clock record (record.c): record_parse() and
-// record_format(), and since step 19 clock_record_parse() and clock_record_format().
+// record_format(), and since step 19 clock_record_parse() and clock_record_format(); since step
+// 20 with link --unlock's record, which has "action" in place of gen and clocks.
 //
 // For each, first the input as a record's line. One the parser refuses leaves the record empty,
 // every member of it to the last byte of each array; one it takes keeps every rule of the format
 // (record.h, State file in docs/DESIGN.md), and the formatter writes it as a line that reads back
-// the same. Then the input as the members of a record that link --lock, or clock, could write, as
+// the same. Then the input as the members of a record that link, or clock, could write, as
 // it fills them: the formatter must write every such record, and the parser read it back as
 // written, with each control code of its text but the line break, and each byte outside ASCII,
 // as '?'.
@@ -40,7 +41,7 @@ static const char printable[] =
 {
     return all_zero(r->version, sizeof r->version) && r->time == 0 && r->uptime == 0
            && !r->has_gpu && all_zero(r->gpu, sizeof r->gpu) && r->inode == 0
-           && all_zero(r->port, sizeof r->port) && r->gen == 0
+           && all_zero(r->port, sizeof r->port) && !r->unlock && r->gen == 0
            && all_zero(r->clocks, sizeof r->clocks) && !r->ok
            && all_zero(r->code, sizeof r->code) && all_zero(r->text, sizeof r->text)
            && !r->has_lnkctl2 && r->port_lnkctl2 == 0 && r->gpu_lnkctl2 == 0;
@@ -50,7 +51,7 @@ static const char printable[] =
 {
     return strcmp(a->version, b->version) == 0 && a->time == b->time && a->uptime == b->uptime
            && a->has_gpu == b->has_gpu && strcmp(a->gpu, b->gpu) == 0 && a->inode == b->inode
-           && strcmp(a->port, b->port) == 0 && a->gen == b->gen
+           && strcmp(a->port, b->port) == 0 && a->unlock == b->unlock && a->gen == b->gen
            && strcmp(a->clocks, b->clocks) == 0 && a->ok == b->ok
            && strcmp(a->code, b->code) == 0 && strcmp(a->text, b->text) == 0
            && a->has_lnkctl2 == b->has_lnkctl2 && a->port_lnkctl2 == b->port_lnkctl2
@@ -84,9 +85,13 @@ static void check_rules(const struct record *r)
     } else {
         FUZZ_CHECK(r->gpu[0] == '\0' && r->port[0] == '\0' && r->inode == 0);
     }
-    FUZZ_CHECK(r->gen >= 1 && r->gen <= 4);
-    FUZZ_CHECK(strcmp(r->clocks, "low") == 0 || strcmp(r->clocks, "p0") == 0
-               || strcmp(r->clocks, "none") == 0);
+    if (r->unlock) {   // an unlock's: no GEN or CLOCKS, and only one that succeeded
+        FUZZ_CHECK(r->gen == 0 && r->clocks[0] == '\0' && r->ok);
+    } else {
+        FUZZ_CHECK(r->gen >= 1 && r->gen <= 4);
+        FUZZ_CHECK(strcmp(r->clocks, "low") == 0 || strcmp(r->clocks, "p0") == 0
+                   || strcmp(r->clocks, "none") == 0);
+    }
     FUZZ_CHECK(is_word(r->code, sizeof r->code, "abcdefghijklmnopqrstuvwxyz-"));
     FUZZ_CHECK(r->ok == (strcmp(r->code, "done") == 0));
     check_text(r->text, sizeof r->text);
@@ -258,13 +263,16 @@ static void check_written(const uint8_t *data, size_t size)
     record.has_gpu = (flags & 1u) != 0;
     record.has_lnkctl2 = record.has_gpu && (flags & 2u) != 0;
     record.ok = record.has_lnkctl2 && (flags & 4u) != 0;
+    record.unlock = record.ok && (flags & 8u) != 0;   // only one that succeeded writes it
     if (record.has_gpu) {
         next_address(&in, record.gpu);
         record.inode = next_number(&in);
         next_address(&in, record.port);
     }
-    record.gen = 1 + next_byte(&in) % 4u;
-    set_word(record.clocks, sizeof record.clocks, clocks[next_byte(&in) % 3]);
+    if (!record.unlock) {
+        record.gen = 1 + next_byte(&in) % 4u;
+        set_word(record.clocks, sizeof record.clocks, clocks[next_byte(&in) % 3]);
+    }
     if (record.ok) {
         set_word(record.code, sizeof record.code, "done");
     } else {

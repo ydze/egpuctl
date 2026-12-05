@@ -9,19 +9,21 @@ run lock and the clock record in /run/egpuctl, whose members are compared too.
 
 The scenarios: v4's preflight; each check before nvidia-smi runs, which leave everything as it
 was; low on the laptop's list, on lists in another order, and on lists egpuctl can't read, which
-change nothing; none and --unlock; nvidia-smi refusing a clock, which the record keeps; the run
-lock (H7), which a plan doesn't take; and a clock record that can't be written.
+change nothing; none and --unlock; nvidia-smi refusing a clock, which the record keeps; since
+step 20 Ctrl+C and termination signals held from the first change to the end (R3); the run lock
+(H7), which a plan doesn't take; and a clock record that can't be written.
 """
 import json
 import os
 import shlex
+import signal
 import stat
 import sys
 import tempfile
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from testlib import check, fail, finish, ok, result  # noqa: E402
+from testlib import check, fail, finish, ok, result, run  # noqa: E402
 import fakesys  # noqa: E402
 from fakesys import EXP_AT, GPU, PORT  # noqa: E402
 
@@ -58,8 +60,9 @@ NONE_DONE = "Clocks back at the driver's defaults"
 UNTOUCHED = "; clocks untouched"
 NOT_LOCKED = (f"The link of the GPU {GPU} isn't locked, so waking the GPU could reset the laptop;"
               " clocks untouched.")
-BUSY = ("busy", "Another egpuctl link --lock, clock --lock, clock --unlock, system --prepare or "
-                "system --restore is running. Try again once it has finished.")
+BUSY = ("busy", "Another egpuctl link --lock, link --unlock, clock --lock, clock --unlock, "
+                "system --prepare or system --restore is running. Try again once it has "
+                "finished.")
 
 
 # ---- the messages, as (kind, text), and what output.c makes of them
@@ -416,6 +419,56 @@ scenario("--unlock: -rgc fails", laptop(rgc="exit 1"), ("--unlock",),
          [*SYNC, RESET_MEMORY, RESET_GRAPHICS], fails=RESET_FAILED,
          record=lambda s: recorded(s, clocks="none", ok_=False, code=RESET_FAILED[0],
                                    text=RESET_FAILED[1]))
+
+print("== R3 since step 20: Ctrl+C and termination signals held from the first change to the end")
+# Runs egpuctl with the signals R3 holds as they are by default, however the tests were started,
+# since an ignored one is inherited; and then with SIGHUP ignored, as nohup does it
+DEFAULT_SIGNALS = ("/usr/bin/env", "--default-signal=INT,TERM,HUP,QUIT")
+NOHUP = DEFAULT_SIGNALS + ("/usr/bin/bash", "-c", 'trap "" HUP; exec "$@"', "nohup")
+HELD_LOW = "{} came while egpuctl set the clocks; held until both were locked"
+HELD_NONE = "{} came while egpuctl set the clocks; held until both were back at the driver's defaults"
+MEMORY_SET = printing(f"{SET_MEMORY}\n{ALL_DONE}\n")
+
+
+def sending(name, script):
+    """An answer of the fake nvidia-smi that first sends egpuctl, its parent, the signal NAME,
+    such as INT, then does SCRIPT"""
+    return f"kill -{name} $PPID; {script}"
+
+
+scenario("--lock low: Ctrl+C during -lmc, held: -lgc runs, then a warning",
+         laptop(lmc=sending("INT", MEMORY_SET)), ("--lock", "low"),
+         LOW_BEGIN + low_lines() + [warn(HELD_LOW.format("SIGINT")), info(LOW_DONE)], LOW_CALLS,
+         done=LOW_DONE, record=recorded, prefix=DEFAULT_SIGNALS)
+scenario("--lock low: SIGTERM during -lgc, held: the same",
+         laptop(lgc=sending("TERM", printing(f"{SET_GRAPHICS}\n{ALL_DONE}\n"))), ("--lock", "low"),
+         LOW_BEGIN + low_lines() + [warn(HELD_LOW.format("SIGTERM")), info(LOW_DONE)], LOW_CALLS,
+         done=LOW_DONE, record=recorded, prefix=DEFAULT_SIGNALS)
+scenario("--lock low: SIGHUP during -lmc, ignored as under nohup: nothing said",
+         laptop(lmc=sending("HUP", MEMORY_SET)), ("--lock", "low"), LOW, LOW_CALLS, done=LOW_DONE,
+         record=recorded, prefix=NOHUP)
+scenario("--lock low: Ctrl+C during -lmc, then -lgc fails: both go back, the signal dropped",
+         laptop(lmc=sending("INT", MEMORY_SET), lgc="exit 2"), ("--lock", "low"),
+         LOW_BEGIN + [*MEMORY_LOCKED, GRAPHICS_FAILED, *MEMORY_BACK, *GRAPHICS_BACK],
+         [QUERY, *SYNC, LOCK_MEMORY, LOCK_GRAPHICS, RESET_MEMORY, RESET_GRAPHICS], fails=UNDONE,
+         record=failed_low(UNDONE), prefix=DEFAULT_SIGNALS)
+scenario("--unlock: Ctrl+C during -rmc, held: -rgc runs, then a warning",
+         laptop(rmc=sending("INT", printing(f"{ALL_DONE}\n"))), ("--unlock",),
+         NONE[:-1] + [warn(HELD_NONE.format("SIGINT")), info(NONE_DONE)], NONE_CALLS,
+         done=NONE_DONE, record=none_record, prefix=DEFAULT_SIGNALS)
+
+with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
+    system = fakesys.FakeSystem(os.path.join(folder, "root"))
+    laptop(clocks=sending("INT", printing(fakesys.supported_clocks())))(system)
+    want_after = everything(system)
+    want_after.update(lock_files(system))
+    got = run([*DEFAULT_SIGNALS, egpuctl, "clock", "--lock", "low"], system.root)
+    untouched = everything(system) == want_after
+if (got[0], got[4]) == (128 + signal.SIGINT, [QUERY]) and untouched:
+    ok("Ctrl+C before the first change, during the driver's list: egpuctl ends at once, and "
+       "nothing is written but the run lock")
+else:
+    fail("Ctrl+C before the first change", f"got {got!r:.600}, files as expected: {untouched}")
 
 print("== the checks: nvidia-smi only where status would run it; a failure changes nothing")
 NO_GPU = ("no-gpu",

@@ -9,7 +9,8 @@ loaded with and without the lock, a GPU that doesn't answer, no box, and what nv
 prints. Since step 17, whether the block works, as modprobe --show-depends tells it: the fake
 modprobe answers as kmod would (fakesystem/kmod.py), with the NVIDIA driver 620's softdeps and
 the softdep file, or as a scenario says. Since step 19, the clock record in every state it can
-be in. Last, R2: status finishes when nobody reads its output.
+be in; since step 20, the unlock's record. Last, R2: status finishes when nobody reads its
+output.
 """
 import json
 import os
@@ -386,6 +387,42 @@ scenario("the GPU's Link Control 2 reads as all ones", lambda s: gpu_reset(s, 0x
 scenario("the port's Link Control 2 doesn't hold the lock", with_record(locked=False),
          lock(info(RECORDED), warn(lnkctl2_changed(PORT, PORT_TARGET))) + blocks() + link_state(),
          data(lock=lock_data("lost")))
+scenario("a lock's record with its action", with_record(action="lock"),
+         lock(info(RECORDED), info(APPLIES)) + blocks() + link_state(LOCKED_LINES),
+         data(lock=lock_data("applies"), ports=LOCKED_PORTS))
+
+print("== the unlock's record (since step 20): the last link command unlocked the link")
+UNLOCKED = f"In this boot: {fakesys.UNLOCKED_TEXT} (1903 s after boot)"
+
+
+def unlock_data(**changes):
+    """lock in the result line, for a record that fakesys.unlock_record(**CHANGES) wrote"""
+    return lock_data("unlocked", text=fakesys.UNLOCKED_TEXT, gen=None, clocks=None,
+                     time=1795433400, uptime=1903, **changes)
+
+
+def with_unlock_record(locked=False, driver=False, box=True, inode=0):
+    """This laptop with an unlock's record, INODE added to the GPU's"""
+    def build(system):
+        fakesys.laptop(system, locked=locked, driver=driver, box=box)
+        system.set_record(fakesys.unlock_record(inode=(system.inode(GPU) if box else 4711)
+                                                + inode))
+    return build
+
+
+scenario("unlocked: nothing to check, the link's lines show it", with_unlock_record(),
+         lock(info(UNLOCKED)) + blocks() + link_state(), data(lock=unlock_data()))
+scenario("unlocked, and the GPU came back since: still nothing to check",
+         with_unlock_record(inode=1), lock(info(UNLOCKED)) + blocks() + link_state(),
+         data(lock=unlock_data()))
+scenario("unlocked, then locked by v4: Link Control 2 shows it", with_unlock_record(locked=True),
+         lock(info(UNLOCKED)) + blocks() + link_state(LOCKED_LINES),
+         data(lock=unlock_data(), ports=LOCKED_PORTS))
+scenario("unlocked, then the driver loaded: no nvidia-smi", with_unlock_record(driver=True),
+         lock(info(UNLOCKED)) + blocks(driver=True) + link_state() + [warn(NOT_LOCKED)],
+         data(lock=unlock_data(), driver=True))
+scenario("unlocked, and the GPU has gone", with_unlock_record(box=False),
+         lock(info(UNLOCKED)) + blocks(), fails=NO_GPU)
 
 print("== lock records egpuctl can't read")
 GOOD = fakesys.record()
@@ -400,7 +437,18 @@ for name, text in (
         ("GEN 5", fakesys.record(gen=5)),
         ("two lines", GOOD + GOOD),
         ("white space", json.dumps(json.loads(GOOD)) + "\n"),
-        ("longer than any record", GOOD[:-2] + "," + '"x":' + '"' + "x" * 17000 + '"}\n')):
+        ("longer than any record", GOOD[:-2] + "," + '"x":' + '"' + "x" * 17000 + '"}\n'),
+        # an unlock's (since step 20): never of one that failed, never with GEN or CLOCKS
+        ("of an unlock that failed", fakesys.unlock_record(ok=False, code="write-failed")),
+        ("of an unlock with GEN", fakesys.unlock_record(gen=4)),
+        ("of an unlock with CLOCKS", fakesys.unlock_record(clocks="none")),
+        ("of an unlock without Link Control 2",
+         fakesys.unlock_record(port_lnkctl2=None, gpu_lnkctl2=None)),
+        ("of an unlock without the GPU", fakesys.unlock_record(gpu=None, inode=None, port=None)),
+        ("of a lock without GEN", fakesys.record(gen=None, action="lock")),
+        ("with an action it doesn't know", fakesys.unlock_record(action="relock")),
+        ("with action null", fakesys.unlock_record(action=None).replace('"ok"',
+                                                                        '"action":null,"ok"'))):
     def unreadable(system, text=text):
         fakesys.laptop(system, locked=True)
         system.set_record(text.replace('"inode":0', f'"inode":{system.inode(GPU)}'))
