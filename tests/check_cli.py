@@ -1,4 +1,4 @@
-"""check_cli.py EGPUCTL DESIGN_MD: egpuctl as the user and the tray see it.
+"""check_cli.py EGPUCTL BUILD_MD: egpuctl as the user and the tray see it.
 
 Help, version, unknown commands (v4's and egpuctl's old names among them, since step 18),
 grammar errors on the terminal and as JSON, the journal, the programs called (a failure syncs the
@@ -15,11 +15,11 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from testlib import SYNC, check, check_json_lines, fail, finish, ok, result, run  # noqa: E402
 
-egpuctl, design = sys.argv[1], sys.argv[2]
+egpuctl, build_md = sys.argv[1], sys.argv[2]
 
-# The overview, as docs/DESIGN.md gives it
+# The overview, as docs/build.md gives it (under texts.h)
 match = re.search(r"The general help reads:\n\n```\n(.*?)\n```",
-                  open(design, encoding="utf-8").read(), re.S)
+                  open(build_md, encoding="utf-8").read(), re.S)
 overview = (match.group(1) + "\n").encode()
 
 SYNOPSIS = {

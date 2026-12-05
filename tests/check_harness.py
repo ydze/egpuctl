@@ -13,7 +13,7 @@ back, a write the kernel refuses, the driver's changes as it loads.
 The timeline is everything a run did, in order: each message it logged, each program it ran,
 each write to a register or a power/control, and what the hardware did, as hardware.py saw it.
 What egpuctl must do is worked out from what v4 did, with the deliberate changes under Feature
-parity in docs/DESIGN.md, named where a scenario relies on one; anything else that differs
+parity in docs/parity.md, named where a scenario relies on one; anything else that differs
 fails. Always: egpuctl's names where v4 named itself, egpuctl's sync right before the retrain
 (R4), its run lock and its lock record. On the terminal both print their messages by the same
 rules, which the harness checks on v4's output too.

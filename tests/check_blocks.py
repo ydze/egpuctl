@@ -6,7 +6,7 @@ Each scenario builds a fake system and runs one of them on it, on the terminal a
 each on a fresh one. It compares stdout, stderr, the journal, the programs called and every file
 in the folders prepare and restore change (/etc/default, /etc/modprobe.d, /etc/systemd/system,
 /etc/udev/rules.d, /usr/local/sbin and /boot, with their permissions) with what v4 does, apart
-from the changes under Feature parity in docs/DESIGN.md. What the GRUB file must become comes
+from the changes under Feature parity in docs/parity.md. What the GRUB file must become comes
 from v4's own sed and awk, taken from V4 and run on a scratch copy of the file; the block
 file's text and the kernel parameters are compared with V4's too. Since step 17 prepare also
 writes the softdep file, which restore removes; the fake systems here start as prepare leaves

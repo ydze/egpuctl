@@ -4,8 +4,8 @@
 //
 // For each, first the input as a record's line. One the parser refuses leaves the record empty,
 // every member of it to the last byte of each array; one it takes keeps every rule of the format
-// (record.h, State file in docs/DESIGN.md), and the formatter writes it as a line that reads back
-// the same. Then the input as the members of a record that link, or clock, could write, as
+// (record.h, State file in docs/interface.md), and the formatter writes it as a line that reads
+// back the same. Then the input as the members of a record that link, or clock, could write, as
 // it fills them: the formatter must write every such record, and the parser read it back as
 // written, with each control code of its text but the line break, and each byte outside ASCII,
 // as '?'.

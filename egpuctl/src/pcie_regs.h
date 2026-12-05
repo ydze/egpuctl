@@ -84,7 +84,7 @@ constexpr uint32_t PCIE_LINK_CONTROL_2_LOCK =
 
 // L1 PM Substates Control 1, 32 bits [ECAP_L1PM+08.l]. v4 read and wrote ECAP_L1PM+04.l
 // instead, the L1 PM Substates Capabilities register, whose bits only say what the device
-// supports (see Feature parity in docs/DESIGN.md).
+// supports (see Feature parity in docs/parity.md).
 constexpr unsigned PCIE_L1_PM_SUBSTATES_CONTROL_1 = 0x08;
 constexpr uint32_t PCIE_L1_PM_SUBSTATES_PCI_PM_L1_2_ENABLE = 0x00000001;   // PCI-PM L1.2 Enable
 constexpr uint32_t PCIE_L1_PM_SUBSTATES_PCI_PM_L1_1_ENABLE = 0x00000002;   // PCI-PM L1.1 Enable

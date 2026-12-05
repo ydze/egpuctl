@@ -94,8 +94,8 @@ driver loaded and stops. To remove egpuctl, run `sudo pacman -R egpuctl` without
 
 ## More
 
-`docs/DESIGN.md` has the whole design: requirements, interfaces, tests and every difference
-from v4. `CHANGELOG.md` sums up what changed.
+`docs/DESIGN.md` and the files it lists in `docs/` have the whole design: requirements,
+interfaces, tests and every difference from v4. `CHANGELOG.md` sums up what changed.
 
 ## License
 

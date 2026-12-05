@@ -2,7 +2,7 @@
 
 Builds this laptop in many states and runs status on each, on the terminal and with --json.
 stdout, stderr, the journal and the programs called are compared byte for byte with v4's
-lines (apart from the changes under Feature parity in docs/DESIGN.md), and with --json the
+lines (apart from the changes under Feature parity in docs/parity.md), and with --json the
 result line and its data too. The states: not root and kernel lockdown (v4's preflight), the
 lock record in every state it can be in, supergfxd, the driver autoload blocks, the driver
 loaded with and without the lock, a GPU that doesn't answer, no box, and what nvidia-smi

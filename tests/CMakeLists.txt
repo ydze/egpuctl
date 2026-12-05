@@ -63,7 +63,7 @@ add_test(NAME output
 
 add_test(NAME cli
     COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_cli.py
-            $<TARGET_FILE:egpuctl> ${PROJECT_SOURCE_DIR}/docs/DESIGN.md)
+            $<TARGET_FILE:egpuctl> ${PROJECT_SOURCE_DIR}/docs/build.md)
 
 add_test(NAME fakesys
     COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_fakesys.py

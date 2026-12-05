@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "fakesystem"))
 import fakesys  # noqa: E402
 from fakesys import GPU, GPU_AUDIO, PORT, ROOT_PORT, SWITCH  # noqa: E402
 
-# What nvidia-smi printed on the laptop for v4's query (docs/DESIGN.md, Nov 22)
+# What nvidia-smi printed on the laptop for v4's query (docs/laptop.md, Nov 22)
 SMI_HEADER = ("pcie.link.gen.current, pcie.link.width.current, pstate, "
               "clocks.current.graphics [MHz], clocks.current.memory [MHz], power.draw [W]")
 SMI_VALUES = "4, 4, P8, 180 MHz, 405 MHz, 4.79 W"

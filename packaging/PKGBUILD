@@ -5,7 +5,7 @@
 # installs nothing and checks the package it made; then install that file with the
 # "sudo pacman -U ..." the script gives. The copy is there because makepkg writes the version
 # pkgver() gives into the PKGBUILD it runs. This first package holds the helper alone; the tray's
-# files, and its dependencies, join when the tray is done (docs/DESIGN.md, Packaging).
+# files, and its dependencies, join when the tray is done (docs/build.md, Packaging).
 
 pkgname=egpuctl
 pkgver=1.0.0dev   # pkgver() below gives the version with the commit

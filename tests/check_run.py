@@ -4,7 +4,7 @@ dry run link --plan lock, the run lock and the lock record.
 Builds this laptop in many states and runs link --lock (v4's run GEN none, since step 18) on
 each, on the terminal and with --json, each on a fresh system. stdout, stderr, the journal, the
 programs called and every file of the fake system afterwards are compared byte for byte with
-what v4 does, apart from the changes under Feature parity in docs/DESIGN.md. v4's messages,
+what v4 does, apart from the changes under Feature parity in docs/parity.md. v4's messages,
 its step titles, its writes in setpci's notation, its waits, its modules and its nvidia-smi
 call are taken from V4 itself, with egpuctl's commands where v4 named its own.
 
