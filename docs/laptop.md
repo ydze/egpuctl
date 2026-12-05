@@ -2,7 +2,7 @@
 
 Part of egpuctl's design: `docs/DESIGN.md` is the core, and lists every part.
 
-As read from sysfs on Nov 22 (cached attributes only):
+What was read from the laptop and what the user ran on it, each with its date; the commands are quoted as the user ran them then, before step 18 with v4's names (`run 4 none` for `link --lock 4`). The first three entries were read from sysfs on Nov 22 (cached attributes only).
 
 - The eGPU path: root port 0000:00:01.1 (1022:150a), then the box's switch with upstream port 0000:01:00.0 and downstream ports 0000:02:00.0 to 0000:02:03.0 (8086:5786), then GPU 0000:03:00.0 (10de:2d04, class 0x030000) and its audio function 0000:03:00.1 (10de:22eb, class 0x040300).
 - The iGPU is 0000:63:00.0 (1002:150e). Its class is 0x038000, so v4's filter skips it.
