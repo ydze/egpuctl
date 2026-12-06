@@ -1,3 +1,5 @@
-# clangd (the C/C++ language server in VS Code) takes its compile commands from the dev build.
+# clangd (the C/C++ language server in VS Code) takes its compile commands from the dev build,
+# with clang's checks of the Doxygen comments added, as the analyze build makes them.
 CompileFlags:
     CompilationDatabase: build/dev
+    Add: [-Wdocumentation, -Wdocumentation-pedantic, -Wdocumentation-unknown-command]

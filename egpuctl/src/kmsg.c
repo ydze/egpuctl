@@ -1,4 +1,20 @@
-// kmsg.c - the kernel log, read from /dev/kmsg as dmesg reads it. See kmsg.h.
+/**
+ * @file kmsg.c
+ * @brief Implementation of kmsg.h: the kernel log read from /dev/kmsg, one record per read().
+ *
+ * @details Implements kmsg.h by reading /dev/kmsg from its start, without blocking at its end,
+ * and feeding what it reads to a scanner that gathers lines and parses each record's first line.
+ * The reads are bounded, so that a kernel that logs faster than egpuctl reads can't keep it
+ * reading forever. Keeping the parser apart from the reads is needed so that the unit tests and
+ * the fuzzer can give it any log, split anywhere. It runs when link --lock finds the driver
+ * already loaded.
+ *
+ * @see kmsg.h
+ *
+ * @author Claude Code (Anthropic)
+ * @par Reviewer
+ * Yuriy Dzera
+ */
 
 #include "kmsg.h"
 
@@ -9,20 +25,38 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
+/** @brief The kernel log's device. */
 static constexpr char KMSG[] = "/dev/kmsg";
 
-// A read() of /dev/kmsg must have room for a whole record, or it fails (EINVAL).
+/** @brief Size of a read: one of /dev/kmsg must have room for a whole record, or it fails. */
 static constexpr size_t READ_SIZE = KMSG_LINE_SIZE;
 
-// The most reads of the log, so the loop ends even if the kernel logs faster than egpuctl
-// reads. This laptop's log (128 KiB) holds a few thousand records; a log of 128 MiB, at the 32
-// bytes per record the kernel plans with, holds as many as this.
+/**
+ * @brief The most reads of the log, so the loop ends even if the kernel logs faster than egpuctl
+ * reads.
+ *
+ * @details This laptop's log (128 KiB) holds a few thousand records; a log of 128 MiB, at the 32
+ * bytes per record the kernel plans with, holds as many as this.
+ */
 static constexpr unsigned READS_MAX = 1u << 22u;
 
+/** @brief Microseconds in a second. */
 static constexpr unsigned long long MICROSECONDS = 1000000;
 
-// The decimal number at *P, before END, into VALUE; *P then points after it. False if there is
-// none, or it doesn't fit.
+/**
+ * @brief Reads the decimal number at @p p, before @p end.
+ *
+ * @details Reads digits as long as there are any, and refuses a number that doesn't fit. It is
+ * needed to read a record's numbers without trusting the log. It is used for each number of a
+ * record's first line.
+ *
+ * @param[in,out] p      Where the number starts; then just after it, on success.
+ * @param[in]     end    Where the line ends.
+ * @param[out]    value  Receives the number; set only on success.
+ *
+ * @retval true   A number is in @p value.
+ * @retval false  There is none at @p p, or it doesn't fit.
+ */
 [[nodiscard]] static bool read_number(const char **p, const char *end, unsigned long long *value)
 {
     const char *q = *p;
@@ -43,7 +77,20 @@ static constexpr unsigned long long MICROSECONDS = 1000000;
     return true;
 }
 
-// The number at *P, then a comma
+/**
+ * @brief Reads the number at @p p, then a comma: one field of a record's first line.
+ *
+ * @details Reads the number as read_number() does and steps past the comma after it. It is needed
+ * because a record's first fields are numbers that each end with a comma. It is used for the
+ * priority, the sequence number and the time.
+ *
+ * @param[in,out] p      Where the field starts; then just after its comma, on success.
+ * @param[in]     end    Where the line ends.
+ * @param[out]    value  Receives the number; set only on success.
+ *
+ * @retval true   The number is in @p value.
+ * @retval false  There is no number, it doesn't fit, or no comma follows it.
+ */
 [[nodiscard]] static bool read_field(const char **p, const char *end, unsigned long long *value)
 {
     if (!read_number(p, end, value) || *p == end || **p != ',') {
@@ -60,8 +107,7 @@ bool kmsg_parse_line(const char *line, size_t length, struct kmsg_record *record
     unsigned long long priority = 0;
     unsigned long long sequence = 0;
     unsigned long long microseconds = 0;
-    if (!read_field(&p, end, &priority) || !read_field(&p, end, &sequence)
-        || !read_field(&p, end, &microseconds)) {
+    if (!read_field(&p, end, &priority) || !read_field(&p, end, &sequence) || !read_field(&p, end, &microseconds)) {
         return false;
     }
     // Then the flags, and maybe more fields such as ",caller=T1", up to the first ';'. The
@@ -86,13 +132,20 @@ void kmsg_scan_begin(struct kmsg_scan *scan, const char *text)
     scan->too_long = false;
 }
 
-// A whole line of the log
+/**
+ * @brief Looks at a whole line of the log, then starts the next one.
+ *
+ * @details Takes the line apart as a record's first line, and if its message holds the text,
+ * keeps the record's time in whole seconds. A line that was too long, or comes after the record
+ * was found, is passed over. It is needed so that each line is judged only once it is whole. It is
+ * used at each line break, and at the end of the log.
+ *
+ * @param[in,out] scan  The search, with the line in it.
+ */
 static void scan_line(struct kmsg_scan *scan)
 {
     struct kmsg_record record;
-    if (!scan->found && !scan->too_long && kmsg_parse_line(scan->line, scan->length, &record)
-        && memmem(record.message, record.message_length, scan->text, scan->text_length)
-               != nullptr) {
+    if (!scan->found && !scan->too_long && kmsg_parse_line(scan->line, scan->length, &record) && memmem(record.message, record.message_length, scan->text, scan->text_length) != nullptr) {
         scan->found = true;
         scan->seconds = (long long)(record.microseconds / MICROSECONDS);
     }
@@ -122,7 +175,8 @@ void kmsg_scan_end(struct kmsg_scan *scan)
 
 bool kmsg_find(const char *text, long long *seconds)
 {
-    static struct kmsg_scan scan;   // static: each is over 16 KB
+    // Static: each is over 16 KB.
+    static struct kmsg_scan scan;
     static char chunk[READ_SIZE];
     kmsg_scan_begin(&scan, text);
     *seconds = 0;
@@ -131,7 +185,8 @@ bool kmsg_find(const char *text, long long *seconds)
     // next message. It also keeps a FIFO in the way from making open() hang.
     const int fd = open(KMSG, O_RDONLY | O_NONBLOCK | O_CLOEXEC | O_NOCTTY);
     if (fd < 0) {
-        return false;   // as v4's dmesg 2>/dev/null, which then printed nothing
+        // As v4's dmesg 2>/dev/null, which then printed nothing.
+        return false;
     }
     struct stat st;
     if (fstat(fd, &st) == 0 && (S_ISCHR(st.st_mode) || S_ISREG(st.st_mode))) {
@@ -146,11 +201,13 @@ bool kmsg_find(const char *text, long long *seconds)
             if (n < 0 && (errno == EINTR || errno == EPIPE)) {
                 continue;
             }
-            break;   // the end: EAGAIN, or 0 for a regular file; or an error
+            // The end: EAGAIN, or 0 for a regular file; or an error.
+            break;
         }
         kmsg_scan_end(&scan);
     }
-    (void)close(fd);   // nothing to lose: the log was only read
+    // Nothing to lose: the log was only read.
+    (void)close(fd);
     *seconds = scan.seconds;
     return scan.found;
 }

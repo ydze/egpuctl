@@ -2,7 +2,9 @@
 # analyze preset runs them during the build, where a finding stops it, and clangd shows them
 # in the editor. android-cloexec-* (since step 15): no file egpuctl opens may reach a program it
 # starts (S4), so each open(), fopen(), pipe() and the like must say O_CLOEXEC; program.c closes
-# the rest there too. Left out, because they don't fit this code:
+# the rest there too. clang-diagnostic-documentation*: clang's -Wdocumentation warnings, which
+# the analyze build turns on (CMakeLists.txt), on the Doxygen comments (Code conventions). Left
+# out, because they don't fit this code:
 #   bugprone-easily-swappable-parameters   flags every function with two neighbouring
 #                                          parameters of one type
 #   ...DeprecatedOrUnsafeBufferHandling    wants C11 Annex K (memcpy_s ...), which glibc lacks
@@ -15,6 +17,7 @@ Checks: >
   cert-*,
   clang-analyzer-*,
   -clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling,
+  clang-diagnostic-documentation*,
   misc-*,
   -misc-include-cleaner,
   performance-*,

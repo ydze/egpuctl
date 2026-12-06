@@ -1,104 +1,214 @@
-// program.h - other programs, run safely: by absolute path, in a fixed environment, with a time
-// limit (S4, R1).
-//
-// egpuctl runs only the programs of enum program, each from its path in /usr/bin. It starts them
-// through glibc's pidfd_spawn(), posix_spawn() that gives back a file descriptor for the process
-// instead of its number: egpuctl waits for it and signals it through that descriptor, which can
-// never reach another process that got the number later. Never through a shell, never by a PATH
-// search. Whatever egpuctl itself was started with, every program starts the same way:
-//
-//   arguments     its name, then the ones egpuctl passes, exactly as they are
-//   environment   PATH=/usr/bin and LC_ALL=C, nothing else (S2)
-//   folder        /
-//   input         /dev/null
-//   output        a pipe to egpuctl, or /dev/null (enum program_output)
-//   session       a session of its own, without a terminal, so egpuctl can stop the program
-//                 together with whatever it starts
-//   signals       none blocked, none ignored
-//   files         none open besides those three
-//
-// Every run has a time limit (R1). At the limit the program, and whatever it started, gets
-// SIGTERM (and SIGCONT, should it be stopped); 2 s later SIGKILL. A program still there 2 s
-// after that is waiting in the kernel, where no signal reaches it, as one stuck in a driver
-// does: egpuctl leaves it running and goes on. A program that couldn't start, or ran past its
-// limit, is reported as a warning.
+/**
+ * @file program.h
+ * @brief Other programs, run safely: by absolute path, in a fixed environment, with a time limit
+ * (S4, R1).
+ *
+ * @details Runs the programs of enum program, and only those, each from its path in /usr/bin,
+ * keeps what each one printed, and tells how it ended. egpuctl starts them through glibc's
+ * pidfd_spawn(), posix_spawn() that gives back a file descriptor for the process instead of its
+ * number: egpuctl waits for it and signals it through that descriptor, which can never reach
+ * another process that got the number later. Never through a shell, never by a PATH search. This
+ * care is needed because egpuctl runs as root: whatever it was started with must not change which
+ * program runs or how, and a program that hangs, as one stuck in a driver does, must not hang
+ * egpuctl. It is used to load the driver and wait for udev, to ask nvidia-smi, systemctl and
+ * modprobe, to rebuild the GRUB menu, and to flush the journal before a step that could reset the
+ * laptop.
+ *
+ * @par How every program starts
+ * Whatever egpuctl itself was started with:
+ * @verbatim
+ *   arguments     its name, then the ones egpuctl passes, exactly as they are
+ *   environment   PATH=/usr/bin and LC_ALL=C, nothing else (S2)
+ *   folder        /
+ *   input         /dev/null
+ *   output        a pipe to egpuctl, or /dev/null (enum program_output)
+ *   session       a session of its own, without a terminal, so egpuctl can stop the program
+ *                 together with whatever it starts
+ *   signals       none blocked, none ignored
+ *   files         none open besides those three
+ * @endverbatim
+ *
+ * @par Time limits
+ * Every run has a time limit (R1). At the limit the program, and whatever it started, gets
+ * SIGTERM, and SIGCONT should it be stopped; 2 s later SIGKILL. A program still there 2 s after
+ * that is waiting in the kernel, where no signal reaches it, as one stuck in a driver does:
+ * egpuctl leaves it running and goes on. A program that couldn't start, or ran past its limit, is
+ * reported as a warning.
+ *
+ * @see program.c
+ *
+ * @author Claude Code (Anthropic)
+ * @par Reviewer
+ * Yuriy Dzera
+ */
 
 #ifndef EGPUCTL_PROGRAM_H
 #define EGPUCTL_PROGRAM_H
 
 #include <stddef.h>
 
-// Every program egpuctl runs (program.c has their paths)
+/** @brief Every program egpuctl runs; program.c has their paths. */
 enum program {
-    PROGRAM_JOURNALCTL,      // journalctl --sync, as v4's flush_logs()
-    PROGRAM_SYNC,            // sync, the same
-    PROGRAM_MODPROBE,        // loads the driver
-    PROGRAM_UDEVADM,         // waits for udev
-    PROGRAM_NVIDIA_SMI,      // the GPU's numbers and clocks
-    PROGRAM_SYSTEMCTL,       // whether supergfxd runs; system --restore's daemon-reload
-    PROGRAM_UPDATE_GRUB,     // rebuilds the GRUB menu
-    PROGRAM_GRUB_MKCONFIG,   // the same, where update-grub is missing
+    /** journalctl --sync, as v4's flush_logs(). */
+    PROGRAM_JOURNALCTL,
+    /** sync, the same. */
+    PROGRAM_SYNC,
+    /** Loads the driver, and tells whether the driver's block works. */
+    PROGRAM_MODPROBE,
+    /** Waits for udev. */
+    PROGRAM_UDEVADM,
+    /** The GPU's numbers and clocks, and persistence mode. */
+    PROGRAM_NVIDIA_SMI,
+    /** Whether supergfxd runs; system --restore's daemon-reload. */
+    PROGRAM_SYSTEMCTL,
+    /** Rebuilds the GRUB menu. */
+    PROGRAM_UPDATE_GRUB,
+    /** The same, where update-grub is missing. */
+    PROGRAM_GRUB_MKCONFIG,
 };
+
+/** @brief How many programs enum program names. */
 constexpr unsigned PROGRAM_COUNT = PROGRAM_GRUB_MKCONFIG + 1;
 
-// Where a program's output goes, as v4 redirected it
+/** @brief Where a program's output goes, as v4 redirected it. */
 enum program_output {
-    PROGRAM_DISCARD,         // stdout and stderr to /dev/null: v4's "cmd >/dev/null 2>&1"
-    PROGRAM_STDOUT,          // stdout kept, stderr to /dev/null: v4's "$(cmd 2>/dev/null)"
-    PROGRAM_STDOUT_STDERR,   // both kept, in the order written: v4's "$(cmd 2>&1)"
+    /** stdout and stderr to /dev/null: v4's "cmd >/dev/null 2>&1". */
+    PROGRAM_DISCARD,
+    /** stdout kept, stderr to /dev/null: v4's "$(cmd 2>/dev/null)". */
+    PROGRAM_STDOUT,
+    /** Both kept, in the order written: v4's "$(cmd 2>&1)". */
+    PROGRAM_STDOUT_STDERR,
 };
 
-// How a run ended
+/** @brief How a run ended. */
 enum program_end {
-    PROGRAM_EXITED,          // the program exited; status is its exit code
-    PROGRAM_SIGNALED,        // a signal ended it, before its time limit; status is the signal
-    PROGRAM_NOT_STARTED,     // it couldn't start; status is the error number (errno)
-    PROGRAM_TIMED_OUT,       // it ran past its time limit and was stopped, however it ended
-    PROGRAM_ABANDONED,       // it ran past its time limit and couldn't be stopped
+    /** The program exited; status is its exit code. */
+    PROGRAM_EXITED,
+    /** A signal ended it, before its time limit; status is the signal. */
+    PROGRAM_SIGNALED,
+    /** It couldn't start; status is the error number (errno). */
+    PROGRAM_NOT_STARTED,
+    /** It ran past its time limit and was stopped, however it ended. */
+    PROGRAM_TIMED_OUT,
+    /** It ran past its time limit and couldn't be stopped. */
+    PROGRAM_ABANDONED,
 };
 
-// The most arguments egpuctl passes to a program, and the room for all of them with the
-// program's name, each with its NUL
+/** @brief The most arguments egpuctl passes to a program. */
 constexpr size_t PROGRAM_ARGS_MAX = 8;
+
+/** @brief Room for all of a program's arguments with its name, each with its NUL. */
 constexpr size_t PROGRAM_ARGS_SIZE = 1024;
 
-// The most output egpuctl keeps from one run, with its NUL: 64 KiB (8 KiB until step 19).
-// modprobe's errors, nvidia-smi's numbers and the GRUB menu's rebuild log fit easily, and so
-// does nvidia-smi's list of the clocks the driver supports, about 18 KB on this laptop; more is
-// read and dropped, and marked (C2). Every program_result is static, as it is that large.
+/**
+ * @brief The most output egpuctl keeps from one run, its NUL included: 64 KiB.
+ *
+ * @details modprobe's errors, nvidia-smi's numbers and the GRUB menu's rebuild log fit easily,
+ * and so does nvidia-smi's list of the clocks the driver supports, about 18 KB on this laptop;
+ * more is read and dropped, and marked (C2). Every struct program_result is static, as it is that
+ * large.
+ */
 constexpr size_t PROGRAM_OUTPUT_SIZE = 65536;
 
+/** @brief How a run ended, and what the program printed. */
 struct program_result {
+    /** How it ended. */
     enum program_end end;
-    int status;                          // see enum program_end; 0 for the others
-    bool cut;                            // the program printed more than output holds
-    size_t length;                       // of output, without its NUL
-    char output[PROGRAM_OUTPUT_SIZE];    // what it printed, as bash's $(...) gives it: NUL bytes
-                                         // dropped, trailing line breaks removed
+    /** The exit code, signal or error number, as enum program_end says; 0 for the others. */
+    int status;
+    /** The program printed more than output holds. */
+    bool cut;
+    /** The length of output, without its NUL. */
+    size_t length;
+    /** What it printed, as bash's $(...) gives it: no NUL bytes, no line breaks at the end. */
+    char output[PROGRAM_OUTPUT_SIZE];
 };
 
-// Runs PROGRAM with ARGS, a list that ends with nullptr, without the program's name. Its output
-// goes where OUTPUT says, and it may run for LIMIT seconds (R1). True if it exited with 0;
-// RESULT says how it ended and what it printed. A program that couldn't start, or ran past its
-// limit, is reported with output_warn(). It never stops egpuctl, so output_fail() can use it.
-[[nodiscard]] bool program_run(enum program program, const char *const args[],
-                               enum program_output output, unsigned limit,
-                               struct program_result *result);
+/**
+ * @brief Runs @p program with @p args, and tells how it ended and what it printed.
+ *
+ * @details Starts the program as the file block says, sends its output where @p output says, and
+ * follows it to its end or past @p limit (R1). A program that couldn't start, or ran past its
+ * limit, is reported with output_warn(); how it ended by itself is for the caller to judge. It is
+ * needed so that every program egpuctl runs is run the one safe way. It is used for every program
+ * egpuctl runs; as it never stops egpuctl, output_fail() can use it too, to flush the journal.
+ *
+ * @param[in]  program  The program.
+ * @param[in]  args     Its arguments, without its name, in a list that ends with nullptr.
+ * @param[in]  output   Where its output goes.
+ * @param[in]  limit    Its time limit, in seconds.
+ * @param[out] result   Receives how it ended and what it printed.
+ *
+ * @retval true   It exited with 0.
+ * @retval false  It exited with another code, a signal ended it, it couldn't start, or it ran past
+ *                its limit; @p result says which.
+ *
+ * @warning Changes the system as the program does, such as modprobe loading the driver.
+ */
+[[nodiscard]] bool program_run(enum program program, const char *const args[], enum program_output output, unsigned limit, struct program_result *result);
 
-// Every line of what a program printed, each a message, in place of v4 letting it print to the
-// terminal: status's nvidia-smi, prepare's update-grub. A last line that was cut says so (C2).
+/**
+ * @brief Shows every line of what a program printed, each as a message.
+ *
+ * @details Shows each line with output_info(); a last line that was cut says so (C2). It is needed
+ * because v4 let these programs print to the terminal, and egpuctl's own output also goes to the
+ * journal and to JSON. It is used for what nvidia-smi printed in status and clock, and for what
+ * update-grub or systemctl printed in system --prepare and --restore.
+ *
+ * @param[in] result  What program_run() gave.
+ */
 void program_show_output(const struct program_result *result);
 
-// For a dry run: "Would run PROGRAM ARGS ...", the program's name and ARGS as program_run() would
-// pass them, as a message. They always fit; were they longer, the line would say it was cut (C2).
+/**
+ * @brief Shows "Would run PROGRAM ARGS ...", as a plan's message.
+ *
+ * @details Shows the program's name and @p args as program_run() would pass them, with a space
+ * between. They always fit; were they longer, the line would say it was cut (C2). It is needed so
+ * that a plan shows every program the command would run. It is used by the plans of link, clock
+ * and system.
+ *
+ * @param[in] program  The program.
+ * @param[in] args     Its arguments, without its name, in a list that ends with nullptr.
+ */
 void program_would_run(enum program program, const char *const args[]);
 
-// Whether PROGRAM is installed: its path leads to a regular file that egpuctl may execute, as
-// v4's "command -v" tests it
+/**
+ * @brief Tells whether @p program is installed, as v4's "command -v" tests it.
+ *
+ * @details Checks that the program's path leads to a regular file that egpuctl may execute. It is
+ * needed because some programs are optional, such as nvidia-smi and update-grub, and a missing one
+ * calls for v4's message, not a failed start. It is used before running such a program.
+ *
+ * @param[in] program  The program.
+ *
+ * @retval true   Its path leads to a regular file egpuctl may execute.
+ * @retval false  It doesn't.
+ */
 [[nodiscard]] bool program_installed(enum program program);
 
-// PROGRAM's name, such as "modprobe", and its path, such as "/usr/bin/modprobe"
+/**
+ * @brief Gives @p program's name, such as "modprobe".
+ *
+ * @details Returns the name it is started with and named by in messages. It is needed to name the
+ * program a command uses. It is used to say which program rebuilds the GRUB menu, and by the unit
+ * tests' driver.
+ *
+ * @param[in] program  The program.
+ *
+ * @return The name, a string that lives as long as the program.
+ */
 [[nodiscard]] const char *program_name(enum program program);
+
+/**
+ * @brief Gives @p program's path, such as "/usr/bin/modprobe".
+ *
+ * @details Returns the absolute path it is started from (S4). It is needed so that the tests can
+ * check every path. It is used by the unit tests' driver.
+ *
+ * @param[in] program  The program.
+ *
+ * @return The path, a string that lives as long as the program.
+ */
 [[nodiscard]] const char *program_path(enum program program);
 
 #endif

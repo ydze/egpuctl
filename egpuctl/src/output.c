@@ -1,8 +1,20 @@
-// output.c - egpuctl's messages: the terminal as in v4, the journal, and JSON lines. See
-// output.h.
-//
-// Write errors on stdout and stderr are ignored on purpose, hence the (void) casts: the
-// journal keeps the record, and a run must finish even when its reader is gone (R2).
+/**
+ * @file output.c
+ * @brief Implementation of output.h: each message formatted once, then printed and logged.
+ *
+ * @details Formats each message into a fixed buffer, cut with a mark when it is too long (C2),
+ * prints it on the terminal or as a JSON line, and logs it with syslog(), which the journal takes
+ * in. Write errors on stdout and stderr are ignored on purpose, hence the (void) casts: the
+ * journal keeps the record, and a run must finish even when its reader is gone (R2). Keeping
+ * every format in this one file is needed so that every message of every command looks the same.
+ * It runs for every message egpuctl gives.
+ *
+ * @see output.h
+ *
+ * @author Claude Code (Anthropic)
+ * @par Reviewer
+ * Yuriy Dzera
+ */
 
 #include "output.h"
 
@@ -22,22 +34,40 @@ static_assert(JSON_SIZE >= 6 * OUTPUT_MESSAGE_SIZE + 512, "a message must always
 static_assert(sizeof TXT_OUTPUT_CUT < OUTPUT_MESSAGE_SIZE);
 static_assert(sizeof TXT_OUTPUT_BAD_MESSAGE <= OUTPUT_MESSAGE_SIZE);
 
-// Time limits for syncing the journal (R1), in seconds. journalctl --sync takes a moment; sync
-// waits for every disk, and a slow USB stick full of new files can take a while.
+/** @brief Time limit for journalctl --sync, in seconds (R1): it takes a moment. */
 static constexpr unsigned JOURNAL_SYNC_LIMIT = 10;
+
+/**
+ * @brief Time limit for sync, in seconds (R1).
+ *
+ * @details sync waits for every disk, and a slow USB stick full of new files can take a while.
+ */
 static constexpr unsigned SYNC_LIMIT = 60;
 
+/** @brief Whether to print JSON lines (--json) instead of messages for the terminal. */
 static bool json_mode;
-static char message[OUTPUT_MESSAGE_SIZE];
-static char failure[OUTPUT_MESSAGE_SIZE];   // its own, so the hook's warnings leave it alone
-static struct json line;          // a step, info, warn or failure line
-static struct json done_line;     // the success line, which a command may fill with data
 
-// The command's result is out: the result line, or the failure on the terminal. Any message
-// after it goes to the journal only, so the result line stays the last line.
+/** @brief The formatted text of a step, information, warning or success. */
+static char message[OUTPUT_MESSAGE_SIZE];
+
+/** @brief The formatted text of a failure: its own, so that the hook's warnings leave it alone. */
+static char failure[OUTPUT_MESSAGE_SIZE];
+
+/** @brief The JSON line of a step, information, warning or failure. */
+static struct json line;
+
+/** @brief The result line of a success, which a command may fill with data. */
+static struct json done_line;
+
+/**
+ * @brief Whether the command's result is out: the result line, or the failure on the terminal.
+ *
+ * @details Any message after it goes into the journal only, so that the result line stays the
+ * last line.
+ */
 static bool finished;
 
-// What output_fail() calls first (output_on_fail())
+/** @brief What output_fail() calls first, as output_on_fail() set it; nullptr for nothing. */
 static void (*fail_hook)(enum result_code code, const char *text);
 
 const char *result_name(enum result_code code)
@@ -81,7 +111,8 @@ const char *result_name(enum result_code code)
     case RESULT_CLOCKS_UNREADABLE: return "clocks-unreadable";
     case RESULT_CLOCKS_NOT_SET: return "clocks-not-set";
     }
-    return "unknown";   // not reached: -Wswitch makes sure every code has its name above
+    // Not reached: -Wswitch makes sure every code has its name above.
+    return "unknown";
 }
 
 void output_init(bool json)
@@ -101,28 +132,58 @@ void output_init(bool json)
     openlog("egpuctl", LOG_PID, LOG_USER);
 }
 
-// The message for FORMAT, in BUFFER: the shared one, or the failure's
-[[gnu::format(printf, 2, 0)]]
-static const char *format_into(char buffer[static OUTPUT_MESSAGE_SIZE], const char *format,
-                               va_list ap)
+/**
+ * @brief Formats a message into @p buffer, cut with a mark if it is too long.
+ *
+ * @details Formats with vsnprintf(). A message that doesn't fit ends with TXT_OUTPUT_CUT,
+ * " [message cut]", and one that can't be formatted becomes TXT_OUTPUT_BAD_MESSAGE. It is needed
+ * so that a message is never cut silently (C2), nor lost. It is used for every message: into the
+ * shared buffer, or for a failure into its own.
+ *
+ * @param[out] buffer  Receives the message, NUL-terminated.
+ * @param[in]  format  printf format of the message.
+ * @param[in]  ap      The format's arguments.
+ *
+ * @return @p buffer.
+ */
+[[gnu::format(printf, 2, 0)]] static const char *format_into(char buffer[static OUTPUT_MESSAGE_SIZE], const char *format, va_list ap)
 {
     const int length = vsnprintf(buffer, OUTPUT_MESSAGE_SIZE, format, ap);
     if (length < 0) {
         memcpy(buffer, TXT_OUTPUT_BAD_MESSAGE, sizeof TXT_OUTPUT_BAD_MESSAGE);
     } else if ((size_t)length >= OUTPUT_MESSAGE_SIZE) {
-        memcpy(&buffer[OUTPUT_MESSAGE_SIZE - sizeof TXT_OUTPUT_CUT], TXT_OUTPUT_CUT,
-               sizeof TXT_OUTPUT_CUT);
+        memcpy(&buffer[OUTPUT_MESSAGE_SIZE - sizeof TXT_OUTPUT_CUT], TXT_OUTPUT_CUT, sizeof TXT_OUTPUT_CUT);
     }
     return buffer;
 }
 
-[[gnu::format(printf, 1, 0)]]
-static const char *format_message(const char *format, va_list ap)
+/**
+ * @brief Formats a message into the shared buffer, as format_into() does.
+ *
+ * @details Formats into the buffer that steps, information, warnings and successes share. It is
+ * needed because those messages are printed at once and never kept, so one buffer serves them
+ * all; a failure has its own. It is used for every message but a failure.
+ *
+ * @param[in] format  printf format of the message.
+ * @param[in] ap      The format's arguments.
+ *
+ * @return The message, valid until the next one.
+ */
+[[gnu::format(printf, 1, 0)]] static const char *format_message(const char *format, va_list ap)
 {
     return format_into(message, format, ap);
 }
 
-// What every JSON line starts with: the interface version and the event
+/**
+ * @brief Begins a JSON line with what every line starts with: the interface version and the event.
+ *
+ * @details Starts the object and adds "v" and "event". It is needed so that every line carries
+ * the interface version, which the tray checks before it trusts a line. It is used for every JSON
+ * line.
+ *
+ * @param[out] json   The line to begin.
+ * @param[in]  event  The event: "step", "info", "warn" or "result".
+ */
 static void json_start(struct json *json, const char *event)
 {
     json_begin(json);
@@ -130,6 +191,17 @@ static void json_start(struct json *json, const char *event)
     json_add_string(json, "event", event);
 }
 
+/**
+ * @brief Begins a result line: "ok", "code" and "text" after the version and the event.
+ *
+ * @details Adds "ok", true only for RESULT_DONE, the code's name and the text. It is needed so
+ * that a success and a failure have the same result line. It is used for a failure, and for a
+ * success before its data.
+ *
+ * @param[out] json  The line to begin.
+ * @param[in]  code  The result code.
+ * @param[in]  text  The result's text.
+ */
 static void json_start_result(struct json *json, enum result_code code, const char *text)
 {
     json_start(json, "result");
@@ -138,14 +210,29 @@ static void json_start_result(struct json *json, enum result_code code, const ch
     json_add_string(json, "text", text);
 }
 
+/**
+ * @brief Prints a finished JSON line on stdout, with its line break.
+ *
+ * @details Writes the line and ignores a write error (R2). It is needed as the one place where
+ * JSON reaches stdout. It is used for every JSON line, once it is ended.
+ *
+ * @param[in] json  The finished line.
+ */
 static void print_json(const struct json *json)
 {
     (void)fputs(json->text, stdout);
     (void)fputc('\n', stdout);
 }
 
-// A step, info or warn line. If it didn't fit, which a single message can't, a short warn
-// line goes out instead, so the reader never gets broken JSON.
+/**
+ * @brief Ends and prints a step, info or warn line.
+ *
+ * @details If the line didn't fit, which a single message can't make happen, a short warn line,
+ * TXT_OUTPUT_TOO_LONG, goes out instead. It is needed so that a reader never gets broken JSON. It
+ * is used for every step, info and warn line.
+ *
+ * @param[in,out] json  The line to end and print.
+ */
 static void print_event_line(struct json *json)
 {
     if (!json_end(json)) {
@@ -156,8 +243,16 @@ static void print_event_line(struct json *json)
     print_json(json);
 }
 
-// A result line. If it didn't fit (too much data), the result still goes out, without the
-// data.
+/**
+ * @brief Ends and prints a result line.
+ *
+ * @details If the line didn't fit, because a command added too much data, the result still goes
+ * out, without the data and with TXT_OUTPUT_TOO_LONG as its text. It is needed so that a reader
+ * always gets the result. It is used for every result line, on success and on failure.
+ *
+ * @param[in,out] json  The line to end and print.
+ * @param[in]     code  The result code, for the line without the data.
+ */
 static void print_result_line(struct json *json, enum result_code code)
 {
     if (!json_end(json)) {
@@ -167,15 +262,13 @@ static void print_result_line(struct json *json, enum result_code code)
     print_json(json);
 }
 
-// As in v4, how journalctl and sync end doesn't matter, but program_run() reports one that
-// couldn't start or ran past its time limit.
 void output_sync(void)
 {
-    static struct program_result result;   // static: it's 64 KB
-    (void)program_run(PROGRAM_JOURNALCTL, (const char *const[]){ "--sync", nullptr },
-                      PROGRAM_DISCARD, JOURNAL_SYNC_LIMIT, &result);
-    (void)program_run(PROGRAM_SYNC, (const char *const[]){ nullptr }, PROGRAM_DISCARD,
-                      SYNC_LIMIT, &result);
+    // As in v4, how journalctl and sync end doesn't matter, but program_run() reports one that
+    // couldn't start or ran past its time limit. The result is static: it's 64 KB.
+    static struct program_result result;
+    (void)program_run(PROGRAM_JOURNALCTL, (const char *const[]){ "--sync", nullptr }, PROGRAM_DISCARD, JOURNAL_SYNC_LIMIT, &result);
+    (void)program_run(PROGRAM_SYNC, (const char *const[]){ nullptr }, PROGRAM_DISCARD, SYNC_LIMIT, &result);
 }
 
 void output_step(unsigned n, unsigned total, const char *format, ...)
@@ -272,7 +365,8 @@ void output_fail(enum result_code code, const char *format, ...)
         (void)fprintf(stderr, "\n[X] %s\n", text);
     }
     syslog(LOG_ERR, "FAIL: %s", text);
-    finished = true;   // so a warning while syncing goes to the journal only
+    // So that a warning while syncing goes into the journal only.
+    finished = true;
     output_sync();
     exit(EXIT_FAILED);
 }

@@ -1,4 +1,18 @@
-// status.c - the status command, in v4's order. See status.h.
+/**
+ * @file status.c
+ * @brief Implementation of status.h: the status command, in v4's order, and its result line.
+ *
+ * @details Implements status.h. Each part of v4's status has its function here: the records and
+ * whether they still apply, the driver autoload blocks and nvidia-smi's numbers; the eGPU's link
+ * is read and shown by link.c. What each part found is kept in one place, so that the result
+ * line's JSON is written from it at the end. It runs for egpuctl status.
+ *
+ * @see status.h
+ *
+ * @author Claude Code (Anthropic)
+ * @par Reviewer
+ * Yuriy Dzera
+ */
 
 #include "status.h"
 
@@ -13,21 +27,32 @@
 #include "record.h"
 #include "texts.h"
 
+/** @brief Number of elements in an array, worked out at compile time. */
 #define ARRAY_SIZE(array) (sizeof (array) / sizeof (array)[0])
 
-// What became of the last lock: lock.state in the JSON; since step 19 also what became of the
-// last clock command, clock.state
+/** @brief What became of the last lock or clock command: lock.state and clock.state in JSON. */
 enum lock_state {
-    LOCK_NONE,         // no record: no run in this boot
-    LOCK_UNREADABLE,   // a record that can't be read
-    LOCK_FAILED,       // the last run failed
-    LOCK_APPLIES,      // it locked the link, and the lock still applies; it set the clocks,
-                       // and they still apply to the same GPU
-    LOCK_LOST,         // it locked the link, but the GPU or its Link Control 2 changed since;
-                       // it set the clocks, but the GPU went away or came back since
-    LOCK_UNLOCKED,     // since step 20: the last link command unlocked the link
+    /** No record: no run in this boot. */
+    LOCK_NONE,
+    /** A record that can't be read. */
+    LOCK_UNREADABLE,
+    /** The last run failed. */
+    LOCK_FAILED,
+    /**
+     * It locked the link, and the lock still applies; it set the clocks, and they still apply to
+     * the same GPU.
+     */
+    LOCK_APPLIES,
+    /**
+     * It locked the link, but the GPU or its Link Control 2 changed since; it set the clocks, but
+     * the GPU went away or came back since.
+     */
+    LOCK_LOST,
+    /** The last link command unlocked the link. */
+    LOCK_UNLOCKED,
 };
 
+/** @brief The states' names in the JSON, by enum lock_state. */
 static const char *const lock_names[] = {
     [LOCK_NONE] = "none",
     [LOCK_UNREADABLE] = "unreadable",
@@ -38,28 +63,57 @@ static const char *const lock_names[] = {
 };
 static_assert(ARRAY_SIZE(lock_names) == LOCK_UNLOCKED + 1, "a name for every state");
 
-// Everything status found, for the result line
+/**
+ * @brief Everything status found, for the result line.
+ *
+ * @details Static, as it is over 8 KB.
+ */
 static struct {
+    /** What became of the last lock. */
     enum lock_state lock;
+    /** The lock record, when lock is neither LOCK_NONE nor LOCK_UNREADABLE. */
     struct record record;
+    /** What became of the last clock command. */
     enum lock_state clock;
+    /** The clock record, when clock is neither LOCK_NONE nor LOCK_UNREADABLE. */
     struct clock_record clock_record;
+    /** Whether supergfxd, which fights over the eGPU, is there. */
     bool supergfxd;
+    /** Whether the boot blacklist is active. */
     bool boot_blacklist;
+    /** Whether the block file is in place. */
     bool block_file;
-    enum host_block block;   // what modprobe says of it, where the block file has its line
+    /** What modprobe says of the block, where the block file has its line. */
+    enum host_block block;
+    /** Whether the nvidia module is loaded. */
     bool driver_loaded;
+    /** The eGPU and its path. */
     struct egpu egpu;
+    /** Its link's registers. */
     struct link_state link;
+    /** Whether the GPU answers on the bus. */
     bool alive;
+    /** Whether numbers holds nvidia-smi's values. */
     bool has_numbers;
+    /** nvidia-smi's values. */
     struct nvidia_numbers numbers;
-} found;   // static: it's over 8 KB
+} found;
 
-static struct program_result smi;   // what nvidia-smi printed; static, it's 64 KB
+/** @brief What nvidia-smi printed; static, as it is 64 KB. */
+static struct program_result smi;
 
-// v4's "Automatic setup" becomes the lock record: what the last run in this boot did, and
-// whether its lock still applies; since step 20, or that the link was unlocked
+/**
+ * @brief Shows the lock record: what the last run in this boot did, and whether it still applies.
+ *
+ * @details v4's "Automatic setup" becomes the lock record. Reads it, says what the last run did
+ * and, for a lock, checks with record_applies() that the GPU and its Link Control 2 are still as
+ * the lock left them. It is needed so that the user sees whether the link is still locked. It is
+ * used first in status.
+ *
+ * @param[out] record  Receives the record, when there is one that can be read.
+ *
+ * @return What became of the last lock.
+ */
 [[nodiscard]] static enum lock_state show_lock(struct record *record)
 {
     switch (record_read(record)) {
@@ -78,8 +132,8 @@ static struct program_result smi;   // what nvidia-smi printed; static, it's 64 
     }
     output_info(TXT_RECORD_DONE, record->text, record->uptime);
     if (record->unlock) {
-        // Since step 20. No danger in a lock that is gone, so nothing to check: the link's lines
-        // below show what Link Control 2 holds.
+        // No danger in a lock that is gone, so nothing to check: the link's lines below show
+        // what Link Control 2 holds.
         return LOCK_UNLOCKED;
     }
     const char *device = nullptr;
@@ -95,12 +149,24 @@ static struct program_result smi;   // what nvidia-smi printed; static, it's 64 
         output_warn(TXT_RECORD_LNKCTL2_CHANGED, device, now);
         return LOCK_LOST;
     }
-    return LOCK_LOST;   // not reached: -Wswitch makes sure every verdict is handled above
+    // Not reached: -Wswitch makes sure every verdict is handled above.
+    return LOCK_LOST;
 }
 
-// The clock record (since step 19): what the last clock command in this boot set, and whether
-// it still applies, to the same GPU. Without a record, nothing: the lock's line says what the
-// lock left the clocks at.
+/**
+ * @brief Shows the clock record: what the last clock command in this boot set, and whether it
+ * still applies.
+ *
+ * @details Reads the record and checks that the GPU is still the one the clocks were set on: a
+ * replug brings the GPU back in a new sysfs folder, with the driver's defaults. Without a record
+ * it shows nothing, as the lock's line says what the lock left the clocks at. It is needed so
+ * that the user sees whether the clocks are still set. It is used in status, right after
+ * show_lock().
+ *
+ * @param[out] record  Receives the record, when there is one that can be read.
+ *
+ * @return What became of the last clock command.
+ */
 [[nodiscard]] static enum lock_state show_clock(struct clock_record *record)
 {
     switch (clock_record_read(record)) {
@@ -117,7 +183,6 @@ static struct program_result smi;   // what nvidia-smi printed; static, it's 64 
         return LOCK_FAILED;
     }
     output_info(TXT_RECORD_DONE, record->text, record->uptime);
-    // A replug brings the GPU back in a new sysfs folder, with the driver's defaults.
     long long inode = 0;
     if (!record_inode(record->gpu, &inode) || inode != record->inode) {
         output_warn(TXT_CLOCK_RECORD_GPU_CHANGED);
@@ -126,7 +191,14 @@ static struct program_result smi;   // what nvidia-smi printed; static, it's 64 
     return LOCK_APPLIES;
 }
 
-// v4's "Driver autoload blocks"
+/**
+ * @brief Shows v4's "Driver autoload blocks", and whether the driver is loaded.
+ *
+ * @details Checks the boot blacklist, the block file and, where the file has its line, whether
+ * modprobe runs it, which v4 took for granted; then whether the nvidia module is loaded. What it
+ * finds goes in found. It is needed because the blocks are what keep the driver from loading
+ * before the link is locked. It is used in status, after the conflicts.
+ */
 static void show_blocks(void)
 {
     found.boot_blacklist = host_boot_blacklist_active();
@@ -138,7 +210,6 @@ static void show_blocks(void)
     found.block_file = host_block_file_active();
     if (found.block_file) {
         output_info(TXT_STATUS_BLOCK_IN_PLACE, HOST_BLOCK_FILE);
-        // New (since step 17): whether modprobe runs it, which v4 took for granted
         found.block = host_check_block();
         if (found.block == HOST_BLOCK_WORKS) {
             output_info(TXT_HOST_BLOCK_WORKS);
@@ -154,9 +225,15 @@ static void show_blocks(void)
     }
 }
 
-// nvidia-smi's numbers, v4's last lines. v4 ran it whenever the driver was loaded; egpuctl
-// doesn't wake a GPU whose link isn't locked, as that can change its speed, which resets the
-// laptop, nor one that doesn't answer, which would keep nvidia-smi waiting (Feature parity).
+/**
+ * @brief Shows nvidia-smi's numbers, v4's last lines, when it is safe to run it.
+ *
+ * @details v4 ran nvidia-smi whenever the driver was loaded. egpuctl doesn't wake a GPU whose link
+ * isn't locked, as that can change its speed, which resets the laptop, nor one that doesn't
+ * answer, which would keep nvidia-smi waiting (Feature parity); it says why instead. It is needed
+ * for the numbers v4 showed. It is used last in status, when the driver is loaded and nvidia-smi
+ * is installed.
+ */
 static void show_numbers(void)
 {
     if (!found.alive) {
@@ -172,11 +249,20 @@ static void show_numbers(void)
     found.has_numbers = exited_0 && nvidia_parse(smi.output, &found.numbers);
 }
 
-// ---- the result line's data (status.h)
+// ---- The result line's data (status.h).
 
-// The field MASK of a register, or null if it couldn't be read
-static void add_field(struct json *json, const char *name, const struct link_register *reg,
-                      uint32_t mask)
+/**
+ * @brief Adds a field of a register to the JSON, or null if the register couldn't be read.
+ *
+ * @details It is needed because every register status puts in its JSON may have failed to read.
+ * It is used for each field of the link and the ports.
+ *
+ * @param[in,out] json  The JSON being written.
+ * @param[in]     name  The key.
+ * @param[in]     reg   The register, as link_read() read it.
+ * @param[in]     mask  The field's bits in the register.
+ */
+static void add_field(struct json *json, const char *name, const struct link_register *reg, uint32_t mask)
 {
     if (reg->status == PCIE_OK) {
         json_add_int(json, name, pcie_field(reg->value, mask));
@@ -185,6 +271,14 @@ static void add_field(struct json *json, const char *name, const struct link_reg
     }
 }
 
+/**
+ * @brief Adds "lock" to the JSON: the lock record and what became of it.
+ *
+ * @details An unlock's record has neither a generation nor clocks, so both are null. It is needed
+ * so that the tray can show the last lock. It is used first in add_found().
+ *
+ * @param[in,out] json  The JSON being written.
+ */
 static void add_lock(struct json *json)
 {
     const struct record *record = &found.record;
@@ -194,7 +288,7 @@ static void add_lock(struct json *json)
         json_add_bool(json, "ok", record->ok);
         json_add_string(json, "code", record->code);
         json_add_string(json, "text", record->text);
-        if (record->unlock) {   // since step 20: an unlock has neither
+        if (record->unlock) {
             json_add_null(json, "gen");
             json_add_null(json, "clocks");
         } else {
@@ -212,7 +306,16 @@ static void add_lock(struct json *json)
     json_end_object(json);
 }
 
-// clock in the JSON (since step 19): the clock record, as lock has the lock record
+/**
+ * @brief Adds "clock" to the JSON: the clock record and what became of it, as "lock" has the
+ * lock record.
+ *
+ * @details Only clock --lock low records the clocks it set, so memory and graphics are null for
+ * the other records. It is needed so that the tray can show the last clock command. It is used in
+ * add_found(), after add_lock().
+ *
+ * @param[in,out] json  The JSON being written.
+ */
 static void add_clock(struct json *json)
 {
     const struct clock_record *record = &found.clock_record;
@@ -223,7 +326,7 @@ static void add_clock(struct json *json)
         json_add_string(json, "code", record->code);
         json_add_string(json, "text", record->text);
         json_add_string(json, "clocks", record->clocks);
-        if (record->memory != 0) {   // low: the record has both
+        if (record->memory != 0) {
             json_add_int(json, "memory", record->memory);
             json_add_int(json, "graphics", record->graphics);
         } else {
@@ -237,6 +340,17 @@ static void add_clock(struct json *json)
     json_end_object(json);
 }
 
+/**
+ * @brief Adds one device of "ports" to the JSON: its address, target speed, autonomous speed
+ * changes, ASPM and L1 substates.
+ *
+ * @details It is needed so that the tray can show what each end of the link is set to. It is
+ * used in add_found(), for the port, then the GPU.
+ *
+ * @param[in,out] json     The JSON being written, inside the "ports" array.
+ * @param[in]     address  The device's PCI address.
+ * @param[in]     device   Its registers, as link_read() read them.
+ */
 static void add_port(struct json *json, const char *address, const struct link_device *device)
 {
     const struct link_register *control_2 = &device->control_2;
@@ -244,8 +358,7 @@ static void add_port(struct json *json, const char *address, const struct link_d
     json_add_string(json, "address", address);
     add_field(json, "target_speed", control_2, PCIE_LINK_CONTROL_2_TARGET_LINK_SPEED);
     if (control_2->status == PCIE_OK) {
-        json_add_bool(json, "autonomous",
-                      (control_2->value & PCIE_LINK_CONTROL_2_HW_AUTONOMOUS_SPEED_DISABLE) == 0);
+        json_add_bool(json, "autonomous", (control_2->value & PCIE_LINK_CONTROL_2_HW_AUTONOMOUS_SPEED_DISABLE) == 0);
     } else {
         json_add_null(json, "autonomous");
     }
@@ -254,7 +367,14 @@ static void add_port(struct json *json, const char *address, const struct link_d
     json_end_object(json);
 }
 
-// In the order status shows them
+/**
+ * @brief Adds everything status found to the JSON, in the order status shows it.
+ *
+ * @details The keys are those status.h lists. It is needed for the result line of status --json.
+ * It is used once, at the end of status.
+ *
+ * @param[in,out] json  The JSON of the result line.
+ */
 static void add_found(struct json *json)
 {
     add_lock(json);
@@ -292,10 +412,8 @@ static void add_found(struct json *json)
     json_begin_object(json, "link");
     add_field(json, "speed", &link->status, PCIE_LINK_STATUS_CURRENT_LINK_SPEED);
     add_field(json, "width", &link->status, PCIE_LINK_STATUS_NEGOTIATED_LINK_WIDTH);
-    add_field(json, "gpu_max_speed", &link->gpu.capabilities,
-              PCIE_LINK_CAPABILITIES_MAX_LINK_SPEED);
-    add_field(json, "port_max_speed", &link->port.capabilities,
-              PCIE_LINK_CAPABILITIES_MAX_LINK_SPEED);
+    add_field(json, "gpu_max_speed", &link->gpu.capabilities, PCIE_LINK_CAPABILITIES_MAX_LINK_SPEED);
+    add_field(json, "port_max_speed", &link->port.capabilities, PCIE_LINK_CAPABILITIES_MAX_LINK_SPEED);
     json_end_object(json);
 
     json_begin_array(json, "ports");
@@ -306,8 +424,7 @@ static void add_found(struct json *json)
     if (found.has_numbers) {
         json_begin_object(json, "nvidia");
         for (size_t i = 0; i < NVIDIA_VALUES; i++) {
-            json_add_string(json, nvidia_value_name((enum nvidia_value)i),
-                            found.numbers.values[i]);
+            json_add_string(json, nvidia_value_name((enum nvidia_value)i), found.numbers.values[i]);
         }
         json_end_object(json);
     } else {

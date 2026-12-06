@@ -32,7 +32,9 @@ if(EGPUCTL_ANALYZE)
     find_program(CLANG_TIDY clang-tidy REQUIRED)
     # clang-tidy gets GCC's command line, minus the analyzer's flags, which clang doesn't know.
     list(TRANSFORM EGPUCTL_ANALYZER_FLAGS PREPEND "--removed-arg=" OUTPUT_VARIABLE removed)
-    set(CMAKE_C_CLANG_TIDY "${CLANG_TIDY}" ${removed})
+    # And clang's checks of the Doxygen comments, which .clang-tidy turns into findings.
+    set(documentation --extra-arg=-Wdocumentation --extra-arg=-Wdocumentation-pedantic --extra-arg=-Wdocumentation-unknown-command)
+    set(CMAKE_C_CLANG_TIDY "${CLANG_TIDY}" ${removed} ${documentation})
 endif()
 
 # The fuzz targets with libFuzzer, for the fuzz preset, which builds with clang (tests/fuzz).

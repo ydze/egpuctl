@@ -67,8 +67,8 @@ is `system --prepare`, `undo` is `system --restore`, and `--dry-run` is `--plan`
 It needs CMake, Ninja, GCC with C23 and pciutils; Python 3 for the tests, and clang-tidy for
 `./tools/check.sh`.
 
-    ./tools/check.sh      every check: GCC's analyzer and clang-tidy, then every test in the
-                          dev, sanitize and release builds
+    ./tools/check.sh      every check: the documentation comments, GCC's analyzer and
+                          clang-tidy, then every test in the dev, sanitize and release builds
     ./tools/package.sh    the pacman package, built from the last commit of master, with every
                           test run on that build, then the package itself checked
 

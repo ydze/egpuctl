@@ -1,22 +1,45 @@
-// signals.c - Ctrl+C and the termination signals, held (R3). See signals.h.
+/**
+ * @file signals.c
+ * @brief Implementation of signals.h with sigprocmask(), sigpending() and sigaction().
+ *
+ * @details Blocks the held signals with sigprocmask(), finds one that came with sigpending(), and
+ * asks sigaction() whether egpuctl ignores it. Keeping the held signals and the mask from before
+ * in one place is needed so that every command holds and releases them the same way (R3). It runs
+ * whenever a command holds the signals, asks whether one came, or releases them.
+ *
+ * @see signals.h
+ *
+ * @author Claude Code (Anthropic)
+ * @par Reviewer
+ * Yuriy Dzera
+ */
 
 #include "signals.h"
 
 #include <signal.h>
 #include <stddef.h>
 
+/** @brief Number of elements in an array, worked out at compile time. */
 #define ARRAY_SIZE(array) (sizeof (array) / sizeof (array)[0])
 
-// The signals held: Ctrl+C and those that ask a program to end, by the names a message gives them
+/**
+ * @brief The signals held: Ctrl+C and those that ask a program to end, in the order
+ * signals_held() looks at them.
+ */
 static const struct {
+    /** The signal's number. */
     int number;
+    /** Its name, as a message gives it. */
     const char *name;
 } HELD[] = {
     { SIGINT, "SIGINT" }, { SIGTERM, "SIGTERM" }, { SIGHUP, "SIGHUP" }, { SIGQUIT, "SIGQUIT" },
 };
 
+/** @brief Whether the signals are held: from signals_hold() until signals_release(). */
 static bool holding;
-static sigset_t mask_before;   // the signals blocked before signals_hold()
+
+/** @brief The signals that were blocked before signals_hold(). */
+static sigset_t mask_before;
 
 void signals_hold(void)
 {
@@ -43,8 +66,7 @@ const char *signals_held(void)
         // handler could change before it is unblocked.
         struct sigaction action = {};
         (void)sigaction(number, nullptr, &action);
-        if (sigismember(&pending, number) == 1 && sigismember(&mask_before, number) == 0
-            && action.sa_handler != SIG_IGN) {
+        if (sigismember(&pending, number) == 1 && sigismember(&mask_before, number) == 0 && action.sa_handler != SIG_IGN) {
             return HELD[i].name;
         }
     }

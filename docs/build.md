@@ -67,6 +67,7 @@ One CMake project builds both programs; the user's folder names, `egpuctl/` and 
                            laptop's list of clocks); a fake /sys, /proc/cmdline, /run,
                            /dev/kmsg, /etc, /usr/local, /boot
   tools/check.sh           every check a step must pass
+  tools/check_docs.py      the documentation comments, against Code conventions
   tools/fuzz.sh            every fuzz target with libFuzzer, for minutes
   tools/package.sh         the package built from master and checked, in build/package
   packaging/               PKGBUILD; egpuctl-tray.desktop and egpuctl-tray.notifyrc come
@@ -148,8 +149,15 @@ speed before the NVIDIA driver loads.
 - Every function that can fail is `[[nodiscard]]` and returns a result (C3). No VLAs, no recursion, fixed-size buffers, truncation is an error (C2).
 - No test hooks: the program has no test code, reads no environment variable and puts no fake root in front of its paths. The tests mount their fakes over the real paths instead (Testing and verification), so the build the user runs is the build that's tested (S2, S5).
 - Writes to stdout and stderr ignore their result on purpose, cast to `(void)`: the journal keeps the record, and a run must finish without its reader (R2).
-- Code and texts are plain ASCII. Lines are at most 100 columns, help texts at most 80.
-- Comments say why, briefly. The user reads the code to review it.
+- Code, comments and texts are plain ASCII. A line of code is never wrapped, however long it runs, and one wrapped before is joined again; a table, an initializer or a text keeps one entry or one output line per line. A text of several lines starts on the line after its name, a macro's after `#define NAME \` and a constant's after `NAME[] =`, with one line of the text per line. Comments wrap at 100 columns, help texts at 80.
+
+**Documentation comments** are Doxygen's, and the user reads them to review the code. `sysfs.h` and `sysfs.c` are the model. `tools/check_docs.py` checks that the rules below are kept, as part of `./tools/check.sh`, and clang checks the comments' Doxygen in the analyze build (`-Wdocumentation`, through clang-tidy); clangd shows the same warnings in the editor.
+
+- Every source file starts with a `/** */` block: `@file` with its name; a `@brief` of a sentence or two; `@details`, one paragraph that says what the code in the file does, why it is needed and when it is used; `@see` its header or source, if it has one; `@author Claude Code (Anthropic)`; `@par Reviewer` and Yuriy Dzera on the line after it.
+- Every function has a `/** */` block above it: a short `@brief` of what it does; `@details`, one paragraph on what it does, why it is needed and when it is used (the situation, not the callers); `@param[in]`, `@param[out]` or `@param[in,out]` for each parameter; `@return`, or one `@retval` per outcome, unless it returns nothing; then `@pre`, `@warning` (for what it changes on the system), `@note` and `@see` where they help. A public function's block is in its header, above the declaration, and only there; a `static` function's is in its `.c` file.
+- Every type, constant, macro and file-scope variable has a `/** @brief ... */` above it, with `@details` when it needs more; every field and enumerator a `/** ... */` line above it. A public variable's block is on its `extern` declaration in the header, as a public function's is. Items of one kind, such as the texts in `texts.h`, can share a Doxygen member group instead: a `/** @name TITLE */` block with a sentence or two on what they are, then `/** @{ */` before them and `/** @} */` after.
+- A header documents the contract, what a caller must know: sizes, NUL termination, what an output holds after a failure, what changes on the system. How the code works goes in the `.c` file.
+- A comment stands on its own line, above what it explains, never at the end of a line of code. Inside a function, comments are plain `//` and say why, not what. A comment names the requirement (C2) or the part of v4 it follows; history stays in git.
 
 **Dependencies:** pciutils (libpci), qt6-base, kstatusnotifieritem, knotifications, systemd-libs (libudev), nvidia-utils (nvidia-smi) and polkit (pkexec). All are already installed.
 

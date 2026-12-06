@@ -1,143 +1,271 @@
-// args.h - the command table and the argument grammar (S3).
-//
-// args_parse() checks every argument before egpuctl does anything. The grammar (since step 18;
-// clock since step 19):
-//
-//   egpuctl [help]                       -h and --help mean help
-//   egpuctl COMMAND help                 that command's help; -h and --help do the same
-//   egpuctl version [--json]
-//   egpuctl status [--json] [--gpu ADDRESS]
-//   egpuctl link ACTION [--json] [--gpu ADDRESS] [--force]
-//       ACTION   --lock GEN, or --plan lock GEN
-//   egpuctl clock ACTION [--json] [--gpu ADDRESS]
-//       ACTION   --lock CLOCKS, --unlock, --plan lock CLOCKS or --plan unlock
-//   egpuctl system ACTION [--json]
-//       ACTION   --prepare, --restore, --plan prepare or --plan restore
-//
-//   GEN       1, 2, 3 or 4
-//   CLOCKS    low or none
-//   ADDRESS   a full PCI address in lowercase, such as 0000:03:00.0 (v4's pattern)
-//
-// The command comes first. A command that has actions takes exactly one; then its options, in
-// any order, each at most once. link's --lock takes GEN as the next argument, clock's --lock
-// CLOCKS; --plan takes the action to plan, and then that action's own argument; --gpu takes
-// ADDRESS. help, -h or --help anywhere after a command shows that command's help instead,
-// whatever else is there. Anything else is an error.
+/**
+ * @file args.h
+ * @brief The commands, actions and options egpuctl knows, and the parser of its command line (S3).
+ *
+ * @details Declares the command table's rows, the parsed command line, struct args, and
+ * args_parse(), which checks every argument against the grammar before egpuctl does anything;
+ * with them the checks of CLOCKS and of a PCI address, and args_show(), which makes any outside
+ * text safe to show in a message. Checking the whole command line first is needed because
+ * egpuctl runs as root: a command line that doesn't fit must stop it before it reads or changes
+ * anything (S3). It is used at the start of every call, and later wherever a command looks at
+ * what was asked for.
+ *
+ * @see args.c
+ *
+ * @author Claude Code (Anthropic)
+ * @par Reviewer
+ * Yuriy Dzera
+ */
 
 #ifndef EGPUCTL_ARGS_H
 #define EGPUCTL_ARGS_H
 
 #include <stddef.h>
 
+/** @brief The commands egpuctl runs. */
 enum command {
+    /** help, -h, --help or no command at all: the overview, or a command's help. */
     COMMAND_HELP,
+    /** version: the program's version and the interface's. */
     COMMAND_VERSION,
+    /** status: the blocks, the link and the lock. */
     COMMAND_STATUS,
+    /** link: lock or unlock the GPU's PCIe link. */
     COMMAND_LINK,
+    /** clock: lock the GPU's clocks, or put them back at the driver's defaults. */
     COMMAND_CLOCK,
+    /** system: put the blocks on the driver's automatic loading in place, or remove them. */
     COMMAND_SYSTEM,
 };
 
-// What link, clock and system are asked to do
+/** @brief What link, clock and system are asked to do. */
 enum action {
-    ACTION_NONE,      // the commands without actions
-    ACTION_LOCK,      // link --lock GEN: v4's run, with clocks at the driver's defaults;
-                      // clock --lock CLOCKS: the clocks CLOCKS asks for
-    ACTION_UNLOCK,    // clock --unlock: the clocks back at the driver's defaults; link --unlock
-                      // (since step 20): Link Control 2 back at the PCIe defaults
-    ACTION_PREPARE,   // system --prepare: v4's prepare
-    ACTION_RESTORE,   // system --restore: v4's uninstall
+    /** For the commands without actions. */
+    ACTION_NONE,
+    /**
+     * link --lock GEN: v4's run, with the clocks at the driver's defaults; clock --lock CLOCKS:
+     * the clocks CLOCKS asks for.
+     */
+    ACTION_LOCK,
+    /**
+     * link --unlock: Link Control 2 back at the PCIe defaults; clock --unlock: the clocks back at
+     * the driver's defaults.
+     */
+    ACTION_UNLOCK,
+    /** system --prepare: v4's prepare. */
+    ACTION_PREPARE,
+    /** system --restore: v4's uninstall. */
+    ACTION_RESTORE,
 };
 
-// The options as bits, so a command can list the ones it takes
+/** @brief The options, as bits, so that a command can list the ones it takes. */
 enum option : unsigned {
+    /** --json: JSON lines on stdout instead of messages for the terminal. */
     OPTION_JSON = 0x1,
+    /** --gpu ADDRESS: the GPU at ADDRESS, instead of the one found on the bus. */
     OPTION_GPU = 0x2,
+    /** --force: go on when the port above the GPU isn't a switch's downstream port. */
     OPTION_FORCE = 0x4,
 };
 
-// One row of the command table
+/** @brief One row of the command table: a command, the options it takes, and its texts. */
 struct command_info {
-    const char *name;           // as typed
+    /** Its name, as typed. */
+    const char *name;
+    /** Which command it is. */
     enum command command;
-    unsigned options;           // the OPTION_... bits it takes
-    const char *needs;          // for a command with actions (args.c has them): what to give
-                                // it, TXT_ARGS_NEEDS_...
-    const char *plans;          // the same: what --plan takes after it, TXT_ARGS_PLANS_...
-    const char *help;           // its help text, TXT_HELP_...
+    /** The OPTION_ bits of the options it takes. */
+    unsigned options;
+    /** For a command with actions: what to give it, a TXT_ARGS_NEEDS_ text; else nullptr. */
+    const char *needs;
+    /** For a command with actions: what --plan takes, a TXT_ARGS_PLANS_ text; else nullptr. */
+    const char *plans;
+    /** Its help text, a TXT_HELP_ text. */
+    const char *help;
 };
 
-// A full PCI address, such as 0000:03:00.0, with its terminating NUL
+/** @brief Size of a full PCI address, such as 0000:03:00.0, with its NUL. */
 constexpr size_t PCI_ADDRESS_SIZE = sizeof "0000:03:00.0";
 
-// CLOCKS: what clock --lock takes, low or none (since step 19), and what the records keep. The
-// lock record keeps v4's CLOCKS: link --lock leaves the clocks at the driver's defaults, "none",
-// but a record that an earlier egpuctl's run 4 low or run 4 p0 wrote in this boot says "low" or
-// "p0" (step 18). The clock record keeps clock's: "low" or "none".
+/**
+ * @brief CLOCKS: what clock --lock takes, and what the lock record and the clock record keep.
+ *
+ * @details clock --lock takes low or none, and the clock record keeps that. The lock record keeps
+ * v4's CLOCKS: link --lock leaves the clocks at the driver's defaults, "none", but a record that
+ * v4 or an older egpuctl wrote with run 4 low or run 4 p0 says "low" or "p0".
+ */
 enum clocks {
-    CLOCKS_NONE,   // the driver's defaults
-    CLOCKS_LOW,    // clock's low: the lowest memory clock the driver lists, and the lowest
-                   // graphics clock it lists with it. In the lock record, v4's low: graphics
-                   // clocks 210-1000 MHz, the power limit at its minimum.
-    CLOCKS_P0,     // v4's p0, in the lock record only: the GPU pinned at high clocks
+    /** The driver's defaults. */
+    CLOCKS_NONE,
+    /**
+     * clock's low: the lowest memory clock the driver lists, and the lowest graphics clock it
+     * lists with it. In the lock record, v4's low: graphics clocks 210-1000 MHz, the power limit
+     * at its minimum.
+     */
+    CLOCKS_LOW,
+    /** v4's p0, in the lock record only: the GPU pinned at high clocks. */
+    CLOCKS_P0,
 };
 
-// CLOCKS as v4 checked it, ^(low|p0|none)$, as the lock record keeps it. clock takes only low
-// and none.
+/**
+ * @brief Parses CLOCKS as v4 checked it: "low", "p0" or "none".
+ *
+ * @details Accepts exactly one of v4's three names, `^(low|p0|none)$`, and nothing else. It is
+ * needed to read the CLOCKS member of a record, which v4 or an older egpuctl may have written
+ * with any of the three; clock --lock itself takes only low and none, which args_parse() checks.
+ * It is used whenever a lock record or a clock record is read.
+ *
+ * @param[in]  arg     NUL-terminated text to parse.
+ * @param[out] clocks  Receives the value; set only on success.
+ *
+ * @retval true   @p arg is one of the three names.
+ * @retval false  Otherwise.
+ */
 [[nodiscard]] bool args_parse_clocks(const char *arg, enum clocks *clocks);
 
-// CLOCKS as v4 took it: "low", "p0" or "none"
+/**
+ * @brief Returns the name of a CLOCKS value, as v4 spelled it: "low", "p0" or "none".
+ *
+ * @details Gives the name args_parse_clocks() takes back. It is needed so that messages, JSON
+ * lines and the records spell CLOCKS as v4 did. It is used whenever a CLOCKS value is shown,
+ * written into a record, or compared with one read from a record.
+ *
+ * @param[in] clocks  A CLOCKS value.
+ *
+ * @return Its name, a string literal.
+ */
 [[nodiscard]] const char *args_clocks_name(enum clocks clocks);
 
-// Whether TEXT is a full PCI address, as v4's BDF_RE checks one:
-//   ^[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7]$
-// v4 also used it to walk the PCI path in sysfs, and so does egpu.c.
+/**
+ * @brief Tells whether @p text is a full PCI address in lowercase, such as 0000:03:00.0.
+ *
+ * @details Checks @p text position by position against v4's BDF_RE,
+ * `^[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7]$`. It is needed because an address becomes part of
+ * a path under /sys, so only text in the exact form of a device's folder name may get that far;
+ * v4 used the same pattern to walk the PCI path in sysfs. It is used whenever an address comes
+ * from outside the code: the ADDRESS after --gpu, a folder name in /sys/bus/pci/devices or in a
+ * device's path, and the GPU named in a record.
+ *
+ * @param[in] text  NUL-terminated text to check.
+ *
+ * @retval true   @p text is such an address.
+ * @retval false  Otherwise.
+ */
 [[nodiscard]] bool args_is_pci_address(const char *text);
 
-// The command line, as args_parse() found it
+/** @brief The command line, as args_parse() found it. */
 struct args {
-    enum command command;               // what to do
-    const struct command_info *info;    // the command typed first, or nullptr
-    const struct command_info *topic;   // for help: the command to explain, or nullptr
-    enum action action;                 // for link, clock and system
-    bool plan;                          // --plan: show what the action would do, change nothing
-    unsigned gen;                       // link's --lock: 1-4
-    enum clocks clocks;                 // clock's --lock: CLOCKS_LOW or CLOCKS_NONE
-    bool json;                          // also set after an error, if the command takes
-                                        // --json and it is there, so the error goes out
-                                        // as JSON
+    /** What to do. */
+    enum command command;
+    /** The row of the command typed first; nullptr for none, or one that isn't a command. */
+    const struct command_info *info;
+    /** For help: the command to explain; nullptr for the overview. */
+    const struct command_info *topic;
+    /** For link, clock and system: the action asked for. */
+    enum action action;
+    /** --plan: show what the action would do, change nothing. */
+    bool plan;
+    /** For link --lock: the PCIe generation to lock the link at, 1 to 4. */
+    unsigned gen;
+    /** For clock --lock: CLOCKS_LOW or CLOCKS_NONE. */
+    enum clocks clocks;
+    /**
+     * --json. Also set after an error, when the command takes --json and it is there, so that the
+     * error goes out as JSON too.
+     */
+    bool json;
+    /** --force. */
     bool force;
-    char gpu[PCI_ADDRESS_SIZE];         // the ADDRESS after --gpu, or ""
-    const char *bad_arg;                // after an error: the argument at fault, or
-                                        // nullptr if one is missing
-    const char *first_action;           // after ARGS_TWO_ACTIONS: the action given before
-                                        // bad_arg, as the table spells it
+    /** The ADDRESS after --gpu, or "". */
+    char gpu[PCI_ADDRESS_SIZE];
+    /** After an error: the argument at fault, or nullptr where one is missing. */
+    const char *bad_arg;
+    /** After ARGS_TWO_ACTIONS: the action given before bad_arg, as the table spells it. */
+    const char *first_action;
 };
 
+/** @brief What args_parse() found wrong with a command line, if anything. */
 enum args_error {
+    /** Nothing: the command line fits the grammar. */
     ARGS_OK,
-    ARGS_UNKNOWN_COMMAND,   // the first argument isn't a command
-    ARGS_NO_ACTION,         // link, clock or system without an action
-    ARGS_TWO_ACTIONS,       // a second action, such as --plan after --lock
-    ARGS_BAD_PLAN,          // --plan without one of the command's actions after it
-    ARGS_BAD_GEN,           // GEN is missing or isn't 1-4
-    ARGS_BAD_CLOCKS,        // CLOCKS is missing or isn't low or none
-    ARGS_BAD_GPU,           // no full PCI address after --gpu
-    ARGS_UNEXPECTED,        // an argument or option the command doesn't take
-    ARGS_REPEATED,          // an option given twice
+    /** The first argument isn't a command. */
+    ARGS_UNKNOWN_COMMAND,
+    /** link, clock or system without an action. */
+    ARGS_NO_ACTION,
+    /** A second action, such as --plan after --lock. */
+    ARGS_TWO_ACTIONS,
+    /** --plan without one of the command's actions after it. */
+    ARGS_BAD_PLAN,
+    /** GEN is missing, or isn't 1 to 4. */
+    ARGS_BAD_GEN,
+    /** CLOCKS is missing, or isn't low or none. */
+    ARGS_BAD_CLOCKS,
+    /** No full PCI address after --gpu. */
+    ARGS_BAD_GPU,
+    /** An argument or an option the command doesn't take. */
+    ARGS_UNEXPECTED,
+    /** An option given twice. */
+    ARGS_REPEATED,
 };
 
-// Fills ARGS from the command line. After any error but ARGS_UNKNOWN_COMMAND, args->info is
-// the command whose arguments are wrong.
+/**
+ * @brief Parses the whole command line into @p args, and checks it against the grammar.
+ *
+ * @details The command comes first. A command that has actions takes exactly one, and then its
+ * options, in any order, each at most once: link's --lock takes GEN as the next argument, clock's
+ * --lock CLOCKS, --plan the action to plan and then that action's own argument, and --gpu
+ * ADDRESS. help, -h or --help anywhere after a command asks for that command's help instead,
+ * whatever else is there; anything else that doesn't fit is an error. Parsing the whole line
+ * first is needed so that egpuctl, which runs as root, does nothing at all with a command line
+ * that doesn't fit (S3). It is used once in every call, before any command runs.
+ *
+ * @par Grammar
+ * Every command line args_parse() accepts; anything else is an error.
+ * @verbatim
+ *   egpuctl [help]                       -h and --help mean help
+ *   egpuctl COMMAND help                 that command's help; -h and --help do the same
+ *   egpuctl version [--json]
+ *   egpuctl status [--json] [--gpu ADDRESS]
+ *   egpuctl link ACTION [--json] [--gpu ADDRESS] [--force]
+ *       ACTION   --lock GEN, --unlock, --plan lock GEN or --plan unlock
+ *   egpuctl clock ACTION [--json] [--gpu ADDRESS]
+ *       ACTION   --lock CLOCKS, --unlock, --plan lock CLOCKS or --plan unlock
+ *   egpuctl system ACTION [--json]
+ *       ACTION   --prepare, --restore, --plan prepare or --plan restore
+ *
+ *   GEN       1, 2, 3 or 4
+ *   CLOCKS    low or none
+ *   ADDRESS   a full PCI address in lowercase, such as 0000:03:00.0 (v4's pattern)
+ * @endverbatim
+ *
+ * @param[in]  argc  Number of arguments, the program's name included.
+ * @param[in]  argv  The arguments.
+ * @param[out] args  Receives the command line; after an error, what was found up to it.
+ *
+ * @retval ARGS_OK  The command line fits; @p args holds it.
+ * @return Otherwise the first error found. After any error but ARGS_UNKNOWN_COMMAND,
+ *         @p args->info is the command whose arguments are wrong.
+ */
 [[nodiscard]] enum args_error args_parse(int argc, char *const argv[], struct args *args);
 
-// How much of an argument args_show() shows
+/** @brief How many characters of a text args_show() shows before it cuts the text short. */
 constexpr size_t ARGS_SHOWN_MAX = 40;
+
+/** @brief Size of the buffer args_show() fills: ARGS_SHOWN_MAX characters, "..." and the NUL. */
 constexpr size_t ARGS_SHOWN_SIZE = ARGS_SHOWN_MAX + sizeof "...";
 
-// Copies ARG into SHOWN for a message: printable ASCII as it is, any other byte as '?', and
-// after ARGS_SHOWN_MAX characters only "...". So a bad argument can't put control codes on
-// the terminal, and a message that shows one stays short.
+/**
+ * @brief Copies @p arg into @p shown in a form that is safe to show in a message.
+ *
+ * @details Copies printable ASCII as it is and any other byte as '?', and after ARGS_SHOWN_MAX
+ * characters puts only "...". It is needed because text from outside egpuctl can hold control
+ * codes that would act on the terminal, and a long one would swamp the message. It is used
+ * whenever a message shows text egpuctl didn't write itself, such as a bad argument, the name of
+ * a driver, or a value read from a file.
+ *
+ * @param[out] shown  Receives the text, NUL-terminated.
+ * @param[in]  arg    NUL-terminated text to show.
+ */
 void args_show(char shown[static ARGS_SHOWN_SIZE], const char *arg);
 
 #endif

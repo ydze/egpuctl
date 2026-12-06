@@ -1,4 +1,18 @@
-// link.c - the eGPU's link as v4 shows and checks it. See link.h.
+/**
+ * @file link.c
+ * @brief Implementation of link.h: the link's registers read once, shown in v4's words, and
+ * checked.
+ *
+ * @details Implements link.h. The registers are read through pcie.c in v4's order, so a register
+ * that fails fails where it did in v4, and pcie.c turns each into v4's words. It runs in status,
+ * clock, link --lock and link --unlock.
+ *
+ * @see link.h
+ *
+ * @author Claude Code (Anthropic)
+ * @par Reviewer
+ * Yuriy Dzera
+ */
 
 #include "link.h"
 
@@ -6,13 +20,31 @@
 #include "pcie_regs.h"
 #include "texts.h"
 
-static void read_register(const char address[static PCI_ADDRESS_SIZE], enum pcie_reg reg,
-                          struct link_register *read)
+/**
+ * @brief Reads one register of the device at @p address into @p read.
+ *
+ * @details It is needed so that each register keeps how reading it ended with its value. It is
+ * used for each register link_read() reads.
+ *
+ * @param[in]  address  The device's PCI address.
+ * @param[in]  reg      The register.
+ * @param[out] read     Receives how reading it ended, and its value.
+ */
+static void read_register(const char address[static PCI_ADDRESS_SIZE], enum pcie_reg reg, struct link_register *read)
 {
     read->status = pcie_read(address, reg, &read->value);
 }
 
-// In v4's order: lnkctl2_line(), aspm_line(), l1ss_line(), then max_gen() for the first line
+/**
+ * @brief Reads the registers of one device that v4's show_state() read.
+ *
+ * @details In v4's order: lnkctl2_line(), aspm_line(), l1ss_line(), then max_gen() for the first
+ * line. It is needed so that each end of the link is read alike. It is used by link_read(), for
+ * the port, then the GPU.
+ *
+ * @param[in]  address  The device's PCI address.
+ * @param[out] device   Receives its registers.
+ */
 static void read_device(const char address[static PCI_ADDRESS_SIZE], struct link_device *device)
 {
     read_register(address, PCIE_REG_LINK_CONTROL_2, &device->control_2);
@@ -28,19 +60,32 @@ void link_read(const struct egpu *egpu, struct link_state *state)
     read_device(egpu->gpu, &state->gpu);
 }
 
-// v4's gen_name "$(max_gen DEV)": "unknown (0)" when the register can't be read
+/**
+ * @brief Gives a device's highest speed as v4's `gen_name "$(max_gen DEV)"` did.
+ *
+ * @details It is "unknown (0)" when the register can't be read. It is needed for the first line
+ * link_show() shows. It is used for the GPU and the port.
+ *
+ * @param[out] text    Receives the speed's name.
+ * @param[in]  device  The device's registers.
+ */
 static void max_speed_text(char text[static PCIE_TEXT_SIZE], const struct link_device *device)
 {
     const struct link_register *capabilities = &device->capabilities;
-    pcie_speed_text(text, capabilities->status == PCIE_OK
-                              ? pcie_field(capabilities->value,
-                                           PCIE_LINK_CAPABILITIES_MAX_LINK_SPEED)
-                              : 0);
+    pcie_speed_text(text, capabilities->status == PCIE_OK ? pcie_field(capabilities->value, PCIE_LINK_CAPABILITIES_MAX_LINK_SPEED) : 0);
 }
 
-// "$dev: $(lnkctl2_line "$dev"); $(aspm_line "$dev"); $(l1ss_line "$dev")"
-static void show_device(const char address[static PCI_ADDRESS_SIZE],
-                        const struct link_device *device)
+/**
+ * @brief Shows one device's line: Link Control 2, ASPM and L1 substates, in v4's words.
+ *
+ * @details v4's `"$dev: $(lnkctl2_line "$dev"); $(aspm_line "$dev"); $(l1ss_line "$dev")"`. It is
+ * needed so that each end of the link shows alike. It is used by link_show(), for the port, then
+ * the GPU.
+ *
+ * @param[in] address  The device's PCI address.
+ * @param[in] device   Its registers.
+ */
+static void show_device(const char address[static PCI_ADDRESS_SIZE], const struct link_device *device)
 {
     char control_2[PCIE_TEXT_SIZE];
     char aspm[PCIE_TEXT_SIZE];
@@ -69,22 +114,31 @@ bool link_alive(const struct egpu *egpu)
     uint32_t vendor = 0;
     uint32_t capabilities = 0;
     uint32_t status = 0;
-    if (pcie_read(egpu->gpu, PCIE_REG_VENDOR_ID, &vendor) != PCIE_OK
-        || vendor != EGPU_VENDOR_NVIDIA
-        || pcie_read(egpu->port, PCIE_REG_LINK_CAPABILITIES, &capabilities) != PCIE_OK) {
+    if (pcie_read(egpu->gpu, PCIE_REG_VENDOR_ID, &vendor) != PCIE_OK || vendor != EGPU_VENDOR_NVIDIA || pcie_read(egpu->port, PCIE_REG_LINK_CAPABILITIES, &capabilities) != PCIE_OK) {
         return false;
     }
+    // The port can't tell, so the GPU's answer has to do.
     if ((capabilities & PCIE_LINK_CAPABILITIES_DLL_ACTIVE_REPORTING) == 0) {
-        return true;   // the port can't tell, so the GPU's answer has to do
+        return true;
     }
-    return pcie_read(egpu->port, PCIE_REG_LINK_STATUS, &status) == PCIE_OK
-           && (status & PCIE_LINK_STATUS_DLL_LINK_ACTIVE) != 0;
+    return pcie_read(egpu->port, PCIE_REG_LINK_STATUS, &status) == PCIE_OK && (status & PCIE_LINK_STATUS_DLL_LINK_ACTIVE) != 0;
 }
 
+/**
+ * @brief Tells whether a device's Link Control 2 holds a lock: Hardware Autonomous Speed Disable
+ * is set.
+ *
+ * @details It is needed so that both ends are checked alike. It is used by link_locked(), for the
+ * port and the GPU.
+ *
+ * @param[in] device  The device's registers.
+ *
+ * @retval true   It holds a lock.
+ * @retval false  It doesn't, or couldn't be read.
+ */
 static bool holds_lock(const struct link_device *device)
 {
-    return device->control_2.status == PCIE_OK
-           && (device->control_2.value & PCIE_LINK_CONTROL_2_HW_AUTONOMOUS_SPEED_DISABLE) != 0;
+    return device->control_2.status == PCIE_OK && (device->control_2.value & PCIE_LINK_CONTROL_2_HW_AUTONOMOUS_SPEED_DISABLE) != 0;
 }
 
 bool link_locked(const struct link_state *state)

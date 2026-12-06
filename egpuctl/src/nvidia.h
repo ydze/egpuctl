@@ -1,6 +1,23 @@
-// nvidia.h - what nvidia-smi prints: for status, v4's query and what it printed, read as one
-// GPU's values; for clock (since step 19), the list of clocks the driver supports, read for its
-// lowest pair.
+/**
+ * @file nvidia.h
+ * @brief What nvidia-smi prints: for status, v4's query read as one GPU's values; for clock, the
+ * list of the clocks the driver supports, read for its lowest pair.
+ *
+ * @details Runs v4's query of the GPU's link, P-state, clocks and power, and reads what nvidia-smi
+ * printed as one GPU's values, each kept as nvidia-smi wrote it, with its unit. It also reads the
+ * list of memory and graphics clocks the driver supports, and finds the lowest memory clock and
+ * the lowest graphics clock listed with it. Both readers take only what nvidia-smi prints when all
+ * is well, so that an error message, a second GPU or a list cut short is an error, never values
+ * acted on. They are needed because status shows these numbers as v4 did, and clock --lock low
+ * locks the clocks at the lowest pair. They are used by status with the driver loaded, and by
+ * clock --lock low.
+ *
+ * @see nvidia.c
+ *
+ * @author Claude Code (Anthropic)
+ * @par Reviewer
+ * Yuriy Dzera
+ */
 
 #ifndef EGPUCTL_NVIDIA_H
 #define EGPUCTL_NVIDIA_H
@@ -9,63 +26,126 @@
 
 #include "program.h"
 
-// v4's query, in its order
+/** @brief The values of v4's query, in its order, with nvidia-smi's names for them. */
 enum nvidia_value {
-    NVIDIA_LINK_GEN,         // pcie.link.gen.current
-    NVIDIA_LINK_WIDTH,       // pcie.link.width.current
-    NVIDIA_PSTATE,           // pstate
-    NVIDIA_GRAPHICS_CLOCK,   // clocks.gr
-    NVIDIA_MEMORY_CLOCK,     // clocks.mem
-    NVIDIA_POWER_DRAW,       // power.draw
+    /** pcie.link.gen.current. */
+    NVIDIA_LINK_GEN,
+    /** pcie.link.width.current. */
+    NVIDIA_LINK_WIDTH,
+    /** pstate. */
+    NVIDIA_PSTATE,
+    /** clocks.gr. */
+    NVIDIA_GRAPHICS_CLOCK,
+    /** clocks.mem. */
+    NVIDIA_MEMORY_CLOCK,
+    /** power.draw. */
+    NVIDIA_POWER_DRAW,
 };
+
+/** @brief How many values v4's query asks for. */
 constexpr size_t NVIDIA_VALUES = NVIDIA_POWER_DRAW + 1;
 
-// The longest value kept, with its NUL, such as "210 MHz", "9.87 W" or "[Not Supported]"
+/**
+ * @brief Size of the longest value kept, its NUL included, such as "210 MHz", "9.87 W" or
+ * "[Not Supported]".
+ */
 constexpr size_t NVIDIA_VALUE_SIZE = 32;
 
+/** @brief One GPU's values, as v4's query printed them. */
 struct nvidia_numbers {
-    char values[NVIDIA_VALUES][NVIDIA_VALUE_SIZE];   // as nvidia-smi printed them, with units
+    /** Each value as nvidia-smi printed it, with its unit; by enum nvidia_value. */
+    char values[NVIDIA_VALUES][NVIDIA_VALUE_SIZE];
 };
 
-// Runs v4's query, nvidia-smi --query-gpu=... --format=csv, which prints a header line, then a
-// line of values for each GPU. RESULT gets what it printed, stdout and stderr in the order
-// written, as v4 showed both. True if it exited with 0.
+/**
+ * @brief Runs v4's query: nvidia-smi --query-gpu=... --format=csv.
+ *
+ * @details nvidia-smi prints a header line, then a line of values for each GPU; @p result gets
+ * stdout and stderr in the order written, as v4 showed both. It is needed for the numbers status
+ * shows. It is used by status once the driver is loaded, the GPU answers and its link is locked,
+ * as only then may nvidia-smi wake the GPU.
+ *
+ * @param[out] result  Receives what nvidia-smi printed, and how it ended.
+ *
+ * @retval true   nvidia-smi exited with 0.
+ * @retval false  It didn't; @p result says how it ended.
+ */
 [[nodiscard]] bool nvidia_query(struct program_result *result);
 
-// Reads OUTPUT, what the query printed, as one GPU's values: the header line, then one line,
-// each of NVIDIA_VALUES cells that ", " splits, and each value printable ASCII that fits.
-// False if it is anything else, such as nvidia-smi's error message or the lines of two GPUs;
-// NUMBERS is then empty.
+/**
+ * @brief Reads what v4's query printed as one GPU's values.
+ *
+ * @details Takes the header line, then exactly one line of values, each line NVIDIA_VALUES cells
+ * that ", " splits, and each value printable ASCII that fits NVIDIA_VALUE_SIZE. It is needed so
+ * that status shows, and puts in its JSON, only values nvidia-smi printed for one GPU. It is used
+ * by status after nvidia_query(), and by the unit tests and the fuzzer, which give it any text.
+ *
+ * @param[in]  output   What the query printed, NUL-terminated.
+ * @param[out] numbers  Receives the values; empty when it fails.
+ *
+ * @retval true   The values are in @p numbers.
+ * @retval false  @p output is anything else, such as nvidia-smi's error message or the lines of
+ *                two GPUs.
+ */
 [[nodiscard]] bool nvidia_parse(const char *output, struct nvidia_numbers *numbers);
 
-// The value's name in status's JSON, such as "graphics_clock"
+/**
+ * @brief Gives the name of @p value in status's JSON, such as "graphics_clock".
+ *
+ * @details Returns egpuctl's own name for the value, as nvidia-smi's names differ between its
+ * versions. It is needed so that the JSON's names stay the same whatever nvidia-smi is installed.
+ * It is used when status writes the numbers in JSON.
+ *
+ * @param[in] value  The value.
+ *
+ * @return The name, a string that lives as long as the program.
+ */
 [[nodiscard]] const char *nvidia_value_name(enum nvidia_value value);
 
-// The highest clock nvidia_lowest_clocks() takes, in MHz: far above any GPU's (C2)
+/** @brief The highest clock nvidia_lowest_clocks() takes, in MHz: far above any GPU's (C2). */
 constexpr unsigned NVIDIA_CLOCK_MAX = 999999999;
 
-// A memory clock and a graphics clock, in MHz
+/** @brief A memory clock and a graphics clock. */
 struct nvidia_clocks {
+    /** The memory clock, in MHz. */
     unsigned memory;
+    /** The graphics clock, in MHz. */
     unsigned graphics;
 };
 
-// What nvidia_lowest_clocks() made of the list
+/** @brief What nvidia_lowest_clocks() made of the list. */
 enum nvidia_list {
+    /** The lowest pair was found. */
     NVIDIA_LIST_OK,
-    NVIDIA_LIST_CUT,        // it was longer than program.c keeps (C2)
-    NVIDIA_LIST_EMPTY,      // it has no line at all
-    NVIDIA_LIST_BAD_LINE,   // a line isn't a pair of clocks
+    /** The list was longer than program.c keeps (C2). */
+    NVIDIA_LIST_CUT,
+    /** It has no line at all. */
+    NVIDIA_LIST_EMPTY,
+    /** A line isn't a pair of clocks. */
+    NVIDIA_LIST_BAD_LINE,
 };
 
-// Reads RESULT, what nvidia-smi --query-supported-clocks=memory,graphics
-// --format=csv,noheader,nounits printed on stdout, as program_run() gives it: one line for each
-// pair of clocks the driver supports, "MEMORY, GRAPHICS", each clock a whole number of MHz, from
-// 1 to NVIDIA_CLOCK_MAX, in decimal, as ^[0-9]+$ finds it. LOWEST gets the lowest memory clock
-// listed, and the lowest graphics clock listed with it; nothing else counts, not even the
-// order. For NVIDIA_LIST_BAD_LINE, *BAD is where the first line egpuctl can't read starts in
-// RESULT's output. Any other result leaves LOWEST zero.
-[[nodiscard]] enum nvidia_list nvidia_lowest_clocks(const struct program_result *result,
-                                                    struct nvidia_clocks *lowest, size_t *bad);
+/**
+ * @brief Finds the lowest pair of clocks in the list of the clocks the driver supports.
+ *
+ * @details Reads what nvidia-smi --query-supported-clocks=memory,graphics
+ * --format=csv,noheader,nounits printed on stdout: one line for each pair of clocks the driver
+ * supports, "MEMORY, GRAPHICS", each clock a whole number of MHz from 1 to NVIDIA_CLOCK_MAX, in
+ * decimal, as `^[0-9]+$` finds it. The lowest memory clock listed is taken, and the lowest
+ * graphics clock listed with it; nothing else counts, not even the order. It is needed so that
+ * clock --lock low locks only clocks the driver says it supports. It is used by clock --lock low,
+ * and by the unit tests and the fuzzer, which give it any list.
+ *
+ * @param[in]  result  What nvidia-smi printed, as program_run() gives it.
+ * @param[out] lowest  Receives the lowest pair; zero unless the list was read.
+ * @param[out] bad     For NVIDIA_LIST_BAD_LINE, receives where the first line egpuctl can't read
+ *                     starts in @p result's output; 0 otherwise.
+ *
+ * @retval NVIDIA_LIST_OK        The lowest pair is in @p lowest.
+ * @retval NVIDIA_LIST_CUT       The list was cut, so the lowest pair may be in what was dropped.
+ * @retval NVIDIA_LIST_EMPTY     The list has no line.
+ * @retval NVIDIA_LIST_BAD_LINE  A line isn't a pair of clocks; @p bad says where it starts.
+ */
+[[nodiscard]] enum nvidia_list nvidia_lowest_clocks(const struct program_result *result, struct nvidia_clocks *lowest, size_t *bad);
 
 #endif

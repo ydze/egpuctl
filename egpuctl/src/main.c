@@ -1,7 +1,18 @@
-// egpuctl - locks the eGPU's PCIe link speed before the NVIDIA driver loads.
-//
-// main() empties the environment (S2), checks all arguments (args.c, S3), then runs one
-// command.
+/**
+ * @file main.c
+ * @brief egpuctl's entry point: empties the environment, checks the arguments, runs one command.
+ *
+ * @details Holds main(), which empties the environment, parses and checks every argument, sets up
+ * the output for the terminal or for JSON lines and then runs the one command asked for, and the
+ * report of a command line that doesn't fit the grammar. It is needed as the one place where a
+ * call of egpuctl becomes a command, so that nothing runs before the environment is empty (S2)
+ * and the whole command line is known to be right (S3). It runs on every call of egpuctl, from a
+ * terminal through sudo or from the tray through pkexec.
+ *
+ * @author Claude Code (Anthropic)
+ * @par Reviewer
+ * Yuriy Dzera
+ */
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -15,14 +26,36 @@
 #include "status.h"
 #include "texts.h"
 
-// The help for one command, or the overview without one. A write error is ignored, as in
-// output.c.
+/**
+ * @brief Prints the help for one command, or the overview when there is none.
+ *
+ * @details Writes the command's help text, or the overview, TXT_HELP, with a line break. A write
+ * error is ignored, as everywhere in output.c (R2). It is needed for egpuctl help and egpuctl
+ * COMMAND help, and to show the usage above the error for a command line that doesn't fit. It is
+ * used on stdout when help is asked for, and on stderr for a bad command line.
+ *
+ * @param[in] out    Where to print: stdout or stderr.
+ * @param[in] topic  The command to explain, or nullptr for the overview.
+ */
 static void print_help(FILE *out, const struct command_info *topic)
 {
     (void)fprintf(out, "%s\n", topic != nullptr ? topic->help : TXT_HELP);
 }
 
-// Reports a command line that doesn't fit the grammar, and exits with 1.
+/**
+ * @brief Reports a command line that doesn't fit the grammar, then exits with EXIT_FAILED.
+ *
+ * @details An unknown command gets only the overview, on stderr, and leaves nothing in the
+ * journal, as in v4. Any other error is a failure like any other, reported through output_fail():
+ * on the terminal after the command's help, as v4 printed its usage first, and with --json as a
+ * result line with the result code bad-arguments. It is needed so that a bad command line stops
+ * egpuctl before it reads or changes anything (S3), with v4's messages. It is used right after the
+ * command line is parsed, when args_parse() has found an error.
+ *
+ * @param[in] error  What args_parse() found wrong.
+ * @param[in] args   What args_parse() made of the command line: the command, and the argument at
+ *                   fault.
+ */
 [[noreturn]] static void fail_args(enum args_error error, const struct args *args)
 {
     // An unknown command gets only the overview and leaves nothing in the journal, as in v4.
@@ -43,12 +76,12 @@ static void print_help(FILE *out, const struct command_info *topic)
     switch (error) {
     case ARGS_OK:
     case ARGS_UNKNOWN_COMMAND:
-        break;   // handled above
+        // Handled above.
+        break;
     case ARGS_NO_ACTION:
         output_fail(RESULT_BAD_ARGUMENTS, TXT_ARGS_NO_ACTION, args->info->name, args->info->needs);
     case ARGS_TWO_ACTIONS:
-        output_fail(RESULT_BAD_ARGUMENTS, TXT_ARGS_TWO_ACTIONS, args->info->name,
-                    args->first_action, shown);
+        output_fail(RESULT_BAD_ARGUMENTS, TXT_ARGS_TWO_ACTIONS, args->info->name, args->first_action, shown);
     case ARGS_BAD_PLAN:
         output_fail(RESULT_BAD_ARGUMENTS, TXT_ARGS_BAD_PLAN, args->info->plans);
     case ARGS_BAD_GEN:
@@ -62,9 +95,26 @@ static void print_help(FILE *out, const struct command_info *topic)
     case ARGS_REPEATED:
         output_fail(RESULT_BAD_ARGUMENTS, TXT_ARGS_REPEATED, shown);
     }
-    exit(EXIT_FAILED);   // not reached
+    // Not reached: output_fail() exits.
+    exit(EXIT_FAILED);
 }
 
+/**
+ * @brief Runs egpuctl: empties the environment, checks the arguments, then runs one command.
+ *
+ * @details Empties the environment before anything else, parses every argument, sets up the
+ * output for the terminal or for JSON lines, and runs the command asked for: help, version,
+ * status, link, clock or system. A command that fails doesn't return here: it exits through
+ * output_fail() with EXIT_FAILED. It is needed as the program's one way in, so that nothing runs
+ * before the environment is empty (S2) and the whole command line is known to be right (S3). It
+ * runs on every call of egpuctl.
+ *
+ * @param[in] argc  Number of arguments, the program's name included.
+ * @param[in] argv  The arguments, as sudo or pkexec passed them on.
+ *
+ * @retval EXIT_DONE    The command did its job.
+ * @retval EXIT_FAILED  The environment couldn't be emptied.
+ */
 int main(int argc, char *argv[])
 {
     // S2: egpuctl takes nothing from its environment. Its own code reads none, but its libraries
@@ -90,8 +140,7 @@ int main(int argc, char *argv[])
 
     case COMMAND_VERSION:
         if (args.json) {
-            struct json *json = output_done_begin(TXT_VERSION, EGPUCTL_VERSION,
-                                                  EGPUCTL_INTERFACE_VERSION);
+            struct json *json = output_done_begin(TXT_VERSION, EGPUCTL_VERSION, EGPUCTL_INTERFACE_VERSION);
             json_add_string(json, "version", EGPUCTL_VERSION);
             json_add_int(json, "interface", EGPUCTL_INTERFACE_VERSION);
             output_done_end();
@@ -104,7 +153,8 @@ int main(int argc, char *argv[])
         status_command(&args);
         return EXIT_DONE;
 
-    case COMMAND_LINK:   // --lock GEN or --unlock, or with --plan its dry run
+    // --lock GEN or --unlock, or with --plan its dry run.
+    case COMMAND_LINK:
         if (args.action == ACTION_UNLOCK) {
             unlock_command(&args);
         } else {
@@ -112,7 +162,8 @@ int main(int argc, char *argv[])
         }
         return EXIT_DONE;
 
-    case COMMAND_CLOCK:   // --lock CLOCKS or --unlock, or with --plan its plan
+    // --lock CLOCKS or --unlock, or with --plan its plan.
+    case COMMAND_CLOCK:
         clock_command(&args);
         return EXIT_DONE;
 
@@ -124,5 +175,6 @@ int main(int argc, char *argv[])
         }
         return EXIT_DONE;
     }
-    return EXIT_FAILED;   // not reached: every command returns or exits above
+    // Not reached: every command returns or exits above.
+    return EXIT_FAILED;
 }

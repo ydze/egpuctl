@@ -1,4 +1,20 @@
-// sysfs.c - small files from /sys and /proc. See sysfs.h.
+/**
+ * @file sysfs.c
+ * @brief Implementation of sysfs.h: small files read and written with plain system calls.
+ *
+ * @details Implements sysfs.h with open(), fstat(), read(), write() and readlink(). A file is
+ * opened with O_NOFOLLOW unless a link at the end of its path is to be followed, O_NONBLOCK so
+ * that a FIFO can't make open() hang, and O_CLOEXEC so that no program egpuctl starts inherits
+ * it. Keeping every check in this one file, the file's type, the buffer's size, a NUL inside a
+ * value and a link at the end of a path, is needed so that a review finds them all and no caller
+ * can skip one. It runs whenever egpuctl reads or writes one of these files.
+ *
+ * @see sysfs.h
+ *
+ * @author Claude Code (Anthropic)
+ * @par Reviewer
+ * Yuriy Dzera
+ */
 
 #include "sysfs.h"
 
@@ -23,8 +39,27 @@ bool sysfs_path(char path[static SYSFS_PATH_SIZE], const char *format, ...)
     return true;
 }
 
-// Reads all of FD into TEXT and leaves room for the NUL. Asking for one byte more than fits
-// tells a file that just fits from a longer one.
+/**
+ * @brief Reads everything from @p fd into @p text, and tells a file that just fits from a
+ * longer one.
+ *
+ * @details Reads until the end of the file, keeping the last byte of @p text free for the
+ * caller's NUL. Once the rest is full, it reads one more byte aside: none means the file just
+ * fit, one means it is too long. That extra read is needed because a value must be read whole
+ * or not at all (C2), and until then a file that fills the buffer exactly looks the same as a
+ * longer one. It is used once a file is open and known to be a regular file.
+ *
+ * @param[in]  fd      Open file, read from its current offset to its end.
+ * @param[out] text    Receives the bytes read, not NUL-terminated.
+ * @param[in]  size    Size of @p text in bytes.
+ * @param[out] length  Number of bytes read; set only on success.
+ *
+ * @retval SYSFS_OK          Read to the end; @p length holds the count.
+ * @retval SYSFS_TOO_LONG    The file holds more than @p size - 1 bytes.
+ * @retval SYSFS_UNREADABLE  read() failed, other than by an interrupting signal (EINTR).
+ *
+ * @pre @p size is at least 1.
+ */
 [[nodiscard]] static enum sysfs_status read_all(int fd, char *text, size_t size, size_t *length)
 {
     size_t used = 0;
@@ -49,10 +84,22 @@ bool sysfs_path(char path[static SYSFS_PATH_SIZE], const char *format, ...)
     }
 }
 
-// sysfs_read() and sysfs_read_followed(): FOLLOW_LINK, whether a link at the end of PATH is
-// followed
-[[nodiscard]] static enum sysfs_status read_file(const char *path, char *text, size_t size,
-                                                 bool follow_link)
+/**
+ * @brief Reads the small file at @p path into @p text, following a link at its end or not.
+ *
+ * @details Opens the file without blocking, checks that it is a regular file, reads it whole with
+ * read_all(), refuses a NUL byte inside the value and removes one trailing line break. It is
+ * needed so that sysfs_read() and sysfs_read_followed() share every check and differ only in
+ * @p follow_link. It runs for every read of a small file, whether a link is followed or not.
+ *
+ * @param[in]  path         Absolute path of the file.
+ * @param[out] text         Receives the value, NUL-terminated; empty after any failure.
+ * @param[in]  size         Size of @p text in bytes, the NUL included.
+ * @param[in]  follow_link  Whether a link at the end of @p path is followed.
+ *
+ * @return The results sysfs_read() documents.
+ */
+[[nodiscard]] static enum sysfs_status read_file(const char *path, char *text, size_t size, bool follow_link)
 {
     if (size == 0) {
         return SYSFS_TOO_LONG;
@@ -60,8 +107,7 @@ bool sysfs_path(char path[static SYSFS_PATH_SIZE], const char *format, ...)
     text[0] = '\0';
 
     // O_NONBLOCK, so a FIFO in the way can't make open() hang; fstat() then turns it away.
-    const int fd = open(path, O_RDONLY | O_CLOEXEC | O_NONBLOCK | O_NOCTTY
-                                  | (follow_link ? 0 : O_NOFOLLOW));
+    const int fd = open(path, O_RDONLY | O_CLOEXEC | O_NONBLOCK | O_NOCTTY | (follow_link ? 0 : O_NOFOLLOW));
     if (fd < 0) {
         return errno == ENOENT || errno == ENOTDIR ? SYSFS_MISSING : SYSFS_UNREADABLE;
     }
@@ -71,10 +117,12 @@ bool sysfs_path(char path[static SYSFS_PATH_SIZE], const char *format, ...)
     if (fstat(fd, &st) == 0 && S_ISREG(st.st_mode)) {
         status = read_all(fd, text, size, &length);
     }
-    (void)close(fd);   // nothing to lose: the file was only read
+    // Nothing to lose if close() fails: the file was only read.
+    (void)close(fd);
 
     if (status == SYSFS_OK && memchr(text, '\0', length) != nullptr) {
-        status = SYSFS_MALFORMED;   // a NUL would hide the rest of the value
+        // A NUL would hide the rest of the value.
+        status = SYSFS_MALFORMED;
     }
     if (status != SYSFS_OK) {
         text[0] = '\0';
@@ -100,7 +148,7 @@ enum sysfs_status sysfs_read_followed(const char *path, char *text, size_t size)
 bool sysfs_write(const char *path, const char *text)
 {
     // No O_CREAT: only a file that is there. O_TRUNC, as v4's echo opened it: sysfs ignores
-    // it, and a regular file elsewhere, such as the tests' fakes, then holds TEXT alone.
+    // it, and a regular file elsewhere, such as the tests' fakes, then holds the value alone.
     // O_NONBLOCK, so a FIFO in the way can't make open() hang; fstat() then turns it away.
     const int fd = open(path, O_WRONLY | O_TRUNC | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY);
     if (fd < 0) {
@@ -121,7 +169,8 @@ bool sysfs_write(const char *path, const char *text)
         }
     }
     if (close(fd) != 0) {
-        written = false;   // a file system may report a failed write only here
+        // A file system may report a failed write only here.
+        written = false;
     }
     return written;
 }
@@ -176,11 +225,13 @@ enum sysfs_status sysfs_link_name(const char *path, char *name, size_t size)
         return errno == ENOENT || errno == ENOTDIR ? SYSFS_MISSING : SYSFS_UNREADABLE;
     }
     if ((size_t)n >= sizeof target) {
-        return SYSFS_TOO_LONG;   // readlink() filled the buffer: the target may be cut
+        // readlink() filled the buffer, so the target may be cut.
+        return SYSFS_TOO_LONG;
     }
     size_t end = (size_t)n;
+    // A trailing slash isn't part of the name.
     while (end > 0 && target[end - 1] == '/') {
-        end--;   // a trailing slash isn't part of the name
+        end--;
     }
     size_t start = end;
     while (start > 0 && target[start - 1] != '/') {
@@ -188,12 +239,14 @@ enum sysfs_status sysfs_link_name(const char *path, char *name, size_t size)
     }
     const size_t length = end - start;
     if (length == 0) {
-        return SYSFS_MALFORMED;   // it points to "/"
+        // The link points to "/".
+        return SYSFS_MALFORMED;
     }
     if (length >= size) {
         return SYSFS_TOO_LONG;
     }
-    (void)snprintf(name, size, "%.*s", (int)length, &target[start]);   // fits: checked above
+    // It fits: length < size was checked above.
+    (void)snprintf(name, size, "%.*s", (int)length, &target[start]);
     return SYSFS_OK;
 }
 
@@ -210,10 +263,13 @@ bool sysfs_parse_hex(const char *text, unsigned max, unsigned *value)
         } else if (*p >= 'a' && *p <= 'f') {
             digit = (unsigned)(*p - 'a') + 10u;
         } else {
-            return false;   // the kernel writes lowercase digits only
+            // The kernel writes lowercase digits only.
+            return false;
         }
+        // Whether result * 16 + digit would be above max, without computing it, which could
+        // overflow.
         if (digit > max || result > (max - digit) / 16u) {
-            return false;   // result * 16 + digit would be above MAX
+            return false;
         }
         result = result * 16u + digit;
     }

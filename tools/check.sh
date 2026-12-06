@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # tools/check.sh - every check a development step must pass before it's called done:
 #
+#   docs       the documentation comments and the layout of egpuctl's sources, against Code
+#              conventions in docs/build.md (tools/check_docs.py)
 #   analyze    the analyze preset, built from clean, so GCC's analyzer and clang-tidy see
-#              every source (also after a change to .clang-tidy, which isn't a build input)
+#              every source (also after a change to .clang-tidy, which isn't a build input),
+#              and clang checks the Doxygen comments
 #   dev        the dev, sanitize and release workflows: configure, build, and all the tests
 #   sanitize
 #   release
@@ -27,6 +30,10 @@ report() {
     grep -E 'CMake Error|(error|warning): |\((Failed|Timeout|SEGFAULT|Subprocess aborted)\)' \
         "$log" | head -n 5 | sed -E 's/^[[:space:]]*/          /'
 }
+
+passed=0
+python3 -I tools/check_docs.py egpuctl/src > build/logs/docs.log 2>&1 && passed=1
+report docs "$passed" "$(tail -n 1 build/logs/docs.log)"
 
 if cmake --preset analyze > build/logs/analyze.log 2>&1 \
         && cmake --build --preset analyze --clean-first >> build/logs/analyze.log 2>&1; then

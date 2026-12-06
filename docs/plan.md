@@ -2,7 +2,7 @@
 
 Part of egpuctl's design: `docs/DESIGN.md` is the core, and lists every part.
 
-The helper came first, in 16 small steps, and step 17, which the update of Nov 28 called for; then the refactoring the user asked for on Dec 2, steps 18 to 20. The tray's steps come next. Each step ends with something that builds and runs; one commit per step, tagged `step-NN`. What a step did, decided and tested is in its commit message (`git show step-NN`); how its parts work is in the other files, as they read now.
+The helper came first, in 16 small steps, and step 17, which the update of Nov 28 called for; then the refactoring the user asked for on Dec 2, steps 18 to 20, and the documentation of the sources they asked for on Dec 6, steps 21 to 23. The tray's steps come next. Each step ends with something that builds and runs; one commit per step, tagged `step-NN`. What a step did, decided and tested is in its commit message (`git show step-NN`); how its parts work is in the other files, as they read now.
 
 **Foundations: nothing touches the system**
 
@@ -40,6 +40,14 @@ After days of use without a problem, the user asked for a new command line (unde
 - [x] **18. The new command line**, with the behaviour as it was: `link --lock GEN`, `system` with its four actions, `COMMAND help`. `step-18`, Dec 3.
 - [x] **19. `clock --lock CLOCKS` and `clock --unlock`**, from the driver's own list of clocks. `step-19`, Dec 4; the user ran it on the laptop the same day.
 - [x] **20. `link --unlock`**, and `clock` holding Ctrl+C. `step-20`, Dec 5; the user ran its plan on the laptop the same day.
+
+**The documentation, from Dec 6**
+
+While the installed package goes through its days of testing, the user asked for every source to be documented with Doxygen comments and its wrapped lines joined, to the rules under Code conventions in build.md, in three steps.
+
+- [x] **21. The helper's sources:** a file block and a comment for every function, type, constant, field and enumerator in `egpuctl/src`, every wrapped line of code joined, the history notes gone; `tools/check_docs.py` checks the rules as part of `./tools/check.sh`. The binary is unchanged but for `grub_is_cmdline()`, now private. `step-21`, Dec 6.
+- [ ] **22. The tools** in `tools/`, to the same rules.
+- [ ] **23. The tests** in `tests/`, to the same rules.
 
 **The tray** gets its own list once the helper has passed the week of cold boots. A draft order, to agree with the user then:
 

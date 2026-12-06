@@ -1,6 +1,6 @@
 # egpuctl: Design summary for Claude Code
 
-As of 2026-12-05, after development step 20, `link --unlock`. The doc online, "egpuctl: Design summary for Claude Code", has the text of 2026-11-21, before the decisions of steps 1 to 5.
+As of 2026-12-06, after development step 21, the helper's sources documented. The doc online, "egpuctl: Design summary for Claude Code", has the text of 2026-11-21, before the decisions of steps 1 to 5.
 
 ## How to use this document
 
@@ -13,13 +13,14 @@ This is the full brief for building egpuctl and egpuctl-tray. You, Claude Code, 
 
 In the repository, v4 is `reference/egpu-linklock-v4.sh`. This doc is `docs/DESIGN.md` and the files it lists under "The documents", and `CLAUDE.md` points to it. `sha256sum reference/egpu-linklock-v4.sh` must print the hash above. The copy is executable (mode 755), so the user can run it from there, as `sudo ./reference/egpu-linklock-v4.sh`; only its mode changed, never its content. Keep `reference/` out of the build and the package. Tests may read it: the `blocks` test takes v4's block text, its parameters and its sed and awk from it, and the `run` test its messages, step titles, register writes, modules, waits and nvidia-smi calls. They run v4's sed and awk programs on scratch data, but neither runs v4. The comparison harness (`check_harness.py`) runs v4 itself, unchanged, but only on the fake system, inside the test's namespace, and takes from it the texts it looks for in what v4 did. If the file is missing, ask for it; never reconstruct v4's behaviour from this doc alone.
 
-**What exists already (Dec 5, 2026)**
+**What exists already (Dec 6, 2026)**
 
-- `~/Projects/egpuctl` is a git repository on branch `master`. It starts with a commit GitHub made (LICENSE and README) and has the remote `origin`, github.com/ydze/egpuctl. Steps 1 to 20 are committed and tagged `step-01` to `step-20`. Nothing has been pushed.
+- `~/Projects/egpuctl` is a git repository on branch `master`. It starts with a commit GitHub made (LICENSE and README) and has the remote `origin`, github.com/ydze/egpuctl. Steps 1 to 21 are committed and tagged `step-01` to `step-21`. Nothing has been pushed.
 - The helper is whole: every command of the command line under "The command line". The comparison harness shows it doing what v4 does in 39 scenarios, apart from the listed changes, with a simulator in the hardware's place; every parser and the register reader have fuzz targets; `./tools/package.sh` builds the package and checks it, and only the user installs it (under Packaging).
+- Every source in `egpuctl/src` has its Doxygen comments, to the rules under Code conventions in build.md, which `tools/check_docs.py` checks as part of `./tools/check.sh` (step 21). The tools and the tests get the same in steps 22 and 23.
 - Before step 18 the commands had v4's names: `run GEN CLOCKS` (now `link --lock GEN`), `prepare` (`system --prepare`) and `undo` or `uninstall` (`system --restore`), each dry run through `--dry-run` (now `--plan`). laptop.md and decisions.md quote the commands as the user ran them then.
 - On the laptop (under "The user's laptop"): the package of step 20 and the doc commits after it (`1.0.0dev.r29.g0a4ae96-1`) is installed since Dec 5, in place of step 17's, so the user locks with `sudo egpuctl link --lock 4`. Its plan and its first lock, the same evening in the boot after the install, did exactly what step 17's did. Since Nov 28 the laptop runs kernel 7.4.0-rc2 and the driver 620, and the softdep file is in place, put there by hand with prepare's text.
-- Rollout's stage 3, a week of cold boots locking from the terminal with v4 as the fallback, is under way: by Dec 2 the user had used egpuctl for days, "working great, no issues at all". The refactoring they then asked for, the new command line with `clock` and `link --unlock`, is done (steps 18 to 20). The tray's own steps come next.
+- Rollout's stage 3, a week of cold boots locking from the terminal with v4 as the fallback, is under way: by Dec 2 the user had used egpuctl for days, "working great, no issues at all". The refactoring they then asked for, the new command line with `clock` and `link --unlock`, is done (steps 18 to 20). Meanwhile the sources are being documented (steps 21 to 23, under "Development plan"); the tray's own steps come after them.
 - The user's own `README.md`, `LICENSE` and `.editorconfig`. Claude Code drafted the README's text for their review and keeps it up to date, with their OK, as a step changes what it says; the README is theirs, so add to it only with their OK. Their Claude Code settings, `.claude/settings.local.json`, stay out of git; their global gitignore covers them.
 
 **How to work with the user**

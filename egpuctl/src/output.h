@@ -1,132 +1,310 @@
-// output.h - egpuctl's messages: the terminal as in v4, the journal, and JSON lines.
-//
-// Every message goes to the terminal, or with --json to the JSON output, and to the journal
-// (R5). On the terminal the four kinds look like v4's:
-//
-//   step      a blank line, then "== 1/5 Title" or "== Title"   stdout
-//   info      "  text"                                         stdout
-//   warning   "  [!] text"                                     stderr
-//   failure   a blank line, then "[X] text"                    stderr
-//
-// In the journal (tag egpuctl, facility user) they read "== Title" and "text" at notice,
-// "WARN: text" at warning and "FAIL: text" at err, as v4's logger calls did.
-//
-// With --json, stdout carries one JSON object per line instead, and nothing else:
-//
-//   {"v":1,"event":"step","n":1,"total":5,"title":"..."}       n 0: a step without a number
-//   {"v":1,"event":"info","text":"..."}
-//   {"v":1,"event":"warn","text":"..."}
-//   {"v":1,"event":"result","ok":false,"code":"gen-too-high","text":"..."}
-//
-// "v" is the interface version. The result line always comes last, on success too
-// ("ok":true,"code":"done"), and a command that reports data adds its own members to it. Once
-// the result is out (the result line, or the failure on the terminal), any later message goes
-// to the journal only.
+/**
+ * @file output.h
+ * @brief egpuctl's messages: on the terminal as v4 showed them, in the journal, and as JSON lines.
+ *
+ * @details Prints a command's steps, information, warnings, failure and result, each on the
+ * terminal, or with --json as one JSON object per line on stdout, and each into the journal (R5).
+ * One place for every message is needed so that the terminal keeps v4's look, the tray gets a
+ * stream it can read line by line, and the journal keeps the record of every run, even one whose
+ * reader went away. It is used by every command, from output_init() at its start to its result
+ * at its end.
+ *
+ * @par On the terminal
+ * The four kinds of message look like v4's:
+ * @verbatim
+ *   step      a blank line, then "== 1/5 Title" or "== Title"   stdout
+ *   info      "  text"                                          stdout
+ *   warning   "  [!] text"                                      stderr
+ *   failure   a blank line, then "[X] text"                     stderr
+ * @endverbatim
+ *
+ * @par In the journal
+ * With the tag egpuctl and the facility user, they read "== Title" and "text" at notice,
+ * "WARN: text" at warning and "FAIL: text" at err, as v4's logger calls did.
+ *
+ * @par With --json
+ * stdout carries one JSON object per line instead, and nothing else:
+ * @verbatim
+ *   {"v":1,"event":"step","n":1,"total":5,"title":"..."}       n 0: a step without a number
+ *   {"v":1,"event":"info","text":"..."}
+ *   {"v":1,"event":"warn","text":"..."}
+ *   {"v":1,"event":"result","ok":false,"code":"gen-too-high","text":"..."}
+ * @endverbatim
+ * "v" is the interface version. The result line always comes last, on success too
+ * ("ok":true,"code":"done"), and a command that reports data adds its own members to it. Once
+ * the result is out, as the result line or as the failure on the terminal, any later message
+ * goes to the journal only.
+ *
+ * @see output.c
+ *
+ * @author Claude Code (Anthropic)
+ * @par Reviewer
+ * Yuriy Dzera
+ */
 
 #ifndef EGPUCTL_OUTPUT_H
 #define EGPUCTL_OUTPUT_H
 
 #include "json.h"
 
-// The code in the result line: "done", or why the command stopped. The codes follow v4's
-// stopping points (its messages are quoted); new ones may be added, but a name never changes.
+/**
+ * @brief The code in the result line: done, or why the command stopped.
+ *
+ * @details The codes follow v4's stopping points, whose messages are quoted with each code. A
+ * code may be added, but a name never changes once it is out, as the tray acts on the names.
+ */
 enum result_code {
-    RESULT_DONE,                     // done
-    RESULT_BAD_ARGUMENTS,            // bad-arguments: the command line doesn't fit (S3)
-    RESULT_NOT_ROOT,                 // not-root: "Please run with sudo."
-    RESULT_LOCKDOWN,                 // lockdown: "Kernel lockdown is on ..."
-    RESULT_BUSY,                     // busy: another egpuctl is running (H7)
-    RESULT_DRIVER_ALREADY_LOADED,    // driver-already-loaded: "The NVIDIA driver is already loaded"
-    RESULT_NO_GPU,                   // no-gpu: "No NVIDIA GPU on the PCI bus. ..."
-    RESULT_SEVERAL_GPUS,             // several-gpus: "Several NVIDIA GPUs found ..."
-    RESULT_GPU_NOT_FOUND,            // gpu-not-found: "GPU address '...' not found"
-    RESULT_NO_GPU_PATH,              // no-gpu-path: "Cannot resolve the sysfs path of ..."
-    RESULT_NO_PORT_ABOVE_GPU,        // no-port-above-gpu: "Could not find the PCIe port above ..."
-    RESULT_GPU_BOUND,                // gpu-bound: "The GPU is already bound to the '...' driver"
-    RESULT_PORT_UNREADABLE,          // port-unreadable: "Cannot read the PCIe capability of ..."
-    RESULT_NOT_SWITCH_PORT,          // not-switch-port: "... not an eGPU switch port. Stopping."
-    RESULT_GEN_TOO_HIGH,             // gen-too-high: "Gen... is above what this link supports"
-    RESULT_GPU_CHANGED,              // gpu-changed: "The GPU ... went away or came back since the
-                                     // checks", new in egpuctl: the target changed before a
-                                     // write (H1)
-    RESULT_WRITE_FAILED,             // write-failed: "Could not write Link Control 2 on ..."
-                                     // and "Could not trigger link retraining on ..."
-    RESULT_GPU_LOST_AFTER_RETRAIN,   // gpu-lost-after-retrain: "The GPU did not come back ..."
-    RESULT_LOCK_NOT_TAKEN,           // lock-not-taken: "The link is at ...; the lock did not take"
-    RESULT_INTERRUPTED,              // interrupted: "Stopped by SIGINT, held until the lock was
-                                     // done", new in egpuctl (R3)
-    RESULT_DRIVER_LOAD_FAILED,       // driver-load-failed: "Loading the nvidia module failed ..."
-    RESULT_GPU_LOST_AFTER_LOAD,      // gpu-lost-after-load: "The GPU stopped answering after ..."
-    RESULT_GRUB_FILE_MISSING,        // grub-file-missing: "/etc/default/grub not found"
-    RESULT_NO_GRUB_CMDLINE,          // no-grub-cmdline: "No GRUB_CMDLINE_LINUX_DEFAULT line in ..."
-    RESULT_BACKUP_FAILED,            // backup-failed: "Could not back up ..."
-    RESULT_FILE_READ_FAILED,         // file-read-failed: "Could not read ...", new in egpuctl:
-                                     // a GRUB file that can't be read whole
-    RESULT_FILE_WRITE_FAILED,        // file-write-failed: "Could not write ..." and
-                                     // "Editing ... failed"
-    RESULT_FILE_REMOVE_FAILED,       // file-remove-failed: "Could not remove ..."
-    RESULT_NO_GRUB_TOOL,             // no-grub-tool: "Neither update-grub nor grub-mkconfig found"
-    RESULT_GRUB_UPDATE_FAILED,       // grub-update-failed: "Updating GRUB failed"
-    RESULT_PCI_ERROR,                // pci-error: libpci stopped with an error (out of memory),
-                                     // new in egpuctl
-    // clock's, new in step 19
-    RESULT_DRIVER_NOT_LOADED,        // driver-not-loaded: "The NVIDIA driver isn't loaded, ..."
-    RESULT_NO_NVIDIA_SMI,            // no-nvidia-smi: "nvidia-smi not found; clocks untouched"
-    RESULT_GPU_NOT_ANSWERING,        // gpu-not-answering: "The GPU ... doesn't answer on the bus"
-    RESULT_LINK_NOT_LOCKED,          // link-not-locked: "The link of the GPU ... isn't locked"
-    RESULT_CLOCKS_UNREADABLE,        // clocks-unreadable: the driver's list of clocks can't be
-                                     // read
-    RESULT_CLOCKS_NOT_SET,           // clocks-not-set: nvidia-smi didn't lock or reset a clock
+    /** done. */
+    RESULT_DONE,
+    /** bad-arguments: the command line doesn't fit the grammar (S3). */
+    RESULT_BAD_ARGUMENTS,
+    /** not-root: "Please run with sudo.". */
+    RESULT_NOT_ROOT,
+    /** lockdown: "Kernel lockdown is on ...". */
+    RESULT_LOCKDOWN,
+    /** busy: another egpuctl is running (H7). */
+    RESULT_BUSY,
+    /** driver-already-loaded: "The NVIDIA driver is already loaded". */
+    RESULT_DRIVER_ALREADY_LOADED,
+    /** no-gpu: "No NVIDIA GPU on the PCI bus ...". */
+    RESULT_NO_GPU,
+    /** several-gpus: "Several NVIDIA GPUs found ...". */
+    RESULT_SEVERAL_GPUS,
+    /** gpu-not-found: "GPU address '...' not found". */
+    RESULT_GPU_NOT_FOUND,
+    /** no-gpu-path: "Cannot resolve the sysfs path of ...". */
+    RESULT_NO_GPU_PATH,
+    /** no-port-above-gpu: "Could not find the PCIe port above ...". */
+    RESULT_NO_PORT_ABOVE_GPU,
+    /** gpu-bound: "The GPU is already bound to the '...' driver". */
+    RESULT_GPU_BOUND,
+    /** port-unreadable: "Cannot read the PCIe capability of ...". */
+    RESULT_PORT_UNREADABLE,
+    /** not-switch-port: "... not an eGPU switch port. Stopping...". */
+    RESULT_NOT_SWITCH_PORT,
+    /** gen-too-high: "Gen... is above what this link supports". */
+    RESULT_GEN_TOO_HIGH,
+    /**
+     * gpu-changed: "The GPU ... went away or came back since the checks", new in egpuctl: the
+     * target changed before a write (H1).
+     */
+    RESULT_GPU_CHANGED,
+    /**
+     * write-failed: "Could not write Link Control 2 on ..." and "Could not trigger link
+     * retraining on ...".
+     */
+    RESULT_WRITE_FAILED,
+    /** gpu-lost-after-retrain: "The GPU did not come back ...". */
+    RESULT_GPU_LOST_AFTER_RETRAIN,
+    /** lock-not-taken: "The link is at ...; the lock did not take". */
+    RESULT_LOCK_NOT_TAKEN,
+    /** interrupted: "Stopped by SIGINT, held until the lock was done", new in egpuctl (R3). */
+    RESULT_INTERRUPTED,
+    /** driver-load-failed: "Loading the nvidia module failed ...". */
+    RESULT_DRIVER_LOAD_FAILED,
+    /** gpu-lost-after-load: "The GPU stopped answering after ...". */
+    RESULT_GPU_LOST_AFTER_LOAD,
+    /** grub-file-missing: "/etc/default/grub not found". */
+    RESULT_GRUB_FILE_MISSING,
+    /** no-grub-cmdline: "No GRUB_CMDLINE_LINUX_DEFAULT line in ...". */
+    RESULT_NO_GRUB_CMDLINE,
+    /** backup-failed: "Could not back up ...". */
+    RESULT_BACKUP_FAILED,
+    /**
+     * file-read-failed: "Could not read ...", new in egpuctl: a GRUB file that can't be read
+     * whole.
+     */
+    RESULT_FILE_READ_FAILED,
+    /** file-write-failed: "Could not write ..." and "Editing ... failed". */
+    RESULT_FILE_WRITE_FAILED,
+    /** file-remove-failed: "Could not remove ...". */
+    RESULT_FILE_REMOVE_FAILED,
+    /** no-grub-tool: "Neither update-grub nor grub-mkconfig found". */
+    RESULT_NO_GRUB_TOOL,
+    /** grub-update-failed: "Updating GRUB failed". */
+    RESULT_GRUB_UPDATE_FAILED,
+    /** pci-error: libpci stopped with an error, such as out of memory; new in egpuctl. */
+    RESULT_PCI_ERROR,
+    /** driver-not-loaded: "The NVIDIA driver isn't loaded, ...", clock's. */
+    RESULT_DRIVER_NOT_LOADED,
+    /** no-nvidia-smi: "nvidia-smi not found; clocks untouched", clock's. */
+    RESULT_NO_NVIDIA_SMI,
+    /** gpu-not-answering: "The GPU ... doesn't answer on the bus", clock's. */
+    RESULT_GPU_NOT_ANSWERING,
+    /** link-not-locked: "The link of the GPU ... isn't locked", clock's. */
+    RESULT_LINK_NOT_LOCKED,
+    /** clocks-unreadable: the driver's list of clocks can't be read, clock's. */
+    RESULT_CLOCKS_UNREADABLE,
+    /** clocks-not-set: nvidia-smi didn't lock or reset a clock, clock's. */
+    RESULT_CLOCKS_NOT_SET,
 };
 
-// The name of CODE in the result line, such as "gen-too-high"
+/**
+ * @brief Returns the name of a result code, as the result line gives it, such as "gen-too-high".
+ *
+ * @details Maps each code to its fixed name. It is needed because the tray and the records keep
+ * and compare these names, so a name never changes once it is out. It is used for every result
+ * line, and whenever a lock record or a clock record is written or read.
+ *
+ * @param[in] code  A result code.
+ *
+ * @return Its name, a string literal.
+ */
 const char *result_name(enum result_code code);
 
-// The longest message, with its NUL. A longer one is cut and ends with " [message cut]", so a
-// cut is never silent (C2).
+/**
+ * @brief Size of the longest message, with its NUL.
+ *
+ * @details A longer message is cut and ends with " [message cut]", so that a cut is never silent
+ * (C2).
+ */
 constexpr size_t OUTPUT_MESSAGE_SIZE = 2048;
 
-// Call it first, before anything is printed: text or JSON mode, and the journal.
+/**
+ * @brief Sets up the output: messages or JSON lines, line buffering, SIGPIPE, and the journal.
+ *
+ * @details Chooses messages for the terminal or JSON lines, makes stdout line-buffered, ignores
+ * SIGPIPE, and opens the journal with the tag egpuctl and the facility user. Line buffering is
+ * needed so that the tray gets each JSON line at once and a terminal shows stdout and stderr in
+ * order; ignoring SIGPIPE so that a reader that goes away makes writes fail instead of ending
+ * egpuctl mid-run (R2). It is used once in every call, first, before anything is printed.
+ *
+ * @param[in] json  Whether to print JSON lines (--json) instead of messages for the terminal.
+ */
 void output_init(bool json);
 
-// A step. N counts the steps of a command, 1 to TOTAL; 0 means a step without a number.
-[[gnu::format(printf, 3, 4)]]
-void output_step(unsigned n, unsigned total, const char *format, ...);
+/**
+ * @brief Gives a step's title: "== 1/5 Title" on the terminal, a step line with --json.
+ *
+ * @details Formats the title and prints it on stdout after a blank line, as v4's step() did, or
+ * as a step line, and writes it into the journal at notice. Steps are needed so that whoever
+ * follows a run, on the terminal or in the tray, sees how far it got. It is used at the start of
+ * each step of a command, and for a heading without a number.
+ *
+ * @param[in] n       The step's number, 1 to @p total; 0 for a step without a number.
+ * @param[in] total   How many steps the command has.
+ * @param[in] format  printf format of the title.
+ * @param[in] ...     The format's arguments.
+ */
+[[gnu::format(printf, 3, 4)]] void output_step(unsigned n, unsigned total, const char *format, ...);
 
-[[gnu::format(printf, 1, 2)]]
-void output_info(const char *format, ...);
+/**
+ * @brief Gives a line of information: "  text" on the terminal, an info line with --json.
+ *
+ * @details Formats the text and prints it on stdout, indented as v4's log() did, or as an info
+ * line, and writes it into the journal at notice. It is needed for what a command finds or does
+ * that the user should see and that isn't a warning. It is used whenever a command reports a
+ * fact, a value, or a change it makes or would make.
+ *
+ * @param[in] format  printf format of the text.
+ * @param[in] ...     The format's arguments.
+ */
+[[gnu::format(printf, 1, 2)]] void output_info(const char *format, ...);
 
-[[gnu::format(printf, 1, 2)]]
-void output_warn(const char *format, ...);
+/**
+ * @brief Gives a warning: "  [!] text" on stderr, a warn line with --json.
+ *
+ * @details Formats the text and prints it on stderr as v4's warn() did, or as a warn line, and
+ * writes it into the journal at warning, after "WARN: ". It is needed for what the user should
+ * know about that doesn't stop the command. It is used wherever v4 warned, and where egpuctl adds
+ * a warning of its own.
+ *
+ * @param[in] format  printf format of the text.
+ * @param[in] ...     The format's arguments.
+ */
+[[gnu::format(printf, 1, 2)]] void output_warn(const char *format, ...);
 
-// A failure: the message, then the journal is synced (output_sync()) and egpuctl exits with 1.
-[[noreturn, gnu::format(printf, 2, 3)]]
-void output_fail(enum result_code code, const char *format, ...);
+/**
+ * @brief Reports a failure, syncs the journal and exits with EXIT_FAILED.
+ *
+ * @details Formats the text, calls the function set with output_on_fail() if there is one, then
+ * prints the failure on stderr after a blank line, "[X] text", as v4's die() did, or a result
+ * line with "ok":false and @p code; writes it into the journal at err, after "FAIL: "; syncs the
+ * journal with output_sync(); and exits. It is needed so that every failure ends a command the
+ * same way: the reason shown, the record on the disk, exit code 1. It is used wherever a command
+ * must stop.
+ *
+ * @param[in] code    Why the command stopped, for the result line.
+ * @param[in] format  printf format of the message.
+ * @param[in] ...     The format's arguments.
+ *
+ * @note After the result is out, the message goes into the journal only.
+ */
+[[noreturn, gnu::format(printf, 2, 3)]] void output_fail(enum result_code code, const char *format, ...);
 
-// For a command that must do something before its failure is reported, as run records how it
-// ended in the lock record: output_fail() calls HOOK with the failure's code and message, before
-// it prints them, so a warning HOOK gives comes first. It calls HOOK once at most, and not after
-// the result is out. HOOK may give warnings, but not fail. nullptr: nothing.
+/**
+ * @brief Sets a function that output_fail() calls before it reports a failure.
+ *
+ * @details output_fail() calls @p hook with the failure's code and message before it prints them,
+ * so that a warning the hook gives comes first; it calls it once at most, and not after the
+ * result is out. The hook may give warnings, but must not fail. It is needed by a command that
+ * must record how it ended before its failure is reported, as link --lock and clock do in their
+ * records. It is used right before such a command's first change, and with nullptr once the
+ * command has succeeded.
+ *
+ * @param[in] hook  The function to call, or nullptr for none.
+ */
 void output_on_fail(void (*hook)(enum result_code code, const char *text));
 
-// Gets the journal onto the disk, so a reset still leaves a trace (R4), as v4's flush_logs()
-// does it: journalctl --sync, then sync, each with its time limit (R1)
+/**
+ * @brief Gets the journal onto the disk: journalctl --sync, then sync.
+ *
+ * @details Runs journalctl --sync, then sync, each with its time limit (R1), as v4's
+ * flush_logs() did. It is needed so that a reset of the laptop still leaves the record of the run
+ * in the journal (R4). It is used before a change that could reset the laptop, once a command has
+ * recorded how it ended, and on every failure.
+ */
 void output_sync(void);
 
-// Success. With --json it prints the result line; on the terminal it prints nothing.
-[[gnu::format(printf, 1, 2)]]
-void output_done(const char *format, ...);
+/**
+ * @brief Reports success: the result line with --json, nothing on the terminal.
+ *
+ * @details Prints the result line, with "ok":true, the code done and the formatted text; after it
+ * the result is out. It is needed so that a reader of the JSON lines always gets a result line
+ * last, on success as on failure. It is used at the end of a command that did its job and reports
+ * no data.
+ *
+ * @param[in] format  printf format of the result's text.
+ * @param[in] ...     The format's arguments.
+ */
+[[gnu::format(printf, 1, 2)]] void output_done(const char *format, ...);
 
-// Success with data, for a command that reports some (version, status): starts the result
-// line, returns it so the command can add its members, and output_done_end() prints it.
-[[gnu::format(printf, 1, 2)]]
-struct json *output_done_begin(const char *format, ...);
+/**
+ * @brief Starts the result line of a success that reports data, and returns it.
+ *
+ * @details Begins the result line, with "ok":true, the code done and the formatted text, and
+ * returns it so that the command can add its own members; output_done_end() then prints it. It is
+ * needed by the commands that report data, version and status. It is used at the end of such a
+ * command.
+ *
+ * @param[in] format  printf format of the result's text.
+ * @param[in] ...     The format's arguments.
+ *
+ * @return The result line, for the json_add_ functions; valid until output_done_end().
+ */
+[[gnu::format(printf, 1, 2)]] struct json *output_done_begin(const char *format, ...);
+
+/**
+ * @brief Prints the result line output_done_begin() started.
+ *
+ * @details Ends the line and prints it with --json; on the terminal it prints nothing. Either way
+ * the result is out after it. A line too long for its data still goes out, without the data. It
+ * is needed to finish a success that reports data. It is used once the command has added its
+ * members.
+ */
 void output_done_end(void);
 
-// One of v4's closing texts, which it printed with cat, outside its log, such as prepare's
-// "== Done. Reboot now. ...": on the terminal, after a blank line, before the result. Never in
-// the journal, and nothing with --json.
-[[gnu::format(printf, 1, 2)]]
-void output_closing(const char *format, ...);
+/**
+ * @brief Prints one of v4's closing texts, such as prepare's "== Done. Reboot now. ...".
+ *
+ * @details Prints the text on stdout after a blank line, as v4 printed these texts with cat,
+ * outside its log: never into the journal, and nothing with --json or once the result is out. It
+ * is needed so that the terminal ends as v4's did. It is used at the end of a command, before
+ * its result.
+ *
+ * @param[in] format  printf format of the text.
+ * @param[in] ...     The format's arguments.
+ */
+[[gnu::format(printf, 1, 2)]] void output_closing(const char *format, ...);
 
 #endif
