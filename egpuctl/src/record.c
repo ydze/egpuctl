@@ -626,8 +626,14 @@ enum record_verdict record_applies(const struct record *record, const char **dev
         const char *address;
         uint32_t written;
     } locked[] = {
-        { record->port, record->port_lnkctl2 },
-        { record->gpu, record->gpu_lnkctl2 },
+        {
+            .address = record->port,
+            .written = record->port_lnkctl2,
+        },
+        {
+            .address = record->gpu,
+            .written = record->gpu_lnkctl2,
+        },
     };
     for (size_t i = 0; i < ARRAY_SIZE(locked); i++) {
         uint32_t value = 0;

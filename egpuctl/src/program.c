@@ -56,14 +56,38 @@ struct program_info {
  * as.
  */
 static const struct program_info programs[] = {
-    [PROGRAM_JOURNALCTL] = { "journalctl", "/usr/bin/journalctl" },
-    [PROGRAM_SYNC] = { "sync", "/usr/bin/sync" },
-    [PROGRAM_MODPROBE] = { "modprobe", "/usr/bin/modprobe" },
-    [PROGRAM_UDEVADM] = { "udevadm", "/usr/bin/udevadm" },
-    [PROGRAM_NVIDIA_SMI] = { "nvidia-smi", "/usr/bin/nvidia-smi" },
-    [PROGRAM_SYSTEMCTL] = { "systemctl", "/usr/bin/systemctl" },
-    [PROGRAM_UPDATE_GRUB] = { "update-grub", "/usr/bin/update-grub" },
-    [PROGRAM_GRUB_MKCONFIG] = { "grub-mkconfig", "/usr/bin/grub-mkconfig" },
+    [PROGRAM_JOURNALCTL] = {
+        .name = "journalctl",
+        .path = "/usr/bin/journalctl",
+    },
+    [PROGRAM_SYNC] = {
+        .name = "sync",
+        .path = "/usr/bin/sync",
+    },
+    [PROGRAM_MODPROBE] = {
+        .name = "modprobe",
+        .path = "/usr/bin/modprobe",
+    },
+    [PROGRAM_UDEVADM] = {
+        .name = "udevadm",
+        .path = "/usr/bin/udevadm",
+    },
+    [PROGRAM_NVIDIA_SMI] = {
+        .name = "nvidia-smi",
+        .path = "/usr/bin/nvidia-smi",
+    },
+    [PROGRAM_SYSTEMCTL] = {
+        .name = "systemctl",
+        .path = "/usr/bin/systemctl",
+    },
+    [PROGRAM_UPDATE_GRUB] = {
+        .name = "update-grub",
+        .path = "/usr/bin/update-grub",
+    },
+    [PROGRAM_GRUB_MKCONFIG] = {
+        .name = "grub-mkconfig",
+        .path = "/usr/bin/grub-mkconfig",
+    },
 };
 static_assert(ARRAY_SIZE(programs) == PROGRAM_COUNT, "a row for every program");
 
@@ -423,8 +447,14 @@ static void follow(int pidfd, int out, unsigned limit, struct program_result *re
 
         struct pollfd fds[] = {
             // Readable once the program has ended.
-            { .fd = pidfd, .events = POLLIN },
-            { .fd = out, .events = POLLIN },
+            {
+                .fd = pidfd,
+                .events = POLLIN,
+            },
+            {
+                .fd = out,
+                .events = POLLIN,
+            },
         };
         // A poll() that failed is simply tried again: the time limit still holds.
         if (poll(fds, out >= 0 ? 2u : 1u, (int)(left < INT_MAX ? left : INT_MAX)) <= 0) {
@@ -485,7 +515,9 @@ bool program_run(enum program program, const char *const args[], enum program_ou
 
     // Had whoever started egpuctl ignored SIGCHLD, egpuctl would have inherited that, and the
     // kernel would reap the program at once: egpuctl couldn't learn how it ended.
-    struct sigaction default_action = { .sa_handler = SIG_DFL };
+    struct sigaction default_action = {
+        .sa_handler = SIG_DFL,
+    };
     (void)sigemptyset(&default_action.sa_mask);
     (void)sigaction(SIGCHLD, &default_action, nullptr);
 

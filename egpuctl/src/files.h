@@ -55,7 +55,9 @@ struct files_attributes {
 };
 
 /** @brief The attributes of a file egpuctl creates: root's, and readable by all. */
-constexpr struct files_attributes FILES_NEW = { .mode = 0644 };
+constexpr struct files_attributes FILES_NEW = {
+    .mode = 0644,
+};
 
 /** @brief A file read whole. */
 struct files_data {

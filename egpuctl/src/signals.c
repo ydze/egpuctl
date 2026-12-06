@@ -32,7 +32,22 @@ static const struct {
     /** Its name, as a message gives it. */
     const char *name;
 } HELD[] = {
-    { SIGINT, "SIGINT" }, { SIGTERM, "SIGTERM" }, { SIGHUP, "SIGHUP" }, { SIGQUIT, "SIGQUIT" },
+    {
+        .number = SIGINT,
+        .name = "SIGINT",
+    },
+    {
+        .number = SIGTERM,
+        .name = "SIGTERM",
+    },
+    {
+        .number = SIGHUP,
+        .name = "SIGHUP",
+    },
+    {
+        .number = SIGQUIT,
+        .name = "SIGQUIT",
+    },
 };
 
 /** @brief Whether the signals are held: from signals_hold() until signals_release(). */

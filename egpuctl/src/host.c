@@ -261,7 +261,11 @@ bool host_warn_conflicts(void)
     static constexpr char BUILTIN[] = "builtin ";
     static constexpr char INSTALL[] = "install ";
     static constexpr char BLOCKING[] = "install /bin/false";
-    struct host_depends_verdict verdict = { .depends = HOST_DEPENDS_BLOCKED, .line = line, .line_length = length };
+    struct host_depends_verdict verdict = {
+        .depends = HOST_DEPENDS_BLOCKED,
+        .line = line,
+        .line_length = length,
+    };
     if (starts_with(line, length, INSMOD)) {
         // "insmod PATH OPTIONS": the module's file is the last part of PATH.
         const char *path = line + sizeof INSMOD - 1;
@@ -301,7 +305,9 @@ bool host_warn_conflicts(void)
 
 struct host_depends_verdict host_parse_depends(const char *output, size_t length)
 {
-    struct host_depends_verdict unknown = { .depends = HOST_DEPENDS_BLOCKED };
+    struct host_depends_verdict unknown = {
+        .depends = HOST_DEPENDS_BLOCKED,
+    };
     bool install = false;
     size_t at = 0;
     while (at < length) {
@@ -321,9 +327,13 @@ struct host_depends_verdict host_parse_depends(const char *output, size_t length
         return unknown;
     }
     if (!install) {
-        return (struct host_depends_verdict){ .depends = HOST_DEPENDS_UNKNOWN };
+        return (struct host_depends_verdict){
+            .depends = HOST_DEPENDS_UNKNOWN,
+        };
     }
-    return (struct host_depends_verdict){ .depends = HOST_DEPENDS_BLOCKED };
+    return (struct host_depends_verdict){
+        .depends = HOST_DEPENDS_BLOCKED,
+    };
 }
 
 /**

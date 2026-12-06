@@ -1057,8 +1057,14 @@ static void restore_lock(void)
         const char *address;
         uint32_t *written;
     } locked[] = {
-        { run.egpu.port, &run.port_lnkctl2 },
-        { run.egpu.gpu, &run.gpu_lnkctl2 },
+        {
+            .address = run.egpu.port,
+            .written = &run.port_lnkctl2,
+        },
+        {
+            .address = run.egpu.gpu,
+            .written = &run.gpu_lnkctl2,
+        },
     };
     for (size_t i = 0; i < ARRAY_SIZE(locked); i++) {
         uint32_t value = 0;

@@ -175,6 +175,7 @@ class SourceFile:
         self.check_blocks()
         self.check_groups()
         self.check_wrapped_code()
+        self.check_initializers()
         self.check_items()
         return [text for _, text in sorted(self.findings, key=lambda finding: finding[0])]
 
@@ -331,9 +332,9 @@ class SourceFile:
     def check_wrapped_braces(self, directives):
         """A brace with code after it on its line closes on that line too.
 
-        A block or a type's body opens with a brace at the end of its line; a row of a table, an
-        initializer or a compound literal that starts after its brace is one line of code, and
-        one that goes on to the next line was wrapped.
+        A block, a type's body or a struct's initializer opens with a brace at the end of its line;
+        a list of plain values that starts after its brace, such as a program's arguments, is one
+        line of code, and one that goes on to the next line was wrapped.
         """
         opened = []
         for number, line in enumerate(self.code_lines, 1):
@@ -346,6 +347,19 @@ class SourceFile:
                     start, code_after = opened.pop()
                     if code_after and start != number:
                         self.report(start, "a line of code wrapped inside braces")
+
+    def check_initializers(self):
+        """A struct's initializer names its fields, one per line.
+
+        A field's designator, such as ".name =", starts a line of its own, in an initializer, a
+        compound literal or a row of a table alike: one that follows a brace or another field on
+        its line shows a struct initialized on one line. A struct initialized by position can't be
+        told from a list of plain values without its type, so that one is left to the review.
+        """
+        directives = self.preprocessor_lines()
+        for number, line in enumerate(self.code_lines, 1):
+            if number not in directives and re.search(r"[{,]\s*\.\w+\s*=", line):
+                self.report(number, "a struct initialized on one line: one field per line")
 
     def in_group(self, position):
         """Whether a position lies inside a member group."""

@@ -31,12 +31,47 @@
  * has no needs or plans text.
  */
 static const struct command_info commands[] = {
-    { .name = "link", .command = COMMAND_LINK, .options = OPTION_JSON | OPTION_GPU | OPTION_FORCE, .needs = TXT_ARGS_NEEDS_LINK, .plans = TXT_ARGS_PLANS_LINK, .help = TXT_HELP_LINK },
-    { .name = "clock", .command = COMMAND_CLOCK, .options = OPTION_JSON | OPTION_GPU, .needs = TXT_ARGS_NEEDS_CLOCK, .plans = TXT_ARGS_PLANS_CLOCK, .help = TXT_HELP_CLOCK },
-    { .name = "status", .command = COMMAND_STATUS, .options = OPTION_JSON | OPTION_GPU, .help = TXT_HELP_STATUS },
-    { .name = "system", .command = COMMAND_SYSTEM, .options = OPTION_JSON, .needs = TXT_ARGS_NEEDS_SYSTEM, .plans = TXT_ARGS_PLANS_SYSTEM, .help = TXT_HELP_SYSTEM },
-    { .name = "help", .command = COMMAND_HELP, .help = TXT_HELP_HELP },
-    { .name = "version", .command = COMMAND_VERSION, .options = OPTION_JSON, .help = TXT_HELP_VERSION },
+    {
+        .name = "link",
+        .command = COMMAND_LINK,
+        .options = OPTION_JSON | OPTION_GPU | OPTION_FORCE,
+        .needs = TXT_ARGS_NEEDS_LINK,
+        .plans = TXT_ARGS_PLANS_LINK,
+        .help = TXT_HELP_LINK,
+    },
+    {
+        .name = "clock",
+        .command = COMMAND_CLOCK,
+        .options = OPTION_JSON | OPTION_GPU,
+        .needs = TXT_ARGS_NEEDS_CLOCK,
+        .plans = TXT_ARGS_PLANS_CLOCK,
+        .help = TXT_HELP_CLOCK,
+    },
+    {
+        .name = "status",
+        .command = COMMAND_STATUS,
+        .options = OPTION_JSON | OPTION_GPU,
+        .help = TXT_HELP_STATUS,
+    },
+    {
+        .name = "system",
+        .command = COMMAND_SYSTEM,
+        .options = OPTION_JSON,
+        .needs = TXT_ARGS_NEEDS_SYSTEM,
+        .plans = TXT_ARGS_PLANS_SYSTEM,
+        .help = TXT_HELP_SYSTEM,
+    },
+    {
+        .name = "help",
+        .command = COMMAND_HELP,
+        .help = TXT_HELP_HELP,
+    },
+    {
+        .name = "version",
+        .command = COMMAND_VERSION,
+        .options = OPTION_JSON,
+        .help = TXT_HELP_VERSION,
+    },
 };
 
 /** @brief Every option, by the name it is typed with. */
@@ -46,9 +81,18 @@ static const struct option_info {
     /** Its bit. */
     enum option option;
 } options[] = {
-    { "--json", OPTION_JSON },
-    { "--gpu", OPTION_GPU },
-    { "--force", OPTION_FORCE },
+    {
+        .name = "--json",
+        .option = OPTION_JSON,
+    },
+    {
+        .name = "--gpu",
+        .option = OPTION_GPU,
+    },
+    {
+        .name = "--force",
+        .option = OPTION_FORCE,
+    },
 };
 
 /** @brief What an action takes as the argument after it. */
@@ -79,12 +123,48 @@ static const struct action_info {
     /** What follows the option, or the word after --plan. */
     enum action_argument argument;
 } actions[] = {
-    { COMMAND_LINK, "--lock", "lock", ACTION_LOCK, TAKES_GEN },
-    { COMMAND_LINK, "--unlock", "unlock", ACTION_UNLOCK, TAKES_NOTHING },
-    { COMMAND_CLOCK, "--lock", "lock", ACTION_LOCK, TAKES_CLOCKS },
-    { COMMAND_CLOCK, "--unlock", "unlock", ACTION_UNLOCK, TAKES_NOTHING },
-    { COMMAND_SYSTEM, "--prepare", "prepare", ACTION_PREPARE, TAKES_NOTHING },
-    { COMMAND_SYSTEM, "--restore", "restore", ACTION_RESTORE, TAKES_NOTHING },
+    {
+        .command = COMMAND_LINK,
+        .option = "--lock",
+        .word = "lock",
+        .action = ACTION_LOCK,
+        .argument = TAKES_GEN,
+    },
+    {
+        .command = COMMAND_LINK,
+        .option = "--unlock",
+        .word = "unlock",
+        .action = ACTION_UNLOCK,
+        .argument = TAKES_NOTHING,
+    },
+    {
+        .command = COMMAND_CLOCK,
+        .option = "--lock",
+        .word = "lock",
+        .action = ACTION_LOCK,
+        .argument = TAKES_CLOCKS,
+    },
+    {
+        .command = COMMAND_CLOCK,
+        .option = "--unlock",
+        .word = "unlock",
+        .action = ACTION_UNLOCK,
+        .argument = TAKES_NOTHING,
+    },
+    {
+        .command = COMMAND_SYSTEM,
+        .option = "--prepare",
+        .word = "prepare",
+        .action = ACTION_PREPARE,
+        .argument = TAKES_NOTHING,
+    },
+    {
+        .command = COMMAND_SYSTEM,
+        .option = "--restore",
+        .word = "restore",
+        .action = ACTION_RESTORE,
+        .argument = TAKES_NOTHING,
+    },
 };
 
 /** @brief The option that asks for a plan of an action, instead of the action. */
@@ -357,7 +437,9 @@ bool args_is_pci_address(const char *text)
 
 enum args_error args_parse(int argc, char *const argv[], struct args *args)
 {
-    *args = (struct args){ .command = COMMAND_HELP };
+    *args = (struct args){
+        .command = COMMAND_HELP,
+    };
 
     // No command: the overview.
     if (argc < 2) {

@@ -144,7 +144,10 @@ static void put(struct edit *edit, const char *bytes, size_t length)
 
 bool grub_add_params(const char *text, size_t length, char *edited, size_t size, size_t *edited_length)
 {
-    struct edit edit = { .text = edited, .size = size };
+    struct edit edit = {
+        .text = edited,
+        .size = size,
+    };
     size_t pos = 0;
     const char *line = nullptr;
     size_t line_length = 0;
@@ -198,7 +201,10 @@ bool grub_add_params(const char *text, size_t length, char *edited, size_t size,
 
 bool grub_remove_params(const char *text, size_t length, char *edited, size_t size, size_t *edited_length)
 {
-    struct edit edit = { .text = edited, .size = size };
+    struct edit edit = {
+        .text = edited,
+        .size = size,
+    };
     size_t pos = 0;
     const char *line = nullptr;
     size_t line_length = 0;

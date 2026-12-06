@@ -56,13 +56,48 @@ struct reg_info {
 
 /** @brief One row per register of enum pcie_reg, at its value. */
 static const struct reg_info registers[] = {
-    [PCIE_REG_VENDOR_ID] = { IN_HEADER, PCIE_VENDOR_ID, 2, "VENDOR_ID.w" },
-    [PCIE_REG_CAPABILITIES] = { IN_PCI_EXPRESS, PCIE_CAPABILITIES, 2, "CAP_EXP+02.w" },
-    [PCIE_REG_LINK_CAPABILITIES] = { IN_PCI_EXPRESS, PCIE_LINK_CAPABILITIES, 4, "CAP_EXP+0c.l" },
-    [PCIE_REG_LINK_CONTROL] = { IN_PCI_EXPRESS, PCIE_LINK_CONTROL, 2, "CAP_EXP+10.w" },
-    [PCIE_REG_LINK_STATUS] = { IN_PCI_EXPRESS, PCIE_LINK_STATUS, 2, "CAP_EXP+12.w" },
-    [PCIE_REG_LINK_CONTROL_2] = { IN_PCI_EXPRESS, PCIE_LINK_CONTROL_2, 2, "CAP_EXP+30.w" },
-    [PCIE_REG_L1SS_CONTROL_1] = { IN_L1_PM_SUBSTATES, PCIE_L1_PM_SUBSTATES_CONTROL_1, 4, "ECAP_L1PM+08.l" },
+    [PCIE_REG_VENDOR_ID] = {
+        .place = IN_HEADER,
+        .offset = PCIE_VENDOR_ID,
+        .width = 2,
+        .name = "VENDOR_ID.w",
+    },
+    [PCIE_REG_CAPABILITIES] = {
+        .place = IN_PCI_EXPRESS,
+        .offset = PCIE_CAPABILITIES,
+        .width = 2,
+        .name = "CAP_EXP+02.w",
+    },
+    [PCIE_REG_LINK_CAPABILITIES] = {
+        .place = IN_PCI_EXPRESS,
+        .offset = PCIE_LINK_CAPABILITIES,
+        .width = 4,
+        .name = "CAP_EXP+0c.l",
+    },
+    [PCIE_REG_LINK_CONTROL] = {
+        .place = IN_PCI_EXPRESS,
+        .offset = PCIE_LINK_CONTROL,
+        .width = 2,
+        .name = "CAP_EXP+10.w",
+    },
+    [PCIE_REG_LINK_STATUS] = {
+        .place = IN_PCI_EXPRESS,
+        .offset = PCIE_LINK_STATUS,
+        .width = 2,
+        .name = "CAP_EXP+12.w",
+    },
+    [PCIE_REG_LINK_CONTROL_2] = {
+        .place = IN_PCI_EXPRESS,
+        .offset = PCIE_LINK_CONTROL_2,
+        .width = 2,
+        .name = "CAP_EXP+30.w",
+    },
+    [PCIE_REG_L1SS_CONTROL_1] = {
+        .place = IN_L1_PM_SUBSTATES,
+        .offset = PCIE_L1_PM_SUBSTATES_CONTROL_1,
+        .width = 4,
+        .name = "ECAP_L1PM+08.l",
+    },
 };
 static_assert(ARRAY_SIZE(registers) == PCIE_REG_COUNT, "a row for every register");
 

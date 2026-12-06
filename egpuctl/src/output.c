@@ -125,7 +125,9 @@ void output_init(bool json)
 
     // A reader that goes away (the tray, mid-run) makes writes fail instead of killing
     // egpuctl, so the run finishes and the journal still gets everything (R2).
-    struct sigaction ignore = { .sa_handler = SIG_IGN };
+    struct sigaction ignore = {
+        .sa_handler = SIG_IGN,
+    };
     (void)sigemptyset(&ignore.sa_mask);
     (void)sigaction(SIGPIPE, &ignore, nullptr);
 
