@@ -1,8 +1,17 @@
 #!/usr/bin/env bash
-# tools/check.sh - every check a development step must pass before it's called done:
+# Runs every check a development step must pass before it is called done.
 #
-#   docs       the documentation comments and the layout of egpuctl's sources, against
-#              docs/conventions.md (tools/check_docs.py)
+# It checks the documentation comments and the layout of the sources, builds the analyze preset
+# from clean, so GCC's analyzer and clang-tidy see every source, then runs the dev, sanitize and
+# release workflows, each of which configures, builds and runs every test. It is needed because a
+# step is done only when all of them pass (docs/testing.md), and running each by hand, with its
+# own command and log, is slow and easy to get wrong. It runs at the end of every step, before the
+# step is shown for review, and after any change that needs checking.
+#
+# The checks, in the order they run:
+#
+#   docs       the documentation comments and the layout of egpuctl/src, tools and
+#              packaging/PKGBUILD, against docs/conventions.md (tools/check_docs.py)
 #   analyze    the analyze preset, built from clean, so GCC's analyzer and clang-tidy see
 #              every source (also after a change to .clang-tidy, which isn't a build input),
 #              and clang checks the Doxygen comments
@@ -10,15 +19,31 @@
 #   sanitize
 #   release
 #
+# Usage: tools/check.sh
+#
 # Each check's whole output goes to build/logs/NAME.log. One line per check appears as it
 # finishes, with the first problems below a failed one, and a last line sums up. Exits with 0
 # when every check passed, 1 otherwise.
+#
+# Author: Claude Code (Anthropic)
+# Reviewer: Yuriy Dzera
 set -uo pipefail
+# Every path below is relative to the project folder, wherever the script is started from.
 cd "$(dirname "$(readlink -f "$0")")/.."
 mkdir -p build/logs
 failed=0
 
-# report NAME PASSED DETAIL: the line for one check, and for a failed one its first problems
+# Prints the line for one check, and below a failed one the first problems in its log.
+#
+# A line per check, as each one finishes, shows how far the checks have got, and the first
+# errors under a failed one often make opening its log unneeded. It is needed so that every
+# check reports the same way, and counts its failure in failed. It is called once per check,
+# after the check has run.
+#
+# Usage: report NAME PASSED DETAIL
+#   NAME    the check's name, which also names its log, build/logs/NAME.log
+#   PASSED  1 if the check passed, 0 if it failed
+#   DETAIL  what the line says about the check: what it counted, or how it failed
 report() {
     local name=$1 passed=$2 detail=$3 log=build/logs/$1.log
     if ((passed)); then
@@ -27,16 +52,16 @@ report() {
     fi
     failed=$((failed + 1))
     printf '%-9s FAILED  %-42s %s\n' "$name" "$detail" "$log"
-    grep -E 'CMake Error|(error|warning): |\((Failed|Timeout|SEGFAULT|Subprocess aborted)\)' \
-        "$log" | head -n 5 | sed -E 's/^[[:space:]]*/          /'
+    grep -E 'CMake Error|(error|warning): |\((Failed|Timeout|SEGFAULT|Subprocess aborted)\)' "$log" | head -n 5 | sed -E 's/^[[:space:]]*/          /'
 }
 
 passed=0
-python3 -I tools/check_docs.py egpuctl/src > build/logs/docs.log 2>&1 && passed=1
+python3 -I tools/check_docs.py egpuctl/src tools packaging/PKGBUILD > build/logs/docs.log 2>&1 && passed=1
 report docs "$passed" "$(tail -n 1 build/logs/docs.log)"
 
-if cmake --preset analyze > build/logs/analyze.log 2>&1 \
-        && cmake --build --preset analyze --clean-first >> build/logs/analyze.log 2>&1; then
+# From clean: clang-tidy runs only on the sources the build compiles, and a change to .clang-tidy
+# makes none of them out of date.
+if cmake --preset analyze > build/logs/analyze.log 2>&1 && cmake --build --preset analyze --clean-first >> build/logs/analyze.log 2>&1; then
     report analyze 1 "no findings"
 else
     report analyze 0 "$(grep -cE '(error|warning): ' build/logs/analyze.log) finding(s)"

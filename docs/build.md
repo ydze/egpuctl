@@ -68,8 +68,8 @@ One CMake project builds both programs; the user's folder names, `egpuctl/` and 
                            laptop's list of clocks); a fake /sys, /proc/cmdline, /run,
                            /dev/kmsg, /etc, /usr/local, /boot
   tools/check.sh           every check a step must pass
-  tools/check_docs.py      the documentation comments and the code's layout, against
-                           conventions.md
+  tools/check_docs.py      the documentation comments and the code's layout, in C, Python
+                           and bash, against conventions.md
   tools/fuzz.sh            every fuzz target with libFuzzer, for minutes
   tools/package.sh         the package built from master and checked, in build/package
   packaging/               PKGBUILD; egpuctl-tray.desktop and egpuctl-tray.notifyrc come
