@@ -1,25 +1,44 @@
-# clang-tidy's checks for egpuctl: the ones that find bugs, not the ones about style. The
-# analyze preset runs them during the build, where a finding stops it, and clangd shows them
-# in the editor. android-cloexec-* (since step 15): no file egpuctl opens may reach a program it
-# starts (S4), so each open(), fopen(), pipe() and the like must say O_CLOEXEC; program.c closes
-# the rest there too. clang-diagnostic-documentation*: clang's -Wdocumentation warnings, which
-# the analyze build turns on (CMakeLists.txt), on the Doxygen comments (Code conventions). Left
-# out, because they don't fit this code:
-#   bugprone-easily-swappable-parameters   flags every function with two neighbouring
-#                                          parameters of one type
-#   ...DeprecatedOrUnsafeBufferHandling    wants C11 Annex K (memcpy_s ...), which glibc lacks
-#   misc-include-cleaner                   wants a direct #include for every name used
-Checks: >
-  -*,
-  android-cloexec-*,
-  bugprone-*,
-  -bugprone-easily-swappable-parameters,
-  cert-*,
-  clang-analyzer-*,
-  -clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling,
-  clang-diagnostic-documentation*,
-  misc-*,
-  -misc-include-cleaner,
-  performance-*,
-  portability-*
+# clang-tidy's checks for egpuctl: the ones that find bugs, not the ones about style.
+#
+# clang-tidy reads each C source as clang compiles it and reports code that is likely wrong; this
+# file chooses which checks it runs, one per line below, and makes every finding an error. It is
+# needed so that the analyze build and the editor flag the same code. It is read by the analyze
+# preset, which runs clang-tidy on every source as it is built (EGPUCTL_ANALYZE in
+# CMakeLists.txt) and stops at a finding, and by clangd, which shows the findings in the editor.
+# tests/.clang-tidy takes these checks over for the tests, minus three.
+#
+# Author: Claude Code (Anthropic)
+# Reviewer: Yuriy Dzera
+
+# The checks, in order: a check that starts with a minus is left out.
+Checks:
+  # Nothing, to start with: only the checks below run.
+  - '-*'
+  # Every file egpuctl opens must say O_CLOEXEC, so that none reaches a program it starts (S4):
+  # each open(), fopen(), pipe() and the like. program.c closes the rest there too.
+  - 'android-cloexec-*'
+  # Code that is easy to get wrong.
+  - 'bugprone-*'
+  # Left out: it flags every function with two neighbouring parameters of one type.
+  - '-bugprone-easily-swappable-parameters'
+  # The SEI CERT C Coding Standard's rules.
+  - 'cert-*'
+  # clang's static analyzer, which follows the paths through each function; its taint checkers
+  # are among them.
+  - 'clang-analyzer-*'
+  # Left out: it wants C11's Annex K (memcpy_s and the like), which glibc lacks.
+  - '-clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling'
+  # clang's -Wdocumentation warnings on the Doxygen comments (Code conventions in docs/build.md),
+  # which the analyze build turns on (CMakeLists.txt).
+  - 'clang-diagnostic-documentation*'
+  # Checks of no other group, such as a function that should be static.
+  - 'misc-*'
+  # Left out: it wants a direct #include for every name used.
+  - '-misc-include-cleaner'
+  # Code slower than it needs to be.
+  - 'performance-*'
+  # Code that would build or behave differently on another platform or compiler.
+  - 'portability-*'
+
+# Every finding is an error, so the analyze build stops at it.
 WarningsAsErrors: '*'

@@ -1,5 +1,18 @@
-# clangd (the C/C++ language server in VS Code) takes its compile commands from the dev build,
-# with clang's checks of the Doxygen comments added, as the analyze build makes them.
+# clangd's settings for egpuctl: the compile commands it takes, and clang's checks of the Doxygen
+# comments added to them.
+#
+# clangd is the C language server VS Code's clangd extension runs: it compiles each source as it
+# is edited and marks errors, warnings and clang-tidy's findings (.clang-tidy) in place. This file
+# tells it how each source is built. It is needed so that the editor compiles a source with the
+# build's own flags and shows the same Doxygen warnings as the analyze build. It is read by clangd
+# whenever it opens a file of the project.
+#
+# Author: Claude Code (Anthropic)
+# Reviewer: Yuriy Dzera
+
+# How each source is compiled.
 CompileFlags:
+    # The dev build's compile_commands.json, which CMake writes when it configures the dev preset.
     CompilationDatabase: build/dev
+    # clang's checks of the Doxygen comments, which the analyze build turns on too (CMakeLists.txt).
     Add: [-Wdocumentation, -Wdocumentation-pedantic, -Wdocumentation-unknown-command]

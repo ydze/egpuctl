@@ -33,7 +33,7 @@ pkgver() {
     # commit sorts higher, and all of them below the release, 1.0.0. tests/check_package.py
     # checks this against the version the program itself gives.
     local version suffix
-    version=$(sed -nE 's/^ +VERSION ([0-9]+\.[0-9]+\.[0-9]+)$/\1/p' CMakeLists.txt)
+    version=$(sed -nE 's/^project\(egpuctl VERSION ([0-9]+\.[0-9]+\.[0-9]+) .*$/\1/p' CMakeLists.txt)
     suffix=$(sed -nE 's/^set\(EGPUCTL_VERSION_SUFFIX "-?([a-z0-9]*)"\)$/\1/p' CMakeLists.txt)
     [[ $version ]] || return 1
     printf '%s%s.r%s.g%s\n' "$version" "$suffix" "$(git rev-list --count HEAD)" \

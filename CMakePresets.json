@@ -1,13 +1,31 @@
 {
-    "version": 6,
+    "$comment": [
+        "The presets of egpuctl's build: each way it is configured, built and tested, by name.",
+        "",
+        "A configure preset names a build folder, build/NAME, and the settings it is built with:",
+        "dev for development, with warnings as errors; sanitize, dev with AddressSanitizer and",
+        "UBSan; analyze, dev with GCC's analyzer and clang-tidy; release, an optimized build; and",
+        "fuzz, the fuzz targets with clang and libFuzzer. The build, test and workflow presets of",
+        "the same name build it, test it, or do all three in one command, as in",
+        "'cmake --workflow --preset dev'. It is needed so that each build is made the same way",
+        "every time. It is read by tools/check.sh, tools/fuzz.sh and the user's own builds;",
+        "makepkg builds the package without it. A $comment field needs presets version 10, so",
+        "CMake 3.31 or newer, and can't go among the cache variables or the environment.",
+        "",
+        "Author: Claude Code (Anthropic)",
+        "Reviewer: Yuriy Dzera"
+    ],
+    "version": 10,
     "configurePresets": [
         {
+            "$comment": "What every configure preset shares: Ninja, and the folder build/NAME.",
             "name": "base",
             "hidden": true,
             "generator": "Ninja",
             "binaryDir": "${sourceDir}/build/${presetName}"
         },
         {
+            "$comment": "Development: a debug build, with warnings as errors (EGPUCTL_WERROR).",
             "name": "dev",
             "displayName": "Development: Debug, warnings are errors",
             "inherits": "base",
@@ -17,6 +35,11 @@
             }
         },
         {
+            "$comment": [
+                "Development with AddressSanitizer and UBSan compiled into every program and test:",
+                "the first bad memory access or undefined behaviour stops the program.",
+                "-fno-omit-frame-pointer keeps their stack traces whole."
+            ],
             "name": "sanitize",
             "displayName": "Development with AddressSanitizer and UBSan",
             "inherits": "dev",
@@ -26,6 +49,10 @@
             }
         },
         {
+            "$comment": [
+                "Development with GCC's analyzer and clang-tidy on every source (EGPUCTL_ANALYZE),",
+                "where a finding stops the build. It has no test preset: the build is the check."
+            ],
             "name": "analyze",
             "displayName": "Development with GCC's analyzer and clang-tidy",
             "inherits": "dev",
@@ -34,6 +61,7 @@
             }
         },
         {
+            "$comment": "An optimized build, which the tests run on too.",
             "name": "release",
             "displayName": "Release",
             "inherits": "base",
@@ -42,6 +70,11 @@
             }
         },
         {
+            "$comment": [
+                "The fuzz targets as libFuzzer programs (EGPUCTL_FUZZ), built with clang,",
+                "AddressSanitizer and UBSan, for tools/fuzz.sh. It builds everything, so it",
+                "is also clang's view of every source, with warnings as errors."
+            ],
             "name": "fuzz",
             "displayName": "Fuzz targets with clang, libFuzzer, AddressSanitizer and UBSan",
             "inherits": "base",
@@ -56,21 +89,59 @@
         }
     ],
     "buildPresets": [
-        { "name": "dev", "configurePreset": "dev" },
-        { "name": "sanitize", "configurePreset": "sanitize" },
-        { "name": "analyze", "configurePreset": "analyze" },
-        { "name": "release", "configurePreset": "release" },
-        { "name": "fuzz", "configurePreset": "fuzz" }
+        {
+            "$comment": "Builds dev: cmake --build --preset dev.",
+            "name": "dev",
+            "configurePreset": "dev"
+        },
+        {
+            "$comment": "Builds sanitize.",
+            "name": "sanitize",
+            "configurePreset": "sanitize"
+        },
+        {
+            "$comment": "Builds analyze, and so runs the analyzers.",
+            "name": "analyze",
+            "configurePreset": "analyze"
+        },
+        {
+            "$comment": "Builds release.",
+            "name": "release",
+            "configurePreset": "release"
+        },
+        {
+            "$comment": "Builds fuzz.",
+            "name": "fuzz",
+            "configurePreset": "fuzz"
+        }
     ],
     "testPresets": [
         {
+            "$comment": [
+                "What every test preset shares: a failed test's output is shown, finding no tests",
+                "is an error, and a test that runs over 300 seconds fails."
+            ],
             "name": "base",
             "hidden": true,
-            "output": { "outputOnFailure": true },
-            "execution": { "noTestsAction": "error", "timeout": 300 }
+            "output": {
+                "outputOnFailure": true
+            },
+            "execution": {
+                "noTestsAction": "error",
+                "timeout": 300
+            }
         },
-        { "name": "dev", "inherits": "base", "configurePreset": "dev" },
         {
+            "$comment": "Runs the tests on the dev build: ctest --preset dev.",
+            "name": "dev",
+            "inherits": "base",
+            "configurePreset": "dev"
+        },
+        {
+            "$comment": [
+                "Runs the tests on the sanitize build. AddressSanitizer also looks for leaks and",
+                "for stack memory used after its function returned; UBSan prints a stack trace."
+            ],
             "name": "sanitize",
             "inherits": "base",
             "configurePreset": "sanitize",
@@ -79,45 +150,94 @@
                 "UBSAN_OPTIONS": "print_stacktrace=1"
             }
         },
-        { "name": "release", "inherits": "base", "configurePreset": "release" }
+        {
+            "$comment": "Runs the tests on the release build.",
+            "name": "release",
+            "inherits": "base",
+            "configurePreset": "release"
+        }
     ],
     "workflowPresets": [
         {
+            "$comment": "Configures, builds and tests dev: cmake --workflow --preset dev.",
             "name": "dev",
             "steps": [
-                { "type": "configure", "name": "dev" },
-                { "type": "build", "name": "dev" },
-                { "type": "test", "name": "dev" }
+                {
+                    "type": "configure",
+                    "name": "dev"
+                },
+                {
+                    "type": "build",
+                    "name": "dev"
+                },
+                {
+                    "type": "test",
+                    "name": "dev"
+                }
             ]
         },
         {
+            "$comment": "Configures, builds and tests sanitize.",
             "name": "sanitize",
             "steps": [
-                { "type": "configure", "name": "sanitize" },
-                { "type": "build", "name": "sanitize" },
-                { "type": "test", "name": "sanitize" }
+                {
+                    "type": "configure",
+                    "name": "sanitize"
+                },
+                {
+                    "type": "build",
+                    "name": "sanitize"
+                },
+                {
+                    "type": "test",
+                    "name": "sanitize"
+                }
             ]
         },
         {
+            "$comment": "Configures and builds analyze, which runs the analyzers.",
             "name": "analyze",
             "steps": [
-                { "type": "configure", "name": "analyze" },
-                { "type": "build", "name": "analyze" }
+                {
+                    "type": "configure",
+                    "name": "analyze"
+                },
+                {
+                    "type": "build",
+                    "name": "analyze"
+                }
             ]
         },
         {
+            "$comment": "Configures, builds and tests release.",
             "name": "release",
             "steps": [
-                { "type": "configure", "name": "release" },
-                { "type": "build", "name": "release" },
-                { "type": "test", "name": "release" }
+                {
+                    "type": "configure",
+                    "name": "release"
+                },
+                {
+                    "type": "build",
+                    "name": "release"
+                },
+                {
+                    "type": "test",
+                    "name": "release"
+                }
             ]
         },
         {
+            "$comment": "Configures and builds fuzz; tools/fuzz.sh then runs the fuzz targets.",
             "name": "fuzz",
             "steps": [
-                { "type": "configure", "name": "fuzz" },
-                { "type": "build", "name": "fuzz" }
+                {
+                    "type": "configure",
+                    "name": "fuzz"
+                },
+                {
+                    "type": "build",
+                    "name": "fuzz"
+                }
             ]
         }
     ]

@@ -1,13 +1,31 @@
+# The top CMake file of egpuctl: the project, its C standard and options, and the flags every
+# program is built with.
+#
+# It sets what the whole build shares: exactly C23; the options the presets turn on, for warnings
+# as errors, the analyzers and libFuzzer; the program's version and the interface's; and the
+# warning and hardening flags (S7), which every program links through egpuctl_build_flags. Then
+# it adds the helper, in egpuctl/, and the tests, in tests/. It is needed so that the program, its
+# tests and the package are all built the same way. It is read by every configure: through a
+# preset in CMakePresets.json during development, and without one by makepkg, when
+# packaging/PKGBUILD builds the package.
+#
+# Author: Claude Code (Anthropic)
+# Reviewer: Yuriy Dzera
+
+# The CMake the build is written for, whose policies it follows. The presets ask for CMake 3.31
+# (CMakePresets.json); the package build, which doesn't use them, needs only this.
 cmake_minimum_required(VERSION 3.25)
 
-project(egpuctl
-    VERSION 1.0.0
-    DESCRIPTION "Locks the eGPU's PCIe link speed before the NVIDIA driver loads"
-    LANGUAGES C)   # CXX joins when the tray arrives
+# The project, its version and its language; C++ joins when the tray arrives. packaging/PKGBUILD
+# reads the version from this line.
+project(egpuctl VERSION 1.0.0 DESCRIPTION "Locks the eGPU's PCIe link speed before the NVIDIA driver loads" LANGUAGES C)
 
-# Exactly C23 (-std=c23), not GCC's default gnu23.
+# The C standard: C23.
 set(CMAKE_C_STANDARD 23)
+# Required: configuring stops if the compiler lacks it, instead of falling back to an older one.
 set(CMAKE_C_STANDARD_REQUIRED ON)
+# Strict ISO C23, not GCC's default gnu23 with its extensions. CMake writes it as -std=c2x, GCC's
+# older name for -std=c23.
 set(CMAKE_C_EXTENSIONS OFF)
 
 # compile_commands.json, for clangd (see .clangd) and the analyzers.
@@ -17,23 +35,28 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 # (packaging/PKGBUILD), so bin and share/doc/egpuctl.
 include(GNUInstallDirs)
 
-# Off by default, so a newer compiler can't break the package build (C1). The dev presets
-# turn it on.
+# Warnings as errors. Off by default, so a newer compiler can't break the package build (C1); the
+# dev, sanitize, analyze and fuzz presets turn it on.
 option(EGPUCTL_WERROR "Treat compiler warnings as errors" OFF)
 
-# GCC's analyzer and clang-tidy (with the checks in .clang-tidy) on every source, for the
-# analyze preset. Both are slow, so the other builds leave them out.
+# GCC's analyzer and clang-tidy (with the checks in .clang-tidy) on every source, for the analyze
+# preset. Both are slow, so the other builds leave them out.
 option(EGPUCTL_ANALYZE "Run GCC's analyzer and clang-tidy while building" OFF)
+
 # The analyzer with room to follow the paths through each function: at its own limits it gave up
-# early in 8 of egpuctl's 18 sources, and with these it doesn't (step 15).
-set(EGPUCTL_ANALYZER_FLAGS -fanalyzer --param=analyzer-bb-explosion-factor=50
-    --param=analyzer-max-enodes-per-program-point=32)
+# early in 8 of egpuctl's 18 sources, and with these it doesn't.
+set(EGPUCTL_ANALYZER_FLAGS -fanalyzer --param=analyzer-bb-explosion-factor=50 --param=analyzer-max-enodes-per-program-point=32)
+
+# With EGPUCTL_ANALYZE, clang-tidy runs on every C source before it is compiled, and a finding
+# stops the build (WarningsAsErrors in .clang-tidy).
 if(EGPUCTL_ANALYZE)
+    # clang-tidy itself; configuring stops if it isn't installed.
     find_program(CLANG_TIDY clang-tidy REQUIRED)
     # clang-tidy gets GCC's command line, minus the analyzer's flags, which clang doesn't know.
     list(TRANSFORM EGPUCTL_ANALYZER_FLAGS PREPEND "--removed-arg=" OUTPUT_VARIABLE removed)
     # And clang's checks of the Doxygen comments, which .clang-tidy turns into findings.
     set(documentation --extra-arg=-Wdocumentation --extra-arg=-Wdocumentation-pedantic --extra-arg=-Wdocumentation-unknown-command)
+    # The command CMake runs on each C source: clang-tidy with both.
     set(CMAKE_C_CLANG_TIDY "${CLANG_TIDY}" ${removed} ${documentation})
 endif()
 
@@ -42,40 +65,49 @@ endif()
 option(EGPUCTL_FUZZ "Build the fuzz targets with libFuzzer (clang only)" OFF)
 
 # The program version is PROJECT_VERSION plus this suffix; the suffix is empty for a release.
+# packaging/PKGBUILD reads it from this line.
 set(EGPUCTL_VERSION_SUFFIX "-dev")
-# The version of the interface between egpuctl and the tray: command line, JSON lines and
-# state file. The tray refuses to run a helper with another number.
+
+# The version of the interface between egpuctl and the tray: command line, JSON lines and state
+# file. The tray refuses to run a helper with another number.
 set(EGPUCTL_INTERFACE_VERSION 1)
 
-# PIE (S7). Set before any target is created, so every executable is linked with -pie.
+# CMake's check of whether the compiler and the linker can make PIE executables (S7).
 include(CheckPIESupported)
+# The check itself, with the linker's error, if any, in pie_error.
 check_pie_supported(OUTPUT_VARIABLE pie_error)
+# Without PIE, configuring stops: S7 requires it.
 if(NOT CMAKE_C_LINK_PIE_SUPPORTED)
     message(FATAL_ERROR "The linker can't link PIE executables, which S7 requires: ${pie_error}")
 endif()
+# PIE for every executable. Set before any target is created, so each one is linked with -pie.
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
 # Warnings and hardening for every program; each one links this target PRIVATE.
 add_library(egpuctl_build_flags INTERFACE)
-target_compile_options(egpuctl_build_flags INTERFACE
-    -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conversion -Wformat=2 -Wvla
-    -Wmissing-prototypes -Wimplicit-fallthrough -Wundef -Wcast-qual -Wwrite-strings
-    -fstack-protector-strong             # S7: stack protection
-    $<$<BOOL:${EGPUCTL_WERROR}>:-Werror>
-)
+# The warnings.
+target_compile_options(egpuctl_build_flags INTERFACE -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conversion -Wformat=2 -Wvla -Wmissing-prototypes -Wimplicit-fallthrough -Wundef -Wcast-qual -Wwrite-strings)
+# Stack protection (S7).
+target_compile_options(egpuctl_build_flags INTERFACE -fstack-protector-strong)
+# Warnings as errors, with EGPUCTL_WERROR.
+target_compile_options(egpuctl_build_flags INTERFACE $<$<BOOL:${EGPUCTL_WERROR}>:-Werror>)
+# GCC's analyzer, with EGPUCTL_ANALYZE.
 if(EGPUCTL_ANALYZE)
     target_compile_options(egpuctl_build_flags INTERFACE ${EGPUCTL_ANALYZER_FLAGS})
 endif()
-target_link_options(egpuctl_build_flags INTERFACE
-    -Wl,-z,relro,-z,now                  # S7: full RELRO
-    -Wl,-z,noexecstack                   # S7: non-executable stack
-)
+# Full RELRO (S7): every symbol resolved when the program starts, and the tables made read-only.
+target_link_options(egpuctl_build_flags INTERFACE -Wl,-z,relro,-z,now)
+# A stack that can't be executed (S7).
+target_link_options(egpuctl_build_flags INTERFACE -Wl,-z,noexecstack)
 
+# The helper: its library and its program (egpuctl/CMakeLists.txt).
 add_subdirectory(egpuctl)
 
 # The documents the package ships, in /usr/share/doc/egpuctl. The license goes where Arch keeps
 # licenses, which the PKGBUILD does; the tests and reference/ are never installed.
 install(FILES README.md CHANGELOG.md DESTINATION ${CMAKE_INSTALL_DOCDIR})
 
+# CTest, which runs the tests the next folder adds.
 enable_testing()
+# The tests and the fuzz targets (tests/CMakeLists.txt).
 add_subdirectory(tests)

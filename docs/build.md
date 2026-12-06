@@ -80,7 +80,7 @@ The helper builds to `build/<preset>/egpuctl/egpuctl`. During development the us
 
 **The top CMakeLists.txt**
 
-- `cmake_minimum_required(VERSION 3.25)`, then `project(egpuctl VERSION 1.0.0 DESCRIPTION "Locks the eGPU's PCIe link speed before the NVIDIA driver loads" LANGUAGES C)`. CXX joins when the tray arrives.
+- `cmake_minimum_required(VERSION 3.25)`, then `project(egpuctl VERSION 1.0.0 DESCRIPTION "Locks the eGPU's PCIe link speed before the NVIDIA driver loads" LANGUAGES C)`, on one line, from which the PKGBUILD reads the version. CXX joins when the tray arrives.
 - Exactly C23: `CMAKE_C_STANDARD 23`, `CMAKE_C_STANDARD_REQUIRED ON`, `CMAKE_C_EXTENSIONS OFF`, so strict ISO C23, not GCC 16's default gnu23. CMake 4.4 writes the flag as `-std=c2x`, GCC's older name for `-std=c23`. It's the same mode (`__STDC_VERSION__ 202311L` with `__STRICT_ANSI__`), and the build keeps CMake's spelling rather than overriding CMake's internal flag variable. The tray gets C++23 the same way. `CMAKE_EXPORT_COMPILE_COMMANDS ON` writes compile_commands.json.
 - `option(EGPUCTL_WERROR "Treat compiler warnings as errors" OFF)`, off by default for package builds (C1).
 - An INTERFACE library, `egpuctl_build_flags`, carries the flags; each program links it PRIVATE. Its compile options: `-Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conversion -Wformat=2 -Wvla -Wmissing-prototypes -Wimplicit-fallthrough -Wundef -Wcast-qual -Wwrite-strings -fstack-protector-strong`, plus `$<$<BOOL:${EGPUCTL_WERROR}>:-Werror>`.
@@ -94,7 +94,7 @@ The helper builds to `build/<preset>/egpuctl/egpuctl`. During development the us
 
 **egpuctl/CMakeLists.txt:** everything but `main.c` is a static library, `egpuctl_core`, so the tests link the same code the program runs. It holds the sources and headers, `src/texts.h` included, links `egpuctl_build_flags` PRIVATE, and has the PUBLIC compile definitions `_GNU_SOURCE`, `EGPUCTL_VERSION="${PROJECT_VERSION}${EGPUCTL_VERSION_SUFFIX}"` and `EGPUCTL_INTERFACE_VERSION=${EGPUCTL_INTERFACE_VERSION}`. Then `add_executable(egpuctl src/main.c)`, linked with `egpuctl_core` and `egpuctl_build_flags`. libpci comes through pkg-config (`pkg_check_modules(LIBPCI REQUIRED IMPORTED_TARGET libpci)`), linked PRIVATE to `egpuctl_core` because only `pcie.c` includes its header; CMake still passes it on to the programs, as it does a static library's libraries. `install(TARGETS egpuctl ...)` puts the program in `bin`, its mode spelled out as 0755, which is CMake's default too (S1).
 
-**CMakePresets.json** (version 6):
+**CMakePresets.json** (version 10, for its `$comment` fields: CMake 3.31 or newer; the package build doesn't use it):
 
 | Preset | Settings |
 | --- | --- |
@@ -158,6 +158,7 @@ speed before the NVIDIA driver loads.
 - Every type, constant, macro and file-scope variable has a `/** @brief ... */` above it, with `@details` when it needs more; every field and enumerator a `/** ... */` line above it. A public variable's block is on its `extern` declaration in the header, as a public function's is. Items of one kind, such as the texts in `texts.h`, can share a Doxygen member group instead: a `/** @name TITLE */` block with a sentence or two on what they are, then `/** @{ */` before them and `/** @} */` after.
 - A header documents the contract, what a caller must know: sizes, NUL termination, what an output holds after a failure, what changes on the system. How the code works goes in the `.c` file.
 - A comment stands on its own line, above what it explains, never at the end of a line of code. Inside a function, comments are plain `//` and say why, not what. A comment names the requirement (C2) or the part of v4 it follows; history stays in git.
+- The build's and the tools' settings files, the three `CMakeLists.txt`, `CMakePresets.json`, `.clang-tidy`, `tests/.clang-tidy`, `.clangd` and `.gitignore`, follow the same rules in their own comments: a first comment with a one-line summary, one paragraph on what the file does, why it is needed and when it is read, then `Author: Claude Code (Anthropic)` and `Reviewer: Yuriy Dzera` on lines of their own; then a comment above every command, setting or entry, at most 100 columns wide, and no command wrapped. A list of source files keeps one file per line. JSON has no comments, so `CMakePresets.json` gives each preset a `$comment` field, which needs presets version 10, so CMake 3.31; a `$comment` can't go among `cacheVariables` or `environment`, where it would be taken as a name. A list in `.clang-tidy` is a YAML list, one check per line, so each can have its comment.
 
 **Dependencies:** pciutils (libpci), qt6-base, kstatusnotifieritem, knotifications, systemd-libs (libudev), nvidia-utils (nvidia-smi) and polkit (pkexec). All are already installed.
 

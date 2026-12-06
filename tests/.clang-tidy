@@ -1,11 +1,27 @@
-# The tests print their results with printf and don't check that each call worked. They open
-# files as they need them: program_driver even leaves one open across exec on purpose, to see that
-# program.c closes it.
+# clang-tidy's checks for the tests: the helper's, from the .clang-tidy above, minus three that
+# don't fit test code.
 #
-# clang-analyzer-security.ArrayBound is left to egpuctl's own code, whose buffers have fixed
-# sizes. The fuzz targets keep their input in buffers the size of the input, and once memcpy()
-# has filled one, the analyzer no longer knows where the NUL is in it, so every loop over such a
-# string looks to it as if it could run past the end. AddressSanitizer checks each of those reads
-# instead, in the sanitize preset and the fuzz preset.
+# clang-tidy reads each source in tests/ with the checks of the folder above, then leaves out
+# those below. It is needed because the tests do on purpose what those checks flag in egpuctl's
+# own code. It is read by the analyze preset, which runs clang-tidy on the tests as they are built
+# too, and by clangd in the editor.
+#
+# Author: Claude Code (Anthropic)
+# Reviewer: Yuriy Dzera
+
+# The helper's checks, from the .clang-tidy in the folder above, which the list below changes.
 InheritParentConfig: true
-Checks: -cert-err33-c,-android-cloexec-*,-clang-analyzer-security.ArrayBound
+
+# The checks the tests leave out.
+Checks:
+  # The tests print their results with printf and don't check that each call worked.
+  - '-cert-err33-c'
+  # The tests open files as they need them: program_driver even leaves one open across exec on
+  # purpose, to see that program.c closes it.
+  - '-android-cloexec-*'
+  # Left to egpuctl's own code, whose buffers have fixed sizes. The fuzz targets keep their input
+  # in buffers the size of the input, and once memcpy() has filled one, the analyzer no longer
+  # knows where the NUL is in it, so every loop over such a string looks to it as if it could run
+  # past the end. AddressSanitizer checks each of those reads instead, in the sanitize preset and
+  # the fuzz preset.
+  - '-clang-analyzer-security.ArrayBound'

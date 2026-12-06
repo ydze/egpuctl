@@ -16,7 +16,8 @@ Usage: tools/check_docs.py PATH...   (each PATH a folder of .c and .h files, or 
 Prints one line per finding, "FILE:LINE: warning: TEXT", then a last line that sums up. Exits
 with 0 when there are no findings, 1 when there are, 2 on wrong usage.
 
-Author: Claude Code (Anthropic). Reviewer: Yuriy Dzera.
+Author: Claude Code (Anthropic)
+Reviewer: Yuriy Dzera
 """
 
 import re

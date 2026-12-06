@@ -1,8 +1,20 @@
-# Build folders from CMakePresets.json: build/dev, build/sanitize, build/release
-/build/
+# What git leaves out of egpuctl's repository: the files the builds and the tools make.
+#
+# Each entry below is a path or a pattern of files that git neither shows as new nor adds. All of
+# them are made again from the sources whenever they are needed, so none belongs in the
+# repository. It is needed so that "git status" lists only the sources. It is read by git in every
+# command that looks for new files. The user's own Claude Code settings are left out by their
+# global gitignore instead.
+#
+# Author: Claude Code (Anthropic)
+# Reviewer: Yuriy Dzera
 
-# clangd's index
-/.cache/
+# Every build folder: one per preset in CMakePresets.json, such as build/dev; build/logs, from
+# tools/check.sh; and build/package, from tools/package.sh.
+build/
 
-# Python's bytecode cache, if a test script ever runs without -B
+# clangd's index of the sources.
+.cache/
+
+# Python's bytecode cache, if a script ever runs without -B.
 __pycache__/
