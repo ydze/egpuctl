@@ -1,0 +1,106 @@
+# Code conventions
+
+Part of egpuctl's design: `docs/DESIGN.md` is the core, and lists every part.
+
+These are the rules for writing egpuctl's code and its comments. The helper's sources in `egpuctl/src` follow all of them (step 21). The tools and the tests are brought to them in steps 22 and 23 (under "The tools and the tests"). The tray's own rules for C++ and Qt are in tray.md, under "How it's written".
+
+Most of the rules are checked, as part of `./tools/check.sh`: by the compiler and the analyzers (C1, C3, C5), by clang's `-Wdocumentation` on the Doxygen comments, and by `tools/check_docs.py`. testing.md lists what check_docs.py checks; review covers the rest. An ID such as C2 is a requirement in requirements.md. A new rule goes into this file in the same commit as the code it changes, and into check_docs.py too when a script can check it.
+
+**Files**
+
+- Indent with spaces, four per level, or two in JSON and Markdown. Lines end with LF and have no trailing spaces, and every file ends with a line break (the user's `.editorconfig`).
+- Code, comments and texts are plain ASCII.
+- Headers declare and `.c` files define. Anything used in one file only is `static`.
+- A header's include guard is named after the file: `EGPUCTL_SYSFS_H` for `sysfs.h`.
+- A `.c` file includes its own header first. Then come the C library's and the system's headers, then other libraries' (`<pci/pci.h>`), then egpuctl's own. Each group is sorted, with a blank line between groups.
+
+**Names**
+
+- Functions, variables, types and fields are lowercase with underscores (`sysfs_read()`, `enum sysfs_status`). Macros, constants and enumerators are uppercase (`SYSFS_PATH_SIZE`, `SYSFS_OK`).
+- A header's public names start with its file's name, `sysfs_` in `sysfs.h`, so a call shows where its function lives. A few don't, such as `unlock_command()` in `run.h`, the `clock_record_` names in `record.h` and `EXIT_` in `exit_codes.h`. A `static` name needs no prefix.
+- There are no typedefs: a type is written with its `struct`, `enum` or `union`.
+- Texts are named `TXT_…` (under Texts).
+
+**C**
+
+- The code is C23, strict ISO (`-std=c2x`), without GNU extensions. glibc's own functions, such as `memmem()`, come through `_GNU_SOURCE`. Warnings are errors in the dev, sanitize, analyze and fuzz builds. They are not errors in the package's build, so a newer compiler can't break the install (C1).
+- A file-scope constant used in one file is `static constexpr`. C23 already gives a `constexpr` internal linkage, but clang-tidy's misc-use-internal-linkage asks for `static`, and that check is worth keeping.
+- Every function that can fail is `[[nodiscard]]` and returns a result (C3). An attribute goes on the same line as the declaration it applies to, never on a line of its own.
+- No VLAs and no recursion. Buffers have a fixed size, and a truncated string is an error (C2).
+- Register offsets and masks are named constants in `pcie_regs.h`, each with its name from the PCIe specification (C4).
+- Every file is opened with `O_CLOEXEC`, so no program egpuctl starts inherits it (S4). clang-tidy's `android-cloexec-*` checks this.
+- No test hooks: the program has no test code, reads no environment variable and puts no fake root in front of its paths. The tests mount their fakes over the real paths instead (testing.md), so the build the user runs is the build that's tested (S2, S5).
+- Writes to stdout and stderr ignore their result on purpose, cast to `(void)`. The journal keeps the record, and a run must finish even when nothing reads its output (R2).
+- The body of every `if`, `for` and `while` is in braces, even when it is one line. A function's opening brace goes on a line of its own; every other opening brace ends its line, as in `} else {`.
+- The code passes GCC's analyzer, clang-tidy and the sanitizers cleanly (C5). `.clang-tidy` lists the checks, with the reason for each one left out (build.md, under CMakePresets.json).
+
+**Texts** (C6, S2)
+
+- Every text egpuctl shows is a `#define` string literal in `texts.h`, used by its name; the code never spells out a message itself. Because each text is a literal, `-Wformat` checks every placeholder against the values printed with it. The texts are compiled in, never read from a file at run time: a program running as root takes no instructions from files (S2).
+- Names: `TXT_HELP…` for help texts and `TXT_…` for the rest. They are grouped by command or by part of the program, and each group is a member group (under Documentation comments).
+- No text ends with a line break; the code that prints it adds one.
+- The command, action and option names the program matches (`link`, `--lock`, …) aren't texts; they stay in the code.
+- Nor is a file's content that v4 compares byte for byte. The block file's text (`HOST_BLOCK_TEXT` in `host.h`), the softdep file's (`HOST_SOFTDEP_TEXT`) and the kernel parameters (`GRUB_PARAMS` in `grub.h`) stay with the code that writes them.
+- A help text is at most 80 columns wide; the `cli` test checks each command's help.
+
+**Lines**
+
+- A line of code is never wrapped, however long it runs, and a line wrapped earlier is joined again. This holds for a condition, a call's arguments and a function's parameters alike.
+- A struct's initializer names its fields, one per line, with a comma after the last, as `BLOCK_FILE` in `blocks.c` does. The same goes for a compound literal and for each row of a table of structs.
+- A list of plain values, such as a program's arguments, stays on one line. A table of such lists has one list per line.
+- A text of several lines starts on the line after its name: after `#define NAME \` for a macro, after `NAME[] =` for a constant. Each source line holds one line of the text, and every line but the last ends with `\n`; in a macro, every line but the last also ends with `\`. A text of one line stays on the same line as its name.
+- Comments wrap at 100 columns and help texts at 80.
+
+**Documentation comments**
+
+The comments use Doxygen, and the user reads them to review the code. `sysfs.h` and `sysfs.c` are the model. clangd shows clang's warnings on them in the editor.
+
+- Every source file starts with a `/** */` block:
+  - `@file` with the file's name
+  - `@brief`: a sentence or two
+  - `@details`: one paragraph on what the code in the file does, why it is needed and when it is used
+  - `@see` its header or source, if it has one
+  - `@author Claude Code (Anthropic)`
+  - `@par Reviewer`, with Yuriy Dzera on the line after it
+- Every function has a `/** */` block above it:
+  - `@brief`: a short line on what the function does
+  - `@details`: one paragraph on what it does, why it is needed and when it is used (the situation it runs in, not its callers)
+  - `@param[in]`, `@param[out]` or `@param[in,out]` for each parameter
+  - `@return`, or one `@retval` per outcome, unless it returns nothing
+  - `@pre`, `@warning` (for what it changes on the system), `@note` and `@see` where they help
+
+  A public function's block is in its header, above the declaration, and only there. A `static` function's block is in its `.c` file.
+- In every block, the `@brief` is at most three lines and every paragraph starts with a tag. Lay a block out as the model does:
+  - a blank line between the brief, the details, the parameters, the results and the notes
+  - the parameters' names and the `@retval` values in a column, each with its text after it
+  - `@p name` for a parameter named in the text
+  - a function named with its `()`, so that Doxygen links it
+- Every type, constant, macro and file-scope variable has a `/** @brief ... */` above it, with `@details` when it needs more. An include guard and a `static_assert` need none. Every field and enumerator has a `/** ... */` line above it.
+- A public variable's block is on its `extern` declaration in the header, as a public function's is.
+- Items of one kind, such as the texts in `texts.h`, can share a Doxygen member group instead of a block each. The group is a `/** @name TITLE */` block with a sentence or two on what the items are, then `/** @{ */` before them and `/** @} */` after.
+- A header documents the contract, what a caller must know: sizes, NUL termination, what an output holds after a failure, what changes on the system. How the code works goes in the `.c` file.
+- A comment goes on its own line, above what it explains, never at the end of a line of code.
+- Inside a function, comments are plain `//` and say why, not what.
+- A comment names the requirement (C2) or the part of v4 it follows. History stays in git.
+
+**Comments in the build's settings files**
+
+The three `CMakeLists.txt`, `CMakePresets.json`, `.clang-tidy`, `tests/.clang-tidy`, `.clangd` and `.gitignore` follow the same rules in comments of their own:
+
+- A first comment, which has:
+  - a one-line summary
+  - one paragraph on what the file does, why it is needed and when it is read
+  - `Author: Claude Code (Anthropic)` and `Reviewer: Yuriy Dzera`, each on a line of its own
+- A comment above every command, setting or entry, at most 100 columns wide.
+- No command is wrapped. A list of source files has one file per line.
+- JSON has no comments, so `CMakePresets.json` gives each preset a `$comment` field. That needs presets version 10, so CMake 3.31 or newer. A `$comment` can't go among `cacheVariables` or `environment`, where CMake would take it for a variable's name.
+- A list in `.clang-tidy` is a YAML list, one check per line, so that each check can have its comment.
+
+**The tools and the tests**
+
+Steps 22 and 23 bring the scripts in `tools/` and the tests in `tests/` to these rules, as far as the rules fit Python and bash. What that means for each is settled in those steps and written here. These are settled already:
+
+- A script's first comment, a docstring in Python, does what a file block does. It says what the script does, why it is needed and when it runs, then has `Author: Claude Code (Anthropic)` and `Reviewer: Yuriy Dzera` on lines of their own. `tools/check_docs.py` is the model.
+- Python runs isolated, as `python3 -I`, and in the tests and in the tools that run them also with `-B`, so no bytecode lands in the source tree.
+- Every scratch folder a test or a tool makes goes in /tmp (in `$TMPDIR`, where it is set) and is named `egpuctl-…`. It is removed when the test or tool ends. A scratch folder never goes in the current folder, which under CTest is the build folder and by hand can be the project folder (the user's request, Nov 29).
+- The C tests follow the C rules above, apart from the clang-tidy checks that `tests/.clang-tidy` turns off, each with its reason.

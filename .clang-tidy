@@ -28,7 +28,7 @@ Checks:
   - 'clang-analyzer-*'
   # Left out: it wants C11's Annex K (memcpy_s and the like), which glibc lacks.
   - '-clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling'
-  # clang's -Wdocumentation warnings on the Doxygen comments (Code conventions in docs/build.md),
+  # clang's -Wdocumentation warnings on the Doxygen comments (docs/conventions.md),
   # which the analyze build turns on (CMakeLists.txt).
   - 'clang-diagnostic-documentation*'
   # Checks of no other group, such as a function that should be static.

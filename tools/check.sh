@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # tools/check.sh - every check a development step must pass before it's called done:
 #
-#   docs       the documentation comments and the layout of egpuctl's sources, against Code
-#              conventions in docs/build.md (tools/check_docs.py)
+#   docs       the documentation comments and the layout of egpuctl's sources, against
+#              docs/conventions.md (tools/check_docs.py)
 #   analyze    the analyze preset, built from clean, so GCC's analyzer and clang-tidy see
 #              every source (also after a change to .clang-tidy, which isn't a build input),
 #              and clang checks the Doxygen comments

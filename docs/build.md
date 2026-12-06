@@ -12,8 +12,9 @@ One CMake project builds both programs; the user's folder names, `egpuctl/` and 
   CMakeLists.txt  CMakePresets.json  .clangd  .clang-tidy  .editorconfig  .gitignore
   README.md  LICENSE  CHANGELOG.md
   docs/                    this brief: DESIGN.md, the core, and the parts it lists (plan.md,
-                           build.md, helper.md, commands.md, interface.md, requirements.md,
-                           testing.md, laptop.md, parity.md, decisions.md, tray.md)
+                           build.md, conventions.md, helper.md, commands.md, interface.md,
+                           requirements.md, testing.md, laptop.md, parity.md, decisions.md,
+                           tray.md)
   egpuctl/                 the C23 helper
     CMakeLists.txt
     src/main.c             checks the arguments, then runs one command
@@ -67,7 +68,8 @@ One CMake project builds both programs; the user's folder names, `egpuctl/` and 
                            laptop's list of clocks); a fake /sys, /proc/cmdline, /run,
                            /dev/kmsg, /etc, /usr/local, /boot
   tools/check.sh           every check a step must pass
-  tools/check_docs.py      the documentation comments, against Code conventions
+  tools/check_docs.py      the documentation comments and the code's layout, against
+                           conventions.md
   tools/fuzz.sh            every fuzz target with libFuzzer, for minutes
   tools/package.sh         the package built from master and checked, in build/package
   packaging/               PKGBUILD; egpuctl-tray.desktop and egpuctl-tray.notifyrc come
@@ -114,14 +116,7 @@ The helper builds to `build/<preset>/egpuctl/egpuctl`. During development the us
 
 **.clangd** points the editor at `build/dev`: `CompileFlags:` with `CompilationDatabase: build/dev`. VS Code's clangd extension reads it.
 
-**texts.h** (C6, S2)
-
-- Every text is a `#define` string literal, so `-Wformat` checks each placeholder against the values printed with it. The texts are compiled in, never read from a file at run time: a program running as root takes no instructions from files (S2).
-- Names: `TXT_HELP…` for help texts, `TXT_…` for the rest, grouped by command. An include guard, `EGPUCTL_TEXTS_H`.
-- No text ends with a line break; the code that prints it adds one. A text over several lines ends each line with `\n`, and each line of the `#define` with `\`.
-- Command, action and option names the program matches (`link`, `--lock`, …) aren't texts; they stay in the code.
-- Nor is what a file holds that v4 compares byte for byte: the block file's text (`HOST_BLOCK_TEXT` in `host.h`) and the kernel parameters (`GRUB_PARAMS` in `grub.h`) stay with the code that writes them; so does the softdep file's (`HOST_SOFTDEP_TEXT`).
-- `TXT_VERSION` is `"egpuctl %s (interface %d)"`. The general help reads:
+**texts.h** (C6, S2) holds every text egpuctl shows, written to the rules under Texts in conventions.md. `TXT_VERSION` is `"egpuctl %s (interface %d)"`. The general help reads:
 
 ```
 egpuctl - keeps the NVIDIA eGPU stable on this AMD laptop by locking its PCIe link
@@ -142,23 +137,7 @@ speed before the NVIDIA driver loads.
   egpuctl version                     show the program and interface version
 ```
 
-**Code conventions**
-
-- Headers declare, `.c` files define; anything used in one file only is `static`. That includes a file-scope constant, written `static constexpr`. C23 already gives a `constexpr` internal linkage, but clang-tidy's misc-use-internal-linkage asks for `static`, and the check is worth keeping.
-- Register offsets and masks are named constants in one header, with their PCIe names (C4).
-- Every function that can fail is `[[nodiscard]]` and returns a result (C3). No VLAs, no recursion, fixed-size buffers, truncation is an error (C2).
-- No test hooks: the program has no test code, reads no environment variable and puts no fake root in front of its paths. The tests mount their fakes over the real paths instead (Testing and verification), so the build the user runs is the build that's tested (S2, S5).
-- Writes to stdout and stderr ignore their result on purpose, cast to `(void)`: the journal keeps the record, and a run must finish without its reader (R2).
-- Code, comments and texts are plain ASCII. A line of code is never wrapped, however long it runs, and one wrapped before is joined again. A struct's initializer names its fields, one per line, with a comma after the last, as `BLOCK_FILE` in `blocks.c` does; so does a compound literal, and so does each row of a table of structs. A list of plain values, such as a program's arguments, stays on one line, and a table of such lists keeps one list per line. A text of several lines starts on the line after its name, a macro's after `#define NAME \` and a constant's after `NAME[] =`, with one line of the text per line. Comments wrap at 100 columns, help texts at 80.
-
-**Documentation comments** are Doxygen's, and the user reads them to review the code. `sysfs.h` and `sysfs.c` are the model. `tools/check_docs.py` checks that the rules below are kept, as part of `./tools/check.sh`, and clang checks the comments' Doxygen in the analyze build (`-Wdocumentation`, through clang-tidy); clangd shows the same warnings in the editor.
-
-- Every source file starts with a `/** */` block: `@file` with its name; a `@brief` of a sentence or two; `@details`, one paragraph that says what the code in the file does, why it is needed and when it is used; `@see` its header or source, if it has one; `@author Claude Code (Anthropic)`; `@par Reviewer` and Yuriy Dzera on the line after it.
-- Every function has a `/** */` block above it: a short `@brief` of what it does; `@details`, one paragraph on what it does, why it is needed and when it is used (the situation, not the callers); `@param[in]`, `@param[out]` or `@param[in,out]` for each parameter; `@return`, or one `@retval` per outcome, unless it returns nothing; then `@pre`, `@warning` (for what it changes on the system), `@note` and `@see` where they help. A public function's block is in its header, above the declaration, and only there; a `static` function's is in its `.c` file.
-- Every type, constant, macro and file-scope variable has a `/** @brief ... */` above it, with `@details` when it needs more; every field and enumerator a `/** ... */` line above it. A public variable's block is on its `extern` declaration in the header, as a public function's is. Items of one kind, such as the texts in `texts.h`, can share a Doxygen member group instead: a `/** @name TITLE */` block with a sentence or two on what they are, then `/** @{ */` before them and `/** @} */` after.
-- A header documents the contract, what a caller must know: sizes, NUL termination, what an output holds after a failure, what changes on the system. How the code works goes in the `.c` file.
-- A comment stands on its own line, above what it explains, never at the end of a line of code. Inside a function, comments are plain `//` and say why, not what. A comment names the requirement (C2) or the part of v4 it follows; history stays in git.
-- The build's and the tools' settings files, the three `CMakeLists.txt`, `CMakePresets.json`, `.clang-tidy`, `tests/.clang-tidy`, `.clangd` and `.gitignore`, follow the same rules in their own comments: a first comment with a one-line summary, one paragraph on what the file does, why it is needed and when it is read, then `Author: Claude Code (Anthropic)` and `Reviewer: Yuriy Dzera` on lines of their own; then a comment above every command, setting or entry, at most 100 columns wide, and no command wrapped. A list of source files keeps one file per line. JSON has no comments, so `CMakePresets.json` gives each preset a `$comment` field, which needs presets version 10, so CMake 3.31; a `$comment` can't go among `cacheVariables` or `environment`, where it would be taken as a name. A list in `.clang-tidy` is a YAML list, one check per line, so each can have its comment.
+**Code conventions** are in conventions.md: how the code and its Doxygen comments are written, and the comments in the build's settings files.
 
 **Dependencies:** pciutils (libpci), qt6-base, kstatusnotifieritem, knotifications, systemd-libs (libudev), nvidia-utils (nvidia-smi) and polkit (pkexec). All are already installed.
 

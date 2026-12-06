@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """Checks egpuctl's C sources against the rules for comments and line wrapping.
 
-The rules are in docs/build.md, under Code conventions and Documentation comments. This tool checks
-that they are kept: that every file, function, type, constant, macro, field and enumerator has its
-Doxygen comment, that every function's block has its parts, and that comments and code are laid
-out as the rules say. clang checks the comments' Doxygen itself, in the analyze build. A finding
+The rules are in docs/conventions.md. This tool checks that they are kept: that every file,
+function, type, constant, macro, field and enumerator has its Doxygen comment, that every
+function's block has its parts, and that comments and code are laid out as the rules say. clang checks the comments' Doxygen itself, in the analyze build. A finding
 here is something a review would otherwise have to catch by eye.
 
 It is needed because the rules cover hundreds of items across every source, and a rule kept only

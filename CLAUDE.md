@@ -5,9 +5,10 @@ speed before the NVIDIA driver loads. They replace the bash script egpu-linklock
 
 Before any work, read `docs/DESIGN.md` in full. It is the core of the brief: how to work, the rules,
 the state of the work, the background, and a map of the other design files in `docs/` (plan, build,
-helper, commands, interface, requirements, testing, laptop, parity, decisions, tray). Then read the
-ones the work touches, as its map says; `docs/plan.md` at the start of every step. v4 in
-`reference/` is the source of truth for behaviour and messages.
+conventions, helper, commands, interface, requirements, testing, laptop, parity, decisions, tray).
+Then read the ones the work touches, as its map says; `docs/plan.md` at the start of every step,
+and `docs/conventions.md` before writing code. v4 in `reference/` is the source of truth for
+behaviour and messages.
 
 ## Hard rules (details in docs/DESIGN.md, "Rules for working on this machine")
 
