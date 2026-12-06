@@ -51,20 +51,40 @@ Most of the rules are checked, as part of `./tools/check.sh`: by the compiler an
 - A text of several lines starts on the line after its name: after `#define NAME \` for a macro, after `NAME[] =` for a constant. Each source line holds one line of the text, and every line but the last ends with `\n`; in a macro, every line but the last also ends with `\`. A text of one line stays on the same line as its name.
 - Comments wrap at 100 columns and help texts at 80.
 
+**What a comment says: what, why and when**
+
+A comment is written for someone reviewing the code without its history: the user, who reads the comments to review it, or a later session. It answers three questions, in this order:
+
+1. **What?** What the code does, as a caller or a reviewer sees it: its result, and what it changes on the system. How it does it is left to the code and, for a public function, to its `.c` file.
+2. **Why?** Why it is needed: what would go wrong without it, the requirement it meets (C2) or the part of v4 it follows.
+3. **When?** When it is used: the situation it runs in, such as a command or one step of a command. That is not the list of its callers, which changes with the code and which a search finds.
+
+The `@details` of `sysfs_path()` in `sysfs.h` is the model, with one sentence for each question:
+
+> Formats the path into a buffer of SYSFS_PATH_SIZE bytes and reports whether all of it fit. It is needed because a path cut short by its buffer names another file than the one meant, which egpuctl would then read or write as root (C2). It is used to build every path to a device, a module or a record before that path is read, written or looked at.
+
+How each kind of comment answers them:
+
+- A file's block, a function's block, a script's first comment and a settings file's first comment answer all three, in one paragraph. In a Doxygen block that paragraph is the `@details`.
+- A shorter comment says what the item is, and also why where its name and its use don't make that plain. Examples are a type's or a constant's `@brief`, a field's line, and the comment above a command in a settings file. A type, constant, macro or variable that needs more gets a `@details`, which answers the rest.
+- A `//` comment inside a function answers why. The code next to it shows what it does, and the function's block says when it runs.
+
+check_docs.py checks only that each block is there; review checks that the answers are in it.
+
 **Documentation comments**
 
-The comments use Doxygen, and the user reads them to review the code. `sysfs.h` and `sysfs.c` are the model. clangd shows clang's warnings on them in the editor.
+The comments in the C sources use Doxygen. `sysfs.h` and `sysfs.c` are the model. clangd shows clang's warnings on them in the editor.
 
 - Every source file starts with a `/** */` block:
   - `@file` with the file's name
   - `@brief`: a sentence or two
-  - `@details`: one paragraph on what the code in the file does, why it is needed and when it is used
+  - `@details`: one paragraph that answers the three questions for the file's code: what it does, why it is needed, when it is used
   - `@see` its header or source, if it has one
   - `@author Claude Code (Anthropic)`
   - `@par Reviewer`, with Yuriy Dzera on the line after it
 - Every function has a `/** */` block above it:
   - `@brief`: a short line on what the function does
-  - `@details`: one paragraph on what it does, why it is needed and when it is used (the situation it runs in, not its callers)
+  - `@details`: one paragraph that answers the three questions for the function: what it does, why it is needed, when it is used
   - `@param[in]`, `@param[out]` or `@param[in,out]` for each parameter
   - `@return`, or one `@retval` per outcome, unless it returns nothing
   - `@pre`, `@warning` (for what it changes on the system), `@note` and `@see` where they help
@@ -80,7 +100,7 @@ The comments use Doxygen, and the user reads them to review the code. `sysfs.h` 
 - Items of one kind, such as the texts in `texts.h`, can share a Doxygen member group instead of a block each. The group is a `/** @name TITLE */` block with a sentence or two on what the items are, then `/** @{ */` before them and `/** @} */` after.
 - A header documents the contract, what a caller must know: sizes, NUL termination, what an output holds after a failure, what changes on the system. How the code works goes in the `.c` file.
 - A comment goes on its own line, above what it explains, never at the end of a line of code.
-- Inside a function, comments are plain `//` and say why, not what.
+- Inside a function, comments are plain `//` and answer why (under "What a comment says").
 - A comment names the requirement (C2) or the part of v4 it follows. History stays in git.
 
 **Comments in the build's settings files**
@@ -89,7 +109,7 @@ The three `CMakeLists.txt`, `CMakePresets.json`, `.clang-tidy`, `tests/.clang-ti
 
 - A first comment, which has:
   - a one-line summary
-  - one paragraph on what the file does, why it is needed and when it is read
+  - one paragraph that answers the three questions: what the file does, why it is needed, when it is read
   - `Author: Claude Code (Anthropic)` and `Reviewer: Yuriy Dzera`, each on a line of its own
 - A comment above every command, setting or entry, at most 100 columns wide.
 - No command is wrapped. A list of source files has one file per line.
@@ -100,7 +120,7 @@ The three `CMakeLists.txt`, `CMakePresets.json`, `.clang-tidy`, `tests/.clang-ti
 
 Steps 22 and 23 bring the scripts in `tools/` and the tests in `tests/` to these rules, as far as the rules fit Python and bash. What that means for each is settled in those steps and written here. These are settled already:
 
-- A script's first comment, a docstring in Python, does what a file block does. It says what the script does, why it is needed and when it runs, then has `Author: Claude Code (Anthropic)` and `Reviewer: Yuriy Dzera` on lines of their own. `tools/check_docs.py` is the model.
+- A script's first comment, a docstring in Python, does what a file block does. It answers the three questions: what the script does, why it is needed, when it runs. Then it has `Author: Claude Code (Anthropic)` and `Reviewer: Yuriy Dzera` on lines of their own. `tools/check_docs.py` is the model.
 - Python runs isolated, as `python3 -I`, and in the tests and in the tools that run them also with `-B`, so no bytecode lands in the source tree.
 - Every scratch folder a test or a tool makes goes in /tmp (in `$TMPDIR`, where it is set) and is named `egpuctl-…`. It is removed when the test or tool ends. A scratch folder never goes in the current folder, which under CTest is the build folder and by hand can be the project folder (the user's request, Nov 29).
 - The C tests follow the C rules above, apart from the clang-tidy checks that `tests/.clang-tidy` turns off, each with its reason.
