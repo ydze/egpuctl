@@ -6,7 +6,7 @@ The two programs share a command line, exit codes, JSON lines on stdout and the 
 
 **Calling the helper**
 
-- The tray runs `pkexec /usr/bin/egpuctl link --lock 4 --json`, with GEN from its settings, `clock --lock CLOCKS --json`, with CLOCKS from its settings, and `clock --unlock --json`. Only those fixed words and digits are passed.
+- The tray runs `pkexec /usr/bin/egpuctl link --lock 4 --json`, with GEN from its settings, `clock --lock CLOCKS --json`, with CLOCKS from its settings, `clock --unlock --json`, and `status --json` for Full status; `/usr/bin/egpuctl version --json` it runs as the user, without pkexec, as `version` needs no root. Only those fixed words and digits are passed.
 - The interface is 1. The command line changed before any tray used the old one, and everything since only adds: the commands `clock` and `link --unlock`, the clock record, the member `clock` and the state `unlocked` of status's JSON, `"action":"unlock"` in the lock record, which a record without it still reads as before, and new result codes. Nothing that was there changed.
 - pkexec asks for the password in Plasma's own dialog, every time (polkit's default for pkexec).
 - pkexec resets the environment and passes stdout and stderr through to the tray.
@@ -42,7 +42,7 @@ The helper never exits with 126 or 127, so the tray can tell them apart.
 - `link --plan lock GEN --json` prints its messages, each planned write and program an info line, then the result line "Dry run: nothing was changed.", without data. `link --lock GEN --json` prints its messages, then the result line "Setup finished: Gen4 lock, clocks=none", without data, or its failure; what the tray needs besides is in the lock record, written before the result line.
 - `link --unlock --json` prints its messages, then the result line "Link unlocked: Link Control 2 back at the defaults on 0000:02:00.0 and 0000:03:00.0", without data, or its failure; the unlock's record is written before the result line. `link --plan unlock --json` ends with "Dry run: nothing was changed.".
 - `clock --lock CLOCKS --json` and `clock --unlock --json` print their messages, nvidia-smi's lines among them, then the result line "Clocks locked low: memory 405 MHz, graphics 180 MHz" or "Clocks back at the driver's defaults", without data, or their failure; what they set is in the clock record, written before the result line. Their plans end with "Dry run: nothing was changed.".
-- Strings are escaped so every line is valid JSON in plain ASCII: control codes as `\u00XX`, and any byte outside ASCII as `\ufffd`. A line is built in a fixed 16 KB buffer that always holds a whole message, and a line that doesn't fit is never printed cut.
+- Strings are escaped so every line is valid JSON in plain ASCII: control codes as `\u00XX`, and any byte outside ASCII as `\ufffd`. A line is built in a fixed 16 KiB buffer that always holds a whole message, and a line that doesn't fit is never printed cut.
 - The codes follow v4's stopping points (`output.h` quotes v4's message for each). A name never changes once released; new ones may be added.
     - Any command: `done` (success); `bad-arguments`, a command line outside the grammar; `not-root` and `lockdown`, v4's preflight; `busy`, the run lock held by another egpuctl.
     - Finding the eGPU: `no-gpu`, `several-gpus`, `gpu-not-found` (a `--gpu` address that isn't on the bus), `no-gpu-path` and `no-port-above-gpu`; `pci-error`, libpci stopped with an error (out of memory).
@@ -85,14 +85,14 @@ For this laptop, locked: `"lock":{"state":"applies","ok":true,"code":"done","tex
 - `status` reads it strictly: only a regular file, not a link, of at most one line as `json.c` writes it; every member there when it must be, of its type and in its range, each once, or the record can't be read. Members it doesn't know are passed over, so a later egpuctl with the same interface can add some. In the text it shows, any control code but the line break becomes `?`.
 - **The unlock's record**: `"action":"unlock"` after `port`, in place of `gen` and `clocks`, which it never has; the rest as for the lock, `port_lnkctl2` and `gpu_lnkctl2` what the unlock wrote:
 
-```
-{"v":1,"version":"1.0.0-dev","time":1795433400,"uptime":1903,"gpu":"0000:03:00.0","inode":9813,
- "port":"0000:02:00.0","action":"unlock","ok":true,"code":"done",
- "text":"Link unlocked: Link Control 2 back at the defaults on 0000:02:00.0 and 0000:03:00.0",
- "port_lnkctl2":4,"gpu_lnkctl2":5}
-```
+  ```
+  {"v":1,"version":"1.0.0-dev","time":1795433400,"uptime":1903,"gpu":"0000:03:00.0","inode":9813,
+   "port":"0000:02:00.0","action":"unlock","ok":true,"code":"done",
+   "text":"Link unlocked: Link Control 2 back at the defaults on 0000:02:00.0 and 0000:03:00.0",
+   "port_lnkctl2":4,"gpu_lnkctl2":5}
+  ```
 
-    Only an unlock that succeeded writes one, so it has every member but `gen` and `clocks`, and `ok` true; a record with `action` and either of those, or `ok` false, can't be read. `action` may also be `"lock"`, which the lock doesn't write: a record without it is the lock's, so the interface stays 1. `status` shows it as "In this boot: Link unlocked: … (1903 s after boot)" and doesn't check it: Link Control 2 shows in the link's lines below, and nothing is at stake once the lock is gone.
+  Only an unlock that succeeded writes one, so it has every member but `gen` and `clocks`, and `ok` true; a record with `action` and either of those, or `ok` false, can't be read. `action` may also be `"lock"`, which the lock doesn't write: a record without it is the lock's, so the interface stays 1. `status` shows it as "In this boot: Link unlocked: … (1903 s after boot)" and doesn't check it: Link Control 2 shows in the link's lines below, and nothing is at stake once the lock is gone.
 - The record applies only to the same GPU. A replug brings the GPU back with default registers and a new sysfs inode number, so a mismatch, or a GPU that has gone, means the lock is gone; the replug test on the user's machine is to confirm this. `status` also reads Link Control 2 of the port and the GPU: under the lock's mask, `002f`, it must hold what the run wrote, or the lock is lost too, after a reset say.
 
 **The clock record** (`record.h`)

@@ -11,12 +11,12 @@ ones the work touches, as its map says; `docs/plan.md` at the start of every ste
 
 ## Hard rules (details in docs/DESIGN.md, "Rules for working on this machine")
 
-- This is the laptop with the eGPU. Never run `sudo`, `pkexec` or anything else as root. Give the user
-  root commands to run and ask for the output.
+- This is the laptop with the eGPU. Never run `sudo`, `pkexec` or anything else as root. Give the
+  user root commands to run and ask for the output.
 - Never run egpuctl's `link`, `clock` or `system` (`--plan` included), or v4, against the real
   system. They run only in the test harness, against fakes, under `unshare --map-root-user`.
-- Never write PCI registers or files under `/sys`, load kernel modules, or touch GRUB, `/etc/modprobe.d`,
-  systemd units or udev rules.
+- Never write PCI registers or files under `/sys`, load kernel modules, or touch GRUB,
+  `/etc/modprobe.d`, systemd units or udev rules.
 - Never run `nvidia-smi`, `prime-run` or anything else that uses the NVIDIA GPU before the user has
   locked it.
 - Install nothing, and push nothing, without asking.

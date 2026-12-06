@@ -21,12 +21,12 @@ New:
 - `link --unlock` puts Link Control 2 of the port and the GPU back at the PCIe defaults, each at
   its own top speed with autonomous speed changes allowed, both or neither, without retraining
   the link. It refuses while the driver is loaded or the GPU is bound to a driver, as the link
-  could then change speed, which resets the laptop, and records the unlock in place of the lock,
-  which `status` shows.
+  could then change speed, which resets the laptop. It records the unlock in place of the lock,
+  and `status` shows it.
 - `--plan`: `link --plan lock GEN`, `link --plan unlock`, `system --plan prepare` and
   `system --plan restore` show every write and program planned, each register with its value
   now and after the write, and change nothing; `clock --plan lock CLOCKS` and
-  `clock --plan unlock` the nvidia-smi calls.
+  `clock --plan unlock` show the nvidia-smi calls.
 - `--json` for `link`, `clock`, `status`, `system` and `version`: one JSON object per line, for
   the tray.
 - The lock record, `/run/egpuctl/state.json`: how the last lock of this boot ended, or that the
@@ -40,18 +40,19 @@ New:
 - `--gpu ADDRESS` and `--force` in place of `EGPU_GPU` and `EGPU_FORCE`.
 - `system --prepare` also writes `/etc/modprobe.d/egpuctl-softdep.conf`, and `system --restore`
   removes it. modprobe skips a module's `install` line when the module has a softdep, as the
-  NVIDIA driver 620 has; this file's empty softdeps come first, so the block for apps works
-  again.
+  NVIDIA driver 620 has; this file's empty softdeps come first, so the block file's install
+  lines work again.
 - `status` and `link --lock` check that the block works, with `modprobe --show-depends` for each
   of the four modules, where v4 only looked for the block file's line. The lock warns where it
-  doesn't, and gives a fourth reason when the driver is loaded already.
+  doesn't, and when the driver is loaded already, says that it may have got past the block.
 
 Changed:
 
 - Ctrl+C and the termination signals are held from the first Link Control 2 write until the
-  driver is loaded and checked; one that came stops the run once the step it came in is checked.
-  `clock` and `link --unlock` hold them from their first change to their end, so both clocks,
-  or both ends of the link, change together; one that came is a warning.
+  driver is loaded and checked; one that arrives then stops the run once the step it arrived in
+  is checked. `clock` and `link --unlock` hold them from their first change to their end, so
+  both clocks, or both ends of the link, change together; one that arrives then is only a
+  warning.
 - The journal is also synced right before the link retrains.
 - Every program egpuctl runs has a time limit, a fixed environment and a session of its own. One
   stuck in the kernel is left running and reported.

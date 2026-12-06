@@ -105,6 +105,10 @@ Two questions are still open; ask the user when the step that needs the answer c
 | The busy message names `link --unlock` | Dec 5 |
 | `clock`'s hold starts right after its first sync, so Ctrl+C during the driver's list ends it at once; it covers `--unlock` and `none` too | Dec 5 |
 | README.md and CHANGELOG.md brought up to date for step 20 | Dec 5 |
+| `clock --lock` is to get more CLOCKS later; for now it stays `low` and `none`, and the tray keeps CLOCKS as a setting for Lock clocks | Dec 6 |
+| The tray runs nvidia-smi only in Locked, as `status` runs it only on a locked link; it trusts the lock record, as it can't read Link Control 2 without root | Dec 6 |
+| A record the tray can't read counts as no lock: shown as unreadable, no Locked state and no nvidia-smi | Dec 6 |
+| The tray's Start, Lock clocks, Unlock clocks and Full status run one at a time; `busy` returns it to Ready, its state as it was | Dec 6 |
 | Folder names `egpuctl/` and `egpuctl-tray/` in the repository | Nov 14 |
 | Program names egpuctl and egpuctl-tray, renamed from egpu-linklock and egpu-tray | Oct 23 |
 | Every text in texts.h, as `#define` literals the compiler checks, compiled in | Oct 23 |

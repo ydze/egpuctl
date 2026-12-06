@@ -46,7 +46,7 @@ After days of use without a problem, the user asked for a new command line (unde
 1. CMake for C++23, Qt 6, KF6 and libudev; the state logic as a plain class, with replay tests.
 2. Watching: the udev monitor, the sysfs reads at start, the state file, the settle timer.
 3. The tray icon and menu for every state; the texts file.
-4. Start: the pkexec runner, JSON line parsing, exit codes 126 and 127, the interface check.
+4. Start, Lock clocks and Unlock clocks: the pkexec runner, JSON line parsing, exit codes 126 and 127, `busy`, the interface check.
 5. The nvidia-smi monitor and Not responding.
 6. The details window, Full status, Settings and Start at login.
 7. Notifications, the package files, and the checks for login and a Plasma restart.
@@ -63,7 +63,7 @@ v4 stays the user's working tool until egpuctl has passed four gates, and going 
 
 **Going back to v4**
 
-- Both versions use the same driver blocks and kernel parameters, so switching changes no setup. The user just runs `sudo ./egpu-linklock.sh run 4 none` instead.
+- Both versions use the same driver blocks and kernel parameters, so switching changes no setup. The user just runs `sudo ./egpu-linklock.sh run 4 none` instead, or `sudo ./reference/egpu-linklock-v4.sh run 4 none` from the project folder.
 - Running both in one boot is safe: whichever runs second finds the driver loaded and stops.
 - To remove the new programs: `sudo pacman -R egpuctl`. Skip `system --restore` when going back to v4, since v4 needs the same blocks.
 - After a reset during testing, `sudo journalctl -b -1 -t egpuctl` shows how far the run got. The Timeshift snapshot from the first real run covers anything else.

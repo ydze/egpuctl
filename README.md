@@ -9,8 +9,8 @@ It is written for one machine: an ASUS Vivobook S 16 OLED (M5606WA) with a GIGAB
 RTX 5060 Ti AI BOX, on Manjaro with the NVIDIA open driver. There, a change of the GPU's link
 speed resets the whole laptop (kernel bug 221319).
 
-Status: in testing. v4 stays the working tool until egpuctl has passed its checks on the laptop.
-A tray program, egpuctl-tray, comes later.
+Status: in testing, and in daily use on the laptop, with v4 at hand as the fallback. A tray
+program, egpuctl-tray, comes next; v4 retires once both have passed their checks on the laptop.
 
 ## How it works
 
@@ -18,7 +18,8 @@ Two blocks keep the driver from loading on its own: `/etc/modprobe.d/egpu-linklo
 `egpuctl-softdep.conf` next to it so that modprobe honours it, and two kernel parameters in
 `/etc/default/grub`. `egpuctl system --prepare` sets them up once; v4 uses the same block file
 and parameters. modprobe skips a module's `install` line when the module has a softdep, as the
-NVIDIA driver 620 has one; the softdep file's empty softdeps come first, so modprobe runs it.
+NVIDIA driver 620 has; the softdep file's empty softdeps come first, so modprobe runs the
+install lines again.
 `egpuctl status` asks modprobe itself (`modprobe --show-depends`) whether the block works.
 
 After logging in, once the box has finished connecting, `egpuctl link --lock 4`:
@@ -50,7 +51,7 @@ A failed check before step 4 stops it without loading the driver.
     egpuctl version                     show the program and interface version
 
 GEN is the PCIe generation, 1 to 4. CLOCKS is `low`, the lowest memory clock the driver lists
-and the lowest graphics clock it lists with that one, or `none`, the driver's defaults; `clock`
+and the lowest graphics clock it lists with that one, or `none`, the driver's defaults. `clock`
 runs only once `link --lock` has locked the link and loaded the driver, and `status` shows what
 it set. `link --unlock` puts both ends of the link back at their defaults, without retraining
 it, and refuses once the driver is loaded: then only a reboot unlocks the link safely.
@@ -63,7 +64,8 @@ is `system --prepare`, `undo` is `system --restore`, and `--dry-run` is `--plan`
 
 ## Building and installing
 
-It needs CMake, Ninja, GCC with C23, pciutils, and Python 3 for the tests.
+It needs CMake, Ninja, GCC with C23 and pciutils; Python 3 for the tests, and clang-tidy for
+`./tools/check.sh`.
 
     ./tools/check.sh      every check: GCC's analyzer and clang-tidy, then every test in the
                           dev, sanitize and release builds
@@ -90,7 +92,8 @@ shows how far the run got in the boot before. Never replug the box while the dri
 v4 and egpuctl use the same blocks, so going back is running v4 instead:
 `sudo ./reference/egpu-linklock-v4.sh run 4 none`. Whichever runs second in a boot finds the
 driver loaded and stops. To remove egpuctl, run `sudo pacman -R egpuctl` without
-`system --restore`, as v4 needs the blocks; the softdep file stays too, and keeps v4's block working.
+`system --restore`, as v4 needs the blocks; the softdep file stays too, and keeps v4's block
+working.
 
 ## More
 

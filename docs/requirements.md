@@ -33,7 +33,7 @@ Every requirement has an ID that code, tests and reviews point at. Most are chec
 | C5 | Clean under GCC's analyzer, clang-tidy and the sanitizers in every test scenario; the text parsers survive fuzzing | Analyzers, fuzzing |
 | C6 | Every text the program shows lives in texts.h, one named constant each; the code never spells out a message itself | Review; the compiler checks every placeholder |
 | T1 | The tray refuses to run as root | Test |
-| T2 | The tray starts the helper only through pkexec, by absolute path, with fixed arguments | Review |
+| T2 | The tray starts the helper only by absolute path, with fixed arguments, and as root only through pkexec; `version`, which needs no root, runs as the user | Review |
 | T3 | The tray writes only in the user's home folder: its settings and its autostart entry | Review |
 
 R3 and the extra journal sync before the retrain in R4 are deliberate changes from v4; Feature parity lists them.
