@@ -79,10 +79,11 @@ int LLVMFuzzerInitialize(int *, char ***)
 }
 
 /**
- * @brief Allocates a buffer of exactly @p size bytes, at least one, and aborts if it can't.
+ * @brief Allocates a zeroed buffer of exactly @p size bytes, at least one, and aborts if it can't.
  *
- * @details It is needed so that AddressSanitizer catches a write past an edit's buffer. It is
- * used for every buffer an edit writes into.
+ * @details It is needed so that AddressSanitizer catches a write past an edit's buffer, and
+ * zeroed so that the release build has no warning of a buffer passed on unwritten, as one is when
+ * the input is empty. It is used for every buffer an edit writes into.
  *
  * @param[in] size  Its size.
  *
@@ -90,7 +91,7 @@ int LLVMFuzzerInitialize(int *, char ***)
  */
 [[nodiscard]] static char *buffer(size_t size)
 {
-    char *bytes = malloc(size > 0 ? size : 1);
+    char *bytes = calloc(size > 0 ? size : 1, 1);
     if (bytes == nullptr) {
         abort();
     }

@@ -590,7 +590,8 @@ static void check_clock_record(void)
     // clock --lock low that succeeded, as egpuctl writes it, and with its line break
     CLOCK_PARSE(make_clock(0, nullptr), true);
     CHECK(strcmp(clock_record.version, "1.0.0-dev") == 0 && clock_record.time == 1795433115 && clock_record.uptime == 1618 && strcmp(clock_record.gpu, "0000:03:00.0") == 0 && clock_record.inode == 9813 && strcmp(clock_record.clocks, "low") == 0 && clock_record.memory == 405 && clock_record.graphics == 180 && clock_record.ok && strcmp(clock_record.code, "done") == 0 && strcmp(clock_record.text, "Clocks locked low: memory 405 MHz, graphics 180 MHz") == 0);
-    char line[sizeof text];
+    // Room for the longest record text holds, and the line break added to it
+    char line[sizeof text + 1];
     (void)snprintf(line, sizeof line, "%s\n", make_clock(0, nullptr));
     CLOCK_PARSE(line, true);
 
@@ -790,7 +791,8 @@ int main(void)
     // A run that succeeded, as egpuctl writes it, and with its line break
     PARSE(make(0, nullptr), true);
     CHECK(strcmp(record.version, "1.0.0-dev") == 0 && record.time == 1795432251 && record.uptime == 754 && record.has_gpu && strcmp(record.gpu, "0000:03:00.0") == 0 && record.inode == 9813 && strcmp(record.port, "0000:02:00.0") == 0 && record.gen == 4 && strcmp(record.clocks, "none") == 0 && record.ok && strcmp(record.code, "done") == 0 && strcmp(record.text, "Setup finished: Gen4 lock, clocks=none") == 0 && record.has_lnkctl2 && record.port_lnkctl2 == 0x24 && record.gpu_lnkctl2 == 0x24);
-    char line[sizeof text];
+    // Room for the longest record text holds, and the two bytes the cases below add to it
+    char line[sizeof text + 2];
     (void)snprintf(line, sizeof line, "%s\n", make(0, nullptr));
     PARSE(line, true);
 

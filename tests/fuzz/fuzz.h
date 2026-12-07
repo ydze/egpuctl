@@ -128,11 +128,12 @@ int LLVMFuzzerInitialize(int *argc, char ***argv);
 }
 
 /**
- * @brief Copies @p size bytes at @p data into a buffer of exactly that size.
+ * @brief Copies @p size bytes at @p data into a zeroed buffer of exactly that size.
  *
- * @details At least one byte, so that it is never nullptr. It is needed so that AddressSanitizer
- * catches a read past the bytes' end. It is used by replay.c for each input, and by targets for a
- * part of one.
+ * @details At least one byte, so that it is never nullptr, and zeroed, so that the one byte of an
+ * empty copy has a value. It is needed so that AddressSanitizer catches a read past the bytes'
+ * end, and the release build has no warning of a copy passed on unwritten. It is used by replay.c
+ * for each input, and by targets for a part of one.
  *
  * @param[in] data  The bytes.
  * @param[in] size  How many.
@@ -141,7 +142,7 @@ int LLVMFuzzerInitialize(int *argc, char ***argv);
  */
 [[nodiscard, maybe_unused]] static char *fuzz_copy(const void *data, size_t size)
 {
-    char *copy = malloc(size > 0 ? size : 1);
+    char *copy = calloc(size > 0 ? size : 1, 1);
     if (copy == nullptr) {
         abort();
     }
