@@ -11,8 +11,8 @@
 # The checks, in the order they run:
 #
 #   docs       the documentation comments and the layout of egpuctl/src, tools,
-#              packaging/PKGBUILD, tests/unit and tests/fuzz, against docs/conventions.md
-#              (tools/check_docs.py)
+#              packaging/PKGBUILD, tests/unit, tests/fuzz, tests/fakesystem and
+#              tests/testlib.py, against docs/conventions.md (tools/check_docs.py)
 #   analyze    the analyze preset, built from clean, so GCC's analyzer and clang-tidy see
 #              every source (also after a change to .clang-tidy, which isn't a build input),
 #              and clang checks the Doxygen comments
@@ -57,7 +57,7 @@ report() {
 }
 
 passed=0
-python3 -I tools/check_docs.py egpuctl/src tools packaging/PKGBUILD tests/unit tests/fuzz > build/logs/docs.log 2>&1 && passed=1
+python3 -I tools/check_docs.py egpuctl/src tools packaging/PKGBUILD tests/unit tests/fuzz tests/fakesystem tests/testlib.py > build/logs/docs.log 2>&1 && passed=1
 report docs "$passed" "$(tail -n 1 build/logs/docs.log)"
 
 # From clean: clang-tidy runs only on the sources the build compiles, and a change to .clang-tidy

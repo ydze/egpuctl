@@ -61,6 +61,10 @@ SECTIONS = ("Args", "Attributes", "Returns", "Yields", "Raises", "Usage", "Autho
 # Python's tokens that aren't code: line breaks, comments and indentation.
 PYTHON_NOT_CODE = (tokenize.NL, tokenize.NEWLINE, tokenize.COMMENT, tokenize.INDENT, tokenize.DEDENT, tokenize.ENCODING)
 
+# Python's tokens that end a string literal: a plain one, and since Python 3.12 an f-string, whose
+# parts are tokens of their own.
+PYTHON_STRING_ENDS = (tokenize.STRING, tokenize.FSTRING_END)
+
 # The operators that join two commands in bash: a line that ends or begins with one was wrapped.
 BASH_OPERATORS = ("&&", "||", "|")
 
@@ -1444,16 +1448,18 @@ class PythonSource(Source):
         self.check_comment_width(sorted(numbers))
 
     def check_wrapped_lines(self):
-        """Checks that no line of code is wrapped, apart from a table of one entry per line.
+        """Checks that no line of code is wrapped, apart from a table or a text of several lines.
 
         A backslash at the end of a line, and a line break inside parentheses, brackets or
-        braces, show a line of code wrapped. The one exception is a list, tuple, dict or set
-        written as a table, as a C struct's initializer or a table of rows is: its opening
-        bracket ends its line, each entry is on a line of its own and ends with a comma, and its
-        closing bracket starts a line. A call's arguments, a function's parameters, a subscript
-        and a condition are never a table. It is needed because a line of code stays one line
-        however long it runs, so its end is never hidden on the next (conventions.md, Lines). It
-        runs on every Python file.
+        braces, show a line of code wrapped. One exception is a list, tuple, dict or set written
+        as a table, as a C struct's initializer or a table of rows is: its opening bracket ends
+        its line, each entry is on a line of its own and ends with a comma, and its closing
+        bracket starts a line. A call's arguments, a function's parameters, a subscript and a
+        condition are never a table. The other is a text of several lines, as a C text is: its
+        opening parenthesis ends its line, each line holds a string literal, and every one but
+        the last ends with a line break, and its closing parenthesis starts a line. It is needed
+        because a line of code stays one line however long it runs, so its end is never hidden
+        on the next (conventions.md, Lines). It runs on every Python file.
         """
         brackets = []
         last = None
@@ -1469,16 +1475,29 @@ class PythonSource(Source):
                 brackets[-1]["table"] = token.type == tokenize.NL and not brackets[-1]["call"]
             if token.type == tokenize.OP and token.string in "([{":
                 call = token.string != "{" and last is not None and (last.string in (")", "]") or (last.type == tokenize.NAME and not keyword.iskeyword(last.string)))
-                brackets.append({"token": token, "call": call, "table": None, "reported": False})
+                brackets.append({"token": token, "call": call, "table": None, "text": None, "unended": [], "reported": False})
             elif token.type == tokenize.OP and token.string in ")]}" and brackets:
                 opened = brackets.pop()
-                if opened["table"] and self.lines[row - 1][:token.start[1]].strip():
+                if opened["text"] and self.lines[row - 1][:token.start[1]].strip():
+                    self.report(row, "a text's closing bracket after its last line: on a line of its own")
+                elif opened["table"] and self.lines[row - 1][:token.start[1]].strip():
                     self.report(row, "a table's closing bracket after an entry: on a line of its own")
-                elif opened["table"] and last is not opened["token"] and last.string != ",":
+                elif opened["table"] and not opened["text"] and last is not opened["token"] and last.string != ",":
                     self.report(last.end[0], "a table's last entry without a comma after it")
+                # The text's last line needs no line break at its end.
+                for unended in opened["unended"]:
+                    if unended != last.end[0]:
+                        self.report(unended, "a line of a text that doesn't end with a line break: one line of the text per line")
             elif token.type == tokenize.NL and brackets:
                 opened = brackets[-1]
-                if opened["table"] and last is not opened["token"] and last.string != ",":
+                # The first entry's line tells a text from a table: a string literal at its end.
+                if opened["table"] and opened["text"] is None and last is not opened["token"]:
+                    opened["text"] = opened["token"].string == "(" and last.type in PYTHON_STRING_ENDS
+                if opened["text"] and last.type not in PYTHON_STRING_ENDS:
+                    self.report(row, "a line of code wrapped inside brackets: a text has one string literal per line")
+                elif opened["text"] and not self.lines[last.end[0] - 1][:last.end[1]].endswith(("\\n\"", "\\n'")):
+                    opened["unended"].append(last.end[0])
+                elif opened["table"] and not opened["text"] and last is not opened["token"] and last.string != ",":
                     self.report(row, "a line of code wrapped inside brackets: a table has one entry per line, each ending with a comma")
                 elif not opened["table"] and not opened["reported"]:
                     opened["reported"] = True

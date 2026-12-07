@@ -48,7 +48,7 @@ While the installed package goes through its days of testing, the user asked for
 - [x] **21. The helper's sources:** a file block and a comment for every function, type, constant, field and enumerator in `egpuctl/src`, every wrapped line of code joined, the history notes gone; `tools/check_docs.py` checks the rules as part of `./tools/check.sh`. The binary is unchanged but for `grub_is_cmdline()`, now private. `step-21`, Dec 6.
 - [x] **22. The tools** in `tools/`, and `packaging/PKGBUILD`, to the same rules: what they mean for Python and bash is settled in conventions.md, and `tools/check_docs.py` checks them too. `step-22`, Dec 6.
 - [x] **23. The C tests** in `tests/unit` and `tests/fuzz`, with the fuzz targets' `seeds.py` and `fake_device.py`, to the same rules, and `./tools/check.sh` checks them too. A test's case written as one macro call keeps its fields on its line (conventions.md, For the tests). `pcie_link_line()` and `pcie_lnkctl2_line()`, which only the tests called, are gone. `step-23`, Dec 7.
-- [ ] **24. The fake system** in `tests/fakesystem`, and `tests/testlib.py`, to the same rules.
+- [x] **24. The fake system** in `tests/fakesystem`, and `tests/testlib.py`, to the same rules, and `./tools/check.sh` checks them too. A Python text of several lines is laid out as a C text is (conventions.md, Python). `step-24`, Dec 7.
 - [ ] **25. The Python tests**, `tests/check_*.py`, to the same rules.
 
 **The tray** gets its own list once the helper has passed the week of cold boots. A draft order, to agree with the user then:

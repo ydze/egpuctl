@@ -1,6 +1,6 @@
 # egpuctl: Design summary for Claude Code
 
-As of 2026-12-07, after development step 23, the C tests documented. The doc online, "egpuctl: Design summary for Claude Code", has the text of 2026-11-21, before the decisions of steps 1 to 5.
+As of 2026-12-07, after development step 24, the fake system documented. The doc online, "egpuctl: Design summary for Claude Code", has the text of 2026-11-21, before the decisions of steps 1 to 5.
 
 ## How to use this document
 
@@ -15,9 +15,9 @@ In the repository, v4 is `reference/egpu-linklock-v4.sh`. This doc is `docs/DESI
 
 **What exists already (Dec 7, 2026)**
 
-- `~/Projects/egpuctl` is a git repository on branch `master`. It starts with a commit GitHub made (LICENSE and README) and has the remote `origin`, github.com/ydze/egpuctl. Steps 1 to 23 are committed and tagged `step-01` to `step-23`. Nothing has been pushed.
+- `~/Projects/egpuctl` is a git repository on branch `master`. It starts with a commit GitHub made (LICENSE and README) and has the remote `origin`, github.com/ydze/egpuctl. Steps 1 to 24 are committed and tagged `step-01` to `step-24`. Nothing has been pushed.
 - The helper is whole: every command of the command line under "The command line". The comparison harness shows it doing what v4 does in 39 scenarios, apart from the listed changes, with a simulator in the hardware's place; every parser and the register reader have fuzz targets; `./tools/package.sh` builds the package and checks it, and only the user installs it (under Packaging).
-- Every source in `egpuctl/src` has its Doxygen comments, to the rules in conventions.md (step 21), and the scripts in `tools/` and `packaging/PKGBUILD` have their comments, to what those rules mean for Python and bash (step 22), as do the C tests in `tests/unit` and `tests/fuzz` (step 23). `tools/check_docs.py` checks all of them as part of `./tools/check.sh`. The fake system and the Python tests get the same in steps 24 and 25.
+- Every source in `egpuctl/src` has its Doxygen comments, to the rules in conventions.md (step 21), and the scripts in `tools/` and `packaging/PKGBUILD` have their comments, to what those rules mean for Python and bash (step 22), as do the C tests in `tests/unit` and `tests/fuzz` (step 23), and the fake system in `tests/fakesystem` with `tests/testlib.py` (step 24). `tools/check_docs.py` checks all of them as part of `./tools/check.sh`. The Python tests get the same in step 25.
 - Before step 18 the commands had v4's names: `run GEN CLOCKS` (now `link --lock GEN`), `prepare` (`system --prepare`) and `undo` or `uninstall` (`system --restore`), each dry run through `--dry-run` (now `--plan`). laptop.md and decisions.md quote the commands as the user ran them then.
 - On the laptop (under "The user's laptop"): the package of step 20 and the doc commits after it (`1.0.0dev.r29.g0a4ae96-1`) is installed since Dec 5, in place of step 17's, so the user locks with `sudo egpuctl link --lock 4`. Its plan and its first lock, the same evening in the boot after the install, did exactly what step 17's did. Since Nov 28 the laptop runs kernel 7.4.0-rc2 and the driver 620, and the softdep file is in place, put there by hand with prepare's text.
 - Rollout's stage 3, a week of cold boots locking from the terminal with v4 as the fallback, is under way: by Dec 2 the user had used egpuctl for days, "working great, no issues at all", and on Dec 7 the package of step 20 "works well", but they want a few more days of testing before the gate is passed. The refactoring they asked for on Dec 2, the new command line with `clock` and `link --unlock`, is done (steps 18 to 20). Meanwhile the sources are being documented (steps 21 to 25, under "Development plan"); the tray's own steps come after them.

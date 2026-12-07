@@ -1,9 +1,15 @@
-"""kmod.py ROOT MODULE: the fake modprobe's answer to "modprobe --show-depends MODULE", kmod's dry
-run, on the fake system at ROOT. program.sh runs it, unless the test has a script of its own for
-it (fakesys.FakeSystem.set_show_depends()). It loads nothing and changes nothing.
+"""The fake modprobe's answer to "modprobe --show-depends MODULE", kmod's dry run.
 
-It works out what kmod 34 prints, by the rules of its libkmod-config.c and libkmod-module.c
-(v34.2 and v34.3, read on Nov 28, 2026, the same in both):
+It works out what kmod 34 prints for MODULE on the fake system at ROOT, from the fake system's
+configuration, by kmod's own rules, and prints it; it loads nothing and changes nothing. It is
+needed because status and the lock ask modprobe whether a load would get past the driver's
+block (the block's check, commands.md), and the answer depends on every file of modprobe's
+configuration: the softdep file that prepare writes changes it, and so do the driver 620's
+softdeps. program.sh runs it for the fake modprobe's --show-depends, unless the test has a
+script of its own for it (fakesys.FakeSystem.set_show_depends()).
+
+kmod's rules, from its libkmod-config.c and libkmod-module.c (kmod 34.2 and 34.3, the same in
+both):
 
 - The configuration: the files whose names end in .conf in /etc/modprobe.d, /run/modprobe.d,
   /usr/local/lib/modprobe.d, /usr/lib/modprobe.d and /lib/modprobe.d, and modules.softdep in the
@@ -26,21 +32,35 @@ It works out what kmod 34 prints, by the rules of its libkmod-config.c and libkm
 
 The modules are this laptop's on kernel 7.4.0-rc2 with the NVIDIA driver 620 (MODULES), their
 files and dependencies as modprobe --show-depends printed them there on Nov 28, 2026, with
-nvidia.ko's own softdep in modules.softdep. check_fakesys.py compares the model with what
-modprobe printed there.
+nvidia.ko's own softdep in modules.softdep. The test fakesys (check_fakesys.py) compares the
+model with what modprobe printed there.
+
+Usage: kmod.py ROOT [MODULE]
+
+Prints what modprobe prints, on stdout and stderr, and exits with its exit code: 0, or 1 for a
+module this laptop doesn't have.
+
+Author: Claude Code (Anthropic)
+Reviewer: Yuriy Dzera
 """
 import fnmatch
 import os
 import sys
 
+# The laptop's kernel: the name of its module folder.
 KERNEL = "7.4.0-rc2-3-MANJARO"
-FOLDERS = ("etc/modprobe.d", "run/modprobe.d", "usr/local/lib/modprobe.d", "usr/lib/modprobe.d",
-           "lib/modprobe.d")
+
+# The folders kmod reads its .conf files from, from the fake system's root.
+FOLDERS = ("etc/modprobe.d", "run/modprobe.d", "usr/local/lib/modprobe.d", "usr/lib/modprobe.d", "lib/modprobe.d")
+
+# The module folder, from the fake system's root: modules.softdep is there.
 MODULE_FOLDER = f"usr/lib/modules/{KERNEL}"
 
-# name: (its file in the module folder, or None if it is built in; its dependencies, all of
-# them, in the order they load)
+# The modules nvidia_drm needs besides nvidia's own, in the order they load.
 DRM_HELPERS = ("wmi", "video", "cec", "drm_display_helper", "ttm", "drm_ttm_helper")
+
+# Each module this laptop has that the lock's modules lead to: name -> (its file in the module
+# folder, or None if it is built in; all its dependencies, in the order they load).
 MODULES = {
     "nvidia": ("extramodules/nvidia.ko.zst", ()),
     "nvidia_modeset": ("extramodules/nvidia-modeset.ko.zst", ("nvidia",)),
@@ -65,17 +85,41 @@ MODULES = {
     "padlock_aes": ("kernel/drivers/crypto/padlock-aes.ko.zst", ()),
     "gcm": ("kernel/crypto/gcm.ko.zst", ()),
 }
+
 # What a softdep's other names lead to, as kmod looks them up: an alias, or nothing on this
-# laptop (ghash_ce is ARM's)
+# laptop (ghash_ce is ARM's).
 ALIASES = {"aes": ("aesni_intel", "padlock_aes"), "ghash": (), "ghash_ce": ()}
 
 
 def underscores(name):
+    """Gives a module's name as kmod reads it, with '_' for each '-'.
+
+    It is needed because kmod matches nvidia-drm and nvidia_drm alike, in a command line and in
+    a configuration line. It is used on every module name read.
+
+    Args:
+        name: the name as written.
+
+    Returns:
+        The name with underscores.
+    """
     return name.replace("-", "_")
 
 
 def config_files(root):
-    """Every file of the configuration, in the order kmod reads them: (name, path)"""
+    """Lists every file of the configuration, in the order kmod reads them.
+
+    The .conf files of FOLDERS and modules.softdep, sorted by name, the first of two with the
+    same name kept; a link is followed, as kmod's stat() follows it. It is needed because kmod
+    takes a module's first softdep line and first install line, so the order decides what it
+    does. It is used once for each --show-depends.
+
+    Args:
+        root: the fake system's root.
+
+    Returns:
+        A list of tuples (name, path).
+    """
     found = {"modules.softdep": os.path.join(root, MODULE_FOLDER, "modules.softdep")}
     for folder in FOLDERS:
         path = os.path.join(root, folder)
@@ -84,13 +128,25 @@ def config_files(root):
         for name in os.listdir(path):
             if name.startswith(".") or not name.endswith(".conf") or name in found:
                 continue
-            if os.path.isfile(os.path.join(path, name)):   # a link is followed, as kmod's stat
+            # A link is followed, as kmod's stat
+            if os.path.isfile(os.path.join(path, name)):
                 found[name] = os.path.join(path, name)
     return [(name, found[name]) for name in sorted(found, key=os.fsencode)]
 
 
 def read_lines(path):
-    """The lines of the file at PATH, a backslash at the end joining one to the next"""
+    """Reads a configuration file's lines, a backslash at a line's end joining it to the next.
+
+    A file that can't be read gives no lines, as kmod skips it. It is needed because kmod reads
+    a line that ends with a backslash on into the next. It is used on each file of the
+    configuration.
+
+    Args:
+        path: the file's path.
+
+    Returns:
+        A list of the lines, without their line breaks.
+    """
     try:
         with open(path, "rb") as f:
             text = f.read().decode("utf-8", "surrogateescape")
@@ -109,7 +165,27 @@ def read_lines(path):
 
 
 class Config:
+    """modprobe's configuration: its install, softdep and options lines, in kmod's order.
+
+    Each list holds tuples (module, rest of the line), the module's name as kmod reads it, which
+    may be a pattern.
+
+    Attributes:
+        installs: the install lines: (module, command).
+        softdeps: the softdep lines: (module, its pre: and post: lists as written).
+        options: the options lines: (module, options).
+    """
+
     def __init__(self, root):
+        """Reads the configuration of the fake system at ROOT.
+
+        Comments, lines of fewer than three words and other commands are skipped, as kmod skips
+        what it doesn't use here. It is needed before a module's lines can be looked up. It runs
+        once for each --show-depends.
+
+        Args:
+            root: the fake system's root.
+        """
         self.installs, self.softdeps, self.options = [], [], []
         for _, path in config_files(root):
             for line in read_lines(path):
@@ -125,17 +201,51 @@ class Config:
                     self.softdeps.append((name, rest))
 
     def install(self, module):
+        """Gives the install command of the first install line that matches a module.
+
+        It is needed because modprobe runs that command in place of loading the module, unless
+        the module has softdeps. It is used for each module in the list.
+
+        Args:
+            module: the module's name.
+
+        Returns:
+            The command, or None if no install line matches.
+        """
         for name, command in self.installs:
             if fnmatch.fnmatchcase(module, name):
                 return command
         return None
 
     def options_of(self, module):
+        """Gives a module's options: those of every options line that matches it, in order.
+
+        It is needed because print_action() prints them after the module's file or command. It
+        is used for each module in the list.
+
+        Args:
+            module: the module's name.
+
+        Returns:
+            The options joined by spaces, with a space after them, or "" if there are none.
+        """
         found = [options for name, options in self.options if fnmatch.fnmatchcase(module, name)]
         return " ".join(found) + " " if found else ""
 
     def softdeps_of(self, module):
-        """The modules of the first softdep line that matches MODULE: (pre, post)"""
+        """Gives the modules of the first softdep line that matches a module.
+
+        Each name in it is looked up as a module, an alias or nothing (lookup()). It is needed
+        because those modules load before and after it, and because a module with softdeps
+        skips its install line. It is used for the module asked for and each module it leads
+        to.
+
+        Args:
+            module: the module's name.
+
+        Returns:
+            A tuple (pre, post) of lists of module names, both empty if no line matches.
+        """
         for name, rest in self.softdeps:
             if not fnmatch.fnmatchcase(module, name):
                 continue
@@ -150,18 +260,56 @@ class Config:
 
 
 def lookup(name):
+    """Finds the modules a softdep's name leads to.
+
+    It is needed because a softdep can name an alias, such as aes, or a module this laptop
+    doesn't have, such as ghash_ce. It is used on each name of a softdep line.
+
+    Args:
+        name: the name, with underscores.
+
+    Returns:
+        A list of module names: the module itself, those of its alias, or none.
+    """
     if name in MODULES:
         return [name]
     return list(ALIASES.get(name, ()))
 
 
 class Probe:
-    """kmod_module_probe_insert_module()'s list for one module, as --show-depends builds it"""
+    """The list of modules --show-depends prints for one module, as kmod builds it.
+
+    It follows kmod_module_probe_insert_module(): the module's dependencies, each with its
+    softdeps, then the module with its own, each module visited once.
+
+    Attributes:
+        config: the configuration, a Config.
+        visited: the modules visited so far.
+        ignorecmd: whether each module in the list has softdeps, so that its install line is
+            skipped: module -> bool.
+        list: the modules, in the order they load.
+    """
 
     def __init__(self, config):
+        """Starts an empty list.
+
+        It is needed before probe_list() can fill it. It runs once for each --show-depends.
+
+        Args:
+            config: the configuration, a Config.
+        """
         self.config, self.visited, self.ignorecmd, self.list = config, set(), {}, []
 
     def probe_list(self, module):
+        """Adds a module and what it needs to the list, unless it is there already.
+
+        __kmod_module_get_probe_list(): each dependency with its softdeps, then the module with
+        its own. It is needed to list the modules in the order modprobe loads them. It runs for
+        the module asked for and for each softdep.
+
+        Args:
+            module: the module's name.
+        """
         if module in self.visited:
             return
         self.visited.add(module)
@@ -170,6 +318,15 @@ class Probe:
         self.fill_softdep(module)
 
     def fill_softdep(self, module):
+        """Adds a module to the list, with its pre softdeps before it and its post ones after.
+
+        __kmod_module_fill_softdep(); a module with softdeps has its install line skipped. It
+        is needed because modprobe loads a module's softdeps around it. It runs for the module
+        asked for and each of its dependencies.
+
+        Args:
+            module: the module's name.
+        """
         pre, post = self.config.softdeps_of(module)
         for softdep in pre:
             self.probe_list(softdep)
@@ -180,11 +337,22 @@ class Probe:
 
 
 def show_depends(root, module):
-    """What modprobe --show-depends MODULE prints on stdout and stderr, and its exit code"""
+    """Works out what modprobe --show-depends prints for a module on the fake system.
+
+    Each module in the list as print_action() prints it, or modprobe's error for a module this
+    laptop doesn't have. It is needed as the fake modprobe's answer, and the test fakesys
+    compares it with what the laptop's modprobe printed. It runs once for each --show-depends.
+
+    Args:
+        root: the fake system's root.
+        module: the module asked for, as written on the command line.
+
+    Returns:
+        A tuple (stdout, stderr, exit code).
+    """
     module = underscores(module)
     if module not in MODULES:
-        return ("", f"modprobe: FATAL: Module {module} not found in directory "
-                f"/lib/modules/{KERNEL}\n", 1)
+        return ("", f"modprobe: FATAL: Module {module} not found in directory /lib/modules/{KERNEL}\n", 1)
     config = Config(root)
     probe = Probe(config)
     probe.probe_list(module)
@@ -203,6 +371,10 @@ def show_depends(root, module):
 
 
 def main():
+    """Prints what modprobe --show-depends prints for the module on the command line.
+
+    It is needed as the fake modprobe's answer. It runs once, as the script starts.
+    """
     root, module = sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else ""
     out, err, code = show_depends(root, module)
     sys.stdout.write(out)
