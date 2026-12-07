@@ -1,27 +1,56 @@
-// fuzz_json.c - fuzzes json.c, the reader and the writer.
-//
-// The reader: the input as text, read as one flat object. A member it gives has a name of the
-// form json.h names and a string of bytes 0x01 to 0x7f. If the object reads to its end, the
-// writer writes its members back, and they must read back the same; and since json.c's escapes
-// are the only ones the reader takes, the writer must give the input back byte for byte, without
-// its line break, unless it held json.c's escape for a byte outside ASCII (U+FFFD), which reads
-// as '?'.
-//
-// The writer: the input as a list of things to add, strings and numbers of its bytes, objects and
-// arrays, some where they can't go. A model written here builds the line they must give, with
-// escapes of its own. json_end() must succeed exactly when the model's line is valid and fits
-// JSON_SIZE, and then give it byte for byte. A flat object it wrote must read back as written,
-// each byte outside ASCII as '?', unless a string is longer than the reader keeps.
+/**
+ * @file fuzz_json.c
+ * @brief Fuzz target of json.c: the reader on the input as text, and the writer on the input as a
+ * list of things to add, against a model with escapes of its own.
+ *
+ * @details The reader reads the input as one flat object. A member it gives has a name of the
+ * form json.h names and a string of bytes 0x01 to 0x7f. If the object reads to its end, the
+ * writer writes its members back, and they must read back the same; and since json.c's escapes
+ * are the only ones the reader takes, the writer must give the input back byte for byte, without
+ * its line break, unless it held json.c's escape for a byte outside ASCII (U+FFFD), which reads as
+ * '?'. The writer gets the input as a list of things to add, strings and numbers of its bytes,
+ * objects and arrays, some where they can't go. A model written here builds the line they must
+ * give, with escapes of its own: json_end() must succeed exactly when the model's line is valid
+ * and fits JSON_SIZE, and then give it byte for byte. A flat object it wrote must read back as
+ * written, each byte outside ASCII as '?', unless a string is longer than the reader keeps. It is
+ * needed because every line --json prints and every record is written by json.c, and every record
+ * read back through it, so a text no test thought of must neither overrun a buffer, nor give
+ * invalid JSON, nor read wrong (C2, C5). It runs in the test fuzz and in tools/fuzz.sh, as fuzz.h
+ * says.
+ *
+ * @see json.h
+ *
+ * @author Claude Code (Anthropic)
+ * @par Reviewer
+ * Yuriy Dzera
+ */
 
 #include "fuzz.h"
 #include "json.h"
 
-static struct json json;   // static: it's 16 KB
+/** @brief The object being written; static, as it is 16 KB. */
+static struct json json;
+
+/** @brief The member the reader gives back; static, as it is over 2 KB. */
 static struct json_member member;
+
+/** @brief The member a second reader gives back, to compare with member. */
 static struct json_member other;
 
 // ---- the reader
 
+/**
+ * @brief Tells whether two members hold the same: name, type and value.
+ *
+ * @details It is needed to compare the input's members with the ones written back. It is used by
+ * check_reader().
+ *
+ * @param[in] a  One member.
+ * @param[in] b  The other.
+ *
+ * @retval true   They hold the same.
+ * @retval false  They don't.
+ */
 [[nodiscard]] static bool same_member(const struct json_member *a, const struct json_member *b)
 {
     if (strcmp(a->name, b->name) != 0 || a->type != b->type) {
@@ -40,11 +69,19 @@ static struct json_member other;
     return false;
 }
 
+/**
+ * @brief Checks that a member the reader gave has the form json.h names.
+ *
+ * @details Its name is lowercase letters, digits and '_', and fits; its string fits, holds only
+ * bytes up to 0x7f, and is empty unless the member is a string. It is needed because the records'
+ * readers rely on that form. It is used by check_reader() on each member.
+ *
+ * @param[in] m  The member.
+ */
 static void check_form(const struct json_member *m)
 {
     const size_t name = strnlen(m->name, JSON_NAME_SIZE);
-    FUZZ_CHECK(name > 0 && name < JSON_NAME_SIZE
-               && strspn(m->name, "abcdefghijklmnopqrstuvwxyz0123456789_") == name);
+    FUZZ_CHECK(name > 0 && name < JSON_NAME_SIZE && strspn(m->name, "abcdefghijklmnopqrstuvwxyz0123456789_") == name);
     const size_t string = strnlen(m->string, JSON_STRING_SIZE);
     FUZZ_CHECK(string < JSON_STRING_SIZE && (m->type == JSON_STRING || string == 0));
     for (size_t i = 0; i < string; i++) {
@@ -52,6 +89,15 @@ static void check_form(const struct json_member *m)
     }
 }
 
+/**
+ * @brief Adds a member to an object, with the writer's function for its type.
+ *
+ * @details It is needed to write back what the reader read. It is used by check_reader() on each
+ * member.
+ *
+ * @param[in,out] out  The object.
+ * @param[in]     m    The member.
+ */
 static void add_member(struct json *out, const struct json_member *m)
 {
     switch (m->type) {
@@ -70,6 +116,16 @@ static void add_member(struct json *out, const struct json_member *m)
     }
 }
 
+/**
+ * @brief Checks the reader on the input as text, and the writer on what it read.
+ *
+ * @details Reads the input as a flat object, checks each member's form, and writes the members
+ * back. An object that reads to its end and fits JSON_SIZE written back must read back member by
+ * member as the input did, and be the input byte for byte unless it held U+FFFD's escape. It is
+ * needed because status and the tray read the records this way. It runs first for each input.
+ *
+ * @param[in] text  The input as text.
+ */
 static void check_reader(const char *text)
 {
     struct json_reader reader;
@@ -80,9 +136,11 @@ static void check_reader(const char *text)
         check_form(&member);
         add_member(&json, &member);
     }
-    FUZZ_CHECK(json_read_member(&reader, &member) == got);   // once ended, it stays so
+    // Once ended, it stays so
+    FUZZ_CHECK(json_read_member(&reader, &member) == got);
+    // Not such an object, or written back it doesn't fit JSON_SIZE
     if (got != JSON_READ_END || !json_end(&json)) {
-        return;   // not such an object, or written back it doesn't fit JSON_SIZE
+        return;
     }
 
     // What the writer wrote reads back as the input did, member by member
@@ -108,18 +166,36 @@ static void check_reader(const char *text)
 
 // ---- the writer
 
-// The line the writer must give, built with escapes of its own. It keeps counting what doesn't
-// fit, so it knows the length a line would have.
+/**
+ * @brief The line the writer must give, built with escapes of its own.
+ *
+ * @details It keeps counting what doesn't fit, so that it knows the length a line would have.
+ */
 static struct {
+    /** The line, as far as it fits. */
     char text[2 * JSON_SIZE];
+    /** Its length, counted on past what fits. */
     size_t length;
-    bool valid;            // nothing went where it can't
-    unsigned depth;        // as json.h counts it: the outermost object is 1
-    bool array[JSON_DEPTH_MAX + 1];   // array[N]: the one open at depth N is an array
+    /** Whether nothing went where it can't. */
+    bool valid;
+    /** The depth, as json.h counts it: the outermost object is 1. */
+    unsigned depth;
+    /** array[N]: whether the one open at depth N is an array. */
+    bool array[JSON_DEPTH_MAX + 1];
+    /** Whether the one open has a member yet. */
     bool has_member;
-    bool nested;           // an object or array was opened in it
+    /** Whether an object or an array was opened in it. */
+    bool nested;
 } model;
 
+/**
+ * @brief Appends @p length bytes to the model's line, as far as they fit, and counts them all.
+ *
+ * @details It is needed to build the model's line. It is used by every put_ function.
+ *
+ * @param[in] bytes   The bytes.
+ * @param[in] length  How many.
+ */
 static void put(const char *bytes, size_t length)
 {
     if (model.length <= sizeof model.text && length <= sizeof model.text - model.length) {
@@ -128,11 +204,27 @@ static void put(const char *bytes, size_t length)
     model.length += length;
 }
 
+/**
+ * @brief Appends @p text to the model's line.
+ *
+ * @details It is needed for the model's punctuation and values. It is used throughout the model.
+ *
+ * @param[in] text  The text.
+ */
 static void put_text(const char *text)
 {
     put(text, strlen(text));
 }
 
+/**
+ * @brief Appends a string to the model's line, quoted and escaped.
+ *
+ * @details Escapes '"', '\\', line breaks, carriage returns and tabs by their short forms, every
+ * other control code and 0x7f as \\u00XX, and every byte outside ASCII as \\ufffd. It is needed
+ * as the model of json.c's escapes. It is used by check_writer() for each string.
+ *
+ * @param[in] value  The string.
+ */
 static void put_string(const char *value)
 {
     put_text("\"");
@@ -169,7 +261,15 @@ static void put_string(const char *value)
     put_text("\"");
 }
 
-// A member starts: in an object it has a NAME, in an array none
+/**
+ * @brief Starts a member in the model: with a name in an object, without one in an array.
+ *
+ * @details A member with a name in an array, or without one in an object, or after the outermost
+ * object closed, makes the line invalid. It is needed as the model of where a member can go. It
+ * is used for each member and each object or array opened.
+ *
+ * @param[in] name  The member's name, or nullptr for none.
+ */
 static void put_name(const char *name)
 {
     if (model.depth == 0 || model.array[model.depth] != (name == nullptr)) {
@@ -187,6 +287,15 @@ static void put_name(const char *name)
     }
 }
 
+/**
+ * @brief Opens an object or an array in the model.
+ *
+ * @details One past JSON_DEPTH_MAX makes the line invalid. It is needed as the model of
+ * json_begin_object() and json_begin_array(). It is used by check_writer().
+ *
+ * @param[in] name   Its name, or nullptr for none.
+ * @param[in] array  Whether it is an array.
+ */
 static void model_open(const char *name, bool array)
 {
     put_name(name);
@@ -201,6 +310,14 @@ static void model_open(const char *name, bool array)
     model.nested = true;
 }
 
+/**
+ * @brief Closes an object or an array in the model.
+ *
+ * @details Closing the outermost object, or one of the other kind, makes the line invalid. It is
+ * needed as the model of json_end_object() and json_end_array(). It is used by check_writer().
+ *
+ * @param[in] array  Whether it is an array.
+ */
 static void model_close(bool array)
 {
     if (model.depth < 2 || model.array[model.depth] != array) {
@@ -212,23 +329,38 @@ static void model_close(bool array)
     model.has_member = true;
 }
 
-// One thing to add, as the input gives it
+/** @brief One thing to add, as the input gives it. */
 struct op {
-    const char *name;   // nullptr: none
+    /** The member's name, or nullptr for none. */
+    const char *name;
+    /** For a string: the string, which read_ops() allocates. */
     char *string;
+    /** For a number: the number. */
     long long number;
-    unsigned kind;      // see check_writer()
+    /** What to add, as check_writer() reads it. */
+    unsigned kind;
+    /** For a flag: the flag. */
     bool flag;
 };
 
-// Member names json.c is given: egpuctl's own, of lowercase letters, digits and '_'; and none
-static const char *const names[] = {
-    nullptr, "v", "event", "text", "ok", "port_lnkctl2", "a", "x_1",
-};
+/** @brief The names json.c is given: egpuctl's own, of letters, digits and '_'; and none. */
+static const char *const names[] = { nullptr, "v", "event", "text", "ok", "port_lnkctl2", "a", "x_1" };
 
-// The ops in DATA: each a byte, the low 3 bits its kind and the next 3 its name, then what it
-// adds: a string of the next N bytes (N one byte, or two if bit 6 is set), NUL bytes left out; a
-// number of the next 8 bytes; a flag of bit 7
+/**
+ * @brief Reads the things to add from the input.
+ *
+ * @details Each is a byte, its low 3 bits the kind and the next 3 the name, then what it adds: a
+ * string of the next N bytes, N one byte, or two if bit 6 is set, NUL bytes left out; a number of
+ * the next 8 bytes; a flag of bit 7. It is needed to turn any input into things to add. It is
+ * used by check_writer().
+ *
+ * @param[in]  data  The input.
+ * @param[in]  size  Its size in bytes.
+ * @param[out] ops   Receives the things to add.
+ * @param[in]  max   How many fit in @p ops.
+ *
+ * @return How many it read.
+ */
 [[nodiscard]] static size_t read_ops(const uint8_t *data, size_t size, struct op *ops, size_t max)
 {
     size_t count = 0;
@@ -236,8 +368,11 @@ static const char *const names[] = {
     while (pos < size && count < max) {
         const unsigned byte = data[pos++];
         struct op *op = &ops[count++];
-        *op = (struct op){ .kind = byte & 7u, .name = names[(byte >> 3u) & 7u],
-                           .flag = (byte & 0x80u) != 0 };
+        *op = (struct op){
+            .kind = byte & 7u,
+            .name = names[(byte >> 3u) & 7u],
+            .flag = (byte & 0x80u) != 0,
+        };
         if (op->kind == 0) {
             size_t length = pos < size ? data[pos++] : 0;
             if ((byte & 0x40u) != 0 && pos < size) {
@@ -264,6 +399,18 @@ static const char *const names[] = {
     return count;
 }
 
+/**
+ * @brief Checks the writer on the input as things to add, against the model.
+ *
+ * @details Gives each thing to json.c and to the model alike: kind 0 a string, 1 a number, 2 a
+ * flag, 3 null, 4 and 5 an object opened and closed, 6 and 7 an array. json_end() must succeed
+ * exactly when the model's line is valid and fits, and then give it byte for byte; a flat object
+ * must then read back as written. It is needed because the writer must never print a broken line,
+ * whatever it is given. It runs for each input, after check_reader().
+ *
+ * @param[in] data  The input.
+ * @param[in] size  Its size in bytes.
+ */
 static void check_writer(const uint8_t *data, size_t size)
 {
     static struct op ops[256];
@@ -277,7 +424,8 @@ static void check_writer(const uint8_t *data, size_t size)
     model.has_member = false;
     model.nested = false;
     put_text("{");
-    bool long_string = false;   // one the reader doesn't keep
+    // One the reader doesn't keep
+    bool long_string = false;
     for (size_t i = 0; i < count; i++) {
         const struct op *op = &ops[i];
         char number[24];
@@ -327,8 +475,7 @@ static void check_writer(const uint8_t *data, size_t size)
     const bool fits = model.length < JSON_SIZE;
     FUZZ_CHECK(json_end(&json) == (model.valid && fits));
     if (model.valid && fits) {
-        FUZZ_CHECK(json.length == model.length && memcmp(json.text, model.text, model.length) == 0
-                   && json.text[json.length] == '\0');
+        FUZZ_CHECK(json.length == model.length && memcmp(json.text, model.text, model.length) == 0 && json.text[json.length] == '\0');
     }
 
     // A flat object reads back as written
@@ -338,8 +485,9 @@ static void check_writer(const uint8_t *data, size_t size)
         for (size_t i = 0; i < count; i++) {
             const struct op *op = &ops[i];
             const enum json_read got = json_read_member(&reader, &member);
+            // At a string longer than the reader keeps
             if (long_string && got == JSON_READ_ERROR) {
-                break;   // at a string longer than the reader keeps
+                break;
             }
             FUZZ_CHECK(got == JSON_READ_MEMBER && strcmp(member.name, op->name) == 0);
             switch (op->kind) {

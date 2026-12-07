@@ -1,18 +1,30 @@
-// fuzz.h - what egpuctl's fuzz targets share.
-//
-// A fuzz target, fuzz_NAME.c, is the function libFuzzer calls with each input it tries,
-// LLVMFuzzerTestOneInput(DATA, SIZE). It hands the input to egpuctl's parsers and checks what
-// they make of it: against a naive version written another way, or by writing back what was
-// read. A check that fails aborts, as a sanitizer's finding does, so libFuzzer keeps the input.
-// Each target builds two ways (tests/CMakeLists.txt):
-//
-//   fuzz preset     clang, libFuzzer, AddressSanitizer and UBSan: tools/fuzz.sh runs every
-//                   target for minutes, starting from its seeds
-//   other presets   replay.c's main(), which runs the target on its seeds and a fixed series of
-//                   inputs made from them; the test "fuzz" does so (check_fuzz.py)
-//
-// The seeds come from this laptop's fake system (seeds.py). LLVMFuzzerInitialize(), which a
-// target may define, runs once before the first input, in both builds.
+/**
+ * @file fuzz.h
+ * @brief What egpuctl's fuzz targets share: the functions libFuzzer calls, a check that aborts,
+ * inputs as C strings, a naive PCI address and a fixed series of random numbers.
+ *
+ * @details A fuzz target, fuzz_NAME.c, defines LLVMFuzzerTestOneInput(), which is called with
+ * each input tried. It hands the input to egpuctl's parsers and checks what they make of it:
+ * against a naive version written another way, or by writing back what was read. A check that
+ * fails aborts, as a sanitizer's finding does, so that the input is kept. It is needed because
+ * the parsers read, as root, what the command line, the kernel, the driver, GRUB and the records
+ * give them, and an input no test thought of must neither crash them nor read wrong (S3, C5).
+ * It is included by every fuzz target and by replay.c; each target builds two ways, as
+ * tests/CMakeLists.txt says, and the seeds both builds start from come from this laptop's fake
+ * system (seeds.py).
+ *
+ * @par The two builds
+ * @verbatim
+ *   fuzz preset     clang, libFuzzer, AddressSanitizer and UBSan: tools/fuzz.sh runs every
+ *                   target for minutes, starting from its seeds
+ *   other presets   replay.c's main(), which runs the target on its seeds and a fixed series of
+ *                   inputs made from them; the test fuzz does so (check_fuzz.py)
+ * @endverbatim
+ *
+ * @author Claude Code (Anthropic)
+ * @par Reviewer
+ * Yuriy Dzera
+ */
 
 #ifndef EGPUCTL_TESTS_FUZZ_H
 #define EGPUCTL_TESTS_FUZZ_H
@@ -23,21 +35,66 @@
 #include <stdlib.h>
 #include <string.h>
 
+/**
+ * @brief Runs the target on one input: hands it to the parsers and checks what they make of it.
+ *
+ * @details Each target defines it. A check that fails aborts. It is needed as the entry point
+ * libFuzzer calls. It is called with each input, by libFuzzer in the fuzz preset and by
+ * replay.c's main() in the others.
+ *
+ * @param[in] data  The input.
+ * @param[in] size  Its size in bytes.
+ *
+ * @return 0, which libFuzzer expects.
+ */
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size);
+
+/**
+ * @brief Prepares a target before its first input.
+ *
+ * @details A target may define it, to set up what every input needs, such as its scratch folder
+ * in /tmp. It is needed because some targets write their input to a file before they read it. It
+ * is called once, before the first input, in both builds.
+ *
+ * @param[in,out] argc  The number of the program's arguments.
+ * @param[in,out] argv  The program's arguments.
+ *
+ * @return 0, which libFuzzer expects.
+ */
 int LLVMFuzzerInitialize(int *argc, char ***argv);
 
+/**
+ * @brief Reports a check that failed, and aborts.
+ *
+ * @details Prints "FILE:LINE: fuzz check failed: WHAT" on stderr. It is needed so that a failed
+ * check ends the run as a sanitizer's finding does: libFuzzer keeps the input, and replay.c
+ * shows it. It is used by FUZZ_CHECK().
+ *
+ * @param[in] file  The target's file.
+ * @param[in] line  The check's line.
+ * @param[in] what  The check's condition.
+ */
 [[noreturn, maybe_unused]] static void fuzz_failed(const char *file, int line, const char *what)
 {
     (void)fprintf(stderr, "%s:%d: fuzz check failed: %s\n", file, line, what);
     abort();
 }
 
-// A check of the target's: abort if CONDITION is false
-#define FUZZ_CHECK(condition) \
-    ((condition) ? (void)0 : fuzz_failed(__FILE__, __LINE__, #condition))
+/** @brief A check of the target's: aborts through fuzz_failed() if @p condition is false. */
+#define FUZZ_CHECK(condition) ((condition) ? (void)0 : fuzz_failed(__FILE__, __LINE__, #condition))
 
-// LENGTH bytes at DATA as a C string, in a buffer of its own size, so AddressSanitizer catches a
-// read past its end: the bytes, then a NUL. The caller frees it.
+/**
+ * @brief Copies @p length bytes at @p data into a C string of its own size.
+ *
+ * @details The bytes, then a NUL, in a buffer of exactly that size. It is needed so that
+ * AddressSanitizer catches a read past the string's end. It is used wherever a target hands part
+ * of an input to a parser that takes a C string.
+ *
+ * @param[in] data    The bytes.
+ * @param[in] length  How many.
+ *
+ * @return The string, which the caller frees.
+ */
 [[nodiscard, maybe_unused]] static char *fuzz_string(const void *data, size_t length)
 {
     char *text = calloc(length + 1, 1);
@@ -50,18 +107,38 @@ int LLVMFuzzerInitialize(int *argc, char ***argv);
     return text;
 }
 
-// The input as a C string, as a file read whole as text would give it: its bytes up to the first
-// NUL, *LENGTH of them. The caller frees it.
-[[nodiscard, maybe_unused]] static char *fuzz_text(const uint8_t *data, size_t size,
-                                                   size_t *length)
+/**
+ * @brief Returns the input as a C string, as a file read whole as text would give it.
+ *
+ * @details The input's bytes up to its first NUL, in a string of its own size (fuzz_string()).
+ * It is needed by the targets whose parser reads a file's text, which ends at its first NUL. It
+ * is used at the start of those targets.
+ *
+ * @param[in]  data    The input.
+ * @param[in]  size    Its size in bytes.
+ * @param[out] length  Receives the string's length.
+ *
+ * @return The string, which the caller frees.
+ */
+[[nodiscard, maybe_unused]] static char *fuzz_text(const uint8_t *data, size_t size, size_t *length)
 {
     const uint8_t *nul = memchr(data, '\0', size);
     *length = nul != nullptr ? (size_t)(nul - data) : size;
     return fuzz_string(data, *length);
 }
 
-// A copy of SIZE bytes at DATA in a buffer of exactly that size; at least one byte, so it is never
-// nullptr. The caller frees it.
+/**
+ * @brief Copies @p size bytes at @p data into a buffer of exactly that size.
+ *
+ * @details At least one byte, so that it is never nullptr. It is needed so that AddressSanitizer
+ * catches a read past the bytes' end. It is used by replay.c for each input, and by targets for a
+ * part of one.
+ *
+ * @param[in] data  The bytes.
+ * @param[in] size  How many.
+ *
+ * @return The copy, which the caller frees.
+ */
 [[nodiscard, maybe_unused]] static char *fuzz_copy(const void *data, size_t size)
 {
     char *copy = malloc(size > 0 ? size : 1);
@@ -74,14 +151,24 @@ int LLVMFuzzerInitialize(int *argc, char ***argv);
     return copy;
 }
 
-// A full PCI address, as args.h gives v4's pattern:
-//   ^[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7]$
-// checked another way than args_is_pci_address(): the characters each place allows, then the end
+/**
+ * @brief Tells whether @p text is a full PCI address, checked another way than
+ * args_is_pci_address().
+ *
+ * @details Checks the characters each place allows, then the end, against v4's pattern as args.h
+ * gives it, `^[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7]$`. It is needed as the naive version
+ * that args_is_pci_address() is checked against. It is used by fuzz_args, and by the targets
+ * that check an address a parser gave back.
+ *
+ * @param[in] text  NUL-terminated text to check.
+ *
+ * @retval true   @p text is such an address.
+ * @retval false  Otherwise.
+ */
 [[nodiscard, maybe_unused]] static bool fuzz_is_pci_address(const char *text)
 {
     static const char hex[] = "0123456789abcdef";
-    static const char *const allowed[] = { hex, hex, hex, hex, ":", hex, hex, ":", hex, hex, ".",
-                                           "01234567" };
+    static const char *const allowed[] = { hex, hex, hex, hex, ":", hex, hex, ":", hex, hex, ".", "01234567" };
     for (size_t i = 0; i < sizeof allowed / sizeof allowed[0]; i++) {
         // A shorter text ends here, at a NUL, which strchr() would find in any of them
         if (text[i] == '\0' || strchr(allowed[i], text[i]) == nullptr) {
@@ -91,22 +178,49 @@ int LLVMFuzzerInitialize(int *argc, char ***argv);
     return text[sizeof allowed / sizeof allowed[0]] == '\0';
 }
 
-// A fixed series of pseudo-random numbers (xorshift64*), for targets that split an input in
-// pieces of random sizes: seeded from the input, so a given input is always split the same way
+/**
+ * @brief A fixed series of pseudo-random numbers (xorshift64*), seeded from the input.
+ *
+ * @details It is needed by the targets that split an input into pieces of random sizes, so that
+ * a given input is always split the same way.
+ */
 struct fuzz_random {
+    /** The generator's state; never 0. */
     uint64_t state;
 };
 
-[[maybe_unused]] static void fuzz_random_seed(struct fuzz_random *random, const uint8_t *data,
-                                              size_t size)
+/**
+ * @brief Seeds @p random from the input.
+ *
+ * @details Hashes the input with FNV-1a, so that the same input always gives the same series. It
+ * is needed so that a failure repeats with the input that caused it. It is used at the start of
+ * each input by the targets that split it.
+ *
+ * @param[out] random  The series to seed.
+ * @param[in]  data    The input.
+ * @param[in]  size    Its size in bytes.
+ */
+[[maybe_unused]] static void fuzz_random_seed(struct fuzz_random *random, const uint8_t *data, size_t size)
 {
-    uint64_t hash = 0xcbf29ce484222325u;   // FNV-1a
+    // FNV-1a
+    uint64_t hash = 0xcbf29ce484222325u;
     for (size_t i = 0; i < size; i++) {
         hash = (hash ^ (uint64_t)data[i]) * 0x100000001b3u;
     }
     random->state = hash != 0 ? hash : 1;
 }
 
+/**
+ * @brief Returns the next number of the series.
+ *
+ * @details It is needed for every random choice a target or replay.c makes. It is used through
+ * fuzz_random_below(), and on its own where any number will do, such as a value to write to a
+ * register or a random byte.
+ *
+ * @param[in,out] random  The series.
+ *
+ * @return The number.
+ */
 [[nodiscard, maybe_unused]] static uint64_t fuzz_random_next(struct fuzz_random *random)
 {
     random->state ^= random->state >> 12u;
@@ -115,7 +229,17 @@ struct fuzz_random {
     return random->state * 0x2545f4914f6cdd1du;
 }
 
-// A number from 0 to N - 1, or 0 if N is 0
+/**
+ * @brief Returns a number from 0 to @p n - 1, or 0 if @p n is 0.
+ *
+ * @details It is needed to pick a size, a place or a change. It is used by the targets that split
+ * an input, and by replay.c for each change it makes.
+ *
+ * @param[in,out] random  The series.
+ * @param[in]     n       How many numbers to pick from.
+ *
+ * @return The number.
+ */
 [[nodiscard, maybe_unused]] static size_t fuzz_random_below(struct fuzz_random *random, size_t n)
 {
     return n == 0 ? 0 : (size_t)(fuzz_random_next(random) % n);

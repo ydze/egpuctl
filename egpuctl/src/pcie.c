@@ -615,20 +615,6 @@ void pcie_l1ss_words(char text[static PCIE_TEXT_SIZE], enum pcie_status status, 
     }
 }
 
-void pcie_link_line(char text[static PCIE_TEXT_SIZE], const char address[static PCI_ADDRESS_SIZE])
-{
-    uint32_t value;
-    const enum pcie_status status = pcie_read(address, PCIE_REG_LINK_STATUS, &value);
-    pcie_link_words(text, status, value);
-}
-
-void pcie_lnkctl2_line(char text[static PCIE_TEXT_SIZE], const char address[static PCI_ADDRESS_SIZE])
-{
-    uint32_t value;
-    const enum pcie_status status = pcie_read(address, PCIE_REG_LINK_CONTROL_2, &value);
-    pcie_lnkctl2_words(text, status, value);
-}
-
 void pcie_aspm_line(char text[static PCIE_TEXT_SIZE], const char address[static PCI_ADDRESS_SIZE])
 {
     uint32_t value;

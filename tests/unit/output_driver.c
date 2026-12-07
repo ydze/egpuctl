@@ -1,26 +1,68 @@
-// output_driver.c - prints each kind of message through output.c, for check_output.py.
-//
-//   output_driver text|json done|data|fail|late|hook|unhooked|hook-late
-//
-// Prints every kind of message once, a few awkward ones, then ends the chosen way: done, done
-// with data, failed, or done and then more messages and a failure, which must all go to the
-// journal only. With hook, the failure has a hook (output_on_fail()), which gives a warning of
-// its own before it; unhooked sets one and takes it away again; hook-late sets one, then ends
-// as late does, so the hook must not run.
+/**
+ * @file output_driver.c
+ * @brief Prints each kind of message through output.c, for the check output.
+ *
+ * @details Prints every kind of message once, and a few awkward ones: two lines, quotes and a
+ * backslash, a control code and UTF-8, and one too long for any buffer. Then it ends the way its
+ * second argument says: done, done with data, failed, or done and then more messages and a
+ * failure, which must all go to the journal only. With hook, the failure has a hook
+ * (output_on_fail()), which gives a warning of its own before it; unhooked sets one and takes it
+ * away again; hook-late sets one, then ends as late does, so the hook must not run. It is needed
+ * so that the check can compare what output.c prints on the terminal, as JSON lines and in the
+ * journal with v4's messages, byte for byte. It runs only from check_output.py, on a fake system
+ * whose journal the check reads, as CTest's test output.
+ *
+ * @par Usage
+ * @verbatim
+ *   output_driver text|json done|data|fail|late|hook|unhooked|hook-late
+ * @endverbatim
+ * Exits with 0 after done or data, with 1 after a failure, as output_fail() exits, and with 2 on
+ * wrong usage.
+ *
+ * @see output.h
+ *
+ * @author Claude Code (Anthropic)
+ * @par Reviewer
+ * Yuriy Dzera
+ */
 
 #include <stdio.h>
 #include <string.h>
 
 #include "output.h"
 
+/** @brief A message longer than output.c's buffer, all 'x'. */
 static char too_long[3000];
 
-// Says what it was called with, as a warning, through the buffer every message goes through
+/**
+ * @brief The failure's hook: a warning that says what it was called with.
+ *
+ * @details Prints a warning with the failure's result code and text. It is needed to show that
+ * the hook runs once, before the failure, and that a message it gives goes through the same
+ * buffer as every other, leaving the failure's text as it was. It runs when the driver fails
+ * after hook, and must not run after unhooked or hook-late.
+ *
+ * @param[in] code  The failure's result code.
+ * @param[in] text  The failure's text.
+ */
 static void hook(enum result_code code, const char *text)
 {
     output_warn("the hook: %s, %s", result_name(code), text);
 }
 
+/**
+ * @brief Prints every kind of message, then ends as asked.
+ *
+ * @details Sets up the output for the terminal or for JSON lines, prints the messages, and ends
+ * with output_done(), output_done_begin(), or output_fail(), which exits. It is needed as the
+ * driver's program. It runs once per case of the check output.
+ *
+ * @param[in] argc  Number of arguments, the program's name included.
+ * @param[in] argv  "text" or "json", then how to end.
+ *
+ * @retval 0  It ended with done or data.
+ * @retval 2  Wrong usage.
+ */
 int main(int argc, char *argv[])
 {
     if (argc != 3) {
@@ -30,8 +72,7 @@ int main(int argc, char *argv[])
 
     output_step(0, 5, "Checks");
     output_info("GPU %s (functions: %s)", "0000:03:00.0", "0000:03:00.0 0000:03:00.1");
-    output_warn("USB4 low-power states (CLx) are still enabled; '%s' + reboot turns them off",
-                "sudo egpuctl prepare");
+    output_warn("USB4 low-power states (CLx) are still enabled; '%s' + reboot turns them off", "sudo egpuctl prepare");
     output_step(3, 5, "Locking the GPU link to %s", "16GT/s (Gen4)");
     output_info("two lines:\n    the second with \"quotes\" and a \\ backslash");
     output_warn("a control code \x01 and UTF-8 \xc3\xa4");

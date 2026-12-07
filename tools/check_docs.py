@@ -948,15 +948,42 @@ class CSource(Source):
 
         A field's designator, such as ".name =", starts a line of its own, in an initializer, a
         compound literal or a row of a table alike: one that follows a brace or another field on
-        its line shows a struct initialized on one line. A struct initialized by position can't
-        be told from a list of plain values without its type, so that one is left to the review.
-        It is needed so that each field can be read, and commented, on its own. It runs on every
-        C file.
+        its line shows a struct initialized on one line. Designators in a macro call's
+        arguments, which C allows inside parentheses only there, are a test's case written as a
+        row, and stay on the call's line. A struct initialized by position can't be told from a
+        list of plain values without its type, so that one is left to the review. It is needed
+        so that each field can be read, and commented, on its own. It runs on every C file.
         """
         directives = self.preprocessor_lines()
         for number, line in enumerate(self.code_lines, 1):
-            if number not in directives and re.search(r"[{,]\s*\.\w+\s*=", line):
-                self.report(number, "a struct initialized on one line: one field per line")
+            if number in directives:
+                continue
+            for match in re.finditer(r"[{,]\s*\.\w+\s*=", line):
+                if self.innermost_bracket(line[:match.start() + 1]) != "(":
+                    self.report(number, "a struct initialized on one line: one field per line")
+                    break
+
+    @staticmethod
+    def innermost_bracket(code):
+        """Returns the innermost bracket that is still open at the end of a piece of code.
+
+        It is needed to tell a designator in a macro call's arguments from one in an
+        initializer. It is used by check_initializers() on the part of a line before each
+        designator.
+
+        Args:
+            code: the code, its comments and literals blanked.
+
+        Returns:
+            '(', '[' or '{'; or None if every bracket is closed.
+        """
+        opened = []
+        for c in code:
+            if c in "([{":
+                opened.append(c)
+            elif c in ")]}" and opened:
+                opened.pop()
+        return opened[-1] if opened else None
 
     def in_group(self, position):
         """Tells whether a position lies inside a member group.
@@ -1193,9 +1220,10 @@ class CSource(Source):
 
         The block has @brief and @details, a @param for each parameter, and @return or @retval
         unless the function returns nothing (void, or [[noreturn]]). A public function's
-        definition needs none: its block is in its header, where it is declared. It is needed
-        so that a caller knows from the block alone what the function takes and gives. It is
-        used by check_items() on every function's declaration and definition.
+        definition needs none, nor does a .c file that declares it again, as replay.c declares
+        LLVMFuzzerInitialize() weak: its block is in its header. It is needed so that a caller
+        knows from the block alone what the function takes and gives. It is used by
+        check_items() on every function's declaration and definition.
 
         Args:
             position: where the function's declaration or definition starts.
@@ -1210,7 +1238,7 @@ class CSource(Source):
             return
         name, parameters = found.group(1), found.group(2)
         head = flat[:found.start(1)].strip()
-        if definition and not re.search(r"\bstatic\b", head) and name in self.public_names:
+        if (definition or self.path.suffix == ".c") and not re.search(r"\bstatic\b", head) and name in self.public_names:
             return
         block = self.need_block(position, f"the function {name}()")
         if block is None:

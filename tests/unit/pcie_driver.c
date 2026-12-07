@@ -1,29 +1,47 @@
-// pcie_driver.c - reads and writes PCI registers through pcie.c, for check_registers.py.
-//
-//   pcie_driver ADDRESS [ADDRESS ...]
-//   pcie_driver --write ADDRESS REG VALUE MASK [ADDRESS REG VALUE MASK ...]
-//
-// For each ADDRESS, it prints each register egpuctl uses, by setpci's name, with its value as
-// setpci shows it, or why there is none; then v4's words for them:
-//
-//   0000:02:00.0 VENDOR_ID.w 8086
-//   0000:02:00.0 CAP_EXP+02.w 0062
-//   ...
-//   0000:02:00.0 ECAP_L1PM+08.l absent
-//   0000:02:00.0 type switch downstream port
-//   0000:02:00.0 max 16GT/s (Gen4)
-//   0000:02:00.0 current 16GT/s (Gen4)
-//   0000:02:00.0 link 16GT/s (Gen4) x4
-//   0000:02:00.0 lnkctl2 target 16GT/s (Gen4), autonomous speed changes on
-//   0000:02:00.0 aspm ASPM off
-//   0000:02:00.0 l1ss no L1 substates
-//
-// With --write, it writes each REG, by setpci's name, with VALUE under MASK, both in hex, through
-// pcie_write(), and prints what that gave: "0000:02:00.0 CAP_EXP+30.w=0024:002f written 0024",
-// with the value written, or absent, unreadable or failed.
-//
-// Its last line is how many more files it has open after pcie_close() than at its start:
-// "files +0", unless libpci leaks one per read or write.
+/**
+ * @file pcie_driver.c
+ * @brief Reads and writes PCI registers through pcie.c and prints what each gave, for the check
+ * registers.
+ *
+ * @details For each address, prints each register egpuctl uses, by setpci's name, with its value
+ * as setpci shows it, or why there is none; then v4's words for them. With --write, writes each
+ * register, by setpci's name, with VALUE under MASK, both in hex, through pcie_write(), and prints
+ * what that gave: the write in setpci's notation and the value written, or absent, unreadable or
+ * failed. Its last line is how many more files it has open after pcie_close() than at its start:
+ * "files +0", unless libpci leaks one per read or write. It is needed so that the check can see
+ * pcie.c and libpci read and write the config files of fake devices, and compare v4's words for
+ * the fake laptop with what v4 logged on the real one. It runs only from check_registers.py, on
+ * fake systems, as CTest's test registers.
+ *
+ * @par Usage
+ * @verbatim
+ *   pcie_driver ADDRESS [ADDRESS ...]
+ *   pcie_driver --write ADDRESS REG VALUE MASK [ADDRESS REG VALUE MASK ...]
+ *
+ *   0000:02:00.0 VENDOR_ID.w 8086
+ *   0000:02:00.0 CAP_EXP+02.w 0062
+ *   ...
+ *   0000:02:00.0 ECAP_L1PM+08.l absent
+ *   0000:02:00.0 type switch downstream port
+ *   0000:02:00.0 max 16GT/s (Gen4)
+ *   0000:02:00.0 current 16GT/s (Gen4)
+ *   0000:02:00.0 link 16GT/s (Gen4) x4
+ *   0000:02:00.0 lnkctl2 target 16GT/s (Gen4), autonomous speed changes on
+ *   0000:02:00.0 aspm ASPM off
+ *   0000:02:00.0 l1ss no L1 substates
+ *   files +0
+ *
+ *   0000:02:00.0 CAP_EXP+30.w=0024:002f written 0024
+ * @endverbatim
+ * Exits with 0 once it has printed its lines, and with 2 on wrong usage, an address longer than a
+ * PCI address, or a register egpuctl doesn't know.
+ *
+ * @see pcie.h
+ *
+ * @author Claude Code (Anthropic)
+ * @par Reviewer
+ * Yuriy Dzera
+ */
 
 #include <dirent.h>
 #include <stdio.h>
@@ -32,13 +50,22 @@
 
 #include "pcie.h"
 
-static const enum pcie_reg every_reg[] = {
-    PCIE_REG_VENDOR_ID, PCIE_REG_CAPABILITIES, PCIE_REG_LINK_CAPABILITIES,
-    PCIE_REG_LINK_CONTROL, PCIE_REG_LINK_STATUS, PCIE_REG_LINK_CONTROL_2,
-    PCIE_REG_L1SS_CONTROL_1,
-};
+/** @brief Every register egpuctl uses, in the order the driver prints them. */
+static const enum pcie_reg every_reg[] = { PCIE_REG_VENDOR_ID, PCIE_REG_CAPABILITIES, PCIE_REG_LINK_CAPABILITIES, PCIE_REG_LINK_CONTROL, PCIE_REG_LINK_STATUS, PCIE_REG_LINK_CONTROL_2, PCIE_REG_L1SS_CONTROL_1 };
+
+/** @brief How many registers every_reg holds. */
 static constexpr size_t REG_COUNT = sizeof every_reg / sizeof every_reg[0];
 
+/**
+ * @brief Counts the files the driver has open, as the entries of /proc/self/fd.
+ *
+ * @details Counts every entry of the folder, its own descriptor and the folder's "." and ".."
+ * included, which cancel out between two counts. It is needed to show that libpci leaves no file
+ * open after pcie_close(), so egpuctl hands none on to the programs it runs. It is used at the
+ * driver's start and at its end.
+ *
+ * @return The number of entries, or -1 if the folder can't be opened.
+ */
 static int open_files(void)
 {
     DIR *folder = opendir("/proc/self/fd");
@@ -53,6 +80,16 @@ static int open_files(void)
     return count;
 }
 
+/**
+ * @brief Gives the word the driver prints for how a read or a write ended.
+ *
+ * @details Maps each enum pcie_status to a word of its own. It is needed so that the check reads
+ * a register that gave no value by the reason. It is used for every read or write that failed.
+ *
+ * @param[in] status  How the read or the write ended.
+ *
+ * @return "ok", "absent", "unreadable" or "failed"; "?" for a value the enum hasn't.
+ */
 static const char *status_name(enum pcie_status status)
 {
     switch (status) {
@@ -68,6 +105,16 @@ static const char *status_name(enum pcie_status status)
     return "?";
 }
 
+/**
+ * @brief Prints each register of the device at @p address, as setpci shows it.
+ *
+ * @details Reads each register of every_reg through pcie_read() and prints a line with its name
+ * and its value, four hexadecimal digits for a 16-bit register and eight for a 32-bit one, as
+ * setpci prints them; or why it has none. It is needed so that the check sees each value as
+ * libpci read it from the fake config file. It is used for every address given without --write.
+ *
+ * @param[in] address  The device's PCI address.
+ */
 static void print_registers(const char address[static PCI_ADDRESS_SIZE])
 {
     for (size_t i = 0; i < REG_COUNT; i++) {
@@ -75,7 +122,7 @@ static void print_registers(const char address[static PCI_ADDRESS_SIZE])
         uint32_t value = 0;
         const enum pcie_status status = pcie_read(address, every_reg[i], &value);
         if (status == PCIE_OK) {
-            // as setpci prints it: 4 hex digits for a .w register, 8 for a .l one
+            // setpci's name ends with the register's width: .w for 16 bits, .l for 32.
             printf("%s %s %0*x\n", address, name, name[strlen(name) - 1] == 'l' ? 8 : 4, value);
         } else {
             printf("%s %s %s\n", address, name, status_name(status));
@@ -83,6 +130,17 @@ static void print_registers(const char address[static PCI_ADDRESS_SIZE])
     }
 }
 
+/**
+ * @brief Prints v4's words for the registers of the device at @p address.
+ *
+ * @details Prints the port type, the maximum and current speeds, and the link, Link Control 2,
+ * ASPM and L1 substates, as v4's lines show them; Link Status and Link Control 2 are read here and
+ * put in words as link and status do, the rest through pcie.c's own functions. It is needed so
+ * that the check can compare these words, put into v4's lines, with what v4 logged on the user's
+ * laptop. It is used for every address given without --write, after print_registers().
+ *
+ * @param[in] address  The device's PCI address.
+ */
 static void print_words(const char address[static PCI_ADDRESS_SIZE])
 {
     char text[PCIE_TEXT_SIZE];
@@ -97,24 +155,52 @@ static void print_words(const char address[static PCI_ADDRESS_SIZE])
     printf("%s max %s\n", address, text);
     pcie_speed_text(text, pcie_current_speed(address));
     printf("%s current %s\n", address, text);
-    pcie_link_line(text, address);
+
+    uint32_t value = 0;
+    enum pcie_status status = pcie_read(address, PCIE_REG_LINK_STATUS, &value);
+    pcie_link_words(text, status, value);
     printf("%s link %s\n", address, text);
-    pcie_lnkctl2_line(text, address);
+    status = pcie_read(address, PCIE_REG_LINK_CONTROL_2, &value);
+    pcie_lnkctl2_words(text, status, value);
     printf("%s lnkctl2 %s\n", address, text);
+
     pcie_aspm_line(text, address);
     printf("%s aspm %s\n", address, text);
     pcie_l1ss_line(text, address);
     printf("%s l1ss %s\n", address, text);
 }
 
-// ARG as an address for pcie.c: false if it is longer than a PCI address, which egpuctl never
-// reads
+/**
+ * @brief Copies @p arg into @p address, if it fits a PCI address.
+ *
+ * @details Copies all of @p arg, or tells that it doesn't fit. It is needed because pcie.c takes
+ * an address in a buffer of PCI_ADDRESS_SIZE bytes, and egpuctl never gives it a longer one:
+ * args_parse() refuses it. It is used for every address on the command line.
+ *
+ * @param[out] address  Receives the address.
+ * @param[in]  arg      The address as given.
+ *
+ * @retval true   It fits.
+ * @retval false  It is longer than a PCI address.
+ */
 static bool take_address(char address[static PCI_ADDRESS_SIZE], const char *arg)
 {
     return snprintf(address, PCI_ADDRESS_SIZE, "%s", arg) < (int)PCI_ADDRESS_SIZE;
 }
 
-// One write: ADDRESS REG VALUE MASK, from the command line
+/**
+ * @brief Makes one write from the command line, and prints what it gave.
+ *
+ * @details Finds the register by its setpci name, writes VALUE under MASK through pcie_write(),
+ * and prints the write in setpci's notation with the value written, or why it wasn't. It is
+ * needed so that the check can give pcie.c any write, egpuctl's and others, and compare the
+ * config file afterwards (H2, H3). It is used for each group of four arguments after --write.
+ *
+ * @param[in] args  ADDRESS, REG, VALUE and MASK, VALUE and MASK in hex.
+ *
+ * @retval true   The write was made, or tried, and its line printed.
+ * @retval false  The address is too long, or the register isn't one egpuctl knows.
+ */
 static bool write_one(char *const args[static 4])
 {
     char address[PCI_ADDRESS_SIZE] = "";
@@ -126,8 +212,7 @@ static bool write_one(char *const args[static 4])
             const uint32_t value = (uint32_t)strtoul(args[2], nullptr, 16);
             const uint32_t mask = (uint32_t)strtoul(args[3], nullptr, 16);
             uint32_t written = 0;
-            const enum pcie_status status =
-                pcie_write(address, every_reg[i], value, mask, &written);
+            const enum pcie_status status = pcie_write(address, every_reg[i], value, mask, &written);
             char write[PCIE_TEXT_SIZE];
             pcie_write_text(write, every_reg[i], value, mask);
             if (status == PCIE_OK) {
@@ -140,9 +225,22 @@ static bool write_one(char *const args[static 4])
             return true;
         }
     }
-    return false;   // not a register egpuctl knows
+    return false;
 }
 
+/**
+ * @brief Reads the registers of each address, or makes each write, then counts the open files.
+ *
+ * @details Counts the open files, reads or writes as the arguments say, closes libpci with
+ * pcie_close(), and prints how many files are open now that weren't at the start. It is needed as
+ * the driver's program. It runs once per case of the check registers.
+ *
+ * @param[in] argc  Number of arguments, the program's name included.
+ * @param[in] argv  The addresses, or --write and groups of four.
+ *
+ * @retval 0  Every address was read, or every write made.
+ * @retval 2  Wrong usage, an address too long, or a register egpuctl doesn't know.
+ */
 int main(int argc, char *argv[])
 {
     const int files = open_files();

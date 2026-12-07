@@ -1,5 +1,23 @@
-// test_json.c - unit tests for json.c: members, nesting, escapes, the size limit and overflow;
-// then the reader, on what the writer writes and on everything else.
+/**
+ * @file test_json.c
+ * @brief Unit test of json.c: the writer's members, nesting, escapes, size limit and overflow; then
+ * the reader, on what the writer writes and on everything else.
+ *
+ * @details Writes objects with every kind of member, every escape and every byte, nested as deep
+ * as the writer goes and one level more, up to the longest line that fits and one byte more, and
+ * members where they can't go, each of which must mark the object as failed; then reads back
+ * lines as the writer writes them, every form it doesn't write, the longest name and string kept
+ * and one more, and every byte the writer can be given. It is needed because every result line
+ * and every record egpuctl writes goes through the writer, and the tray, status and the records
+ * depend on lines that are whole and valid; and because the reader reads the records in /run,
+ * which it must take exactly as written or refuse. It runs as CTest's test json.
+ *
+ * @see json.h
+ *
+ * @author Claude Code (Anthropic)
+ * @par Reviewer
+ * Yuriy Dzera
+ */
 
 #include <limits.h>
 #include <stdio.h>
@@ -9,26 +27,54 @@
 #include "check.h"
 #include "json.h"
 
-static struct json json;          // 16 KB each: static, not on the stack
+/** @brief The object being written; static, as it is 16 KB. */
+static struct json json;
+
+/** @brief A string longer than any line that fits; static, as it is over 16 KB. */
 static char big[JSON_SIZE + 64];
+
+/** @brief The member the reader gives back; static, as it is over 2 KB. */
 static struct json_member member;
 
-// json_end() must report WANT_OK, and the line must read WANT (when it fits).
+/**
+ * @brief Checks that json_end() reported @p want_ok and, if it did, that the line reads @p want.
+ *
+ * @details Compares the line, and that its length is the one the writer keeps. A failure prints
+ * what it got and what it wanted. It is needed so that each object is one line of the test. It is
+ * used through EXPECT() and EXPECT_OVERFLOW().
+ *
+ * @param[in] line     The test's line, which a failure names.
+ * @param[in] ok       What json_end() returned.
+ * @param[in] want_ok  What it must return.
+ * @param[in] want     The line it must give, when it fits; nullptr for an overflow.
+ */
 static void expect(int line, bool ok, bool want_ok, const char *want)
 {
-    const bool right = ok == want_ok
-        && (!want_ok || (strcmp(json.text, want) == 0 && json.length == strlen(json.text)));
+    const bool right = ok == want_ok && (!want_ok || (strcmp(json.text, want) == 0 && json.length == strlen(json.text)));
     if (!check_that(right, line, "json")) {
-        printf("  ok %d (want %d)\n  got  [%.200s]\n  want [%.200s]\n", ok, want_ok, json.text,
-               want_ok ? want : "(overflow)");
+        printf("  ok %d (want %d)\n  got  [%.200s]\n  want [%.200s]\n", ok, want_ok, json.text, want_ok ? want : "(overflow)");
     }
 }
 
+/** @brief Ends the object, which must fit, and checks that it reads @p want. */
 #define EXPECT(want) expect(__LINE__, json_end(&json), true, want)
+
+/** @brief Ends the object, which must have failed: an overflow or a member where it can't go. */
 #define EXPECT_OVERFLOW() expect(__LINE__, json_end(&json), false, nullptr)
 
-// The reader must find exactly WANT in TEXT: its members as "name=value" lines, a string as
-// s:..., an integer as i:..., a boolean as b:1 or b:0, null as n; then "end" or "error".
+/**
+ * @brief Checks that the reader finds exactly @p want in @p text.
+ *
+ * @details Reads up to 64 members and writes each as a line "name=value": a string as s:...,
+ * an integer as i:..., a boolean as b:1 or b:0, null as n; then "end" or "error" for how the read
+ * ended, and checks that one more read ends the same way. A failure prints the text, what it got
+ * and what it wanted. It is needed so that each text is one line of the test. It is used through
+ * READ().
+ *
+ * @param[in] line  The test's line, which a failure names.
+ * @param[in] text  The line to read.
+ * @param[in] want  The members and the end it must find.
+ */
 static void check_read(int line, const char *text, const char *want)
 {
     static char got[8192];
@@ -43,35 +89,41 @@ static void check_read(int line, const char *text, const char *want)
         }
         switch (member.type) {
         case JSON_STRING:
-            used += (size_t)snprintf(&got[used], sizeof got - used, "%s=s:%s\n", member.name,
-                                     member.string);
+            used += (size_t)snprintf(&got[used], sizeof got - used, "%s=s:%s\n", member.name, member.string);
             break;
         case JSON_INT:
-            used += (size_t)snprintf(&got[used], sizeof got - used, "%s=i:%lld\n", member.name,
-                                     member.number);
+            used += (size_t)snprintf(&got[used], sizeof got - used, "%s=i:%lld\n", member.name, member.number);
             break;
         case JSON_BOOL:
-            used += (size_t)snprintf(&got[used], sizeof got - used, "%s=b:%d\n", member.name,
-                                     member.flag);
+            used += (size_t)snprintf(&got[used], sizeof got - used, "%s=b:%d\n", member.name, member.flag);
             break;
         case JSON_NULL:
             used += (size_t)snprintf(&got[used], sizeof got - used, "%s=n\n", member.name);
             break;
         }
     }
-    (void)snprintf(&got[used], sizeof got - used, "%s",
-                   read == JSON_READ_END ? "end" : read == JSON_READ_ERROR ? "error" : "more");
+    (void)snprintf(&got[used], sizeof got - used, "%s", read == JSON_READ_END ? "end" : read == JSON_READ_ERROR ? "error" : "more");
     // Once it has ended, it stays there.
     const bool stays = json_read_member(&reader, &member) == read;
     if (!check_that(strcmp(got, want) == 0 && stays, line, "json_read")) {
-        printf("  [%.200s]\n  got  [%.300s]%s\n  want [%.300s]\n", text, got,
-               stays ? "" : " (and then something else)", want);
+        printf("  [%.200s]\n  got  [%.300s]%s\n  want [%.300s]\n", text, got, stays ? "" : " (and then something else)", want);
     }
 }
 
+/** @brief Checks that the reader finds exactly @p want in @p text, with check_read(). */
 #define READ(text, want) check_read(__LINE__, text, want)
 
-// {"s":"..."} with PIECE COUNT times in its string, into TO, which has room for it
+/**
+ * @brief Writes {"s":"..."}, with @p piece @p count times in its string, into @p to.
+ *
+ * @details It is needed for strings too long to write out in the test: the longest one the
+ * reader keeps, and one more. It is used for those strings, of plain bytes and of escapes.
+ *
+ * @param[out] to     Receives the line, NUL-terminated.
+ * @param[in]  size   Size of @p to, which must have room for the line.
+ * @param[in]  piece  What the string repeats.
+ * @param[in]  count  How many times.
+ */
 static void one_string(char *to, size_t size, const char *piece, size_t count)
 {
     size_t used = (size_t)snprintf(to, size, "{\"s\":\"");
@@ -81,6 +133,15 @@ static void one_string(char *to, size_t size, const char *piece, size_t count)
     (void)snprintf(&to[used], size - used, "\"}");
 }
 
+/**
+ * @brief Runs the test: the writer, nesting, then the reader.
+ *
+ * @details Makes every check in turn and ends with check_summary(). It is needed as the test's
+ * program. It runs as CTest's test json.
+ *
+ * @retval EXIT_SUCCESS  Every check passed.
+ * @retval EXIT_FAILURE  At least one failed.
+ */
 int main(void)
 {
     json_begin(&json);
@@ -94,8 +155,7 @@ int main(void)
     json_add_int(&json, "negative", -42);
     json_add_int(&json, "min", LLONG_MIN);
     json_add_int(&json, "max", LLONG_MAX);
-    EXPECT("{\"v\":1,\"event\":\"info\",\"yes\":true,\"no\":false,\"negative\":-42,"
-           "\"min\":-9223372036854775808,\"max\":9223372036854775807}");
+    EXPECT("{\"v\":1,\"event\":\"info\",\"yes\":true,\"no\":false,\"negative\":-42,\"min\":-9223372036854775808,\"max\":9223372036854775807}");
 
     // Escapes
     json_begin(&json);
@@ -184,10 +244,7 @@ int main(void)
     json_end_array(&json);
     json_end_array(&json);
     json_add_int(&json, "after", 1);
-    EXPECT("{\"none\":null,\"lock\":{\"state\":\"applies\",\"gen\":4},"
-           "\"path\":[\"0000:03:00.0\",\"0000:02:00.0\"],"
-           "\"ports\":[{\"autonomous\":false,\"l1ss\":null},{}],\"empty\":[],"
-           "\"mixed\":[-1,true,null,[]],\"after\":1}");
+    EXPECT("{\"none\":null,\"lock\":{\"state\":\"applies\",\"gen\":4},\"path\":[\"0000:03:00.0\",\"0000:02:00.0\"],\"ports\":[{\"autonomous\":false,\"l1ss\":null},{}],\"empty\":[],\"mixed\":[-1,true,null,[]],\"after\":1}");
 
     // As deep as it goes: the outermost object and seven more
     json_begin(&json);
@@ -242,14 +299,12 @@ int main(void)
     READ("{}\n", "end");
     READ("{\"a\":1}", "a=i:1\nend");
     READ("{\"a\":1}\n", "a=i:1\nend");
-    READ("{\"v\":1,\"text\":\"Setup finished\",\"ok\":true,\"no\":false,\"none\":null,"
-         "\"neg\":-42,\"zero\":0}",
-         "v=i:1\ntext=s:Setup finished\nok=b:1\nno=b:0\nnone=n\nneg=i:-42\nzero=i:0\nend");
-    READ("{\"min\":-9223372036854775808,\"max\":9223372036854775807}",
-         "min=i:-9223372036854775808\nmax=i:9223372036854775807\nend");
+    READ("{\"v\":1,\"text\":\"Setup finished\",\"ok\":true,\"no\":false,\"none\":null,\"neg\":-42,\"zero\":0}", "v=i:1\ntext=s:Setup finished\nok=b:1\nno=b:0\nnone=n\nneg=i:-42\nzero=i:0\nend");
+    READ("{\"min\":-9223372036854775808,\"max\":9223372036854775807}", "min=i:-9223372036854775808\nmax=i:9223372036854775807\nend");
     READ("{\"a_1\":\"\",\"b\":\"\\\"\\\\\\n\\r\\t\"}", "a_1=s:\nb=s:\"\\\n\r\t\nend");
     READ("{\"c\":\"\\u0001\\u001f\\u007f\\ufffd\"}", "c=s:\x01\x1f\x7f?\nend");
-    READ("{\"twice\":1,\"twice\":2}", "twice=i:1\ntwice=i:2\nend");   // for the caller to judge
+    // A name twice, for the caller to judge
+    READ("{\"twice\":1,\"twice\":2}", "twice=i:1\ntwice=i:2\nend");
 
     // What json.c doesn't write
     READ("", "error");
@@ -303,14 +358,18 @@ int main(void)
     READ("{\"a\":\"\\/\"}", "error");
     READ("{\"a\":\"\\b\"}", "error");
     READ("{\"a\":\"\\x41\"}", "error");
-    READ("{\"a\":\"\\u0000\"}", "error");   // a NUL would cut the string short
-    READ("{\"a\":\"\\u000a\"}", "error");   // json.c writes \n, \r and \t
+    // A NUL would cut the string short.
+    READ("{\"a\":\"\\u0000\"}", "error");
+    // json.c writes \n, \r and \t as such.
+    READ("{\"a\":\"\\u000a\"}", "error");
     READ("{\"a\":\"\\u000d\"}", "error");
     READ("{\"a\":\"\\u0009\"}", "error");
-    READ("{\"a\":\"\\u0020\"}", "error");   // printable: json.c writes it as it is
+    // A printable character, which json.c writes as it is.
+    READ("{\"a\":\"\\u0020\"}", "error");
     READ("{\"a\":\"\\u0041\"}", "error");
     READ("{\"a\":\"\\u00e4\"}", "error");
-    READ("{\"a\":\"\\u001F\"}", "error");   // json.c's hex digits are lowercase
+    // json.c's hex digits are lowercase.
+    READ("{\"a\":\"\\u001F\"}", "error");
     READ("{\"a\":\"\\uFFFD\"}", "error");
     READ("{\"a\":\"\\u00\"}", "error");
     READ("{\"a\":\"\\u0\"}", "error");
@@ -331,9 +390,7 @@ int main(void)
     one_string(text, sizeof text, "\\n", JSON_STRING_SIZE - 1);
     struct json_reader reader;
     json_read_begin(&reader, text);
-    CHECK(json_read_member(&reader, &member) == JSON_READ_MEMBER
-          && strlen(member.string) == JSON_STRING_SIZE - 1
-          && json_read_member(&reader, &member) == JSON_READ_END);
+    CHECK(json_read_member(&reader, &member) == JSON_READ_MEMBER && strlen(member.string) == JSON_STRING_SIZE - 1 && json_read_member(&reader, &member) == JSON_READ_END);
     one_string(text, sizeof text, "\\n", JSON_STRING_SIZE);
     READ(text, "error");
 
@@ -353,12 +410,9 @@ int main(void)
     json_add_null(&json, "n");
     CHECK(json_end(&json));
     json_read_begin(&reader, json.text);
-    CHECK(json_read_member(&reader, &member) == JSON_READ_MEMBER && member.type == JSON_STRING
-          && strcmp(member.name, "every") == 0 && strcmp(member.string, back) == 0);
-    CHECK(json_read_member(&reader, &member) == JSON_READ_MEMBER && member.type == JSON_INT
-          && member.number == LLONG_MIN);
-    CHECK(json_read_member(&reader, &member) == JSON_READ_MEMBER && member.type == JSON_BOOL
-          && member.flag);
+    CHECK(json_read_member(&reader, &member) == JSON_READ_MEMBER && member.type == JSON_STRING && strcmp(member.name, "every") == 0 && strcmp(member.string, back) == 0);
+    CHECK(json_read_member(&reader, &member) == JSON_READ_MEMBER && member.type == JSON_INT && member.number == LLONG_MIN);
+    CHECK(json_read_member(&reader, &member) == JSON_READ_MEMBER && member.type == JSON_BOOL && member.flag);
     CHECK(json_read_member(&reader, &member) == JSON_READ_MEMBER && member.type == JSON_NULL);
     CHECK(json_read_member(&reader, &member) == JSON_READ_END);
 

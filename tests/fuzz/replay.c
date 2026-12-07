@@ -1,18 +1,34 @@
-// replay.c - main() for the fuzz targets where libFuzzer isn't linked in: the dev, sanitize and
-// release presets, whose test "fuzz" (check_fuzz.py) runs every target this way.
-//
-//   fuzz_NAME [--mutations N] [--max-length BYTES] [--save I FILE] SEED...
-//
-// Each SEED is a file, or a folder of files: an input the fuzzer starts from (seeds.py writes
-// them). It runs the target on each seed as it is, then on N inputs made from the seeds by a
-// fixed series of random changes, the same every time, so a failure repeats: a bit flipped,
-// bytes changed, put in or taken out, a part repeated, the input cut short, or the end of another
-// seed spliced in. No input is longer than BYTES (default 65536). Each one reaches the target in
-// a buffer of its own size, so AddressSanitizer catches a read past its end.
-//
-// When the target fails, at one of its checks or at a sanitizer's finding, it first shows which
-// input it was given, as a C string. --save I FILE writes input I of the series (the seeds
-// first, from 0) to FILE instead of running anything, for a closer look with libFuzzer's build.
+/**
+ * @file replay.c
+ * @brief main() for the fuzz targets where libFuzzer isn't linked in: runs a target on its seeds
+ * and on a fixed series of inputs made from them.
+ *
+ * @details Each SEED is a file, or a folder of files: an input the fuzzer starts from, as seeds.py
+ * writes them. It runs the target on each seed as it is, then on N inputs made from the seeds by
+ * a fixed series of random changes, the same every time, so that a failure repeats: a bit
+ * flipped, bytes changed, put in or taken out, a part repeated, the input cut short, or the end
+ * of another seed spliced in. No input is longer than BYTES, 65536 by default. Each one reaches
+ * the target in a buffer of its own size, so that AddressSanitizer catches a read past its end.
+ * When the target fails, at one of its checks or at a sanitizer's finding, it first shows which
+ * input it was given, as a C string; --save I FILE writes input I of the series, the seeds first
+ * from 0, to FILE instead of running anything, for a closer look with libFuzzer's build. It is
+ * needed so that every preset, the sanitize one included, runs the fuzz targets on many inputs in
+ * a few seconds, without clang's libFuzzer (C5). It is linked into each target in the dev,
+ * sanitize and release presets, whose test fuzz (check_fuzz.py) runs every target this way.
+ *
+ * @par Usage
+ * @verbatim
+ *   fuzz_NAME [--mutations N] [--max-length BYTES] [--save I FILE] SEED...
+ * @endverbatim
+ * Exits with 0 once every input has run, or once --save has written its input; with 2 at a wrong
+ * command line or a seed it can't read; and aborts where the target fails.
+ *
+ * @see fuzz.h
+ *
+ * @author Claude Code (Anthropic)
+ * @par Reviewer
+ * Yuriy Dzera
+ */
 
 #include <dirent.h>
 #include <errno.h>
@@ -30,38 +46,75 @@
 #include <sanitizer/common_interface_defs.h>
 #endif
 
-// libFuzzer calls it before the first input if the target defines it, and so does this.
+// libFuzzer calls it before the first input if the target defines it, and so does this: weak, so
+// that it is nullptr where the target doesn't.
 [[gnu::weak]] int LLVMFuzzerInitialize(int *argc, char ***argv);
 
+/** @brief A seed, read whole. */
 struct seed {
+    /** Its file's path, which the report names. */
     char *name;
+    /** Its bytes, in a buffer of their own size. */
     uint8_t *data;
+    /** How many. */
     size_t size;
 };
 
-// The most seeds it takes: plenty for a target's, or for a corpus that libFuzzer kept
+/** @brief The most seeds it takes: plenty for a target's, or for a corpus that libFuzzer kept. */
 static constexpr size_t SEEDS_MAX = 65536;
+
+/** @brief The seeds, in the order they were given. */
 static struct seed seeds[SEEDS_MAX];
+
+/** @brief How many seeds there are. */
 static size_t seed_count;
+
+/** @brief The longest input, --max-length. */
 static size_t max_length = 65536;
-static constexpr size_t MAX_LENGTH_LIMIT = 16u << 20u;   // far more than any target takes
 
-// The input the target is running on, for the report when it fails
-static const char *current_seed;   // the seed it is, or was made from
-static size_t current_index;       // its number in the series
+/** @brief The longest --max-length allowed: far more than any target takes. */
+static constexpr size_t MAX_LENGTH_LIMIT = 16u << 20u;
+
+/**
+ * @name The input the target is running on
+ * What the report shows when the target fails.
+ */
+/** @{ */
+/** The seed it is, or was made from. */
+static const char *current_seed;
+/** Its number in the series. */
+static size_t current_index;
+/** Its bytes, or nullptr between inputs. */
 static const uint8_t *current_data;
+/** How many. */
 static size_t current_size;
+/** @} */
 
+/**
+ * @brief Reports a wrong command line, with the usage, and exits with 2.
+ *
+ * @details It is needed so that a test that runs a target wrong fails at once, saying why. It is
+ * used by main() and by the reading of the seeds.
+ *
+ * @param[in] what  What was wrong.
+ */
 [[noreturn]] static void usage_error(const char *what)
 {
-    (void)fprintf(stderr, "replay: %s\n"
-                          "usage: fuzz_NAME [--mutations N] [--max-length BYTES] "
-                          "[--save I FILE] SEED...\n", what);
+    (void)fprintf(stderr, "replay: %s\nusage: fuzz_NAME [--mutations N] [--max-length BYTES] [--save I FILE] SEED...\n", what);
     exit(2);
 }
 
 // ---- the seeds
 
+/**
+ * @brief Reads the seed at @p path, and exits with 2 if it can't.
+ *
+ * @details Reads through one buffer, then keeps the seed at its own size, as a corpus may hold
+ * thousands. A seed longer than --max-length is an error. It is needed to give the target its
+ * seeds. It is used by add_seeds() for each file.
+ *
+ * @param[in] path  The seed's file.
+ */
 static void add_seed(const char *path)
 {
     if (seed_count == SEEDS_MAX) {
@@ -86,24 +139,45 @@ static void add_seed(const char *path)
     // --max-length bounds it, and so MAX_LENGTH_LIMIT; that one is said here too for the
     // analyzer's taint check, which doesn't follow max_length's bound from main()
     if (failed || size > max_length || size > MAX_LENGTH_LIMIT) {
-        (void)fprintf(stderr, "replay: %s: %s\n", path,
-                      failed ? "can't be read" : "longer than --max-length");
+        (void)fprintf(stderr, "replay: %s: %s\n", path, failed ? "can't be read" : "longer than --max-length");
         exit(2);
     }
-    seeds[seed_count++] = (struct seed){ .name = strdup(path),
-                                         .data = (uint8_t *)fuzz_copy(reading, size),
-                                         .size = size };
+    seeds[seed_count++] = (struct seed){
+        .name = strdup(path),
+        .data = (uint8_t *)fuzz_copy(reading, size),
+        .size = size,
+    };
     if (seeds[seed_count - 1].name == nullptr) {
         abort();
     }
 }
 
+/**
+ * @brief Compares two names for qsort(), as strcmp() does.
+ *
+ * @details It is needed so that a folder's seeds come in the same order every time. It is used
+ * by add_seeds().
+ *
+ * @param[in] a  A pointer to one name.
+ * @param[in] b  A pointer to the other.
+ *
+ * @return Less than, equal to or greater than 0, as strcmp().
+ */
 static int compare_names(const void *a, const void *b)
 {
     return strcmp(*(char *const *)a, *(char *const *)b);
 }
 
-// PATH, a file, or a folder whose files are added in the order of their names
+/**
+ * @brief Adds the seed at @p path, or every seed in the folder at @p path, in the order of their
+ * names.
+ *
+ * @details Passes over names that start with '.'. It is needed because seeds.py writes a folder of
+ * seeds for each target, and libFuzzer keeps a folder of its corpus. It is used by main() for each
+ * SEED.
+ *
+ * @param[in] path  A file, or a folder of files.
+ */
 static void add_seeds(const char *path)
 {
     struct stat st;
@@ -122,8 +196,7 @@ static void add_seeds(const char *path)
     }
     static char *names[SEEDS_MAX];
     size_t count = 0;
-    for (const struct dirent *entry = readdir(folder); entry != nullptr;
-         entry = readdir(folder)) {
+    for (const struct dirent *entry = readdir(folder); entry != nullptr; entry = readdir(folder)) {
         if (entry->d_name[0] == '.') {
             continue;
         }
@@ -145,15 +218,25 @@ static void add_seeds(const char *path)
 
 // ---- inputs made from the seeds
 
-static uint8_t *work;   // max_length bytes
+/** @brief The input being made, of max_length bytes. */
+static uint8_t *work;
+
+/** @brief How many bytes of it the input has. */
 static size_t work_size;
 
-// Bytes the parsers take apart, which a change puts in more often than others
-static const uint8_t interesting[] = {
-    0x00, 0x01, 0x1f, 0x7f, 0x80, 0xff, '\n', '\t', ' ', ',', '.', ':', ';', '"', '\'', '\\',
-    '/', '=', '-', '_', '0', '1', '4', '9', 'a', 'f', 'x', 'Y', 'N', '{', '}', '[', ']',
-};
+/** @brief Bytes the parsers take apart, which a change puts in more often than others. */
+static const uint8_t interesting[] = { 0x00, 0x01, 0x1f, 0x7f, 0x80, 0xff, '\n', '\t', ' ', ',', '.', ':', ';', '"', '\'', '\\', '/', '=', '-', '_', '0', '1', '4', '9', 'a', 'f', 'x', 'Y', 'N', '{', '}', '[', ']' };
 
+/**
+ * @brief Returns a random byte: half the time one of the interesting ones, else any.
+ *
+ * @details It is needed so that the changes put in the bytes the parsers look for. It is used by
+ * mutate().
+ *
+ * @param[in,out] random  The series.
+ *
+ * @return The byte.
+ */
 static uint8_t random_byte(struct fuzz_random *random)
 {
     if (fuzz_random_below(random, 2) == 0) {
@@ -162,12 +245,32 @@ static uint8_t random_byte(struct fuzz_random *random)
     return (uint8_t)fuzz_random_next(random);
 }
 
+/**
+ * @brief Returns the smaller of @p a and @p b.
+ *
+ * @details It is needed to keep a change within the input and within max_length. It is used by
+ * mutate().
+ *
+ * @param[in] a  One size.
+ * @param[in] b  The other.
+ *
+ * @return The smaller.
+ */
 static size_t smaller(size_t a, size_t b)
 {
     return a < b ? a : b;
 }
 
-// Makes the next input of the series in WORK: a seed with one to four changes
+/**
+ * @brief Makes the next input of the series in work: a seed with one to four changes.
+ *
+ * @details Each change is a bit flipped, a byte changed, bytes put in or taken out, a part
+ * repeated somewhere else, the input cut short, or the end of another seed spliced in; none makes
+ * the input longer than max_length. It is needed to try inputs near the seeds, which reach deep
+ * into the parsers. It is used by main() for each input after the seeds.
+ *
+ * @param[in,out] random  The series.
+ */
 static void mutate(struct fuzz_random *random)
 {
     const struct seed *seed = &seeds[fuzz_random_below(random, seed_count)];
@@ -179,19 +282,21 @@ static void mutate(struct fuzz_random *random)
     const size_t changes = 1 + fuzz_random_below(random, 4);
     for (size_t change = 0; change < changes; change++) {
         switch (fuzz_random_below(random, 8)) {
-        case 0:   // a bit flipped
+        // A bit flipped
+        case 0:
             if (work_size > 0) {
-                work[fuzz_random_below(random, work_size)] ^=
-                    (uint8_t)(1u << fuzz_random_below(random, 8));
+                work[fuzz_random_below(random, work_size)] ^= (uint8_t)(1u << fuzz_random_below(random, 8));
             }
             break;
-        case 1:   // a byte changed
+        // A byte changed
+        case 1:
         case 2:
             if (work_size > 0) {
                 work[fuzz_random_below(random, work_size)] = random_byte(random);
             }
             break;
-        case 3: { // bytes put in
+        // Bytes put in
+        case 3: {
             const size_t n = 1 + fuzz_random_below(random, 4);
             if (work_size + n <= max_length) {
                 const size_t at = fuzz_random_below(random, work_size + 1);
@@ -203,7 +308,8 @@ static void mutate(struct fuzz_random *random)
             }
             break;
         }
-        case 4:   // bytes taken out
+        // Bytes taken out
+        case 4:
             if (work_size > 0) {
                 const size_t at = fuzz_random_below(random, work_size);
                 const size_t n = 1 + fuzz_random_below(random, smaller(8, work_size - at));
@@ -211,12 +317,12 @@ static void mutate(struct fuzz_random *random)
                 work_size -= n;
             }
             break;
-        case 5:   // a part repeated somewhere else
+        // A part repeated somewhere else
+        case 5:
             if (work_size > 0) {
                 uint8_t part[16];
                 const size_t from = fuzz_random_below(random, work_size);
-                const size_t n = 1 + fuzz_random_below(random, smaller(sizeof part,
-                                                                       work_size - from));
+                const size_t n = 1 + fuzz_random_below(random, smaller(sizeof part, work_size - from));
                 if (work_size + n <= max_length) {
                     memcpy(part, &work[from], n);
                     const size_t to = fuzz_random_below(random, work_size + 1);
@@ -226,10 +332,12 @@ static void mutate(struct fuzz_random *random)
                 }
             }
             break;
-        case 6:   // cut short
+        // Cut short
+        case 6:
             work_size = fuzz_random_below(random, work_size + 1);
             break;
-        default: { // the end of another seed spliced in
+        // The end of another seed spliced in
+        default: {
             const struct seed *other = &seeds[fuzz_random_below(random, seed_count)];
             if (other->size > 0) {
                 const size_t at = fuzz_random_below(random, work_size + 1);
@@ -246,6 +354,15 @@ static void mutate(struct fuzz_random *random)
 
 // ---- running the target, and the report when it fails
 
+/**
+ * @brief Runs the target on one input, in a buffer of its own size.
+ *
+ * @details Keeps the input in current_data while it runs, for the report. It is needed so that
+ * AddressSanitizer catches a read past the input's end. It is used by main() for each input.
+ *
+ * @param[in] data  The input.
+ * @param[in] size  Its size in bytes.
+ */
 static void run_one(const uint8_t *data, size_t size)
 {
     uint8_t *copy = (uint8_t *)fuzz_copy(data, size);
@@ -256,7 +373,15 @@ static void run_one(const uint8_t *data, size_t size)
     free(copy);
 }
 
-// What the report writes, through write() alone, which a signal handler may call
+/**
+ * @brief Writes @p length bytes to stderr through write() alone.
+ *
+ * @details It is needed because the report is written from a signal handler, which may call
+ * write() but not stdio. It is used by every put function.
+ *
+ * @param[in] bytes   The bytes.
+ * @param[in] length  How many.
+ */
 static void put_bytes(const char *bytes, size_t length)
 {
     while (length > 0) {
@@ -269,6 +394,14 @@ static void put_bytes(const char *bytes, size_t length)
     }
 }
 
+/**
+ * @brief Writes @p text to stderr through write() alone.
+ *
+ * @details Counts its length without strlen(), as put_bytes() does without stdio. It is needed
+ * for the report's words. It is used by show_input().
+ *
+ * @param[in] text  The text.
+ */
 static void put(const char *text)
 {
     size_t length = 0;
@@ -278,6 +411,14 @@ static void put(const char *text)
     put_bytes(text, length);
 }
 
+/**
+ * @brief Writes @p n to stderr in decimal, through write() alone.
+ *
+ * @details It is needed for the report's numbers, which printf() can't write in a signal
+ * handler. It is used by show_input().
+ *
+ * @param[in] n  The number.
+ */
 static void put_number(size_t n)
 {
     char digits[24];
@@ -289,8 +430,15 @@ static void put_number(size_t n)
     put_bytes(&digits[at], sizeof digits - at);
 }
 
-// The input the target failed on, as a C string: its first 4096 bytes, each byte that isn't
-// printable as an octal escape, which never takes the digit after it along
+/**
+ * @brief Shows the input the target failed on, as a C string.
+ *
+ * @details Its number, its seed, its size and its first 4096 bytes, each byte that isn't
+ * printable as an octal escape of three digits, which never takes the digit after it along. It
+ * is needed so that a failure in the test's log says which input to look at, and --save can write
+ * it. It runs when the target aborts, from on_abort(), and at a sanitizer's finding, as its death
+ * callback.
+ */
 static void show_input(void)
 {
     if (current_data == nullptr) {
@@ -324,7 +472,15 @@ static void show_input(void)
     put(current_size > 4096 ? "\" ...\n" : "\"\n");
 }
 
-// A failed check aborts; the sanitizers end the program through their death callback.
+/**
+ * @brief Shows the input, then ends the program with the signal again.
+ *
+ * @details A failed check aborts; the sanitizers end the program through their death callback
+ * instead. It is needed so that the test's log shows the input a check failed on. It runs on
+ * SIGABRT.
+ *
+ * @param[in] number  The signal's number.
+ */
 static void on_abort(int number)
 {
     show_input();
@@ -334,6 +490,15 @@ static void on_abort(int number)
 
 // ---- the series
 
+/**
+ * @brief Reads @p text as a number in decimal, and exits with 2 if it isn't one.
+ *
+ * @details It is needed for the numbers of the command line. It is used by main().
+ *
+ * @param[in] text  The argument.
+ *
+ * @return The number.
+ */
 [[nodiscard]] static size_t take_number(const char *text)
 {
     char *end = nullptr;
@@ -345,6 +510,15 @@ static void on_abort(int number)
     return (size_t)n;
 }
 
+/**
+ * @brief Writes an input to the file at @p path, and exits with 2 if it can't.
+ *
+ * @details It is needed for --save. It is used by main().
+ *
+ * @param[in] path  The file.
+ * @param[in] data  The input.
+ * @param[in] size  Its size in bytes.
+ */
 static void save(const char *path, const uint8_t *data, size_t size)
 {
     FILE *file = fopen(path, "wb");
@@ -354,11 +528,28 @@ static void save(const char *path, const uint8_t *data, size_t size)
     }
 }
 
+/**
+ * @brief Runs the target on its seeds and the series made from them, or saves one input.
+ *
+ * @details Reads the options and the seeds, prepares the target, then runs it on each seed and
+ * on each input mutate() makes, the series seeded the same every time; it prints a line when no
+ * input failed. It is needed as the target's program outside the fuzz preset. It runs from the
+ * test fuzz, once for each target.
+ *
+ * @param[in] argc  How many arguments there are.
+ * @param[in] argv  The arguments, as the usage gives them.
+ *
+ * @return 0 once every input has run, or --save has written its input.
+ */
 int main(int argc, char *argv[])
 {
     // A target that fails aborts, and the test says so; the system needn't keep a core of it.
     // AddressSanitizer does the same in its builds.
-    (void)setrlimit(RLIMIT_CORE, &(struct rlimit){ .rlim_cur = 0, .rlim_max = 0 });
+    const struct rlimit no_core = {
+        .rlim_cur = 0,
+        .rlim_max = 0,
+    };
+    (void)setrlimit(RLIMIT_CORE, &no_core);
     if (LLVMFuzzerInitialize != nullptr) {
         (void)LLVMFuzzerInitialize(&argc, &argv);
     }
@@ -398,7 +589,10 @@ int main(int argc, char *argv[])
     __sanitizer_set_death_callback(show_input);
 #endif
 
-    struct fuzz_random random = { .state = 0x9e3779b97f4a7c15u };   // the same series every time
+    // The same series every time
+    struct fuzz_random random = {
+        .state = 0x9e3779b97f4a7c15u,
+    };
     for (current_index = 0; current_index < seed_count + mutations; current_index++) {
         const uint8_t *data = nullptr;
         size_t size = 0;
@@ -424,8 +618,7 @@ int main(int argc, char *argv[])
     }
 
     const char *name = strrchr(argv[0], '/');
-    (void)printf("%s: %zu seeds and %zu inputs made from them, no failure\n",
-                 name != nullptr ? name + 1 : argv[0], seed_count, mutations);
+    (void)printf("%s: %zu seeds and %zu inputs made from them, no failure\n", name != nullptr ? name + 1 : argv[0], seed_count, mutations);
     for (size_t s = 0; s < seed_count; s++) {
         free(seeds[s].name);
         free(seeds[s].data);

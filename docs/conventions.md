@@ -2,7 +2,7 @@
 
 Part of egpuctl's design: `docs/DESIGN.md` is the core, and lists every part.
 
-These are the rules for writing egpuctl's code and its comments. The helper's sources in `egpuctl/src`, the scripts in `tools/` and `packaging/PKGBUILD` follow all of them; the tests are brought to them in step 23 (under "The tools and the tests"). The tray's own rules for C++ and Qt are in tray.md, under "How it's written".
+These are the rules for writing egpuctl's code and its comments. The helper's sources in `egpuctl/src`, the scripts in `tools/`, `packaging/PKGBUILD` and the C tests in `tests/unit` and `tests/fuzz` follow all of them; the rest of `tests/` is brought to them in steps 24 and 25 (under "The tools and the tests"). The tray's own rules for C++ and Qt are in tray.md, under "How it's written".
 
 Most of the rules are checked, as part of `./tools/check.sh`: by the compiler and the analyzers (C1, C3, C5), by clang's `-Wdocumentation` on the Doxygen comments, and by `tools/check_docs.py`. testing.md lists what check_docs.py checks; review covers the rest. An ID such as C2 is a requirement in requirements.md. A new rule goes into this file in the same commit as the code it changes, and into check_docs.py too when a script can check it.
 
@@ -118,7 +118,7 @@ The three `CMakeLists.txt`, `CMakePresets.json`, `.clang-tidy`, `tests/.clang-ti
 
 **The tools and the tests**
 
-The scripts in `tools/` and `packaging/PKGBUILD` follow these rules as far as they fit Python and bash, and the tests in `tests/` are brought to them in step 23. What the rules mean for each language is below. `tools/check_docs.py` checks it as it checks the C sources: `./tools/check.sh` runs it on `tools/` and the PKGBUILD, and on `tests/` once step 23 is done.
+The scripts in `tools/` and `packaging/PKGBUILD` follow these rules as far as they fit Python and bash, and so do the tests in `tests/unit` and `tests/fuzz` (step 23); the fake system and the Python tests are brought to them in steps 24 and 25. What the rules mean for each language is below. `tools/check_docs.py` checks it as it checks the C sources: `./tools/check.sh` runs it on `tools/`, the PKGBUILD, `tests/unit` and `tests/fuzz`, and on the rest of `tests/` once step 25 is done.
 
 For both languages:
 
@@ -144,3 +144,4 @@ For the tests:
 
 - Every scratch folder a test or a tool makes goes in /tmp (in `$TMPDIR`, where it is set) and is named `egpuctl-…`. It is removed when the test or tool ends. A scratch folder never goes in the current folder, which under CTest is the build folder and by hand can be the project folder (the user's request, Nov 29).
 - The C tests follow the C rules above, apart from the clang-tidy checks that `tests/.clang-tidy` turns off, each with its reason.
+- A test's case written as one call of a macro, such as `PARSE()` in `tests/unit/test_args.c`, is a row of a table of cases. The fields it names as the macro's arguments stay on the call's line, so that each case is one line. C allows designators inside parentheses only as a macro's arguments, so check_docs.py can tell them from an initializer's.

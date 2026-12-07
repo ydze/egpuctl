@@ -2,7 +2,7 @@
 
 Part of egpuctl's design: `docs/DESIGN.md` is the core, and lists every part.
 
-The helper came first, in 16 small steps, and step 17, which the update of Nov 28 called for; then the refactoring the user asked for on Dec 2, steps 18 to 20, and the documentation of the sources they asked for on Dec 6, steps 21 to 23. The tray's steps come next. Each step ends with something that builds and runs; one commit per step, tagged `step-NN`. What a step did, decided and tested is in its commit message (`git show step-NN`); how its parts work is in the other files, as they read now.
+The helper came first, in 16 small steps, and step 17, which the update of Nov 28 called for; then the refactoring the user asked for on Dec 2, steps 18 to 20, and the documentation of the sources they asked for on Dec 6, steps 21 to 25. The tray's steps come next. Each step ends with something that builds and runs; one commit per step, tagged `step-NN`. What a step did, decided and tested is in its commit message (`git show step-NN`); how its parts work is in the other files, as they read now.
 
 **Foundations: nothing touches the system**
 
@@ -43,11 +43,13 @@ After days of use without a problem, the user asked for a new command line (unde
 
 **The documentation, from Dec 6**
 
-While the installed package goes through its days of testing, the user asked for every source to be documented with Doxygen comments and its wrapped lines joined, to the rules in conventions.md, in three steps.
+While the installed package goes through its days of testing, the user asked for every source to be documented with Doxygen comments and its wrapped lines joined, to the rules in conventions.md, in five steps: the tests, planned as one, became three on Dec 7.
 
 - [x] **21. The helper's sources:** a file block and a comment for every function, type, constant, field and enumerator in `egpuctl/src`, every wrapped line of code joined, the history notes gone; `tools/check_docs.py` checks the rules as part of `./tools/check.sh`. The binary is unchanged but for `grub_is_cmdline()`, now private. `step-21`, Dec 6.
 - [x] **22. The tools** in `tools/`, and `packaging/PKGBUILD`, to the same rules: what they mean for Python and bash is settled in conventions.md, and `tools/check_docs.py` checks them too. `step-22`, Dec 6.
-- [ ] **23. The tests** in `tests/`, to the same rules.
+- [x] **23. The C tests** in `tests/unit` and `tests/fuzz`, with the fuzz targets' `seeds.py` and `fake_device.py`, to the same rules, and `./tools/check.sh` checks them too. A test's case written as one macro call keeps its fields on its line (conventions.md, For the tests). `pcie_link_line()` and `pcie_lnkctl2_line()`, which only the tests called, are gone. `step-23`, Dec 7.
+- [ ] **24. The fake system** in `tests/fakesystem`, and `tests/testlib.py`, to the same rules.
+- [ ] **25. The Python tests**, `tests/check_*.py`, to the same rules.
 
 **The tray** gets its own list once the helper has passed the week of cold boots. A draft order, to agree with the user then:
 
@@ -65,7 +67,7 @@ v4 stays the user's working tool until egpuctl has passed four gates, and going 
 
 1. **Build:** the C23 helper, tests, harness and analyzers, all against fakes. Gate: the harness matches v4 and every check is clean.
 2. **The user's machine:** `status`, the dry run, the first real run. Gate: the dry run plans exactly v4's writes, and the first run locks at Gen 4. Passed Nov 27, with the package.
-3. **Daily use:** locking from the terminal through cold boots, with v4 as the fallback. Gate: a week of cold boots without a problem. Under way: by Dec 2, days without a problem.
+3. **Daily use:** locking from the terminal through cold boots, with v4 as the fallback. Gate: a week of cold boots without a problem. Under way: by Dec 7, days without a problem; the user keeps it open for a few more days of testing.
 4. **Tray:** build it, test it on Plasma, lock from the tray. Gate: every Done-when box ticked.
 5. **v4 retired**, kept as an archive.
 

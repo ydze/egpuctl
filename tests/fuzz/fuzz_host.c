@@ -1,50 +1,95 @@
-// fuzz_host.c - fuzzes host.c's tests of the laptop's driver blocks, each against a naive version
-// of v4's test:
-//   - host_cmdline_blacklists(), on the input as /proc/cmdline: grep -F for
-//     "modprobe.blacklist=nvidia" anywhere in it;
-//   - host_block_text_blocks(), on the input as the block file: grep for a line that starts
-//     "install nvidia /bin/false";
-//   - host_block_text_in_place() and host_softdep_text_in_place() (since step 17), on the input's
-//     bytes as the block file or the softdep file, NUL bytes too: bash's "$(<FILE)" == "$TEXT",
-//     where $(<) drops NUL bytes and the line breaks at the end;
-//   - host_parse_depends() (since step 17), on the input as modprobe --show-depends printed it,
-//     without its NUL bytes, as program.c keeps it: against one that splits the lines first and
-//     reads each with regular expressions (regex.h).
+/**
+ * @file fuzz_host.c
+ * @brief Fuzz target of host.c: its tests of the laptop's driver blocks, each against a naive
+ * version of v4's test, and its reader of what modprobe --show-depends printed.
+ *
+ * @details host_cmdline_blacklists() gets the input as /proc/cmdline, against grep -F for
+ * "modprobe.blacklist=nvidia" anywhere in it; host_block_text_blocks() gets it as the block
+ * file, against grep for a line that starts "install nvidia /bin/false".
+ * host_block_text_in_place() and host_softdep_text_in_place() get the input's bytes as the block
+ * file or the softdep file, NUL bytes too, against bash's "$(<FILE)" == "$TEXT", where $(<) drops
+ * NUL bytes and the line breaks at the end. host_parse_depends() gets the input as modprobe
+ * --show-depends printed it, without its NUL bytes as program.c keeps it, against a reader that
+ * splits the lines first and reads each with regular expressions (regex.h): the verdict, the
+ * module and the very line that decided it. It is needed because these tests decide what status
+ * shows of the blocks, whether system --prepare writes its files, and whether link --lock trusts
+ * the driver not to load, and a file or an output no test thought of must neither crash them nor
+ * give the wrong answer (C5). It runs in the test fuzz and in tools/fuzz.sh, as fuzz.h says.
+ *
+ * @see host.h
+ *
+ * @author Claude Code (Anthropic)
+ * @par Reviewer
+ * Yuriy Dzera
+ */
 
 #include <regex.h>
 
 #include "fuzz.h"
 #include "host.h"
 
-static regex_t insmod;     // "insmod PATH OPTIONS": the path
-static regex_t file_of;    // the last part of a path
-static regex_t builtin;    // "builtin NAME": the name
-static regex_t blocking;   // an install line of /bin/false, alone or before its options
-static regex_t install;    // any other install line
+/**
+ * @name The lines of modprobe --show-depends
+ * The regular expressions naive_line() reads each line with, which LLVMFuzzerInitialize()
+ * compiles.
+ */
+/** @{ */
+/** "insmod PATH OPTIONS": the path. */
+static regex_t insmod;
+/** The last part of a path. */
+static regex_t file_of;
+/** "builtin NAME": the name. */
+static regex_t builtin;
+/** An install line of /bin/false, alone or before its options. */
+static regex_t blocking;
+/** Any other install line. */
+static regex_t install;
+/** @} */
 
 int LLVMFuzzerInitialize(int *, char ***)
 {
-    if (regcomp(&insmod, "^insmod ([^ ]*)", REG_EXTENDED) != 0
-        || regcomp(&file_of, "([^/]*)$", REG_EXTENDED) != 0
-        || regcomp(&builtin, "^builtin (.*)$", REG_EXTENDED) != 0
-        || regcomp(&blocking, "^install /bin/false( .*)?$", REG_EXTENDED | REG_NOSUB) != 0
-        || regcomp(&install, "^install ", REG_EXTENDED | REG_NOSUB) != 0) {
+    if (regcomp(&insmod, "^insmod ([^ ]*)", REG_EXTENDED) != 0 || regcomp(&file_of, "([^/]*)$", REG_EXTENDED) != 0 || regcomp(&builtin, "^builtin (.*)$", REG_EXTENDED) != 0 || regcomp(&blocking, "^install /bin/false( .*)?$", REG_EXTENDED | REG_NOSUB) != 0 || regcomp(&install, "^install ", REG_EXTENDED | REG_NOSUB) != 0) {
         abort();
     }
     return 0;
 }
 
-// TEXT holds WORD at AT, compared byte by byte
+/**
+ * @brief Tells whether @p text holds @p word at @p at, compared byte by byte.
+ *
+ * @details It is needed for the naive searches, which look at every place in the text. It is
+ * used by naive_blacklists() and naive_blocks().
+ *
+ * @param[in] text  The text, NUL-terminated.
+ * @param[in] at    Where to look, at most the text's length.
+ * @param[in] word  The word to look for.
+ *
+ * @retval true   The text holds the word there.
+ * @retval false  It doesn't.
+ */
 [[nodiscard]] static bool holds_at(const char *text, size_t at, const char *word)
 {
     for (size_t i = 0; word[i] != '\0'; i++) {
-        if (text[at + i] != word[i]) {   // also where TEXT ends: its NUL fits no byte of WORD
+        // Also where TEXT ends: its NUL fits no byte of WORD
+        if (text[at + i] != word[i]) {
             return false;
         }
     }
     return true;
 }
 
+/**
+ * @brief v4's test of the boot blacklist, grep -F for "modprobe.blacklist=nvidia", by a search
+ * of its own.
+ *
+ * @details It is needed as the naive version host_cmdline_blacklists() is checked against. It is
+ * used for each input.
+ *
+ * @param[in] cmdline  The input as /proc/cmdline.
+ *
+ * @retval true   It holds the blacklist.
+ * @retval false  It doesn't.
+ */
 [[nodiscard]] static bool naive_blacklists(const char *cmdline)
 {
     for (size_t at = 0; cmdline[at] != '\0'; at++) {
@@ -55,6 +100,18 @@ int LLVMFuzzerInitialize(int *, char ***)
     return false;
 }
 
+/**
+ * @brief v4's test of the block file, grep for a line that starts "install nvidia /bin/false",
+ * by a search of its own.
+ *
+ * @details It is needed as the naive version host_block_text_blocks() is checked against. It is
+ * used for each input.
+ *
+ * @param[in] text  The input as the block file.
+ *
+ * @retval true   A line starts that way.
+ * @retval false  None does.
+ */
 [[nodiscard]] static bool naive_blocks(const char *text)
 {
     for (size_t at = 0;; at++) {
@@ -67,6 +124,21 @@ int LLVMFuzzerInitialize(int *, char ***)
     }
 }
 
+/**
+ * @brief v4's test that a file holds what prepare writes, bash's "$(<FILE)" == "$TEXT".
+ *
+ * @details Drops the file's NUL bytes and the line breaks at its end, as $(<) does, and the text's
+ * line breaks at its end too, then compares. It is needed as the naive version
+ * host_block_text_in_place() and host_softdep_text_in_place() are checked against. It is used for
+ * each input, once for each file.
+ *
+ * @param[in] data  The input's bytes, as the file.
+ * @param[in] size  How many.
+ * @param[in] text  What prepare writes into the file.
+ *
+ * @retval true   The file holds the text.
+ * @retval false  It doesn't.
+ */
 [[nodiscard]] static bool naive_in_place(const uint8_t *data, size_t size, const char *text)
 {
     // $(<FILE): the bytes without NUL bytes, then without the line breaks at their end
@@ -95,8 +167,16 @@ int LLVMFuzzerInitialize(int *, char ***)
 
 // ---- modprobe --show-depends, read naively
 
-// The one of host_modules that a module's NAME is, NAME's bytes up to the first '.' with '-'
-// read as '_', or nullptr
+/**
+ * @brief Returns the one of host_modules that a module's @p name is, or nullptr.
+ *
+ * @details Takes the name's bytes up to its first '.', with '-' read as '_', as modprobe does. It
+ * is needed to name the module a line loads. It is used by naive_line().
+ *
+ * @param[in] name  The name, from a path's last part or after "builtin".
+ *
+ * @return The entry of host_modules, or nullptr if it is none of the four.
+ */
 [[nodiscard]] static const char *naive_module(const char *name)
 {
     char *normal = fuzz_string(name, strcspn(name, "."));
@@ -115,10 +195,23 @@ int LLVMFuzzerInitialize(int *, char ***)
     return found;
 }
 
-// One line, a C string: true if it loads one of the four (*MODULE set), else whether egpuctl can
-// judge it (*UNKNOWN), and whether it is an install line (*INSTALLS counts it)
-[[nodiscard]] static bool naive_line(const char *line, const char **module, bool *unknown,
-                                     size_t *installs)
+/**
+ * @brief Reads one line of modprobe --show-depends with the regular expressions.
+ *
+ * @details An insmod line loads the module its path names, and one with an empty path can't be
+ * judged; a builtin line loads the module it names, and one without a name can't be judged; an
+ * install line counts, and can't be judged unless it runs /bin/false; any other line can't be
+ * judged. It is needed by check_depends() for each line.
+ *
+ * @param[in]     line      The line, a C string.
+ * @param[out]    module    Receives the module the line loads, if it is one of the four.
+ * @param[out]    unknown   Receives whether egpuctl can't judge the line.
+ * @param[in,out] installs  Counts the install lines.
+ *
+ * @retval true   The line loads one of the four modules.
+ * @retval false  It doesn't.
+ */
+[[nodiscard]] static bool naive_line(const char *line, const char **module, bool *unknown, size_t *installs)
 {
     regmatch_t match[2];
     *unknown = false;
@@ -150,7 +243,19 @@ int LLVMFuzzerInitialize(int *, char ***)
     return false;
 }
 
-// host_parse_depends() written another way: the lines split first, each read whole with regex.h
+/**
+ * @brief Checks host_parse_depends() against a reading that splits the lines first and reads
+ * each whole with regex.h.
+ *
+ * @details The first line that loads one of the four modules decides; before it, the first line
+ * egpuctl can't judge makes the verdict unknown; output with neither and no install line is
+ * unknown too, without a line. The verdict, the module and the line that decided it must be the
+ * same. It is needed because status and link --lock tell from this whether a load would get past
+ * the block. It runs for each input, last.
+ *
+ * @param[in] text    The output, as program.c keeps it.
+ * @param[in] length  Its length.
+ */
 static void check_depends(const char *text, size_t length)
 {
     // The lines, each a C string: split where the line breaks are, a last one ending the text
@@ -169,8 +274,10 @@ static void check_depends(const char *text, size_t length)
     const char *want_module = nullptr;
     size_t want_at = 0;
     size_t want_length = 0;
-    bool decided = false;    // a module that loads, the first
-    bool unknown = false;    // a line egpuctl can't judge, the first
+    // A module that loads, the first
+    bool decided = false;
+    // A line egpuctl can't judge, the first
+    bool unknown = false;
     size_t installs = 0;
     size_t at = 0;
     for (size_t n = 0; n < count && !decided; n++) {
@@ -222,10 +329,8 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     FUZZ_CHECK(host_block_text_blocks(text) == naive_blocks(text));
     free(text);
     char *bytes = fuzz_copy(data, size);
-    FUZZ_CHECK(host_block_text_in_place(bytes, size) == naive_in_place(data, size,
-                                                                        HOST_BLOCK_TEXT));
-    FUZZ_CHECK(host_softdep_text_in_place(bytes, size) == naive_in_place(data, size,
-                                                                          HOST_SOFTDEP_TEXT));
+    FUZZ_CHECK(host_block_text_in_place(bytes, size) == naive_in_place(data, size, HOST_BLOCK_TEXT));
+    FUZZ_CHECK(host_softdep_text_in_place(bytes, size) == naive_in_place(data, size, HOST_SOFTDEP_TEXT));
     free(bytes);
 
     // What modprobe printed, as program.c keeps it: its NUL bytes dropped, in a buffer of its

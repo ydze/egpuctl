@@ -1,16 +1,32 @@
-// egpu_driver.c - finds the eGPU through egpu.c, for check_discover.py.
-//
-//   egpu_driver text|json [ADDRESS]
-//
-// ADDRESS stands for --gpu's. When egpu_find() finds the eGPU, it prints one line each:
-//
-//   gpu 0000:03:00.0
-//   port 0000:02:00.0
-//   functions 0000:03:00.0 0000:03:00.1
-//   path 0000:03:00.0 0000:02:00.0 0000:01:00.0 0000:00:01.1
-//
-// Otherwise it stops as egpuctl does, with v4's message (egpu_fail()): on the terminal, or
-// with json as the result line.
+/**
+ * @file egpu_driver.c
+ * @brief Finds the eGPU through egpu.c and prints what it found, for the check discover.
+ *
+ * @details Runs egpu_find() as link and status do, with --gpu's address if one is given, and
+ * prints the GPU, its port, its functions and its PCI path, one line each. When it finds no eGPU
+ * it stops as egpuctl does, with v4's message through egpu_fail(): on the terminal, or as the
+ * result line with json. It is needed so that the check can see what egpu.c finds on fake
+ * systems, and what it says when it finds nothing, without a whole command around it. It runs
+ * only from check_discover.py, on fake systems, as CTest's test discover.
+ *
+ * @par Usage
+ * @verbatim
+ *   egpu_driver text|json [ADDRESS]
+ *
+ *   gpu 0000:03:00.0
+ *   port 0000:02:00.0
+ *   functions 0000:03:00.0 0000:03:00.1
+ *   path 0000:03:00.0 0000:02:00.0 0000:01:00.0 0000:00:01.1
+ * @endverbatim
+ * Exits with 0 once it has printed the four lines, with 1 when egpu_fail() stops it, as egpuctl
+ * does, and with 2 on wrong usage.
+ *
+ * @see egpu.h
+ *
+ * @author Claude Code (Anthropic)
+ * @par Reviewer
+ * Yuriy Dzera
+ */
 
 #include <stdio.h>
 #include <string.h>
@@ -18,8 +34,22 @@
 #include "egpu.h"
 #include "output.h"
 
-static struct egpu egpu;   // static: it's over 4 KB
+/** @brief What egpu_find() finds; static, as it is over 4 KB. */
+static struct egpu egpu;
 
+/**
+ * @brief Finds the eGPU and prints it, or stops with v4's message.
+ *
+ * @details Sets up the output for the terminal or for JSON lines, takes the address, if one is
+ * given, as egpuctl takes --gpu's, and runs egpu_find(). It is needed as the driver's program. It
+ * runs once per case of the check discover.
+ *
+ * @param[in] argc  Number of arguments, the program's name included.
+ * @param[in] argv  "text" or "json", then the address, if any.
+ *
+ * @retval 0  The eGPU was found, and printed.
+ * @retval 2  Wrong usage, or an address longer than a PCI address, which egpuctl refuses.
+ */
 int main(int argc, char *argv[])
 {
     if (argc < 2 || argc > 3) {
@@ -28,8 +58,9 @@ int main(int argc, char *argv[])
     output_init(strcmp(argv[1], "json") == 0);
 
     char address[PCI_ADDRESS_SIZE] = "";
+    // An address longer than a PCI address, which args_parse() refuses before egpu.c sees it.
     if (argc == 3 && snprintf(address, sizeof address, "%s", argv[2]) >= (int)sizeof address) {
-        return 2;   // longer than a PCI address, which args_parse() refuses
+        return 2;
     }
     const enum egpu_result result = egpu_find(address, &egpu);
     if (result != EGPU_FOUND) {

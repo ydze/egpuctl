@@ -1,21 +1,31 @@
-// fuzz_grub.c - fuzzes grub.c's reading and editing of /etc/default/grub, on the input's bytes as
-// the file, any bytes: NUL bytes and a last line without a line break too. Each against a naive
-// version of v4's own command:
-//   - grub_has_params(): grep -qF -- "$PARAMS", the parameters anywhere;
-//   - grub_has_cmdline(): grep -qE "^GRUB_CMDLINE_LINUX_DEFAULT=[\"']", v4's expression through
-//     regex.h, line by line;
-//   - grub_add_params(): sed -E "s/^(GRUB_CMDLINE_LINUX_DEFAULT=[\"'])/\1$PARAMS /", the same
-//     expression, the parameters and a space where its match ends;
-//   - grub_remove_params(): v4's awk, i = index($0, p " "), or where that is 0, index($0, p), the
-//     parameters cut out there, and print, which ends every line with a line break;
-// each edit into buffers of their own size: one with room, one just big enough, one a byte short.
-// And undo after prepare gives the file back, with a line break at its end, when the file didn't
-// hold the parameters before.
-//
-// Then the menu's search, files_contains(), v4's grep -qF over /boot/grub/grub.cfg, on the input
-// as a file in a scratch folder of the current directory: it reads FILES_CHUNK bytes at a time,
-// so the parameters must be found wherever they are, and so must each piece of the input that
-// straddles the end of a chunk.
+/**
+ * @file fuzz_grub.c
+ * @brief Fuzz target of grub.c: its reading and editing of /etc/default/grub, each against a
+ * naive version of v4's own command, and the search of GRUB's menu.
+ *
+ * @details The input's bytes are the file, any bytes, NUL bytes and a last line without a line
+ * break too. grub_has_params() is checked against grep -qF -- "$PARAMS", the parameters anywhere;
+ * grub_has_cmdline() against grep -qE "^GRUB_CMDLINE_LINUX_DEFAULT=[\"']", v4's expression
+ * through regex.h, line by line; grub_add_params() against sed -E
+ * "s/^(GRUB_CMDLINE_LINUX_DEFAULT=[\"'])/\1$PARAMS /", the same expression with the parameters
+ * and a space where its match ends; and grub_remove_params() against v4's awk, i = index($0, p
+ * " "), or where that is 0, index($0, p), the parameters cut out there, and print, which ends
+ * every line with a line break. Each edit goes into buffers of their own size: one with room,
+ * one just big enough, one a byte short. Restore after prepare must give the file back, with a
+ * line break at its end, when the file didn't hold the parameters before. Then files_contains(),
+ * v4's grep -qF over /boot/grub/grub.cfg, searches the input as a file in a scratch folder in
+ * /tmp: it reads FILES_CHUNK bytes at a time, so the parameters must be found wherever they are,
+ * and so must each piece of the input that straddles the end of a chunk. It is needed because
+ * system --prepare and --restore edit GRUB's settings as root, and a file no test thought of must
+ * neither overrun a buffer nor be edited other than as v4 would (C2, C5). It runs in the test
+ * fuzz and in tools/fuzz.sh, as fuzz.h says.
+ *
+ * @see grub.h
+ *
+ * @author Claude Code (Anthropic)
+ * @par Reviewer
+ * Yuriy Dzera
+ */
 
 #include <fcntl.h>
 #include <regex.h>
@@ -24,14 +34,27 @@
 #include "fuzz.h"
 #include "grub.h"
 
+/** @brief The length of the kernel parameters, GRUB_PARAMS, without its NUL. */
 static constexpr size_t PARAMS_LENGTH = sizeof GRUB_PARAMS - 1;
 
-static char params_space[sizeof GRUB_PARAMS + 1];   // awk's p " "
-static regex_t cmdline;                             // v4's ^(GRUB_CMDLINE_LINUX_DEFAULT=["'])
+/** @brief The parameters and a space: awk's p " ". */
+static char params_space[sizeof GRUB_PARAMS + 1];
 
+/** @brief v4's expression, ^(GRUB_CMDLINE_LINUX_DEFAULT=["']). */
+static regex_t cmdline;
+
+/** @brief The scratch folder, which mkdtemp() names. */
 static char folder[] = "/tmp/egpuctl-fuzz-grub.XXXXXX";
+
+/** @brief The file the input is written to, as GRUB's menu, in the scratch folder. */
 static char menu_path[sizeof folder + 8];
 
+/**
+ * @brief Removes the scratch folder, with the menu in it.
+ *
+ * @details It is needed so that the target leaves nothing in /tmp. It runs at exit, through
+ * atexit().
+ */
 static void remove_folder(void)
 {
     (void)unlink(menu_path);
@@ -55,6 +78,16 @@ int LLVMFuzzerInitialize(int *, char ***)
     return 0;
 }
 
+/**
+ * @brief Allocates a buffer of exactly @p size bytes, at least one, and aborts if it can't.
+ *
+ * @details It is needed so that AddressSanitizer catches a write past an edit's buffer. It is
+ * used for every buffer an edit writes into.
+ *
+ * @param[in] size  Its size.
+ *
+ * @return The buffer, which the caller frees.
+ */
 [[nodiscard]] static char *buffer(size_t size)
 {
     char *bytes = malloc(size > 0 ? size : 1);
@@ -64,10 +97,20 @@ int LLVMFuzzerInitialize(int *, char ***)
     return bytes;
 }
 
-// Where LENGTH bytes at TEXT first hold WORD, of WORD_LENGTH bytes; LENGTH if nowhere. A search
-// of its own, place by place, not memmem().
-[[nodiscard]] static size_t find(const char *text, size_t length, const char *word,
-                                 size_t word_length)
+/**
+ * @brief Returns where @p length bytes at @p text first hold @p word, of @p word_length bytes.
+ *
+ * @details A search of its own, place by place, not memmem(). It is needed for v4's grep -F and
+ * awk's index(). It is used by the naive versions and for each input.
+ *
+ * @param[in] text         The bytes.
+ * @param[in] length       How many.
+ * @param[in] word         The bytes to look for.
+ * @param[in] word_length  How many.
+ *
+ * @return Where they are first, or @p length if nowhere.
+ */
+[[nodiscard]] static size_t find(const char *text, size_t length, const char *word, size_t word_length)
 {
     if (word_length > length) {
         return length;
@@ -80,16 +123,36 @@ int LLVMFuzzerInitialize(int *, char ***)
     return length;
 }
 
-// Where the line that starts at START ends: at its line break, or at the end of TEXT
+/**
+ * @brief Returns where the line that starts at @p start ends.
+ *
+ * @details It is needed to read the file line by line, as sed, awk and grep do. It is used by the
+ * naive versions and for each input.
+ *
+ * @param[in] text    The bytes.
+ * @param[in] length  How many.
+ * @param[in] start   Where the line starts.
+ *
+ * @return Where its line break is, or @p length.
+ */
 [[nodiscard]] static size_t line_end(const char *text, size_t length, size_t start)
 {
     const char *newline = memchr(&text[start], '\n', length - start);
     return newline != nullptr ? (size_t)(newline - text) : length;
 }
 
-// v4's expression on LINE, LENGTH bytes: where its match ends, after the opening quote, or 0 if
-// the line doesn't start so. A NUL byte ends the text regex.h sees, but in the bytes the
-// expression matches there is none.
+/**
+ * @brief Applies v4's expression to a line, through regex.h.
+ *
+ * @details A NUL byte ends the text regex.h sees, but in the bytes the expression matches there
+ * is none, so the result is the same. It is needed for v4's grep -E and sed. It is used by
+ * naive_add() and for each input.
+ *
+ * @param[in] line    The line.
+ * @param[in] length  Its length, without its line break.
+ *
+ * @return Where the match ends, after the opening quote, or 0 if the line doesn't start so.
+ */
 [[nodiscard]] static size_t cmdline_match(const char *line, size_t length)
 {
     char *text = fuzz_string(line, length);
@@ -99,14 +162,30 @@ int LLVMFuzzerInitialize(int *, char ***)
     return found ? (size_t)match[0].rm_eo : 0;
 }
 
-// What a naive edit makes, in a buffer with room for any result: a test that ran past it would
-// stop here
+/**
+ * @brief What a naive edit makes, in a buffer with room for any result.
+ *
+ * @details A test that ran past the buffer would stop at append().
+ */
 struct out {
+    /** The buffer. */
     char *bytes;
+    /** Its size. */
     size_t size;
+    /** How many bytes the edit has written. */
     size_t used;
 };
 
+/**
+ * @brief Appends @p length bytes to @p out, and aborts if they don't fit.
+ *
+ * @details It is needed to build what a naive edit makes. It is used by naive_add() and
+ * naive_remove().
+ *
+ * @param[in,out] out     The edit's result.
+ * @param[in]     bytes   The bytes.
+ * @param[in]     length  How many.
+ */
 static void append(struct out *out, const char *bytes, size_t length)
 {
     if (length > out->size - out->used) {
@@ -118,27 +197,47 @@ static void append(struct out *out, const char *bytes, size_t length)
     out->used += length;
 }
 
-// sed, line by line
+/**
+ * @brief v4's sed, line by line: the parameters and a space where the expression's match ends.
+ *
+ * @details sed leaves a last line without a line break so. It is needed as the naive version
+ * grub_add_params() is checked against. It is used for each input.
+ *
+ * @param[in]  text    The file.
+ * @param[in]  length  Its length.
+ * @param[out] out     Receives the file as sed leaves it.
+ */
 static void naive_add(const char *text, size_t length, struct out *out)
 {
     for (size_t start = 0; start < length;) {
         const size_t end = line_end(text, length, start);
         const char *line = &text[start];
         const size_t line_length = end - start;
-        const size_t rest = cmdline_match(line, line_length);   // where it goes on as it was
+        // Where it goes on as it was
+        const size_t rest = cmdline_match(line, line_length);
         if (rest > 0) {
             append(out, line, rest);
             append(out, params_space, PARAMS_LENGTH + 1);
         }
         append(out, &line[rest], line_length - rest);
+        // sed leaves a last line without one so
         if (end < length) {
-            append(out, "\n", 1);   // sed leaves a last line without one so
+            append(out, "\n", 1);
         }
         start = end + 1;
     }
 }
 
-// awk, line by line
+/**
+ * @brief v4's awk, line by line: the parameters and a space cut out, or else the parameters.
+ *
+ * @details print ends every line with a line break. It is needed as the naive version
+ * grub_remove_params() is checked against. It is used for each input.
+ *
+ * @param[in]  text    The file.
+ * @param[in]  length  Its length.
+ * @param[out] out     Receives the file as awk leaves it.
+ */
 static void naive_remove(const char *text, size_t length, struct out *out)
 {
     for (size_t start = 0; start < length;) {
@@ -162,10 +261,21 @@ static void naive_remove(const char *text, size_t length, struct out *out)
     }
 }
 
-// EDIT of TEXT into buffers of several sizes, each of its own size, must give WANT, of
-// WANT_LENGTH bytes, or fail if it doesn't fit (C2)
-static void check_edit(bool (*edit)(const char *, size_t, char *, size_t, size_t *),
-                       const char *text, size_t length, const char *want, size_t want_length)
+/**
+ * @brief Checks that @p edit of @p text gives @p want into buffers of several sizes, or fails
+ * where it doesn't fit.
+ *
+ * @details Each buffer is of its own size: GRUB_EDITED_SIZE, just big enough, and a byte short.
+ * It is needed because a truncated edit must be an error, never a shorter file (C2). It is used
+ * for each input, once for each edit.
+ *
+ * @param[in] edit         grub_add_params() or grub_remove_params().
+ * @param[in] text         The file.
+ * @param[in] length       Its length.
+ * @param[in] want         What the edit must make.
+ * @param[in] want_length  Its length.
+ */
+static void check_edit(bool (*edit)(const char *, size_t, char *, size_t, size_t *), const char *text, size_t length, const char *want, size_t want_length)
 {
     const size_t sizes[] = { GRUB_EDITED_SIZE, want_length, want_length - 1 };
     for (size_t i = 0; i < (want_length > 0 ? 3u : 2u); i++) {
@@ -179,9 +289,17 @@ static void check_edit(bool (*edit)(const char *, size_t, char *, size_t, size_t
     }
 }
 
-// The menu's search: TEXT, SIZE bytes, as a file, searched for the parameters, which must be
-// found exactly when TEXT holds them; and for each 8 bytes of it that straddle the end of a
-// chunk, which must be found, when they hold no NUL byte, as a C string can't
+/**
+ * @brief Checks the menu's search, files_contains(), on @p text as a file.
+ *
+ * @details The parameters must be found exactly when the text holds them; and each 8 bytes of it
+ * that straddle the end of a chunk must be found, when they hold no NUL byte, as a C string
+ * can't. It is needed because system --prepare rebuilds the menu only when the search doesn't find
+ * the parameters in it. It runs for each input, last.
+ *
+ * @param[in] text  The input.
+ * @param[in] size  Its size in bytes.
+ */
 static void check_search(const char *text, size_t size)
 {
     const int fd = open(menu_path, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
@@ -197,8 +315,7 @@ static void check_search(const char *text, size_t size)
         perror("fuzz_grub: the scratch menu");
         abort();
     }
-    FUZZ_CHECK(files_contains(menu_path, GRUB_PARAMS)
-               == (find(text, size, GRUB_PARAMS, PARAMS_LENGTH) < size));
+    FUZZ_CHECK(files_contains(menu_path, GRUB_PARAMS) == (find(text, size, GRUB_PARAMS, PARAMS_LENGTH) < size));
     for (size_t end = FILES_CHUNK; end + 5 <= size; end += FILES_CHUNK) {
         char *piece = fuzz_string(&text[end - 3], 8);
         if (strlen(piece) == 8) {
@@ -210,8 +327,9 @@ static void check_search(const char *text, size_t size)
 
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
 {
+    // Longer than any file prepare and restore edit
     if (size > FILES_SIZE) {
-        return 0;   // longer than any file prepare and undo edit
+        return 0;
     }
     char *text = fuzz_copy(data, size);
 
@@ -228,23 +346,27 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     // Room for any edit: each line that takes the parameters is longer than their place, and awk
     // adds one line break at most
     const size_t room = size + (size / 28 + 1) * (PARAMS_LENGTH + 1);
-    struct out added = { .bytes = buffer(room), .size = room };
-    struct out removed = { .bytes = buffer(size + 1), .size = size + 1 };
+    struct out added = {
+        .bytes = buffer(room),
+        .size = room,
+    };
+    struct out removed = {
+        .bytes = buffer(size + 1),
+        .size = size + 1,
+    };
     naive_add(text, size, &added);
     naive_remove(text, size, &removed);
     check_edit(grub_add_params, text, size, added.bytes, added.used);
     check_edit(grub_remove_params, text, size, removed.bytes, removed.used);
 
-    // Undo after prepare: the file as it was, with a line break at its end
+    // Restore after prepare: the file as it was, with a line break at its end
     if (!grub_has_params(text, size) && added.used <= GRUB_EDITED_SIZE) {
         char *undone = buffer(GRUB_EDITED_SIZE);
         size_t undone_length = 0;
-        FUZZ_CHECK(grub_remove_params(added.bytes, added.used, undone, GRUB_EDITED_SIZE,
-                                      &undone_length));
-        const bool broken = size > 0 && text[size - 1] != '\n';   // a last line without one
-        FUZZ_CHECK(undone_length == size + (broken ? 1 : 0)
-                   && (size == 0 || memcmp(undone, text, size) == 0)
-                   && (!broken || undone[size] == '\n'));
+        FUZZ_CHECK(grub_remove_params(added.bytes, added.used, undone, GRUB_EDITED_SIZE, &undone_length));
+        // A last line without one
+        const bool broken = size > 0 && text[size - 1] != '\n';
+        FUZZ_CHECK(undone_length == size + (broken ? 1 : 0) && (size == 0 || memcmp(undone, text, size) == 0) && (!broken || undone[size] == '\n'));
         free(undone);
     }
     free(added.bytes);

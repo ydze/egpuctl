@@ -1,31 +1,66 @@
-// fuzz_record.c - fuzzes the lock record and the clock record (record.c): record_parse() and
-// record_format(), and since step 19 clock_record_parse() and clock_record_format(); since step
-// 20 with link --unlock's record, which has "action" in place of gen and clocks.
-//
-// For each, first the input as a record's line. One the parser refuses leaves the record empty,
-// every member of it to the last byte of each array; one it takes keeps every rule of the format
-// (record.h, State file in docs/interface.md), and the formatter writes it as a line that reads
-// back the same. Then the input as the members of a record that link, or clock, could write, as
-// it fills them: the formatter must write every such record, and the parser read it back as
-// written, with each control code of its text but the line break, and each byte outside ASCII,
-// as '?'.
+/**
+ * @file fuzz_record.c
+ * @brief Fuzz target of record.c: the lock record and the clock record read from the input as a
+ * line, and written from the input as members.
+ *
+ * @details For each record, record_parse() and record_format() for the lock record, with
+ * link --unlock's record, which has "action" in place of gen and clocks, and
+ * clock_record_parse() and clock_record_format() for the clock record. First the input is read as
+ * a record's line: one the parser refuses leaves the record empty, every member of it to the last
+ * byte of each array; one it takes keeps every rule of the format (record.h, and "State file" in
+ * docs/interface.md), and the formatter writes it as a line that reads back the same. Then the
+ * input gives the members of a record that link, or clock, could write, as it fills them: the
+ * formatter must write every such record, and the parser read it back as written, with each
+ * control code of its text but the line break, and each byte outside ASCII, as '?'. It is needed
+ * because status and the tray decide from these records what was done to the link and the clocks
+ * in this boot, and a record no test thought of, cut short or tampered with, must be refused or
+ * read right, never half read (C5). It runs in the test fuzz and in tools/fuzz.sh, as fuzz.h
+ * says.
+ *
+ * @see record.h
+ *
+ * @author Claude Code (Anthropic)
+ * @par Reviewer
+ * Yuriy Dzera
+ */
 
 #include <limits.h>
 
 #include "fuzz.h"
-#include "nvidia.h"   // NVIDIA_CLOCK_MAX
+// For NVIDIA_CLOCK_MAX.
+#include "nvidia.h"
 #include "record.h"
 
-static struct record record;   // static: each is over 2 KB
+/** @brief The lock record read from the input; static, as it is over 2 KB. */
+static struct record record;
+
+/** @brief The lock record read back from what the formatter wrote. */
 static struct record again;
+
+/** @brief The clock record read from the input; static, as it is over 2 KB. */
 static struct clock_record clock_record;
+
+/** @brief The clock record read back from what the formatter wrote. */
 static struct clock_record clock_again;
+
+/** @brief The line the formatters write; static, as it is 16 KB. */
 static struct json json;
 
-static const char printable[] =
-    " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`"
-    "abcdefghijklmnopqrstuvwxyz{|}~";
+/** @brief The printable ASCII characters, which the version may hold. */
+static const char printable[] = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~";
 
+/**
+ * @brief Tells whether @p size bytes are all 0.
+ *
+ * @details It is needed to check that a record the parser refused is empty to the last byte of
+ * each array. It is used by is_empty() and clock_is_empty().
+ *
+ * @param[in] bytes  The bytes.
+ * @param[in] size   How many.
+ *
+ * @retval true   They are all 0.
+ * @retval false  One isn't.
+ */
 [[nodiscard]] static bool all_zero(const void *bytes, size_t size)
 {
     const unsigned char *p = bytes;
@@ -37,35 +72,69 @@ static const char printable[] =
     return true;
 }
 
+/**
+ * @brief Tells whether a lock record is empty, every member of it.
+ *
+ * @details It is needed because a record the parser refused must hold nothing a caller could
+ * take for a value. It is used by check_parse().
+ *
+ * @param[in] r  The record.
+ *
+ * @retval true   It is empty.
+ * @retval false  Something is left in it.
+ */
 [[nodiscard]] static bool is_empty(const struct record *r)
 {
-    return all_zero(r->version, sizeof r->version) && r->time == 0 && r->uptime == 0
-           && !r->has_gpu && all_zero(r->gpu, sizeof r->gpu) && r->inode == 0
-           && all_zero(r->port, sizeof r->port) && !r->unlock && r->gen == 0
-           && all_zero(r->clocks, sizeof r->clocks) && !r->ok
-           && all_zero(r->code, sizeof r->code) && all_zero(r->text, sizeof r->text)
-           && !r->has_lnkctl2 && r->port_lnkctl2 == 0 && r->gpu_lnkctl2 == 0;
+    return all_zero(r->version, sizeof r->version) && r->time == 0 && r->uptime == 0 && !r->has_gpu && all_zero(r->gpu, sizeof r->gpu) && r->inode == 0 && all_zero(r->port, sizeof r->port) && !r->unlock && r->gen == 0 && all_zero(r->clocks, sizeof r->clocks) && !r->ok && all_zero(r->code, sizeof r->code) && all_zero(r->text, sizeof r->text) && !r->has_lnkctl2 && r->port_lnkctl2 == 0 && r->gpu_lnkctl2 == 0;
 }
 
+/**
+ * @brief Tells whether two lock records hold the same, every member.
+ *
+ * @details It is needed to compare a record read back with the one written. It is used by
+ * check_parse() and check_written().
+ *
+ * @param[in] a  One record.
+ * @param[in] b  The other.
+ *
+ * @retval true   They hold the same.
+ * @retval false  They don't.
+ */
 [[nodiscard]] static bool same(const struct record *a, const struct record *b)
 {
-    return strcmp(a->version, b->version) == 0 && a->time == b->time && a->uptime == b->uptime
-           && a->has_gpu == b->has_gpu && strcmp(a->gpu, b->gpu) == 0 && a->inode == b->inode
-           && strcmp(a->port, b->port) == 0 && a->unlock == b->unlock && a->gen == b->gen
-           && strcmp(a->clocks, b->clocks) == 0 && a->ok == b->ok
-           && strcmp(a->code, b->code) == 0 && strcmp(a->text, b->text) == 0
-           && a->has_lnkctl2 == b->has_lnkctl2 && a->port_lnkctl2 == b->port_lnkctl2
-           && a->gpu_lnkctl2 == b->gpu_lnkctl2;
+    return strcmp(a->version, b->version) == 0 && a->time == b->time && a->uptime == b->uptime && a->has_gpu == b->has_gpu && strcmp(a->gpu, b->gpu) == 0 && a->inode == b->inode && strcmp(a->port, b->port) == 0 && a->unlock == b->unlock && a->gen == b->gen && strcmp(a->clocks, b->clocks) == 0 && a->ok == b->ok && strcmp(a->code, b->code) == 0 && strcmp(a->text, b->text) == 0 && a->has_lnkctl2 == b->has_lnkctl2 && a->port_lnkctl2 == b->port_lnkctl2 && a->gpu_lnkctl2 == b->gpu_lnkctl2;
 }
 
-// A word of SIZE bytes at most, with its NUL, of the characters in ALLOWED
+/**
+ * @brief Tells whether @p word is a word of the characters in @p allowed, that fits @p size bytes
+ * with its NUL.
+ *
+ * @details It is needed to check the version and the code. It is used by check_rules() and
+ * check_clock_rules().
+ *
+ * @param[in] word     The word.
+ * @param[in] size     The size of its array.
+ * @param[in] allowed  The characters it may hold.
+ *
+ * @retval true   It is such a word, and not empty.
+ * @retval false  It isn't.
+ */
 [[nodiscard]] static bool is_word(const char *word, size_t size, const char *allowed)
 {
     const size_t length = strnlen(word, size);
     return length > 0 && length < size && strspn(word, allowed) == length;
 }
 
-// A text as the records keep it: shorter than SIZE, with no control code but the line break
+/**
+ * @brief Checks a text as the records keep it: shorter than @p size, with no control code but the
+ * line break.
+ *
+ * @details It is needed because the tray shows the text as it is. It is used by check_rules() and
+ * check_clock_rules().
+ *
+ * @param[in] text  The text.
+ * @param[in] size  The size of its array.
+ */
 static void check_text(const char *text, size_t size)
 {
     const size_t length = strnlen(text, size);
@@ -75,7 +144,17 @@ static void check_text(const char *text, size_t size)
     }
 }
 
-// The rules of the format, each checked here again
+/**
+ * @brief Checks the rules of the lock record's format, each again, on a record the parser took.
+ *
+ * @details The version and the code are words; the times are not negative; the GPU's members come
+ * together, and Link Control 2 only with them and always in a record of one that succeeded; an
+ * unlock's record has neither GEN nor CLOCKS and is of one that succeeded; any other has both; ok
+ * exactly when the code is done; and the text as check_text() checks it. It is needed so that
+ * whatever the parser takes is a record egpuctl could have written. It is used by check_parse().
+ *
+ * @param[in] r  The record.
+ */
 static void check_rules(const struct record *r)
 {
     FUZZ_CHECK(is_word(r->version, sizeof r->version, printable));
@@ -85,12 +164,12 @@ static void check_rules(const struct record *r)
     } else {
         FUZZ_CHECK(r->gpu[0] == '\0' && r->port[0] == '\0' && r->inode == 0);
     }
-    if (r->unlock) {   // an unlock's: no GEN or CLOCKS, and only one that succeeded
+    // An unlock's: no GEN or CLOCKS, and only one that succeeded
+    if (r->unlock) {
         FUZZ_CHECK(r->gen == 0 && r->clocks[0] == '\0' && r->ok);
     } else {
         FUZZ_CHECK(r->gen >= 1 && r->gen <= 4);
-        FUZZ_CHECK(strcmp(r->clocks, "low") == 0 || strcmp(r->clocks, "p0") == 0
-                   || strcmp(r->clocks, "none") == 0);
+        FUZZ_CHECK(strcmp(r->clocks, "low") == 0 || strcmp(r->clocks, "p0") == 0 || strcmp(r->clocks, "none") == 0);
     }
     FUZZ_CHECK(is_word(r->code, sizeof r->code, "abcdefghijklmnopqrstuvwxyz-"));
     FUZZ_CHECK(r->ok == (strcmp(r->code, "done") == 0));
@@ -104,9 +183,20 @@ static void check_rules(const struct record *r)
     }
 }
 
+/**
+ * @brief Checks record_parse() on the input as a lock record's line.
+ *
+ * @details Fills the record with garbage first, so that what it doesn't set shows. A record it
+ * refuses must be empty; one it takes must keep the rules, and be written as a line that reads
+ * back the same. It is needed because status and the tray read the lock record this way. It runs
+ * first for each input.
+ *
+ * @param[in] text  The input as text.
+ */
 static void check_parse(const char *text)
 {
-    memset(&record, 'Z', sizeof record);   // garbage, so what it doesn't set shows
+    // Garbage, so what it doesn't set shows
+    memset(&record, 'Z', sizeof record);
     if (!record_parse(text, &record)) {
         FUZZ_CHECK(is_empty(&record));
         return;
@@ -119,23 +209,49 @@ static void check_parse(const char *text)
 
 // ---- the clock record's line
 
+/**
+ * @brief Tells whether a clock record is empty, every member of it.
+ *
+ * @details It is needed because a record the parser refused must hold nothing a caller could
+ * take for a value. It is used by check_clock_parse().
+ *
+ * @param[in] r  The record.
+ *
+ * @retval true   It is empty.
+ * @retval false  Something is left in it.
+ */
 [[nodiscard]] static bool clock_is_empty(const struct clock_record *r)
 {
-    return all_zero(r->version, sizeof r->version) && r->time == 0 && r->uptime == 0
-           && all_zero(r->gpu, sizeof r->gpu) && r->inode == 0
-           && all_zero(r->clocks, sizeof r->clocks) && r->memory == 0 && r->graphics == 0
-           && !r->ok && all_zero(r->code, sizeof r->code) && all_zero(r->text, sizeof r->text);
+    return all_zero(r->version, sizeof r->version) && r->time == 0 && r->uptime == 0 && all_zero(r->gpu, sizeof r->gpu) && r->inode == 0 && all_zero(r->clocks, sizeof r->clocks) && r->memory == 0 && r->graphics == 0 && !r->ok && all_zero(r->code, sizeof r->code) && all_zero(r->text, sizeof r->text);
 }
 
+/**
+ * @brief Tells whether two clock records hold the same, every member.
+ *
+ * @details It is needed to compare a record read back with the one written. It is used by
+ * check_clock_parse() and check_clock_written().
+ *
+ * @param[in] a  One record.
+ * @param[in] b  The other.
+ *
+ * @retval true   They hold the same.
+ * @retval false  They don't.
+ */
 [[nodiscard]] static bool clock_same(const struct clock_record *a, const struct clock_record *b)
 {
-    return strcmp(a->version, b->version) == 0 && a->time == b->time && a->uptime == b->uptime
-           && strcmp(a->gpu, b->gpu) == 0 && a->inode == b->inode
-           && strcmp(a->clocks, b->clocks) == 0 && a->memory == b->memory
-           && a->graphics == b->graphics && a->ok == b->ok && strcmp(a->code, b->code) == 0
-           && strcmp(a->text, b->text) == 0;
+    return strcmp(a->version, b->version) == 0 && a->time == b->time && a->uptime == b->uptime && strcmp(a->gpu, b->gpu) == 0 && a->inode == b->inode && strcmp(a->clocks, b->clocks) == 0 && a->memory == b->memory && a->graphics == b->graphics && a->ok == b->ok && strcmp(a->code, b->code) == 0 && strcmp(a->text, b->text) == 0;
 }
 
+/**
+ * @brief Checks the rules of the clock record's format, each again, on a record the parser took.
+ *
+ * @details The version and the code are words; the times and the inode are not negative; the GPU
+ * is an address; the clocks are low, with a pair in range, or none, without one; ok exactly when
+ * the code is done; and the text as check_text() checks it. It is needed so that whatever the
+ * parser takes is a record clock could have written. It is used by check_clock_parse().
+ *
+ * @param[in] r  The record.
+ */
 static void check_clock_rules(const struct clock_record *r)
 {
     FUZZ_CHECK(is_word(r->version, sizeof r->version, printable));
@@ -144,8 +260,7 @@ static void check_clock_rules(const struct clock_record *r)
     const bool low = strcmp(r->clocks, "low") == 0;
     FUZZ_CHECK(low || strcmp(r->clocks, "none") == 0);
     if (low) {
-        FUZZ_CHECK(r->memory >= 1 && r->memory <= NVIDIA_CLOCK_MAX && r->graphics >= 1
-                   && r->graphics <= NVIDIA_CLOCK_MAX);
+        FUZZ_CHECK(r->memory >= 1 && r->memory <= NVIDIA_CLOCK_MAX && r->graphics >= 1 && r->graphics <= NVIDIA_CLOCK_MAX);
     } else {
         FUZZ_CHECK(r->memory == 0 && r->graphics == 0);
     }
@@ -154,6 +269,14 @@ static void check_clock_rules(const struct clock_record *r)
     check_text(r->text, sizeof r->text);
 }
 
+/**
+ * @brief Checks clock_record_parse() on the input as a clock record's line.
+ *
+ * @details As check_parse() does for the lock record. It is needed because status and the tray
+ * read the clock record this way. It runs for each input, after check_parse().
+ *
+ * @param[in] text  The input as text.
+ */
 static void check_clock_parse(const char *text)
 {
     memset(&clock_record, 'Z', sizeof clock_record);
@@ -164,24 +287,47 @@ static void check_clock_parse(const char *text)
     check_clock_rules(&clock_record);
     FUZZ_CHECK(clock_record_format(&clock_record, &json));
     memset(&clock_again, 'Z', sizeof clock_again);
-    FUZZ_CHECK(clock_record_parse(json.text, &clock_again)
-               && clock_same(&clock_record, &clock_again));
+    FUZZ_CHECK(clock_record_parse(json.text, &clock_again) && clock_same(&clock_record, &clock_again));
 }
 
 // ---- a record as run writes one, from the input's bytes
 
+/** @brief The input, read byte by byte into a record's members. */
 struct bytes {
+    /** The input. */
     const uint8_t *data;
+    /** Its size in bytes. */
     size_t size;
+    /** How many have been read. */
     size_t pos;
 };
 
+/**
+ * @brief Returns the next byte of the input, or 0 past its end.
+ *
+ * @details It is needed for every member made from the input. It is used by every next_
+ * function.
+ *
+ * @param[in,out] in  The input.
+ *
+ * @return The byte.
+ */
 [[nodiscard]] static uint8_t next_byte(struct bytes *in)
 {
     return in->pos < in->size ? in->data[in->pos++] : 0;
 }
 
-// The next COUNT bytes as a number, the first one highest
+/**
+ * @brief Returns the next @p count bytes of the input as a number, the first one highest.
+ *
+ * @details It is needed for the numbers of a record. It is used by next_number(), and for Link
+ * Control 2 and the clocks.
+ *
+ * @param[in,out] in     The input.
+ * @param[in]     count  How many bytes, at most 8.
+ *
+ * @return The number.
+ */
 [[nodiscard]] static unsigned long long next_bytes(struct bytes *in, size_t count)
 {
     unsigned long long n = 0;
@@ -191,17 +337,47 @@ struct bytes {
     return n;
 }
 
+/**
+ * @brief Returns the next 8 bytes of the input as a number that is never negative.
+ *
+ * @details It is needed for time, uptime and an inode, which are never negative. It is used by
+ * check_written() and check_clock_written().
+ *
+ * @param[in,out] in  The input.
+ *
+ * @return The number.
+ */
 [[nodiscard]] static long long next_number(struct bytes *in)
 {
-    return (long long)(next_bytes(in, 8) & LLONG_MAX);   // never negative, as time, uptime and
-                                                         // an inode are
+    return (long long)(next_bytes(in, 8) & LLONG_MAX);
 }
 
+/**
+ * @brief Sets a member to @p word.
+ *
+ * @details It is needed for the members whose word run, or clock, chooses. It is used by
+ * check_written() and check_clock_written().
+ *
+ * @param[out] to    The member.
+ * @param[in]  size  Its size.
+ * @param[in]  word  The word.
+ */
 static void set_word(char *to, size_t size, const char *word)
 {
     (void)snprintf(to, size, "%s", word);
 }
 
+/**
+ * @brief Makes a word of the characters in @p allowed from the input, of 1 to @p size - 1 of them.
+ *
+ * @details The first byte gives its length, each next one a character. It is needed for the
+ * version and a failure's code. It is used by check_written() and check_clock_written().
+ *
+ * @param[in,out] in       The input.
+ * @param[out]    word     Receives the word.
+ * @param[in]     size     The size of @p word, at least 2.
+ * @param[in]     allowed  The characters it may hold.
+ */
 static void next_word(struct bytes *in, char *word, size_t size, const char *allowed)
 {
     const size_t length = 1 + next_byte(in) % (size - 1);
@@ -212,6 +388,15 @@ static void next_word(struct bytes *in, char *word, size_t size, const char *all
     word[length] = '\0';
 }
 
+/**
+ * @brief Makes a PCI address from the input.
+ *
+ * @details Each hex digit from a byte, the function from 0 to 7. It is needed for the GPU and the
+ * port. It is used by check_written() and check_clock_written().
+ *
+ * @param[in,out] in       The input.
+ * @param[out]    address  Receives the address.
+ */
 static void next_address(struct bytes *in, char address[static PCI_ADDRESS_SIZE])
 {
     static const char hex[] = "0123456789abcdef";
@@ -227,7 +412,15 @@ static void next_address(struct bytes *in, char address[static PCI_ADDRESS_SIZE]
     address[PCI_ADDRESS_SIZE - 1] = '\0';
 }
 
-// The text: the rest of the input, its NUL bytes left out
+/**
+ * @brief Makes the text from the rest of the input, its NUL bytes left out.
+ *
+ * @details It is needed because a record's text holds whatever egpuctl showed, which can hold any
+ * byte. It is used by check_written() and check_clock_written().
+ *
+ * @param[in,out] in    The input.
+ * @param[out]    text  Receives the text.
+ */
 static void next_text(struct bytes *in, char text[static JSON_STRING_SIZE])
 {
     size_t length = 0;
@@ -240,8 +433,15 @@ static void next_text(struct bytes *in, char text[static JSON_STRING_SIZE])
     text[length] = '\0';
 }
 
-// TEXT as the parser gives it back: each control code but the line break, and each byte outside
-// ASCII, as '?'
+/**
+ * @brief Turns @p text into what the parser gives back: each control code but the line break, and
+ * each byte outside ASCII, as '?'.
+ *
+ * @details It is needed to compare a record read back with the one written. It is used by
+ * check_written() and check_clock_written().
+ *
+ * @param[in,out] text  The text.
+ */
 static void clean(char *text)
 {
     for (size_t i = 0; text[i] != '\0'; i++) {
@@ -250,20 +450,36 @@ static void clean(char *text)
     }
 }
 
+/**
+ * @brief Checks a lock record made from the input as link fills one: it is written, and read
+ * back as written.
+ *
+ * @details The flags byte decides what comes together: the GPU's members, then Link Control 2
+ * with them, then success with that, then an unlock's record, which only one that succeeded
+ * writes. A failure's code is never done. It is needed because link writes every record through
+ * record_format(), and a record it wrote must always read back. It runs for each input, after the
+ * lines.
+ *
+ * @param[in] data  The input.
+ * @param[in] size  Its size in bytes.
+ */
 static void check_written(const uint8_t *data, size_t size)
 {
     static const char *const clocks[] = { "none", "low", "p0" };
-    struct bytes in = { .data = data, .size = size };
+    struct bytes in = {
+        .data = data,
+        .size = size,
+    };
     record = (struct record){};
-    next_word(&in, record.version, sizeof record.version,
-              "0123456789.-abcdefghijklmnopqrstuvwxyz+~ ()");
+    next_word(&in, record.version, sizeof record.version, "0123456789.-abcdefghijklmnopqrstuvwxyz+~ ()");
     record.time = next_number(&in);
     record.uptime = next_number(&in);
     const unsigned flags = next_byte(&in);
     record.has_gpu = (flags & 1u) != 0;
     record.has_lnkctl2 = record.has_gpu && (flags & 2u) != 0;
     record.ok = record.has_lnkctl2 && (flags & 4u) != 0;
-    record.unlock = record.ok && (flags & 8u) != 0;   // only one that succeeded writes it
+    // Only one that succeeded writes it
+    record.unlock = record.ok && (flags & 8u) != 0;
     if (record.has_gpu) {
         next_address(&in, record.gpu);
         record.inode = next_number(&in);
@@ -296,12 +512,26 @@ static void check_written(const uint8_t *data, size_t size)
 
 // ---- a record as clock writes one, from the input's bytes
 
+/**
+ * @brief Checks a clock record made from the input as clock fills one: it is written, and read
+ * back as written.
+ *
+ * @details The flags byte decides low or none, and success; low has a pair in range. A failure's
+ * code is never done. It is needed because clock writes every record through
+ * clock_record_format(), and a record it wrote must always read back. It runs for each input,
+ * last.
+ *
+ * @param[in] data  The input.
+ * @param[in] size  Its size in bytes.
+ */
 static void check_clock_written(const uint8_t *data, size_t size)
 {
-    struct bytes in = { .data = data, .size = size };
+    struct bytes in = {
+        .data = data,
+        .size = size,
+    };
     clock_record = (struct clock_record){};
-    next_word(&in, clock_record.version, sizeof clock_record.version,
-              "0123456789.-abcdefghijklmnopqrstuvwxyz+~ ()");
+    next_word(&in, clock_record.version, sizeof clock_record.version, "0123456789.-abcdefghijklmnopqrstuvwxyz+~ ()");
     clock_record.time = next_number(&in);
     clock_record.uptime = next_number(&in);
     next_address(&in, clock_record.gpu);
@@ -317,8 +547,7 @@ static void check_clock_written(const uint8_t *data, size_t size)
     if (clock_record.ok) {
         set_word(clock_record.code, sizeof clock_record.code, "done");
     } else {
-        next_word(&in, clock_record.code, sizeof clock_record.code,
-                  "abcdefghijklmnopqrstuvwxyz-");
+        next_word(&in, clock_record.code, sizeof clock_record.code, "abcdefghijklmnopqrstuvwxyz-");
         if (strcmp(clock_record.code, "done") == 0) {
             set_word(clock_record.code, sizeof clock_record.code, "done-not");
         }

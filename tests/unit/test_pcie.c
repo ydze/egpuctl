@@ -1,11 +1,30 @@
-// test_pcie.c - unit tests for the parts of pcie.c that don't read a device: the register
-// constants against libpci's own (C4), fields, register names, and v4's words for every value
-// each field can hold. check_registers.py reads registers on fake systems.
+/**
+ * @file test_pcie.c
+ * @brief Unit test of the parts of pcie.c that don't read a device: the register constants, fields,
+ * masked writes, setpci's notation, and v4's words for every value.
+ *
+ * @details Checks the register constants of pcie_regs.h against libpci's own, at compile time
+ * (C4); then fields, masked writes as setpci makes them, values and writes in setpci's notation,
+ * setpci's names for the registers, and v4's words for every value each field can hold, with
+ * every other bit of the register clear and set, against v4's own functions written out here. It
+ * is needed because egpuctl decides from these values whether the link is locked, writes the lock
+ * through these masks, and shows the registers in v4's words, which the user compares with v4's
+ * output: a constant or a word wrong here would be wrong everywhere. It runs as CTest's test
+ * pcie; the check registers reads registers on fake systems.
+ *
+ * @see pcie.h
+ * @see pcie_regs.h
+ *
+ * @author Claude Code (Anthropic)
+ * @par Reviewer
+ * Yuriy Dzera
+ */
 
 #include <stdio.h>
 #include <string.h>
 
-#include <pci/header.h>   // libpci's names for the same registers, written independently
+// libpci's names for the same registers, written independently of pcie_regs.h.
+#include <pci/header.h>
 
 #include "check.h"
 #include "pcie.h"
@@ -38,39 +57,53 @@ static_assert(PCIE_LINK_STATUS_DLL_LINK_ACTIVE == PCI_EXP_LNKSTA_DL_ACT);
 static_assert(PCIE_LINK_CONTROL_2 == PCI_EXP_LNKCTL2);
 static_assert(PCIE_LINK_CONTROL_2_TARGET_LINK_SPEED == PCI_EXP_LNKCTL2_SPEED(0xffff));
 static_assert(PCIE_LINK_CONTROL_2_HW_AUTONOMOUS_SPEED_DISABLE == PCI_EXP_LNKCTL2_SPEED_DIS);
-static_assert(PCIE_LINK_CONTROL_2_LOCK == 0x002f);   // v4's mask
+// v4's mask for the lock: target speed and hardware autonomous speed disable.
+static_assert(PCIE_LINK_CONTROL_2_LOCK == 0x002f);
 static_assert(PCIE_L1_PM_SUBSTATES_CONTROL_1 == PCI_L1PM_SUBSTAT_CTL1);
 static_assert(PCIE_L1_PM_SUBSTATES_PCI_PM_L1_2_ENABLE == PCI_L1PM_SUBSTAT_CTL1_PM_L12);
 static_assert(PCIE_L1_PM_SUBSTATES_PCI_PM_L1_1_ENABLE == PCI_L1PM_SUBSTAT_CTL1_PM_L11);
 static_assert(PCIE_L1_PM_SUBSTATES_ASPM_L1_2_ENABLE == PCI_L1PM_SUBSTAT_CTL1_ASPM_L12);
 static_assert(PCIE_L1_PM_SUBSTATES_ASPM_L1_1_ENABLE == PCI_L1PM_SUBSTAT_CTL1_ASPM_L11);
-static_assert(PCIE_L1_PM_SUBSTATES_ENABLES == 0x0000000f);   // v4's mask
+// v4's mask for L1 substates: the four enable bits.
+static_assert(PCIE_L1_PM_SUBSTATES_ENABLES == 0x0000000f);
 
 // ---- v4's words, as its functions write them (reference/egpu-linklock-v4.sh)
 
-// gen_name()
-static const char *const v4_speeds[] = {
-    [1] = "2.5GT/s (Gen1)", [2] = "5GT/s (Gen2)", [3] = "8GT/s (Gen3)", [4] = "16GT/s (Gen4)",
-    [5] = "32GT/s (Gen5)",
-};
+/** @brief v4's gen_name(): its words for each link speed it knows, by the field's value. */
+static const char *const v4_speeds[] = { [1] = "2.5GT/s (Gen1)", [2] = "5GT/s (Gen2)", [3] = "8GT/s (Gen3)", [4] = "16GT/s (Gen4)", [5] = "32GT/s (Gen5)" };
 
-// type_name()
-static const char *const v4_types[] = {
-    [0] = "endpoint", [1] = "legacy endpoint", [4] = "root port", [5] = "switch upstream port",
-    [6] = "switch downstream port",
-};
+/** @brief v4's type_name(): its words for each Device/Port Type it knows, by the field's value. */
+static const char *const v4_types[] = { [0] = "endpoint", [1] = "legacy endpoint", [4] = "root port", [5] = "switch upstream port", [6] = "switch downstream port" };
 
-// aspm_line()
+/** @brief v4's aspm_line(): its words for each value of ASPM Control. */
 static const char *const v4_aspm[] = { "ASPM off", "ASPM L0s", "ASPM L1", "ASPM L0s+L1" };
 
-// The texts pcie.c writes, and what they must be. WANT is larger, so a text that pcie.c had to
-// cut can't match a WANT cut the same way.
+/** @brief The text pcie.c writes, which each check compares with want. */
 static char text[PCIE_TEXT_SIZE];
-static char want[2 * PCIE_TEXT_SIZE];
-static char speed[PCIE_TEXT_SIZE];
-static size_t longest;   // the longest text seen
 
-// v4's gen_name() for a value, into SPEED
+/**
+ * @brief The text pcie.c must write.
+ *
+ * @details Twice the size of text, so a text that pcie.c had to cut can't match a want cut the
+ * same way.
+ */
+static char want[2 * PCIE_TEXT_SIZE];
+
+/** @brief v4's words for a speed, as v4_speed() writes them. */
+static char speed[PCIE_TEXT_SIZE];
+
+/** @brief The length of the longest text pcie.c wrote, which must leave room in its buffer. */
+static size_t longest;
+
+/**
+ * @brief Writes v4's gen_name() for @p value into speed.
+ *
+ * @details Writes v4's words for a speed it knows, or "unknown (N)" for any other value, as
+ * gen_name() did. It is needed because pcie.c's words for a speed appear in the words for the link
+ * and for Link Control 2 too. It is used for every speed the test gives.
+ *
+ * @param[in] value  The speed field's value.
+ */
 static void v4_speed(unsigned value)
 {
     if (value < sizeof v4_speeds / sizeof v4_speeds[0] && v4_speeds[value] != nullptr) {
@@ -80,7 +113,17 @@ static void v4_speed(unsigned value)
     }
 }
 
-// TEXT must be WANT. Also keeps the longest text seen.
+/**
+ * @brief Checks that text is want, and keeps the longest text seen.
+ *
+ * @details Counts one check for @p line, and if it failed prints the register's value with what
+ * pcie.c wrote and what it should have. It is needed so that each of v4's words is one line of the
+ * test. It is used after each text pcie.c writes.
+ *
+ * @param[in] line   The test's line, which a failure names.
+ * @param[in] what   The function checked, as a failure names it.
+ * @param[in] value  The register's value the text is for, which a failure shows.
+ */
 static void same(int line, const char *what, uint32_t value)
 {
     const size_t length = strlen(text);
@@ -90,12 +133,31 @@ static void same(int line, const char *what, uint32_t value)
     }
 }
 
-// Every bit outside MASK, which a text mustn't depend on
+/**
+ * @brief Gives every bit outside @p mask set.
+ *
+ * @details It is needed because v4's words for a field must not depend on the register's other
+ * bits: each value is checked again with them all set. It is used for every field whose words are
+ * checked.
+ *
+ * @param[in] mask  The field's bits.
+ *
+ * @return Every bit outside @p mask.
+ */
 static uint32_t noise(uint32_t mask)
 {
     return ~mask;
 }
 
+/**
+ * @brief Runs the test: fields, masked writes, setpci's notation, and v4's words for every value.
+ *
+ * @details Makes every check in turn and ends with check_summary(). It is needed as the test's
+ * program. It runs as CTest's test pcie.
+ *
+ * @retval EXIT_SUCCESS  Every check passed.
+ * @retval EXIT_FAILURE  At least one failed.
+ */
 int main(void)
 {
     // Fields
@@ -139,7 +201,8 @@ int main(void)
     pcie_write_text(text, PCIE_REG_L1SS_CONTROL_1, 0xffffffff, 0xffffffff);
     CHECK(strcmp(text, "ECAP_L1PM+08.l=ffffffff:ffffffff") == 0);
 
-    // setpci's names, as v4 wrote them
+    // setpci's names, as v4 wrote them; L1 PM Substates Control 1 is at +08, where v4 read +04
+    // (Feature parity).
     CHECK(strcmp(pcie_reg_name(PCIE_REG_VENDOR_ID), "VENDOR_ID.w") == 0);
     CHECK(strcmp(pcie_reg_name(PCIE_REG_CAPABILITIES), "CAP_EXP+02.w") == 0);
     CHECK(strcmp(pcie_reg_name(PCIE_REG_LINK_CAPABILITIES), "CAP_EXP+0c.l") == 0);
@@ -183,8 +246,7 @@ int main(void)
     // lnkctl2_line(): every target speed, with autonomous speed changes on and off
     for (uint32_t value = 0; value < 0x40; value++) {
         v4_speed(value & 0xfu);
-        (void)snprintf(want, sizeof want, "target %s, autonomous speed changes %s", speed,
-                       (value & 0x20u) != 0 ? "OFF" : "on");
+        (void)snprintf(want, sizeof want, "target %s, autonomous speed changes %s", speed, (value & 0x20u) != 0 ? "OFF" : "on");
         pcie_lnkctl2_text(text, value);
         same(__LINE__, "pcie_lnkctl2_text", value);
         pcie_lnkctl2_text(text, value | noise(0x002f));

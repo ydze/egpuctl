@@ -124,9 +124,11 @@ enum pcie_status {
  * @brief Gives the name of @p reg in setpci's notation, as v4 wrote it, such as "CAP_EXP+30.w".
  *
  * @details Returns the name kept in the table of registers, next to the register's place and
- * width. It is needed so that the tests can name a register as v4 did. It is used by the unit
- * tests, which check the table, and by their driver, which reads a register named on its command
- * line.
+ * width: the name pcie_write_text() puts in each write that link's plan and messages show.
+ * egpuctl itself never calls it. It is needed by the tests, which check those names: each must be
+ * setpci's, as v4 wrote it, because a plan must show exactly v4's writes (H6). It is used by the
+ * unit test of pcie.c, which checks every name, and by the driver of the registers check, which
+ * reads or writes a register named on its command line.
  *
  * @param[in] reg  The register.
  *
@@ -330,7 +332,7 @@ void pcie_l1ss_text(char text[static PCIE_TEXT_SIZE], uint32_t control_1);
  *
  * @details With @p status PCIE_OK, writes as pcie_link_text() does; otherwise "unreadable", as
  * v4's link_line() did. It is needed so that a register read once can be both judged and shown.
- * It is used when link and status show the link, and by pcie_link_line().
+ * It is used when link and status show the link.
  *
  * @param[out] text         Receives the words.
  * @param[in]  status       What pcie_read() returned for Link Status.
@@ -344,8 +346,8 @@ void pcie_link_words(char text[static PCIE_TEXT_SIZE], enum pcie_status status, 
  *
  * @details With @p status PCIE_OK, writes as pcie_lnkctl2_text() does; otherwise "LnkCtl2
  * unreadable", as v4's lnkctl2_line() did. It is needed so that a register read once can be both
- * judged and shown. It is used when link and status show the port and the GPU, when status finds
- * the lock lost, and by pcie_lnkctl2_line().
+ * judged and shown. It is used when link and status show the port and the GPU, and when status
+ * finds the lock lost.
  *
  * @param[out] text            Receives the words.
  * @param[in]  status          What pcie_read() returned for Link Control 2.
@@ -381,34 +383,6 @@ void pcie_aspm_words(char text[static PCIE_TEXT_SIZE], enum pcie_status status, 
  * @param[in]  control_1  What it read.
  */
 void pcie_l1ss_words(char text[static PCIE_TEXT_SIZE], enum pcie_status status, uint32_t control_1);
-
-/**
- * @brief Reads Link Status of the device at @p address and writes it in v4's words, as v4's
- * link_line().
- *
- * @details Reads the register afresh and writes as pcie_link_words() does. It is needed where a
- * register is only shown, not judged. It is used by the unit tests' driver and the fuzzer, which
- * compare v4's words with the registers of a fake device; egpuctl itself shows Link Status
- * through pcie_link_words().
- *
- * @param[out] text     Receives the words.
- * @param[in]  address  The device's PCI address.
- */
-void pcie_link_line(char text[static PCIE_TEXT_SIZE], const char address[static PCI_ADDRESS_SIZE]);
-
-/**
- * @brief Reads Link Control 2 of the device at @p address and writes it in v4's words, as v4's
- * lnkctl2_line().
- *
- * @details Reads the register afresh and writes as pcie_lnkctl2_words() does. It is needed where
- * a register is only shown, not judged. It is used by the unit tests' driver and the fuzzer,
- * which compare v4's words with the registers of a fake device; egpuctl itself shows Link Control
- * 2 through pcie_lnkctl2_words().
- *
- * @param[out] text     Receives the words.
- * @param[in]  address  The device's PCI address.
- */
-void pcie_lnkctl2_line(char text[static PCIE_TEXT_SIZE], const char address[static PCI_ADDRESS_SIZE]);
 
 /**
  * @brief Reads ASPM Control of the device at @p address and writes it in v4's words, as v4's
