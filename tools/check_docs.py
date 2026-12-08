@@ -1473,6 +1473,11 @@ class PythonSource(Source):
             # The token after an opening bracket tells whether it starts a table: a line break.
             if brackets and brackets[-1]["table"] is None and token.type != tokenize.COMMENT:
                 brackets[-1]["table"] = token.type == tokenize.NL and not brackets[-1]["call"]
+                # A table or a text inside a call's arguments, or inside other brackets that
+                # aren't a table, spreads them over its lines.
+                if brackets[-1]["table"] and len(brackets) > 1 and not brackets[-2]["table"]:
+                    brackets[-2]["reported"] = True
+                    self.report(row, "a table or a text inside a call's arguments or other brackets: it is named first, so that they stay on one line")
             if token.type == tokenize.OP and token.string in "([{":
                 call = token.string != "{" and last is not None and (last.string in (")", "]") or (last.type == tokenize.NAME and not keyword.iskeyword(last.string)))
                 brackets.append({"token": token, "call": call, "table": None, "text": None, "unended": [], "reported": False})

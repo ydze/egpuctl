@@ -49,7 +49,7 @@ While the installed package goes through its days of testing, the user asked for
 - [x] **22. The tools** in `tools/`, and `packaging/PKGBUILD`, to the same rules: what they mean for Python and bash is settled in conventions.md, and `tools/check_docs.py` checks them too. `step-22`, Dec 6.
 - [x] **23. The C tests** in `tests/unit` and `tests/fuzz`, with the fuzz targets' `seeds.py` and `fake_device.py`, to the same rules, and `./tools/check.sh` checks them too. A test's case written as one macro call keeps its fields on its line (conventions.md, For the tests). `pcie_link_line()` and `pcie_lnkctl2_line()`, which only the tests called, are gone. `step-23`, Dec 7.
 - [x] **24. The fake system** in `tests/fakesystem`, and `tests/testlib.py`, to the same rules, and `./tools/check.sh` checks them too. A Python text of several lines is laid out as a C text is (conventions.md, Python). `step-24`, Dec 7.
-- [ ] **25. The Python tests**, `tests/check_*.py`, to the same rules.
+- [x] **25. The Python tests**, `tests/check_*.py`, to the same rules, and `./tools/check.sh` checks them too. A table that goes to a call is a variable first, as a text is (conventions.md, Python). `step-25`, Dec 8.
 
 **The tray** gets its own list once the helper has passed the week of cold boots. A draft order, to agree with the user then:
 

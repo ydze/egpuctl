@@ -2,7 +2,7 @@
 
 Part of egpuctl's design: `docs/DESIGN.md` is the core, and lists every part.
 
-These are the rules for writing egpuctl's code and its comments. The helper's sources in `egpuctl/src`, the scripts in `tools/`, `packaging/PKGBUILD`, the C tests in `tests/unit` and `tests/fuzz`, the fake system in `tests/fakesystem` and `tests/testlib.py` follow all of them; the Python tests, `tests/check_*.py`, are brought to them in step 25 (under "The tools and the tests"). The tray's own rules for C++ and Qt are in tray.md, under "How it's written".
+These are the rules for writing egpuctl's code and its comments. The helper's sources in `egpuctl/src`, the scripts in `tools/`, `packaging/PKGBUILD`, the C tests in `tests/unit` and `tests/fuzz`, the fake system in `tests/fakesystem`, `tests/testlib.py` and the Python tests, `tests/check_*.py`, follow all of them (under "The tools and the tests"). The tray's own rules for C++ and Qt are in tray.md, under "How it's written".
 
 Most of the rules are checked, as part of `./tools/check.sh`: by the compiler and the analyzers (C1, C3, C5), by clang's `-Wdocumentation` on the Doxygen comments, and by `tools/check_docs.py`. testing.md lists what check_docs.py checks; review covers the rest. An ID such as C2 is a requirement in requirements.md. A new rule goes into this file in the same commit as the code it changes, and into check_docs.py too when a script can check it.
 
@@ -118,7 +118,7 @@ The three `CMakeLists.txt`, `CMakePresets.json`, `.clang-tidy`, `tests/.clang-ti
 
 **The tools and the tests**
 
-The scripts in `tools/` and `packaging/PKGBUILD` follow these rules as far as they fit Python and bash, and so do the tests in `tests/unit` and `tests/fuzz` (step 23), and the fake system in `tests/fakesystem` with `tests/testlib.py` (step 24); the Python tests are brought to them in step 25. What the rules mean for each language is below. `tools/check_docs.py` checks it as it checks the C sources: `./tools/check.sh` runs it on `tools/`, the PKGBUILD, `tests/unit`, `tests/fuzz`, `tests/fakesystem` and `tests/testlib.py`, and on the rest of `tests/` once step 25 is done.
+The scripts in `tools/` and `packaging/PKGBUILD` follow these rules as far as they fit Python and bash, and so do the tests in `tests/unit` and `tests/fuzz` (step 23), the fake system in `tests/fakesystem` with `tests/testlib.py` (step 24), and the Python tests, `tests/check_*.py` (step 25). What the rules mean for each language is below. `tools/check_docs.py` checks it as it checks the C sources: `./tools/check.sh` runs it on `tools/`, the PKGBUILD, and `tests/` with its folders `unit`, `fuzz` and `fakesystem`.
 
 For both languages:
 
@@ -131,7 +131,7 @@ Python (`tools/check_docs.py` is the model):
 - Docstrings are in Google style. Every function and method, a nested one too, has a docstring: a summary of one line (the `@brief`), a blank line, one paragraph that answers the three questions (the `@details`), then its sections. `Args:` has an entry `name: text` for each parameter, a method's `self` or `cls` apart, `*args` and `**kwargs` with their stars. `Returns:` is there when the function returns a value, and `Yields:` when it yields; `Raises:` where it helps.
 - Every class has a docstring: a summary, a paragraph when the summary isn't enough, and `Attributes:`, with an entry for each name its body assigns and each attribute its methods set on `self`, as every field of a struct has its comment.
 - Every name a script assigns at its top level, a constant or a variable, has a `#` comment on the line right above it, as a C constant has its brief.
-- No line of code is wrapped: no backslash at a line's end, no line break inside parentheses, brackets or braces. A list, tuple, dict or set can be written as a table instead, as a C struct's initializer is: its opening bracket ends its line, each entry is on a line of its own and ends with a comma, the last one too, and its closing bracket starts a line. A call's arguments, a function's parameters, a subscript and a condition are never a table; they stay on one line.
+- No line of code is wrapped: no backslash at a line's end, no line break inside parentheses, brackets or braces. A list, tuple, dict or set can be written as a table instead, as a C struct's initializer is: its opening bracket ends its line, each entry is on a line of its own and ends with a comma, the last one too, and its closing bracket starts a line. A call's arguments, a function's parameters, a subscript and a condition are never a table; they stay on one line. Only a table holds a table: one that goes to a call is a variable first, as a text is, so that the call stays on one line.
 - A text of several lines, such as a file a fake system holds, is written as a C text is: string literals in parentheses, the opening one at the end of the line of its name, one line of the text per source line, every one but the last ending with `\n`, and the closing parenthesis at the start of a line, where code can follow it (`) + more`). A text of one line stays on the line of its name. A text is named before it is used: one that goes to a call is a variable first, so that the call stays on one line.
 - Python runs isolated, as `python3 -I`, and in the tests and in the tools that run them also with `-B`, so no bytecode lands in the source tree.
 
