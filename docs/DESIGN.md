@@ -1,26 +1,27 @@
 # egpuctl: Design summary for Claude Code
 
-As of 2026-12-09, after development step 26, the tests without v4. The doc online, "egpuctl: Design summary for Claude Code", has the text of 2026-11-21, before the decisions of steps 1 to 5.
+As of 2026-12-09, after development step 27, the docs without the old script. The doc online, "egpuctl: Design summary for Claude Code", has the text of 2026-11-21, before the decisions of steps 1 to 5.
 
 ## How to use this document
 
 This is the full brief for building egpuctl and egpuctl-tray. You, Claude Code, write all of the code; the user reviews it, runs the steps that touch the hardware, and makes the decisions. It replaces the planning conversations of Oct–Nov 2026 and the original design doc, so you need neither.
 
-**Sources of truth, in this order**
+**Sources of truth**
 
-1. **v4**, the bash script `egpu-linklock.sh` (678 lines, SHA-256 `fb38ef3b2c7397dbc5cbae058cc28d01db67ca72bbd7b83f3c0920110ac1f2d3`). It defines what `link --lock` (v4's `run`), `status`, `system --prepare` (v4's `prepare`) and `system --restore` (v4's `uninstall` or `undo`) do: the checks, their order, the waits, the register writes and every message. Where this doc and v4 disagree about behaviour, v4 wins, apart from the deliberate changes under Feature parity.
-2. **This doc**, for everything new: the C program's structure, its command line, `COMMAND help`, the plans, JSON output, the state files, the tray, packaging and tests.
+1. **This doc**, `docs/DESIGN.md` and the files it lists under "The documents": what egpuctl and egpuctl-tray do and why: each command's checks, their order, the waits, the register writes and every message; the C program's structure, its command line, `COMMAND help`, the plans, JSON output, the state files, the tray, packaging and tests. `CLAUDE.md` points to it.
+2. **The code**, for how it is done.
+3. **The tests**, which pin the behaviour: the harness's expected files in `tests/expected/` hold what each scenario's run does, its messages included, and the `run` and `blocks` tests hold what the lock and prepare must do as constants of their own.
 
-In the repository, v4 is `reference/egpu-linklock-v4.sh`. This doc is `docs/DESIGN.md` and the files it lists under "The documents", and `CLAUDE.md` points to it. `sha256sum reference/egpu-linklock-v4.sh` must print the hash above. The copy is executable (mode 755), so the user can run it from there, as `sudo ./reference/egpu-linklock-v4.sh`; only its mode changed, never its content. Keep `reference/` out of the build and the package. Since step 26 no test reads or runs it: the `blocks` and `run` tests hold what they took from it as constants of their own, and the harness (`check_harness.py`) compares egpuctl with expected files written by a build that had matched v4 itself. If the file is missing, ask for it; never reconstruct v4's behaviour from this doc alone.
+Where they disagree, ask the user which is right.
 
 **What exists already (Dec 9, 2026)**
 
-- `~/Projects/egpuctl` is a git repository on branch `master`. It starts with a commit GitHub made (LICENSE and README) and has the remote `origin`, github.com/ydze/egpuctl. Steps 1 to 26 are committed and tagged `step-01` to `step-26`. Nothing has been pushed.
-- The helper is whole: every command of the command line under "The command line". The harness checks it in 38 scenarios, with a simulator in the hardware's place, against expected files that hold what v4 did, apart from the listed changes; every parser and the register reader have fuzz targets; `./tools/package.sh` builds the package and checks it, and only the user installs it (under Packaging).
+- `~/Projects/egpuctl` is a git repository on branch `master`. It starts with a commit GitHub made (LICENSE and README) and has the remote `origin`, github.com/ydze/egpuctl. Steps 1 to 27 are committed and tagged `step-01` to `step-27`. Nothing has been pushed.
+- The helper is whole: every command of the command line under "The command line". The harness checks it in 38 scenarios, with a simulator in the hardware's place, against expected files that hold what each run does (`tests/expected/`); every parser and the register reader have fuzz targets; `./tools/package.sh` builds the package and checks it, and only the user installs it (under Packaging).
 - Every source in `egpuctl/src` has its Doxygen comments, to the rules in conventions.md (step 21), and the scripts in `tools/` and `packaging/PKGBUILD` have their comments, to what those rules mean for Python and bash (step 22), as do the C tests in `tests/unit` and `tests/fuzz` (step 23), the fake system in `tests/fakesystem` with `tests/testlib.py` (step 24), and the Python tests, `tests/check_*.py` (step 25). `tools/check_docs.py` checks all of them as part of `./tools/check.sh`.
-- Before step 18 the commands had v4's names: `run GEN CLOCKS` (now `link --lock GEN`), `prepare` (`system --prepare`) and `undo` or `uninstall` (`system --restore`), each dry run through `--dry-run` (now `--plan`). laptop.md and decisions.md quote the commands as the user ran them then.
+- Before step 18 the commands had other names: `run GEN CLOCKS` (now `link --lock GEN`), `prepare` (`system --prepare`) and `undo` or `uninstall` (`system --restore`), each dry run through `--dry-run` (now `--plan`). laptop.md and decisions.md quote the commands as the user ran them then.
 - On the laptop (under "The user's laptop"): the package of step 20 and the doc commits after it (`1.0.0dev.r29.g0a4ae96-1`) is installed since Dec 5, in place of step 17's, so the user locks with `sudo egpuctl link --lock 4`. Its plan and its first lock, the same evening in the boot after the install, did exactly what step 17's did. Since Nov 28 the laptop runs kernel 7.4.0-rc2 and the driver 620, and the softdep file is in place, put there by hand with prepare's text.
-- Rollout's stage 3, a week of cold boots locking from the terminal with v4 as the fallback, is under way: by Dec 2 the user had used egpuctl for days, "working great, no issues at all", and on Dec 7 the package of step 20 "works well", but they want a few more days of testing before the gate is passed. The refactoring they asked for on Dec 2, the new command line with `clock` and `link --unlock`, is done (steps 18 to 20). Meanwhile every source was documented (steps 21 to 25, under "Development plan"), and on Dec 8 the user asked for v4 to leave the repository, so that egpuctl's texts and prepare's files can change: steps 26 to 31, of which 26 is done; v4 stays in git history (`git show step-25:reference/egpu-linklock-v4.sh`). The tray's own steps come once the helper has passed the gate.
+- Rollout's stage 3, a week of cold boots locking from the terminal, is under way: by Dec 2 the user had used egpuctl for days, "working great, no issues at all", and on Dec 7 the package of step 20 "works well", but they want a few more days of testing before the gate is passed. The refactoring they asked for on Dec 2, the new command line with `clock` and `link --unlock`, is done (steps 18 to 20). Meanwhile every source was documented (steps 21 to 25, under "Development plan"), and on Dec 8 the user asked for the old script to leave the repository, so that egpuctl's texts and prepare's files can change: steps 26 to 31, of which 26 and 27 are done. The tray's own steps come once the helper has passed the gate.
 - The user's own `README.md`, `LICENSE` and `.editorconfig`. Claude Code drafted the README's text for their review and keeps it up to date, with their OK, as a step changes what it says; the README is theirs, so add to it only with their OK. Their Claude Code settings, `.claude/settings.local.json`, stay out of git; their global gitignore covers them.
 
 **How to work with the user**
@@ -41,7 +42,7 @@ This file is the core of the design: read it in full before any work. The rest i
 
 | File | What it holds | Read it |
 | --- | --- | --- |
-| `docs/plan.md` | Development plan: every step, done and to come; Rollout and rollback, the gates before v4 retires | At the start of every step |
+| `docs/plan.md` | Development plan: every step, done and to come; Rollout and rollback: the gates, and what to do when something goes wrong | At the start of every step |
 | `docs/build.md` | Repository and build: Layout, the CMake files, CMakePresets.json, texts.h and the general help, Dependencies; Packaging: the PKGBUILD, `tools/package.sh`, Installed files, Outside the package | When a step adds a file, or changes the build, the package or the general help |
 | `docs/conventions.md` | Code conventions: files, names, C, texts, the layout of lines, what a comment says (what, why, when), the Doxygen comments, the comments in the build's settings files, and what the rules mean for Python and bash, in the tools and the tests | Before writing or reviewing code |
 | `docs/helper.md` | egpuctl, the C23 helper: Commands, The command line, what `link --lock` and the other commands do in brief, How each part is built, Finding the eGPU, PCI registers, Running other programs, The run lock, Files in /etc and /boot, Output format | For any work on the helper |
@@ -50,7 +51,6 @@ This file is the core of the design: read it in full before any work. The rest i
 | `docs/requirements.md` | Security and correctness requirements: the IDs (S, H, R, C, T) that code, tests and reviews point at, and how each is met | When code or a test names an ID; before a review |
 | `docs/testing.md` | Testing and verification: the harness, the fake system, every test and what it covers, fuzzing, the checks on the user's machine, Done when | When a step adds or changes tests |
 | `docs/laptop.md` | The user's laptop: what was read from it and what the user ran on it, with dates | When a test or a fake models the laptop, or the user runs something on it |
-| `docs/parity.md` | Feature parity with v4: what egpuctl keeps, changes, drops and adds | When behaviour differs from v4, or a test allows a difference |
 | `docs/decisions.md` | Open questions and settled decisions, with dates | When a question comes up; a step that settles one adds it |
 | `docs/tray.md` | egpuctl-tray, the C++23/Qt 6 tray: its states, menu and window, how it's written | For the tray's steps |
 
@@ -64,7 +64,6 @@ You run on the laptop with the eGPU. A wrong register write or an early driver l
 
 - Run `sudo`, `pkexec` or anything else as root. For a root step, give the user the command and ask for its output.
 - Run egpuctl's `link`, `clock` or `system` against the real system, with or without root, `--plan` included, or an older build's `run`, `prepare` or `undo`. That includes starting them only to see a grammar error: `tests/unit/test_args.c` covers their grammar, and the `cli` test runs their grammar errors on the fake system only.
-- Run v4 (`egpu-linklock.sh`, its copy `reference/egpu-linklock-v4.sh`, or an installed `egpu-linklock` command) at all: since step 26 no test runs it either.
 - Write PCI configuration space (setpci, libpci writes) or any writable file under `/sys`; load or unload kernel modules.
 - Touch anything that uses the NVIDIA GPU before the user has locked it: `nvidia-smi`, `nvidia-settings`, `prime-run`, CUDA, Vulkan or OpenGL programs on it. They can load the driver around the lock.
 - Edit `/etc/default/grub`, `/etc/modprobe.d/`, `/boot`, systemd units or udev rules. Run `update-grub`, `grub-mkconfig`, `systemctl` with a changing verb, `modprobe` or `udevadm control`.
@@ -73,15 +72,15 @@ You run on the laptop with the eGPU. A wrong register write or an early driver l
 
 **Safe to do on your own:** build; run `./tools/check.sh`, the tests and the fuzzers (`./tools/fuzz.sh`; `fuzz_pcie`, which writes a config file for each input, runs only on the fake system and refuses to start anywhere else); run the harness, which runs egpuctl on the fake system inside `unshare --map-root-user --mount` (see Testing and verification), with `--update` or `--update-all` too, which change only `tests/expected/`; build and check the package with `./tools/package.sh`, which runs makepkg without `-s`, `-r` or `-i`, so it installs nothing, and keeps everything in `build/package`; run `egpuctl help`, `egpuctl COMMAND help` and `egpuctl version`. Read-only looks at the real system without root are fine too: `lspci`, reading files under `/sys` or `/proc`, `ls -l` on installed files, your own `journalctl` output.
 
-**What only the user does:** every root command (plans, real runs, installing the package with `sudo pacman -U`); plugging and powering the box; answering the open questions. Before the first real run they take a Timeshift snapshot, save their work and run it from a terminal, with v4 at hand.
+**What only the user does:** every root command (plans, real runs, installing the package with `sudo pacman -U`); plugging and powering the box; answering the open questions. Before the first real run they take a Timeshift snapshot, save their work and run it from a terminal.
 
-If the laptop resets or hangs during a test, stop. Ask for `sudo journalctl -b -1 -t egpuctl` (and `-t egpu-linklock` for v4) and don't retry until the cause is understood. Never suggest replugging the box while the driver is loaded.
+If the laptop resets or hangs during a test, stop. Ask for `sudo journalctl -b -1 -t egpuctl` and don't retry until the cause is understood. Never suggest replugging the box while the driver is loaded.
 
 ## Background
 
-The eGPU resets the laptop unless its PCIe link speed is locked before the NVIDIA driver loads. The bash script egpu-linklock v4 does that today; egpuctl replaces it.
+The eGPU resets the laptop unless its PCIe link speed is locked before the NVIDIA driver loads. egpuctl does that.
 
-**Hardware and software.** ASUS Vivobook S 16 OLED (2025, model M5606WA, AMD Ryzen AI 9 HX 370), with a GIGABYTE AORUS RTX 5060 Ti AI BOX on USB4. Manjaro, kernel 7.4.0-rc2 and the NVIDIA open driver 620.70.06 since Nov 28 (`linux74`, `linux74-nvidia-open` and `nvidia-utils`), with kmod 34.3; before that kernel 7.2 and the driver 615.71.09 (since Nov 12, so v4's runs of Nov 22 and egpuctl's of Nov 27 were on them). The Radeon iGPU drives the desktop; games run on the eGPU through `prime-run`.
+**Hardware and software.** ASUS Vivobook S 16 OLED (2025, model M5606WA, AMD Ryzen AI 9 HX 370), with a GIGABYTE AORUS RTX 5060 Ti AI BOX on USB4. Manjaro, kernel 7.4.0-rc2 and the NVIDIA open driver 620.70.06 since Nov 28 (`linux74`, `linux74-nvidia-open` and `nvidia-utils`), with kmod 34.3; before that kernel 7.2 and the driver 615.71.09 (since Nov 12, so the runs of Nov 22 and Nov 27 were on them). The Radeon iGPU drives the desktop; games run on the eGPU through `prime-run`.
 
 **The problem.** The GPU lowers its PCIe link speed when idle and raises it when rendering starts. Over this laptop's USB4 link, that speed change resets the whole machine at once (kernel bug 221319).
 
@@ -95,26 +94,25 @@ setpci -s 02:00.0 CAP_EXP+10.w=0020:0020   # Link Control on the port: retrain t
 
 Everything else makes that safe and visible: runtime power management off on the path, ASPM and L1 substates off, checks before and after, and loading the driver by hand with runtime D3 off.
 
-**How the driver is kept from loading on its own.** Both blocks are already on the user's system, made by the script's `prepare` (or `install` in v3 and v4):
+**How the driver is kept from loading on its own.** Both blocks are on the user's system since before egpuctl, and `system --prepare` makes them:
 
 - `/etc/modprobe.d/egpu-linklock.conf` holds `install nvidia /bin/false`, and the same for `nvidia_modeset`, `nvidia_drm` and `nvidia_uvm`. It stops udev and nvidia-modprobe; the lock loads the modules with `modprobe --ignore-install`.
 - The kernel parameters `modprobe.blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm thunderbolt.clx=0` sit at the start of `GRUB_CMDLINE_LINUX_DEFAULT` in `/etc/default/grub`. `thunderbolt.clx=0` turns off USB4 low-power states.
 - `/etc/modprobe.d/egpuctl-softdep.conf`, which `system --prepare` writes, and which the user put in place by hand on Nov 28: an empty `softdep MODULE pre:` for each of the four. modprobe skips a module's install line when the module has a softdep (kmod's `ignorecmd`), and of a module's softdep lines it takes only the first, reading its files sorted by name across its folders, with `modules.softdep` from the module folder among them (kmod 34's libkmod-config.c and libkmod-module.c). nvidia.ko 620 brings a softdep of its own (`pre:` crypto modules, in `modules.softdep`), and `/usr/lib/modprobe.d/nvidia-utils.conf` another (`softdep nvidia post: nvidia-uvm nvidia-drm`, in 615 already). The file's name sorts before both, so its empty softdeps come first, and modprobe runs the install lines. `--ignore-install` skips the module's own softdeps either way, so `link --lock` loads the modules as before.
 - The boot blacklist stops only what loads the driver by an alias, as udev does; a load by name, `modprobe nvidia` as nvidia-modprobe runs it, only the install line stops. `status` and the lock ask modprobe itself whether a load would get past the block (the block's check, under "status").
 
-**Why the lock runs by hand.** v3 and v4 also had a boot service: a udev rule started a systemd unit whenever the GPU appeared. The box drops and reconnects once or twice while it starts, and when the driver had already loaded by then, the login screen hung. Since Oct 18 the user locks by hand after logging in, once the box has settled: `sudo ./egpu-linklock.sh run 4 none`. They deleted the service and rule files by hand.
+**Why the lock runs by hand.** The laptop once had a boot service: a udev rule started a systemd unit whenever the GPU appeared. The box drops and reconnects once or twice while it starts, and when the driver had already loaded by then, the login screen hung. Since Oct 18 the user locks by hand after logging in, once the box has settled, now with `sudo egpuctl link --lock 4`. They deleted the service and rule files by hand.
 
-**Good to know.** `supergfxd` (ASUS GPU switching) fights over the eGPU, so v4 warns when it's enabled or running. The user shuts down before unplugging the box; sleep with the eGPU attached is untested.
+**Good to know.** `supergfxd` (ASUS GPU switching) fights over the eGPU, so `status` and the lock warn when it's enabled or running. The user shuts down before unplugging the box; sleep with the eGPU attached is untested.
 
 ## Goals, constraints and non-goals
 
 **Goals**
 
-- Keep the eGPU stable exactly as v4 does: lock the GPU link at Gen 4 with autonomous speed changes off, before the NVIDIA driver loads.
+- Keep the eGPU stable: lock the GPU link at Gen 4 with autonomous speed changes off, before the NVIDIA driver loads.
 - Make it convenient. The tray shows whether the box is connected, settled and locked, and whether the driver is loaded. One click starts the lock once the box has settled.
 - Keep the system close to stock. Nothing new stays installed besides the two programs, pacman tracks every file, and run-time state lives only in `/run`.
-- Lose no feature of the script, with one deliberate exception: the boot service.
-- Stay auditable. The code is checked against the numbered requirements, and an automated comparison shows it behaves like v4.
+- Stay auditable. The code is checked against the numbered requirements, and the harness pins its behaviour, every message, write and wait, in 38 scenarios.
 
 **Constraints**
 
@@ -128,7 +126,7 @@ Everything else makes that safe and visible: runtime power management off on the
 - No root daemon, system D-Bus service or KAuth helper.
 - No automatic lock at boot: the boot service hung the login screen when the box reconnected after the driver had loaded.
 - No NVML in either program, because its header comes with CUDA, not with the driver. GPU numbers come from `nvidia-smi`.
-- No new kernel parameters and no change to how the driver is blocked: v4's install lines block it, and the softdep file only makes modprobe run them (settled Nov 28). By kmod's rules, nvidia-utils.conf's softdep, in 615 already, had modprobe skip nvidia's line before the driver 620 too; nothing loaded the driver by name before the lock then, so nothing showed it.
+- No new kernel parameters and no change to how the driver is blocked: the block file's install lines block it, and the softdep file only makes modprobe run them (settled Nov 28). By kmod's rules, nvidia-utils.conf's softdep, in 615 already, had modprobe skip nvidia's line before the driver 620 too; nothing loaded the driver by name before the lock then, so nothing showed it.
 
 ## Architecture
 

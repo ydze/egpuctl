@@ -2,22 +2,19 @@
 
 egpuctl keeps an NVIDIA eGPU on USB4 from resetting the laptop it is plugged into. Before the
 NVIDIA driver loads, it locks the PCIe link of the GPU at one speed, with the hardware's own
-speed changes turned off, and only then loads the driver. It replaces the bash script
-egpu-linklock v4, with v4's checks, register writes, waits and messages.
+speed changes turned off, and only then loads the driver.
 
 It is written for one machine: an ASUS Vivobook S 16 OLED (M5606WA) with a GIGABYTE AORUS
 RTX 5060 Ti AI BOX, on Manjaro with the NVIDIA open driver. There, a change of the GPU's link
 speed resets the whole laptop (kernel bug 221319).
 
-Status: in testing, and in daily use on the laptop, with v4 at hand as the fallback. A tray
-program, egpuctl-tray, comes next; v4 retires once both have passed their checks on the laptop.
+Status: in testing, and in daily use on the laptop. A tray program, egpuctl-tray, comes next.
 
 ## How it works
 
 Two blocks keep the driver from loading on its own: `/etc/modprobe.d/egpu-linklock.conf`, with
 `egpuctl-softdep.conf` next to it so that modprobe honours it, and two kernel parameters in
-`/etc/default/grub`. `egpuctl system --prepare` sets them up once; v4 uses the same block file
-and parameters. modprobe skips a module's `install` line when the module has a softdep, as the
+`/etc/default/grub`. `egpuctl system --prepare` sets them up once. modprobe skips a module's `install` line when the module has a softdep, as the
 NVIDIA driver 620 has; the softdep file's empty softdeps come first, so modprobe runs the
 install lines again.
 `egpuctl status` asks modprobe itself (`modprobe --show-depends`) whether the block works.
@@ -58,9 +55,9 @@ it, and refuses once the driver is loaded: then only a reboot unlocks the link s
 `--plan` shows every change the action after it would make, and makes none. Every message also
 goes to the journal: `journalctl -t egpuctl`.
 
-Until December 2026 the commands kept v4's names: `run 4 none` is now `link --lock 4`, `prepare`
-is `system --prepare`, `undo` is `system --restore`, and `--dry-run` is `--plan`. v4's clocks
-`low` and `p0` gave way to `clock`, which takes the clocks from the driver's own list.
+Until December 2026 the commands had other names: `run 4 none` is now `link --lock 4`, `prepare`
+is `system --prepare`, `undo` is `system --restore`, and `--dry-run` is `--plan`. `run`'s
+clocks `low` and `p0` gave way to `clock`, which takes the clocks from the driver's own list.
 
 ## Building and installing
 
@@ -78,8 +75,9 @@ every file, and `sudo pacman -R egpuctl` removes them all.
 
 The tests run on a fake system, in a user and mount namespace of their own, so they never touch
 the real /sys, the journal or the system's programs. Their scratch folders go in /tmp, named
-`egpuctl-*`, and are gone when they end. A comparison harness runs v4 itself next to egpuctl on a
-simulated laptop and compares what each did.
+`egpuctl-*`, and are gone when they end. A harness runs egpuctl on a simulated laptop, in 38
+scenarios, and compares each run with its expected file in `tests/expected/`: every message,
+register write, program and wait, and every file it changed.
 
 ## If the laptop resets
 
@@ -87,18 +85,16 @@ simulated laptop and compares what each did.
 
 shows how far the run got in the boot before. Never replug the box while the driver is loaded.
 
-## Going back to v4
+## Removing it
 
-v4 and egpuctl use the same blocks, so going back is running v4 instead:
-`sudo ./reference/egpu-linklock-v4.sh run 4 none`. Whichever runs second in a boot finds the
-driver loaded and stops. To remove egpuctl, run `sudo pacman -R egpuctl` without
-`system --restore`, as v4 needs the blocks; the softdep file stays too, and keeps v4's block
-working.
+`sudo pacman -R egpuctl` removes the program, but not the blocks, which keep the driver from
+loading. `sudo egpuctl system --restore` before it removes them too, and the GRUB parameters;
+after a reboot the driver loads on its own again, and the resets come back.
 
 ## More
 
-`docs/DESIGN.md` and the files it lists in `docs/` have the whole design: requirements,
-interfaces, tests and every difference from v4. `CHANGELOG.md` sums up what changed.
+`docs/DESIGN.md` and the files it lists in `docs/` have the whole design: what each command
+does, requirements, interfaces and tests. `CHANGELOG.md` sums up what changed.
 
 ## License
 

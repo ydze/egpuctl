@@ -40,7 +40,7 @@ Most of the rules are checked, as part of `./tools/check.sh`: by the compiler an
 - Names: `TXT_HELP…` for help texts and `TXT_…` for the rest. They are grouped by command or by part of the program, and each group is a member group (under Documentation comments).
 - No text ends with a line break; the code that prints it adds one.
 - The command, action and option names the program matches (`link`, `--lock`, …) aren't texts; they stay in the code.
-- Nor is a file's content that v4 compares byte for byte. The block file's text (`HOST_BLOCK_TEXT` in `host.h`), the softdep file's (`HOST_SOFTDEP_TEXT`) and the kernel parameters (`GRUB_PARAMS` in `grub.h`) stay with the code that writes them.
+- Nor is a file's content that prepare compares byte for byte. The block file's text (`HOST_BLOCK_TEXT` in `host.h`), the softdep file's (`HOST_SOFTDEP_TEXT`) and the kernel parameters (`GRUB_PARAMS` in `grub.h`) stay with the code that writes them.
 - A help text is at most 80 columns wide; the `cli` test checks each command's help.
 
 **Lines**
@@ -56,7 +56,7 @@ Most of the rules are checked, as part of `./tools/check.sh`: by the compiler an
 A comment is written for someone reviewing the code without its history: the user, who reads the comments to review it, or a later session. It answers three questions, in this order:
 
 1. **What?** What the code does, as a caller or a reviewer sees it: its result, and what it changes on the system. How it does it is left to the code and, for a public function, to its `.c` file.
-2. **Why?** Why it is needed: what would go wrong without it, the requirement it meets (C2) or the part of v4 it follows.
+2. **Why?** Why it is needed: what would go wrong without it, or the requirement it meets (C2).
 3. **When?** When it is used: the situation it runs in, such as a command or one step of a command. That is not the list of its callers, which changes with the code and which a search finds.
 
 The `@details` of `sysfs_path()` in `sysfs.h` is the model, with one sentence for each question:
@@ -101,7 +101,7 @@ The comments in the C sources use Doxygen. `sysfs.h` and `sysfs.c` are the model
 - A header documents the contract, what a caller must know: sizes, NUL termination, what an output holds after a failure, what changes on the system. How the code works goes in the `.c` file.
 - A comment goes on its own line, above what it explains, never at the end of a line of code.
 - Inside a function, comments are plain `//` and answer why (under "What a comment says").
-- A comment names the requirement (C2) or the part of v4 it follows. History stays in git.
+- A comment names the requirement it meets (C2), or says what would go wrong without the code. History stays in git.
 
 **Comments in the build's settings files**
 

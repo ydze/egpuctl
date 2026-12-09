@@ -13,33 +13,32 @@ One CMake project builds both programs; the user's folder names, `egpuctl/` and 
   README.md  LICENSE  CHANGELOG.md
   docs/                    this brief: DESIGN.md, the core, and the parts it lists (plan.md,
                            build.md, conventions.md, helper.md, commands.md, interface.md,
-                           requirements.md, testing.md, laptop.md, parity.md, decisions.md,
-                           tray.md)
+                           requirements.md, testing.md, laptop.md, decisions.md, tray.md)
   egpuctl/                 the C23 helper
     CMakeLists.txt
     src/main.c             checks the arguments, then runs one command
     src/args.c, args.h     the command table and the argument grammar (S3)
-    src/output.c, output.h v4's messages, the journal, the JSON lines, the result codes
+    src/output.c, output.h the messages, the journal, the JSON lines, the result codes
     src/json.c, json.h     one JSON line, built in a fixed buffer, and the lock record read back
     src/kmsg.c, kmsg.h     the kernel log, /dev/kmsg as dmesg reads it: when the driver loaded
     src/sysfs.c, sysfs.h   small files from /sys and /proc, read safely; power/control written
     src/egpu.c, egpu.h     finding the eGPU: the GPU, its functions and its PCI path
-    src/pcie.c, pcie.h     PCI registers read and written through libpci, and v4's words for them
+    src/pcie.c, pcie.h     PCI registers read and written through libpci, and the words for them
     src/pcie_regs.h        the register offsets and field masks, by their PCIe names (C4)
     src/program.c, program.h  other programs: absolute paths, a fixed environment, time limits
-    src/host.c, host.h     v4's checks of the laptop: preflight, the driver autoload blocks,
+    src/host.c, host.h     the checks of the laptop: preflight, the driver autoload blocks,
                            the driver, supergfxd
     src/files.c, files.h   files in /etc and /boot: read whole, searched, written whole (S6)
     src/grub.c, grub.h     the kernel parameters in /etc/default/grub, and the GRUB menu
     src/blocks.c, blocks.h system --prepare and --restore: the driver autoload blocks
-    src/link.c, link.h     the eGPU's link as v4 shows and checks it: show_state(), check_alive()
+    src/link.c, link.h     the eGPU's link, read, shown and checked: link_show(), link_alive()
     src/record.c, record.h the lock record, /run/egpuctl/state.json, and the clock record,
                            /run/egpuctl/clocks.json: read, and written
     src/runlock.c, runlock.h  the run lock (H7), /run/egpuctl/lock
     src/nvidia.c, nvidia.h what nvidia-smi prints: status's query, and the driver's list of
                            clocks
     src/status.c, status.h the status command
-    src/run.c, run.h       link --lock, v4's run: its checks, its five steps, the lock record
+    src/run.c, run.h       link --lock: its checks, its five steps, the lock record
                            of how it ended, and the dry run's plan of each write; link
                            --unlock and its plan
     src/clock.c, clock.h   clock --lock and clock --unlock: the clocks through nvidia-smi,
@@ -75,11 +74,9 @@ One CMake project builds both programs; the user's folder names, `egpuctl/` and 
   tools/package.sh         the package built from master and checked, in build/package
   packaging/               PKGBUILD; egpuctl-tray.desktop and egpuctl-tray.notifyrc come
                            with the tray
-  reference/               v4, its content never changed: never built or installed; executable,
-                           so the user can run it from there
 ```
 
-The helper builds to `build/<preset>/egpuctl/egpuctl`. During development the user runs it as `sudo ./build/dev/egpuctl/egpuctl link --lock 4` from the project folder, the way they ran v4.
+The helper builds to `build/<preset>/egpuctl/egpuctl`. During development the user runs it as `sudo ./build/dev/egpuctl/egpuctl link --lock 4` from the project folder.
 
 **The top CMakeLists.txt**
 
@@ -92,7 +89,7 @@ The helper builds to `build/<preset>/egpuctl/egpuctl`. During development the us
 - `option(EGPUCTL_ANALYZE … OFF)`, for the analyze preset: `-fanalyzer` in the flags target, and clang-tidy on every source through `CMAKE_C_CLANG_TIDY`, given GCC's command line minus `-fanalyzer`. The analyzer has room to follow each function's paths, `--param=analyzer-bb-explosion-factor=50 --param=analyzer-max-enodes-per-program-point=32` (`EGPUCTL_ANALYZER_FLAGS`, which clang-tidy's command line leaves out too): at its own limits it gave up early in 8 of the 18 sources egpuctl had when the limits were set, with these in none. It costs about 20 s more, mostly in two long unit tests.
 - `option(EGPUCTL_FUZZ … OFF)`, for the fuzz preset: the fuzz targets linked with libFuzzer (`-fsanitize=fuzzer`) instead of `tests/fuzz/replay.c`, and no test `fuzz`.
 - `enable_testing()` and `add_subdirectory(tests)`.
-- `include(GNUInstallDirs)` and the install rules, for `cmake --install` with the prefix `/usr`: README.md and CHANGELOG.md to `share/doc/egpuctl` (`CMAKE_INSTALL_DOCDIR`); the program's rule is in egpuctl/CMakeLists.txt. The PKGBUILD installs the license. Nothing else has a rule, so the tests and `reference/` are never installed.
+- `include(GNUInstallDirs)` and the install rules, for `cmake --install` with the prefix `/usr`: README.md and CHANGELOG.md to `share/doc/egpuctl` (`CMAKE_INSTALL_DOCDIR`); the program's rule is in egpuctl/CMakeLists.txt. The PKGBUILD installs the license. Nothing else has a rule, so the tests are never installed.
 - When the C++ tray links the same flags target, wrap the C-only flags, such as `-Wmissing-prototypes`, in `$<$<COMPILE_LANGUAGE:C>:…>`.
 
 **egpuctl/CMakeLists.txt:** everything but `main.c` is a static library, `egpuctl_core`, so the tests link the same code the program runs. It holds the sources and headers, `src/texts.h` included, links `egpuctl_build_flags` PRIVATE, and has the PUBLIC compile definitions `_GNU_SOURCE`, `EGPUCTL_VERSION="${PROJECT_VERSION}${EGPUCTL_VERSION_SUFFIX}"` and `EGPUCTL_INTERFACE_VERSION=${EGPUCTL_INTERFACE_VERSION}`. Then `add_executable(egpuctl src/main.c)`, linked with `egpuctl_core` and `egpuctl_build_flags`. libpci comes through pkg-config (`pkg_check_modules(LIBPCI REQUIRED IMPORTED_TARGET libpci)`), linked PRIVATE to `egpuctl_core` because only `pcie.c` includes its header; CMake still passes it on to the programs, as it does a static library's libraries. `install(TARGETS egpuctl ...)` puts the program in `bin`, its mode spelled out as 0755, which is CMake's default too (S1).
@@ -159,7 +156,7 @@ A PKGBUILD in `packaging/` makes both programs one pacman package, `egpuctl`. pa
 **tools/package.sh** builds the package and checks it. It installs nothing.
 
 - It runs makepkg, without `-s`, `-r` or `-i` but with `--check`, on a copy of the PKGBUILD in `build/package`, emptied first. makepkg writes the version `pkgver()` gives into the PKGBUILD it runs, so the tracked one stays as it is. makepkg's clone of the repository, its work and the package stay there too, whatever makepkg.conf says (`BUILDDIR`, `PKGDEST`, `SRCDEST` and `PKGEXT=.pkg.tar.zst`).
-- Then `tests/check_package.py` checks the package file, as pacman will install it (S1): every entry is root:root; `/usr/bin/egpuctl` is 0755, the documents 0644, the folders 0755, and nothing is setuid, setgid or writable by others; it holds exactly the files in the table below and makepkg's `.BUILDINFO`, `.MTREE` and `.PKGINFO`, no `.INSTALL`, so no test and nothing of `reference/`. `.PKGINFO` has the name, the architecture, the license, the dependencies as the PKGBUILD lists them and no `backup` entry. The package's version must start with the version the program in it gives, run on the fake system. Last, the hardening test runs on that program, which makepkg has stripped.
+- Then `tests/check_package.py` checks the package file, as pacman will install it (S1): every entry is root:root; `/usr/bin/egpuctl` is 0755, the documents 0644, the folders 0755, and nothing is setuid, setgid or writable by others; it holds exactly the files in the table below and makepkg's `.BUILDINFO`, `.MTREE` and `.PKGINFO`, no `.INSTALL`, so no test. `.PKGINFO` has the name, the architecture, the license, the dependencies as the PKGBUILD lists them and no `backup` entry. The package's version must start with the version the program in it gives, run on the fake system. Last, the hardening test runs on that program, which makepkg has stripped.
 - It takes about 3.5 minutes, most of it the tests. It prints one line per check, as `tools/check.sh` does, with the logs in `build/logs/package.log` and `package-contents.log`, and says when the working tree has changes `master` hasn't, which aren't in the package. Its last line is the command the user runs to install the file it checked: `sudo pacman -U …/build/package/egpuctl-1.0.0dev.r21.g1a2b3c4-1-x86_64.pkg.tar.zst`.
 - Not `makepkg -sri` in `packaging/`: it would leave the PKGBUILD's version changed in git and makepkg's files in `packaging/`, and install a package nobody had checked.
 
@@ -178,9 +175,9 @@ A PKGBUILD in `packaging/` makes both programs one pacman package, `egpuctl`. pa
 **Outside the package**
 
 - `/run/egpuctl/`: the lock record, the clock record and the run lock, gone at every reboot.
-- `/etc/modprobe.d/egpu-linklock.conf` and the GRUB line: made by `system --prepare` (already on the system), removed by `system --restore`. The file keeps v4's name, so both versions see the same block.
+- `/etc/modprobe.d/egpu-linklock.conf` and the GRUB line: made by `system --prepare` (already on the system), removed by `system --restore`. The file keeps the name it had on the laptop before egpuctl, until step 31 renames it.
 - `/etc/modprobe.d/egpuctl-softdep.conf`: made by `system --prepare`, removed by `system --restore`, as the block file, for the same reasons; on the laptop the user made it by hand on Nov 28, with prepare's text.
-- The package doesn't carry the block file. Otherwise `pacman -R egpuctl` would remove the block that going back to v4 needs, and pacman would refuse to install over the file v4 wrote; prepare is needed anyway for the GRUB parameters, which no package can carry.
+- The package doesn't carry the block file. pacman would refuse to install over the file already on the laptop, and prepare is needed anyway for the GRUB parameters, which no package can carry.
 - `~/.config`: the tray's settings and, if the user turns it on, its autostart entry.
 
 **Removing everything:** `sudo egpuctl system --restore` removes the driver blocks and kernel parameters (`system --plan restore` shows first what it would remove), then `sudo pacman -R egpuctl` removes the programs. Settings in `~/.config` stay until the user deletes them.

@@ -2,13 +2,13 @@
 
 Part of egpuctl's design: `docs/DESIGN.md` is the core, and lists every part.
 
-The helper came first, in 16 small steps, and step 17, which the update of Nov 28 called for; then the refactoring the user asked for on Dec 2, steps 18 to 20, the documentation of the sources they asked for on Dec 6, steps 21 to 25, and v4's removal from the repository they asked for on Dec 8, steps 26 to 31. The tray's steps come next. Each step ends with something that builds and runs; one commit per step, tagged `step-NN`. What a step did, decided and tested is in its commit message (`git show step-NN`); how its parts work is in the other files, as they read now.
+The helper came first, in 16 small steps, and step 17, which the update of Nov 28 called for; then the refactoring the user asked for on Dec 2, steps 18 to 20, the documentation of the sources they asked for on Dec 6, steps 21 to 25, and the old script's removal from the repository, which they asked for on Dec 8, steps 26 to 31. The tray's steps come next. Each step ends with something that builds and runs; one commit per step, tagged `step-NN`. What a step did, decided and tested is in its commit message (`git show step-NN`); how its parts work is in the other files, as they read now.
 
 **Foundations: nothing touches the system**
 
 - [x] **1. Project setup:** CMake, presets, warnings and hardening, `texts.h`, `help` and `version`, git. `step-01`, Nov 21.
 - [x] **2. Command skeleton:** the command table, the argument grammar (S3), the help texts, exit codes. `step-02`, Nov 21.
-- [x] **3. Messages and errors:** v4's log, step, warn and fail output, the journal through `syslog()`, JSON lines, result codes. `step-03`, Nov 21.
+- [x] **3. Messages and errors:** the log, step, warn and fail output, the journal through `syslog()`, JSON lines, result codes. `step-03`, Nov 21.
 - [x] **4. Tests:** CTest, unit tests for the grammar and the messages, the sanitize and analyze presets, the workflow presets. `step-04`, Nov 22.
 
 **Reading the system: read-only, safe on the user's machine**
@@ -17,15 +17,15 @@ The helper came first, in 16 small steps, and step 17, which the update of Nov 2
 - [x] **6. Finding the eGPU:** the GPU, its functions, and the PCI path up to the root port. `step-06`, Nov 22.
 - [x] **7. PCI registers through libpci:** capabilities, reading and decoding registers, named constants (C4). `step-07`, Nov 22.
 - [x] **8. Running other programs:** absolute paths, a clean environment, time limits, abandoning a stuck program (R1). `step-08`, Nov 22.
-- [x] **9. `status`:** the first complete command, and the lock record's format. `step-09`, Nov 22; the user compared it with v4's on the laptop the same day.
+- [x] **9. `status`:** the first complete command, and the lock record's format. `step-09`, Nov 22; the user ran it on the laptop the same day.
 
 **Changing the system: carefully**
 
 - [x] **10. `prepare` and `undo`** (now `system --prepare` and `--restore`): files written whole, backups, the GRUB line. `step-10`, Nov 22.
-- [x] **11. `run`, planning:** every check and the dry run (H6). `step-11`, Nov 22; on the laptop on Nov 23 the dry run planned exactly v4's writes.
+- [x] **11. `run`, planning:** every check and the dry run (H6). `step-11`, Nov 22; on the laptop on Nov 23 the dry run planned exactly the lock's writes.
 - [x] **12. `run`, the lock:** keep awake, ASPM and L1 substates off, lock, retrain and verify, H1, held signals (R3), journal syncs (R4). `step-12`, Nov 23.
 - [x] **13. `run`, the driver:** module loading, the checks after it, clocks, the lock record, the run lock (H7). `step-13`, Nov 24.
-- [x] **14. Comparison harness:** v4 itself against egpuctl, with a simulator in the hardware's place, every difference fixed or listed. `step-14`, Nov 25.
+- [x] **14. Harness:** egpuctl's runs on fake systems, judged by their timelines, with a simulator in the hardware's place. `step-14`, Nov 25.
 - [x] **15. Hardening pass:** fuzz targets in `tests/fuzz`, `clearenv()` first in `main()` (S2), the analyzers' last look, release-build checks (S5, S7). `step-15`, Nov 26.
 - [x] **16. Package:** the PKGBUILD, `tools/package.sh` and `check_package.py`. `step-16`, Nov 27; the user installed it and made the first real run the same day.
 
@@ -53,10 +53,10 @@ While the installed package goes through its days of testing, the user asked for
 
 **v4 out of the repository, from Dec 8**
 
-The user asked for v4 to go from the repository, with every mention of it in the code, the comments, the docs and CLAUDE.md, so that egpuctl is the base and its terminal texts and prepare's files can change. v4 stays in git history as the fallback, `git show step-25:reference/egpu-linklock-v4.sh`. Six steps:
+The user asked for v4 to go from the repository, with every mention of it in the code, the comments, the docs and CLAUDE.md, so that egpuctl is the base and its terminal texts and prepare's files can change. It stays in git history. Six steps:
 
 - [x] **26. The tests without v4:** the `run` and `blocks` tests hold what they took from v4 as constants, with sed and awk of their own; the harness runs egpuctl alone and compares each run with its expected file in `tests/expected/`, which `--update` writes anew where only texts changed; `v4tools.py` is gone. `step-26`, Dec 9.
-- [ ] **27. The docs and CLAUDE.md without v4:** `reference/` deleted, parity.md folded into commands.md and helper.md; README.md and CHANGELOG.md with the user's OK.
+- [x] **27. The docs and CLAUDE.md without v4:** `reference/` deleted, parity.md folded into commands.md and helper.md; README.md and CHANGELOG.md with the user's OK. `step-27`, Dec 9.
 - [ ] **28. The helper's sources:** comments and names with the real reasons in place of v4, the texts that name v4, and restore without the old boot service's cleanup and its note about /usr/local/sbin.
 - [ ] **29. The tests and tools** the same way; then `tools/check_docs.py` refuses "v4" and "egpu-linklock".
 - [ ] **30. The terminal texts** the user wants changed, once the tests' expected texts are gathered in `tests/texts.py`.
@@ -74,18 +74,14 @@ The user asked for v4 to go from the repository, with every mention of it in the
 
 ## Rollout and rollback
 
-v4 stays the user's working tool until egpuctl has passed four gates, and going back is always one command. A stage starts only when the gate before it is passed. A failed gate means a fix and a repeat of that stage, with v4 still in use.
+egpuctl passes four gates on its way to daily use. A stage starts only when the gate before it is passed. A failed gate means a fix and a repeat of that stage.
 
-1. **Build:** the C23 helper, tests, harness and analyzers, all against fakes. Gate: the harness matches v4 and every check is clean.
-2. **The user's machine:** `status`, the dry run, the first real run. Gate: the dry run plans exactly v4's writes, and the first run locks at Gen 4. Passed Nov 27, with the package.
-3. **Daily use:** locking from the terminal through cold boots, with v4 as the fallback. Gate: a week of cold boots without a problem. Under way: by Dec 7, days without a problem; the user keeps it open for a few more days of testing.
+1. **Build:** the C23 helper, tests, harness and analyzers, all against fakes. Gate: the harness passes and every check is clean.
+2. **The user's machine:** `status`, the dry run, the first real run. Gate: the dry run plans exactly the lock's writes, and the first run locks at Gen 4. Passed Nov 27, with the package.
+3. **Daily use:** locking from the terminal through cold boots. Gate: a week of cold boots without a problem. Under way: by Dec 7, days without a problem; the user keeps it open for a few more days of testing.
 4. **Tray:** build it, test it on Plasma, lock from the tray. Gate: every Done-when box ticked.
-5. **v4 retired**, kept as an archive.
 
-**Going back to v4**
+**When something goes wrong**
 
-- Both versions use the same driver blocks and kernel parameters, so switching changes no setup. The user just runs `sudo ./egpu-linklock.sh run 4 none` instead, or `sudo ./reference/egpu-linklock-v4.sh run 4 none` from the project folder.
-- Running both in one boot is safe: whichever runs second finds the driver loaded and stops.
-- To remove the new programs: `sudo pacman -R egpuctl`. Skip `system --restore` when going back to v4, since v4 needs the same blocks.
 - After a reset during testing, `sudo journalctl -b -1 -t egpuctl` shows how far the run got. The Timeshift snapshot from the first real run covers anything else.
-- The user keeps v4 where it is until the tray gate is passed, and after that as an archive.
+- To remove the program: `sudo pacman -R egpuctl`. Its blocks and the GRUB parameters stay, and keep the driver from loading; `sudo egpuctl system --restore` before it removes them too, and the resets come back.
