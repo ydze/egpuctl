@@ -2,7 +2,7 @@
 
 Part of egpuctl's design: `docs/DESIGN.md` is the core, and lists every part.
 
-The helper came first, in 16 small steps, and step 17, which the update of Nov 28 called for; then the refactoring the user asked for on Dec 2, steps 18 to 20, and the documentation of the sources they asked for on Dec 6, steps 21 to 25. The tray's steps come next. Each step ends with something that builds and runs; one commit per step, tagged `step-NN`. What a step did, decided and tested is in its commit message (`git show step-NN`); how its parts work is in the other files, as they read now.
+The helper came first, in 16 small steps, and step 17, which the update of Nov 28 called for; then the refactoring the user asked for on Dec 2, steps 18 to 20, the documentation of the sources they asked for on Dec 6, steps 21 to 25, and v4's removal from the repository they asked for on Dec 8, steps 26 to 31. The tray's steps come next. Each step ends with something that builds and runs; one commit per step, tagged `step-NN`. What a step did, decided and tested is in its commit message (`git show step-NN`); how its parts work is in the other files, as they read now.
 
 **Foundations: nothing touches the system**
 
@@ -50,6 +50,17 @@ While the installed package goes through its days of testing, the user asked for
 - [x] **23. The C tests** in `tests/unit` and `tests/fuzz`, with the fuzz targets' `seeds.py` and `fake_device.py`, to the same rules, and `./tools/check.sh` checks them too. A test's case written as one macro call keeps its fields on its line (conventions.md, For the tests). `pcie_link_line()` and `pcie_lnkctl2_line()`, which only the tests called, are gone. `step-23`, Dec 7.
 - [x] **24. The fake system** in `tests/fakesystem`, and `tests/testlib.py`, to the same rules, and `./tools/check.sh` checks them too. A Python text of several lines is laid out as a C text is (conventions.md, Python). `step-24`, Dec 7.
 - [x] **25. The Python tests**, `tests/check_*.py`, to the same rules, and `./tools/check.sh` checks them too. A table that goes to a call is a variable first, as a text is (conventions.md, Python). `step-25`, Dec 8.
+
+**v4 out of the repository, from Dec 8**
+
+The user asked for v4 to go from the repository, with every mention of it in the code, the comments, the docs and CLAUDE.md, so that egpuctl is the base and its terminal texts and prepare's files can change. v4 stays in git history as the fallback, `git show step-25:reference/egpu-linklock-v4.sh`. Six steps:
+
+- [x] **26. The tests without v4:** the `run` and `blocks` tests hold what they took from v4 as constants, with sed and awk of their own; the harness runs egpuctl alone and compares each run with its expected file in `tests/expected/`, which `--update` writes anew where only texts changed; `v4tools.py` is gone. `step-26`, Dec 9.
+- [ ] **27. The docs and CLAUDE.md without v4:** `reference/` deleted, parity.md folded into commands.md and helper.md; README.md and CHANGELOG.md with the user's OK.
+- [ ] **28. The helper's sources:** comments and names with the real reasons in place of v4, the texts that name v4, and restore without the old boot service's cleanup and its note about /usr/local/sbin.
+- [ ] **29. The tests and tools** the same way; then `tools/check_docs.py` refuses "v4" and "egpu-linklock".
+- [ ] **30. The terminal texts** the user wants changed, once the tests' expected texts are gathered in `tests/texts.py`.
+- [ ] **31. Prepare's files:** their new content, and the block file renamed, with no migration code: the user removes the old one by hand before `system --prepare`.
 
 **The tray** gets its own list once the helper has passed the week of cold boots. A draft order, to agree with the user then:
 

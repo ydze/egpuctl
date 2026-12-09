@@ -1,11 +1,11 @@
 """The fake system the tests run on, laid out like the real one, and the laptop in it.
 
 It builds, in a folder, the parts of /sys, /proc, /run, /dev, /etc, /usr and /boot that egpuctl
-and v4 read or change, and a fake for every program egpuctl runs; run.sh mounts them over the
-real paths in the test's namespace. It is needed because egpuctl has no test hooks (S5): the
-build that is tested reads, writes and runs what is at the real paths, so the tests put fakes
-there, and nothing real is read, written or run. Every test that runs egpuctl or v4 builds its
-systems with it, and so do the fuzz targets' seeds and fuzz_pcie.
+reads or changes, and a fake for every program egpuctl runs; run.sh mounts them over the real
+paths in the test's namespace. It is needed because egpuctl has no test hooks (S5): the build
+that is tested reads, writes and runs what is at the real paths, so the tests put fakes there,
+and nothing real is read, written or run. Every test that runs egpuctl builds its systems with
+it, and so do the fuzz targets' seeds and fuzz_pcie.
 
     system = FakeSystem(folder)       # a system with no PCI devices, prepared as v4 left it
     laptop(system, driver=False)      # this laptop with the eGPU connected
@@ -19,8 +19,7 @@ the softdep file and the driver 620's softdeps, which the fake modprobe's --show
 GRUB file, /boot with the GRUB menu, which the fake update-grub and grub-mkconfig rebuild, the
 folders of v4's boot service, and /usr/local/sbin; snapshot() tells what is in them. /dev/kmsg
 is the kernel log (set_kernel_log()). hold_run_lock() takes egpuctl's run lock, as another
-egpuctl would hold it. add_v4_programs() fakes the programs only v4 runs, and simulate() has
-hardware.py play the hardware's part in a run.
+egpuctl would hold it, and simulate() has hardware.py play the hardware's part in a run.
 
 Author: Claude Code (Anthropic)
 Reviewer: Yuriy Dzera
@@ -50,13 +49,6 @@ STUCK_PY = os.path.join(HERE, "stuck.py")
 
 # The programs egpuctl runs (program.c), each faked at its path in /usr/bin.
 PROGRAMS = ("journalctl", "sync", "modprobe", "udevadm", "nvidia-smi", "systemctl", "update-grub", "grub-mkconfig")
-
-# The programs only v4 runs, faked by v4tools.py.
-V4_PROGRAMS = ("setpci", "logger", "dmesg")
-
-# Every program v4 runs, bash's builtins aside: its PATH in the comparison harness has a link to
-# each that is installed (add_v4_path()).
-V4_USES = ("bash", "env", "basename", "dirname", "readlink", "cat", "grep", "sed", "awk", "head", "tr", "sleep", "mkdir", "cp", "rm", "mktemp", "install", "mv") + PROGRAMS + V4_PROGRAMS
 
 # v4's PARAMS: what prepare puts on the kernel's command line.
 PARAMS = "modprobe.blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm thunderbolt.clx=0"
@@ -913,51 +905,12 @@ class FakeSystem:
         elif os.path.exists(script_path):
             os.remove(script_path)
 
-    def add_v4_programs(self):
-        """Puts fakes of the programs v4 runs and egpuctl doesn't: setpci, logger and dmesg.
-
-        Each is a Python script, mounted over the real one, that runs v4tools.py; they record
-        no calls. ROOT/tmp is made too, for v4's TMPDIR. It is needed so that v4 runs on the
-        fake system in the comparison harness. It is used for each of the harness's systems.
-        """
-        os.makedirs(self.path("/tmp"), exist_ok=True)
-        for name in V4_PROGRAMS:
-            path = os.path.join(self.root, "usr", "bin", name)
-            text = (
-                "#!/usr/bin/python3 -IBS\n"
-                f"# A fake {name} for v4 (v4tools.py): run.sh mounts it over /usr/bin/{name}.\n"
-                "import sys\n"
-                f"sys.path.insert(0, {HERE!r})\n"
-                "import v4tools\n"
-                f"v4tools.main({name!r})\n"
-            )
-            write(path, text)
-            os.chmod(path, 0o755)
-
-    def add_v4_path(self):
-        """Makes ROOT/v4bin, v4's PATH in the comparison harness.
-
-        A link to each program v4 runs, as /usr/bin has it in the test's namespace, but none to
-        a fake that isn't installed. In /usr/bin that fake is a file v4 can't execute, and
-        bash's command -v reports such a file as found, where a system without the program has
-        none. It is needed so that v4 finds a program missing exactly where the scenario says.
-        It is used for each of the harness's systems.
-        """
-        folder = self.path("/v4bin")
-        if os.path.lexists(folder):
-            shutil.rmtree(folder)
-        os.makedirs(folder)
-        for name in V4_USES:
-            fake = os.path.join(self.root, "usr", "bin", name)
-            if not os.path.exists(fake) or os.access(fake, os.X_OK):
-                os.symlink(f"/usr/bin/{name}", os.path.join(folder, name))
-
     def simulate(self, **scenario):
         """Has the hardware simulator, hardware.py, play the hardware's part in the runs.
 
         It writes ROOT/hardware.json, with this laptop's GPU, the port above it and the box
         unless the scenario says otherwise; run.sh starts the simulator when it is there. It is
-        needed for the comparison harness. It is used for each of its systems.
+        needed for the harness. It is used for each of its systems.
 
         Args:
             **scenario: the scenario's members, as hardware.py reads them.

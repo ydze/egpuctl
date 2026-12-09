@@ -1,0 +1,8 @@
+command: egpuctl link --lock 4
+exit: 1
+timeline:
+  fail    Another egpuctl link --lock, link --unlock, clock --lock, clock --unlock, system --prepare or system --restore is running. Try again once it has finished.
+  run     journalctl --sync
+  run     sync
+lock record: as it was
+files changed: none

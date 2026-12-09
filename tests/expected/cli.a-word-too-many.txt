@@ -1,0 +1,9 @@
+command: egpuctl link --lock 4 extra
+exit: 1
+stderr first: egpuctl link help
+timeline:
+  fail    egpuctl link doesn't take 'extra'
+  run     journalctl --sync
+  run     sync
+lock record: as it was
+files changed: none

@@ -1,0 +1,21 @@
+command: egpuctl status
+exit: 1
+timeline:
+  info    == Link lock
+  info    In this boot: no lock recorded ('sudo egpuctl link --lock 4' locks the link and loads the driver)
+  run     systemctl is-enabled supergfxd.service
+  run     systemctl is-active supergfxd.service
+  info    == Driver autoload blocks
+  info    Boot blacklist: active in this boot
+  info    Block for apps / nvidia-modprobe: in place (/etc/modprobe.d/egpu-linklock.conf)
+  run     modprobe --show-depends nvidia
+  run     modprobe --show-depends nvidia_modeset
+  run     modprobe --show-depends nvidia_drm
+  run     modprobe --show-depends nvidia_uvm
+  info    The block works: modprobe would load none of nvidia, nvidia_modeset, nvidia_drm and nvidia_uvm (modprobe --show-depends)
+  info    NVIDIA driver: not loaded
+  fail    No NVIDIA GPU on the PCI bus. Is the box on, plugged in and authorized? (boltctl list)
+  run     journalctl --sync
+  run     sync
+lock record: as it was
+files changed: none

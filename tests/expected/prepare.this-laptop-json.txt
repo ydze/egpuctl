@@ -1,0 +1,26 @@
+command: egpuctl system --prepare --json
+exit: 0
+result: true done Done. Reboot now.
+steps: 0
+timeline:
+  info    == Blocking automatic loading of the NVIDIA driver
+  info    Block for apps / nvidia-modprobe: already in place (/etc/modprobe.d/egpu-linklock.conf)
+  info    Created /etc/modprobe.d/egpuctl-softdep.conf
+  info    Boot parameters: already in /etc/default/grub
+  info    GRUB menu already up to date
+lock record: as it was
+files changed:
+  etc/modprobe.d/egpuctl-softdep.conf: a text file 644
+      # Written by "egpuctl prepare"; removed by "egpuctl undo".
+      # modprobe skips a module's "install" line (egpu-linklock.conf) when the module has a softdep,
+      # and it uses only the first softdep line it finds for a module, reading its files sorted by
+      # name. nvidia.ko 620 brings its own softdep (modules.softdep), and
+      # nvidia-utils.conf adds another. These empty ones come first, as this file's name sorts
+      # before both, so the install lines apply again. "egpuctl run" loads the modules with
+      # "modprobe --ignore-install", which skips their softdeps either way.
+      softdep nvidia pre:
+      softdep nvidia_modeset pre:
+      softdep nvidia_drm pre:
+      softdep nvidia_uvm pre:
+  run/egpuctl: folder 755
+  run/egpuctl/lock: a text file 600

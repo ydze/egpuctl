@@ -1,0 +1,15 @@
+command: egpuctl link --lock 4
+exit: 1
+timeline:
+  run     udevadm settle --timeout=10
+  info    == Checks
+  fail    The NVIDIA driver is already loaded (it was loaded 9 s after boot).
+              The boot parameters are not active in this boot (they are missing from /proc/cmdline).
+              Check that 'update-grub' finished without errors ('sudo egpuctl system --prepare' runs it again),
+              then reboot.
+  run     journalctl --sync
+  run     sync
+lock record: as it was
+files changed:
+  run/egpuctl: folder 755
+  run/egpuctl/lock: a text file 600

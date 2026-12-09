@@ -1,16 +1,15 @@
-"""Checks egpuctl system --prepare and --restore, and their plans, on fake systems, against v4.
+"""Checks egpuctl system --prepare and --restore, and their plans, on fake systems.
 
---prepare and --restore do what v4's cmd_prepare() and cmd_uninstall() did; their dry runs are
-system --plan prepare and --plan restore. Each scenario builds a fake system and runs one of them
-on it, on the terminal and with --json, each on a fresh one. stdout, stderr, the journal, the
-programs called and every file in the folders prepare and restore change (/etc/default,
-/etc/modprobe.d, /etc/systemd/system, /etc/udev/rules.d, /usr/local/sbin and /boot, with their
-permissions) are compared with what v4 does, apart from the changes under Feature parity in
-docs/parity.md. What the GRUB file must become comes from v4's own sed and awk, taken from V4 and
-run on a scratch copy of the file; the block file's text and the kernel parameters are compared
-with V4's too. It is needed because these two commands change how the laptop boots: a wrong GRUB
-file can keep it from booting, and without the block the driver loads before the lock. It runs
-as CTest's test blocks, in every build.
+--prepare puts the blocks in place, and --restore takes them away; their dry runs are system
+--plan prepare and --plan restore. Each scenario builds a fake system and runs one of them on it,
+on the terminal and with --json, each on a fresh one. stdout, stderr, the journal, the programs
+called and every file in the folders prepare and restore change (/etc/default, /etc/modprobe.d,
+/etc/systemd/system, /etc/udev/rules.d, /usr/local/sbin and /boot, with their permissions) are
+compared with what they must be. What the GRUB file must become comes from sed and awk, run on a
+scratch copy of the file: an edit written another way than egpuctl's, as a second opinion. It is
+needed because these two commands change how the laptop boots: a wrong GRUB file can keep it
+from booting, and without the block the driver loads before the lock. It runs as CTest's test
+blocks, in every build.
 
 Prepare writes the softdep file too, which restore removes; the fake systems here start as
 prepare leaves the laptop, with both files, unless a scenario says otherwise, as for this laptop
@@ -22,18 +21,16 @@ with busy while another egpuctl holds it, before anything else, and link --lock 
 --prepare goes on does too; the dry runs take none. Last, R2: --prepare finishes when nobody
 reads what it prints.
 
-Usage: check_blocks.py EGPUCTL V4
+Usage: check_blocks.py EGPUCTL
 
-EGPUCTL is the egpuctl built, and V4 is v4's script, reference/egpu-linklock-v4.sh. It prints
-one line per check, then a last line that sums up. Exits with 0 when every check passed, 1
-otherwise.
+EGPUCTL is the egpuctl built. It prints one line per check, then a last line that sums up. Exits
+with 0 when every check passed, 1 otherwise.
 
 Author: Claude Code (Anthropic)
 Reviewer: Yuriy Dzera
 """
 import json
 import os
-import re
 import shlex
 import subprocess
 import sys
@@ -46,8 +43,8 @@ from testlib import SYNC, check_json_lines, fail, finish, ok, result, run
 import fakesys
 from fakesys import PARAMS, V4_BLOCK
 
-# The egpuctl built and v4's script, as CTest gives them.
-egpuctl, v4 = sys.argv[1], sys.argv[2]
+# The egpuctl built, as CTest gives it.
+egpuctl = sys.argv[1]
 
 # The block file's path, v4's.
 BLOCK = "/etc/modprobe.d/egpu-linklock.conf"
@@ -257,48 +254,31 @@ def mounted_on_itself(path):
     return ("/usr/bin/bash", "-c", 'mount --bind "$0" "$0" && exec "$@"', path)
 
 
-# ---- v4 itself: its texts, and its sed and awk on the GRUB file
+# ---- the GRUB file's edits by sed and awk: a second opinion on egpuctl's
 
-# v4's script, from which its texts, its sed and its awk are taken.
-script = open(v4, encoding="utf-8").read()
+# The sed command that adds the parameters, as prepare must: first in GRUB_CMDLINE_LINUX_DEFAULT,
+# right after the quote that opens its value, with a space after them.
+SED = f"s/^(GRUB_CMDLINE_LINUX_DEFAULT=[\"'])/\\1{PARAMS} /"
 
-
-def from_v4(pattern):
-    """Gives the first group of a pattern's first match in v4's script.
-
-    It is needed so that the texts compared with v4's come from v4 itself. It is used for each of
-    them.
-
-    Args:
-        pattern: the regular expression, with one group; ^ and $ match at each line, and . matches
-            a line break.
-
-    Returns:
-        The group's text, or "" when the pattern doesn't match.
-    """
-    match = re.search(pattern, script, re.M | re.S)
-    return match.group(1) if match else ""
+# The awk program that takes the parameters away, as restore must, which it gets as p: the first
+# place they are, with the space after them, or else without it, on each line.
+AWK = (
+    "{\n"
+    '    i = index($0, p " ")\n'
+    "    if (i) { $0 = substr($0, 1, i - 1) substr($0, i + length(p) + 1) }\n"
+    "    else { i = index($0, p); if (i) $0 = substr($0, 1, i - 1) substr($0, i + length(p)) }\n"
+    "    print\n"
+    "}"
+)
 
 
-# v4's MODCONF_TEXT, the block file's text, without printf's line break.
-V4_MODCONF = from_v4(r'^MODCONF_TEXT="(.*?)(?<!\\)"$').replace('\\"', '"')
+def grub_edit(tool, data):
+    """Gives what sed or awk makes of a GRUB file: the parameters added, or taken away.
 
-# v4's PARAMS, the kernel parameters prepare adds.
-V4_PARAMS = from_v4(r'^PARAMS="([^"]*)"')
-
-# The sed command of apply_blocks() as bash passes it: \" is ", \\ is \, $PARAMS its value.
-V4_SED = (from_v4(r'sed -i -E "(s/.*?)" "\$GRUB_FILE"').replace('\\"', '"').replace("\\\\", "\\").replace("$PARAMS", PARAMS))
-
-# The awk program with which v4 removes the parameters, which it gets as p.
-V4_AWK = from_v4(r"awk -v p=\"\$PARAMS\" '(.*?)' \"\$GRUB_FILE\"")
-
-
-def v4_edit(tool, data):
-    """Gives what v4's sed or awk makes of a GRUB file.
-
-    The sed is prepare's, the awk v4's undo, which egpuctl's restore follows. They run on a
+    The sed adds them as prepare must, the awk takes them away as restore must. They run on a
     scratch copy of the file, with LC_ALL=C. It is needed so that what the GRUB file must become
-    comes from v4 itself. It is used by the scenarios that edit the GRUB file.
+    comes from a second way of editing it, not from egpuctl's own code. It is used by the
+    scenarios that edit the GRUB file.
 
     Args:
         tool: "sed" or "awk".
@@ -311,12 +291,12 @@ def v4_edit(tool, data):
         path = os.path.join(tmp, "grub")
         with open(path, "wb") as f:
             f.write(data)
-        command = (["sed", "-E", V4_SED, path] if tool == "sed" else ["awk", "-v", f"p={PARAMS}", V4_AWK, path])
+        command = (["sed", "-E", SED, path] if tool == "sed" else ["awk", "-v", f"p={PARAMS}", AWK, path])
         return subprocess.run(command, capture_output=True, check=True, env={"LC_ALL": "C", "PATH": "/usr/bin"}).stdout
 
 
 def would_read(data):
-    """Gives what system --plan restore shows of the lines v4's awk changes in a GRUB file.
+    """Gives what system --plan restore shows of the lines the awk changes in a GRUB file.
 
     Each line that differs shows by its number, as it would read, any byte but printable ASCII
     as '?'. A line break that awk adds at the end changes no line. It is needed for the plan of a
@@ -342,7 +322,7 @@ def would_read(data):
         """
         found = text.split(b"\n")
         return found[:-1] if found[-1] == b"" else found
-    old, new = lines(data), lines(v4_edit("awk", data))
+    old, new = lines(data), lines(grub_edit("awk", data))
     return [info(f"Line {n} would read: " + "".join(chr(c) if 0x20 <= c <= 0x7e else "?" for c in line)) for n, line in enumerate(new, 1) if n > len(old) or line != old[n - 1]]
 
 
@@ -696,7 +676,7 @@ def prepared(block=True, softdep=None, params=True, menu=True):
             found[SOFTDEP] = file_state(fakesys.SOFTDEP)
         if params:
             found[BACKUP] = ("file", mode, data)
-            data = v4_edit("sed", data)
+            data = grub_edit("sed", data)
             found[GRUB] = ("file", mode, data)
         if menu:
             found[MENU] = file_state(fakesys.menu(data), 0o600)
@@ -736,7 +716,7 @@ def restored(block=True, params=True, service=False):
         if block:
             found[BLOCK] = found[SOFTDEP] = None
         if params:
-            data = v4_edit("awk", data)
+            data = grub_edit("awk", data)
             found[GRUB] = ("file", mode, data)
         found[MENU] = file_state(fakesys.menu(data), 0o600)
         return found
@@ -887,17 +867,6 @@ def program(name, script=None, installed=True):
 
 
 # ---- the scenarios
-
-print("== v4's texts, from v4 itself: the block file, the kernel parameters, its sed and awk")
-for what, good in (
-    ("its MODCONF_TEXT is the fake block file's, with printf's line break", V4_MODCONF + "\n" == V4_BLOCK),
-    ("its PARAMS are the parameters egpuctl uses", V4_PARAMS == PARAMS),
-    ("its sed command and its awk program found", V4_SED.startswith("s/^(GRUB_CMDLINE_LINUX_DEFAULT=[\"'])/\\1modprobe") and "index($0, p \" \")" in V4_AWK),
-):
-    if good:
-        ok(what)
-    else:
-        fail(what)
 
 print("== system --prepare: this laptop as prepare leaves it, as v4 left it, and a fresh one")
 # What prepare says when everything is in place.
@@ -1078,7 +1047,7 @@ def through_link(before):
     Returns:
         A dict {real path: its state}.
     """
-    edited = v4_edit("sed", FRESH.encode())
+    edited = grub_edit("sed", FRESH.encode())
     return {BACKUP: file_state(FRESH, 0o640), GRUB: file_state(edited, 0o640), MENU: file_state(fakesys.menu(edited), 0o600)}
 
 
@@ -1236,8 +1205,8 @@ restore("no GRUB file: after the block file and the softdep file", put(GRUB, Non
 restore("the block file can't be removed", as_prepare_leaves_it, [step(SETUP), step(BLOCKS), warn(f"{BLOCK}: Device or resource busy")], fails=("file-remove-failed", f"Could not remove {BLOCK}"), calls=RELOADS, prefix=mounted_on_itself(BLOCK))
 restore("the softdep file can't be removed", as_prepare_leaves_it, [step(SETUP), step(BLOCKS), removed(BLOCK), warn(f"{SOFTDEP}: Device or resource busy")], fails=("file-remove-failed", f"Could not remove {SOFTDEP}"), calls=RELOADS, changes=lambda before: {BLOCK: None}, prefix=mounted_on_itself(SOFTDEP))
 restore("the boot service's rule can't be removed", lambda system: system.set_boot_service(), [step(SETUP), warn(f"{RULE}: Device or resource busy")], fails=("file-remove-failed", f"Could not remove {RULE}"), prefix=mounted_on_itself(RULE))
-restore("the new GRUB file can't be written: the old one as it was", as_prepare_leaves_it, [step(SETUP), step(BLOCKS), removed(BLOCK), removed(SOFTDEP), warn(f"{GRUB}: File too large")], fails=EDIT_FAILED, calls=RELOADS, changes=lambda before: {BLOCK: None, SOFTDEP: None}, prefix=size_limit(len(v4_edit("awk", PREPARED.encode())) - 1))
-restore("update-grub fails", program("update-grub", FAILING_UPDATE), [step(SETUP), step(BLOCKS), removed(BLOCK), removed(SOFTDEP), info(REMOVED_PARAMS), info("Updating the GRUB menu with update-grub"), info(GRUB_ERROR)], fails=UPDATE_FAILED, calls=RESTORE_CALLS, changes=lambda before: {BLOCK: None, SOFTDEP: None, GRUB: file_state(v4_edit("awk", PREPARED.encode()))})
+restore("the new GRUB file can't be written: the old one as it was", as_prepare_leaves_it, [step(SETUP), step(BLOCKS), removed(BLOCK), removed(SOFTDEP), warn(f"{GRUB}: File too large")], fails=EDIT_FAILED, calls=RELOADS, changes=lambda before: {BLOCK: None, SOFTDEP: None}, prefix=size_limit(len(grub_edit("awk", PREPARED.encode())) - 1))
+restore("update-grub fails", program("update-grub", FAILING_UPDATE), [step(SETUP), step(BLOCKS), removed(BLOCK), removed(SOFTDEP), info(REMOVED_PARAMS), info("Updating the GRUB menu with update-grub"), info(GRUB_ERROR)], fails=UPDATE_FAILED, calls=RESTORE_CALLS, changes=lambda before: {BLOCK: None, SOFTDEP: None, GRUB: file_state(grub_edit("awk", PREPARED.encode()))})
 restore("not root", as_prepare_leaves_it, [], fails=NOT_ROOT, prefix=AS_USER)
 restore("kernel lockdown, as in v4", lambda system: system.set_lockdown("confidentiality"), [], fails=LOCKDOWN)
 

@@ -1,0 +1,68 @@
+command: egpuctl link --lock 3 --json
+exit: 1
+result: false lock-not-taken The link is at 16GT/s (Gen4); the lock did not take. The driver was NOT loaded.
+steps: 5
+timeline:
+  run     udevadm settle --timeout=10
+  info    == Checks
+  run     modprobe --show-depends nvidia
+  run     modprobe --show-depends nvidia_modeset
+  run     modprobe --show-depends nvidia_drm
+  run     modprobe --show-depends nvidia_uvm
+  info    GPU 0000:03:00.0 (functions: 0000:03:00.0 0000:03:00.1)
+  info    Path from GPU to the laptop: 0000:03:00.0 0000:02:00.0 0000:01:00.0 0000:00:01.1
+  info    == Before
+  info    GPU link now: 16GT/s (Gen4) x4   (GPU max 32GT/s (Gen5), port max 16GT/s (Gen4))
+  info    0000:02:00.0: target 16GT/s (Gen4), autonomous speed changes on; ASPM off; no L1 substates
+  info    0000:03:00.0: target 32GT/s (Gen5), autonomous speed changes on; ASPM off; no L1 substates
+  info    == 1/5 Keeping the eGPU path awake (no runtime suspend)
+  power   0000:03:00.0 auto -> on
+  power   0000:02:00.0 auto -> on
+  power   0000:01:00.0 auto -> on
+  power   0000:00:01.1 auto -> on
+  power   0000:03:00.0 on -> on
+  power   0000:03:00.1 auto -> on
+  info    == 2/5 Turning off ASPM and L1 substates on the eGPU links
+  write   0000:03:00.0 CAP_EXP+10.w 0040 -> 0040
+  write   0000:03:00.1 CAP_EXP+10.w 0040 -> 0040
+  write   0000:02:00.0 CAP_EXP+10.w 0040 -> 0040
+  write   0000:01:00.0 CAP_EXP+10.w 0040 -> 0040
+  write   0000:00:01.1 CAP_EXP+10.w 0040 -> 0040
+  info    link 0000:02:00.0 -> 0000:03:00.0: port ASPM off, device ASPM off, no L1 substates
+  info    link 0000:00:01.1 -> 0000:01:00.0: port ASPM off, device ASPM off, no L1 substates
+  info    == 3/5 Locking the GPU link to 8GT/s (Gen3)
+  write   0000:02:00.0 CAP_EXP+30.w 0004 -> 0023
+  write   0000:03:00.0 CAP_EXP+30.w 0005 -> 0023
+  run     journalctl --sync
+  run     sync
+  write   0000:02:00.0 CAP_EXP+10.w 0040 -> 0060, reads back 0040
+  hw      0000:02:00.0 retrains its link, which stays at Gen4
+  fail    The link is at 16GT/s (Gen4); the lock did not take. The driver was NOT loaded.
+  run     journalctl --sync
+  run     sync
+lock record: {"v":1,"version":"1.0.0-dev","time":"<time>","uptime":"<uptime>","gpu":"0000:03:00.0","inode":"<inode>","port":"0000:02:00.0","gen":3,"clocks":"none","ok":false,"code":"lock-not-taken","text":"The link is at 16GT/s (Gen4); the lock did not take. The driver was NOT loaded.","port_lnkctl2":35,"gpu_lnkctl2":35}
+files changed:
+  run/egpuctl: folder 755
+  run/egpuctl/lock: a text file 600
+  sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/0000:02:00.0/0000:03:00.0/config: bytes 644, 0x0a0: 05 -> 23
+  sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/0000:02:00.0/0000:03:00.0/power/control: text 644
+      @@ -1 +1 @@
+      -auto
+      +on
+  sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/0000:02:00.0/0000:03:00.1/power/control: text 644
+      @@ -1 +1 @@
+      -auto
+      +on
+  sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/0000:02:00.0/config: bytes 644, 0x0a0: 04 -> 23
+  sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/0000:02:00.0/power/control: text 644
+      @@ -1 +1 @@
+      -auto
+      +on
+  sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/power/control: text 644
+      @@ -1 +1 @@
+      -auto
+      +on
+  sys/devices/pci0000:00/0000:00:01.1/power/control: text 644
+      @@ -1 +1 @@
+      -auto
+      +on

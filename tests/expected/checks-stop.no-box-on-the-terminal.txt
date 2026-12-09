@@ -1,0 +1,12 @@
+command: egpuctl link --lock 4
+exit: 1
+timeline:
+  run     udevadm settle --timeout=10
+  info    == Checks
+  fail    No NVIDIA GPU on the PCI bus. Is the box on, plugged in and authorized? (boltctl list)
+  run     journalctl --sync
+  run     sync
+lock record: as it was
+files changed:
+  run/egpuctl: folder 755
+  run/egpuctl/lock: a text file 600

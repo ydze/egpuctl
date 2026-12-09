@@ -50,23 +50,24 @@ One CMake project builds both programs; the user's folder names, `egpuctl/` and 
     src/texts.h            every text egpuctl shows
   egpuctl-tray/            the C++23 tray
     src/
-  tests/                   CTest: unit tests, checks of the program, the comparison harness
+  tests/                   CTest: unit tests, checks of the program, the harness
     unit/                  the unit tests in C, and small driver programs for the checks
     fuzz/                  the fuzz targets (fuzz_*.c, fuzz.h): one per parser or two, and
                            the register reader; replay.c, their main() without libFuzzer;
                            seeds.py, their seeds from the fake laptop; fake_device.py,
                            fuzz_pcie's fake system
     check_*.py             the checks of the program, such as check_status.py, and
-                           check_harness.py, v4 and egpuctl compared; check_fuzz.py runs the
-                           fuzz targets, replayed or with libFuzzer; check_package.py the
-                           package file, which tools/package.sh runs
+                           check_harness.py, egpuctl on a simulated laptop against
+                           expected/; check_fuzz.py runs the fuzz targets, replayed or with
+                           libFuzzer; check_package.py the package file, which
+                           tools/package.sh runs
+    expected/              the harness's expected files, one per check
     fakesystem/            the fake system the tests run on: run.sh, fakesys.py, listener.py,
                            program.sh (every fake program), stuck.py (one stuck in the kernel),
-                           hardware.py (the hardware simulator), v4tools.py (setpci, logger
-                           and dmesg for v4), group.py (a process group of its own), kmod.py
-                           (the fake modprobe's --show-depends), supported-clocks.csv (the
-                           laptop's list of clocks); a fake /sys, /proc/cmdline, /run,
-                           /dev/kmsg, /etc, /usr/local, /boot
+                           hardware.py (the hardware simulator), group.py (a process group of
+                           its own), kmod.py (the fake modprobe's --show-depends),
+                           supported-clocks.csv (the laptop's list of clocks); a fake /sys,
+                           /proc/cmdline, /run, /dev/kmsg, /etc, /usr/local, /boot
   tools/check.sh           every check a step must pass
   tools/check_docs.py      the documentation comments and the code's layout, in C, Python
                            and bash, against conventions.md
@@ -150,7 +151,7 @@ A PKGBUILD in `packaging/` makes both programs one pacman package, `egpuctl`. pa
 - Its source is the repository it is in, through git, at the last commit of `master`: `git+file://` with the folder `git rev-parse --show-toplevel` finds from where makepkg runs it. Only what is committed goes into the package.
 - Its version comes from `pkgver()`: the program's own, `1.0.0` and the suffix `-dev` from CMakeLists.txt, without the dash a package version can't have, then the commit, as `1.0.0dev.r21.g1a2b3c4`. A later commit sorts higher, and all of them below the release, `1.0.0` (`vercmp`). `check_package.py` checks it against the version the program gives.
 - `build()`: CMake with makepkg's flags alone, `CMAKE_BUILD_TYPE=None` as Arch builds CMake packages; egpuctl has no `assert()`, so None and Release differ only in Release's `-O3`. `EGPUCTL_WERROR` is off (C1). On this machine makepkg's flags are `-O2 -pipe -fno-plt -fexceptions -Wp,-D_FORTIFY_SOURCE=3 -Wformat -Werror=format-security -fstack-clash-protection -fcf-protection` with frame pointers, LTO (`-flto=auto`), and `-z relro -z now -z pack-relative-relocs` when linking; then makepkg strips the program.
-- `check()`: every test, the comparison harness included, on that build, one at a time as the test presets run them (`ctest --no-tests=error --timeout 300`). A package that fails them isn't built.
+- `check()`: every test, the harness included, on that build, one at a time as the test presets run them (`ctest --no-tests=error --timeout 300`). A package that fails them isn't built.
 - `package()`: `cmake --install` into the package, then the license to `/usr/share/licenses/egpuctl`, where Arch keeps a package's MIT license.
 - Dependencies, the helper's alone: glibc and pciutils, which it links; coreutils, kmod, systemd, nvidia-utils and grub, whose programs it runs (sync, modprobe, journalctl, udevadm and systemctl, nvidia-smi, grub-mkconfig); and update-grub, Manjaro's own package, as an optional one, since prepare and restore fall back to grub-mkconfig. To build it: cmake, ninja and git; to check it: python, as the tests need python3, bash and unprivileged user namespaces. All are installed here. qt6-base, kstatusnotifieritem, knotifications, systemd-libs and polkit join with the tray.
 - No install script, and no file in `/etc`: the block file stays prepare's (under Outside the package).

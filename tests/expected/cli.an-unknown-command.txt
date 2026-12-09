@@ -1,0 +1,6 @@
+command: egpuctl frobnicate
+exit: 1
+stderr first: egpuctl help
+timeline:
+lock record: as it was
+files changed: none

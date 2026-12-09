@@ -1,0 +1,24 @@
+command: egpuctl link --lock 4 --json
+exit: 1
+result: false driver-already-loaded The NVIDIA driver is already loaded (it was loaded 9 s after boot), so the link can't be changed safely.
+      If you already set up the eGPU in this boot, there is nothing to do: 'sudo egpuctl status'
+      shows the state. Otherwise send the output of:
+          journalctl -b -o short-monotonic | grep -m8 -iE 'nvidia|NVRM|egpuctl'
+steps: 5
+timeline:
+  run     udevadm settle --timeout=10
+  info    == Checks
+  run     modprobe --show-depends nvidia
+  run     modprobe --show-depends nvidia_modeset
+  run     modprobe --show-depends nvidia_drm
+  run     modprobe --show-depends nvidia_uvm
+  fail    The NVIDIA driver is already loaded (it was loaded 9 s after boot), so the link can't be changed safely.
+              If you already set up the eGPU in this boot, there is nothing to do: 'sudo egpuctl status'
+              shows the state. Otherwise send the output of:
+                  journalctl -b -o short-monotonic | grep -m8 -iE 'nvidia|NVRM|egpuctl'
+  run     journalctl --sync
+  run     sync
+lock record: as it was
+files changed:
+  run/egpuctl: folder 755
+  run/egpuctl/lock: a text file 600

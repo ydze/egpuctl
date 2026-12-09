@@ -1,53 +1,50 @@
-"""Checks egpuctl link --lock on fake systems against v4's run GEN none, and its plan.
+"""Checks egpuctl link --lock on fake systems, and its plan, link --plan lock.
 
-It covers v4's checks and five steps, the dry run link --plan lock, the run lock and the lock
-record. It builds this laptop in many states and runs link --lock on each, on the terminal and
-with --json, each on a fresh system. stdout, stderr, the journal, the programs called and every
-file of the fake system afterwards are compared byte for byte with what v4 does, apart from the
-changes under Feature parity in docs/parity.md. v4's messages, its step titles, its writes in
-setpci's notation, its waits, its modules and its nvidia-smi call are taken from V4 itself, with
-egpuctl's commands where v4 named its own; v4 is read, never run here. It is needed because the
-lock is what keeps the laptop from resetting: every write, wait and check must be v4's, and every
-failure must stop the run before the driver loads. It runs as CTest's test run, in every build.
+It covers the lock's checks and five steps, its plan, the run lock and the lock record. It builds
+this laptop in many states and runs link --lock on each, on the terminal and with --json, each on
+a fresh system. stdout, stderr, the journal, the programs called and every file of the fake
+system afterwards are compared byte for byte with what the run must do. The messages, step
+titles, writes in setpci's notation, waits, modules and nvidia-smi call it must make are this
+file's constants. It is needed because the lock is what keeps the laptop from resetting: every
+write, wait and check must be right, and every failure must stop the run before the driver
+loads. It runs as CTest's test run, in every build.
 
-The checks, in v4's order: the command line, not root and kernel lockdown (v4's preflight),
-udevadm settle, the driver loaded already (each of v4's three explanations, with the time from
-the kernel log or without it), no eGPU, a GPU bound to a driver, the port above it, USB4
-low-power states and the block file, and GEN above the link's speed.
+The checks, in the lock's order: the command line, not root and kernel lockdown, udevadm settle,
+the driver loaded already (each of the three explanations, with the time from the kernel log or
+without it), no eGPU, a GPU bound to a driver, the port above it, USB4 low-power states and the
+block file, and GEN above the link's speed.
 
-link --lock: v4's five steps. What the run writes, says, runs and records is worked out here
-from the fake devices' registers by v4's rules (model_run()), a model checked against this
-laptop's run written out by hand; every file must then hold exactly what the run wrote, the lock
-record too. Here the fake system doesn't play the hardware's part (the comparison harness,
-check_harness.py, has hardware.py do that, with v4 as the reference): a register keeps what is
-written to it, and the link never retrains. So fake programs stand in, inside the test's
-namespace, while egpuctl waits for them. The fake journalctl, which the run starts right before
-the retrain (R4), changes the fake system as the hardware or the kernel would, or sends egpuctl
-a signal (R3): the link goes down, the GPU comes back or moves, the port turns into another
-kind, its config file turns read-only. The fake modprobe loads nothing unless a scenario says
-so, so a run that gets through step 3 stops at step 4 with v4's driver-load-failed, without step
-4's waits. Where it loads the modules, their folders appear in /sys/module, and as nvidia loads
-it acts as the driver might: it changes Link Control 2 or ASPM, takes the link down, brings the
-GPU back, or sends a signal. The fake nvidia-smi answers step 5's call, persistence mode; the
-clocks stay at driver defaults.
+link --lock: the five steps. What the run writes, says, runs and records is worked out here from
+the fake devices' registers (model_run()), a model checked against this laptop's run written out
+by hand; every file must then hold exactly what the run wrote, the lock record too. Here the fake
+system doesn't play the hardware's part (the comparison harness, check_harness.py, has
+hardware.py do that): a register keeps what is written to it, and the link never retrains. So
+fake programs stand in, inside the test's namespace, while egpuctl waits for them. The fake
+journalctl, which the run starts right before the retrain (R4), changes the fake system as the
+hardware or the kernel would, or sends egpuctl a signal (R3): the link goes down, the GPU comes
+back or moves, the port turns into another kind, its config file turns read-only. The fake
+modprobe loads nothing unless a scenario says so, so a run that gets through step 3 stops at
+step 4 with driver-load-failed, without step 4's waits. Where it loads the modules, their
+folders appear in /sys/module, and as nvidia loads it acts as the driver might: it changes Link
+Control 2 or ASPM, takes the link down, brings the GPU back, or sends a signal. The fake
+nvidia-smi answers step 5's call, persistence mode; the clocks stay at driver defaults.
 
-link --plan lock, the dry run: each write v4's five steps would make, with what is there and
-what the write would leave, by the same rules (plan()); the programs they would run; and
-registers that can't be written. A dry run changes no file, and runs no program but udevadm
-settle, and the journal's sync after a failure.
+link --plan lock, the dry run: each write the five steps would make, with what is there and what
+the write would leave, by the same rules (plan()); the programs they would run; and registers
+that can't be written. A dry run changes no file, and runs no program but udevadm settle, and
+the journal's sync after a failure.
 
 Then the run lock (H7): a lock while another egpuctl holds it stops with busy, as does a lock,
 system --prepare or system --restore started while a lock goes on; a dry run takes none. The
 lock record: written from step 1 on, root's and readable by all whatever the umask, with a link
 or a folder in its way; a run that stops in its checks leaves it as it was; status reads it
-back. Last, v4's closing text on a terminal, R4's syncs, and R2: a run finishes when nobody
-reads what it prints.
+back. Last, the closing text on a terminal, R4's syncs, and R2: a run finishes when nobody reads
+what it prints.
 
-Usage: check_run.py EGPUCTL V4
+Usage: check_run.py EGPUCTL
 
-EGPUCTL is the egpuctl built, and V4 is v4's script, reference/egpu-linklock-v4.sh. It prints
-one line per check, then a last line that sums up. Exits with 0 when every check passed, 1
-otherwise.
+EGPUCTL is the egpuctl built. It prints one line per check, then a last line that sums up. Exits
+with 0 when every check passed, 1 otherwise.
 
 Author: Claude Code (Anthropic)
 Reviewer: Yuriy Dzera
@@ -72,8 +69,8 @@ from testlib import SYNC, check, check_json_lines, fail, finish, ok, result, run
 import fakesys
 from fakesys import AMD, AUDIO, BRIDGE, GPU, GPU_AUDIO, NVIDIA, PORT, ROOT_PORT, SWITCH, TYPE_DOWNSTREAM, TYPE_ENDPOINT, TYPE_ROOT_PORT, TYPE_UPSTREAM, VGA, Pcie
 
-# The egpuctl built and v4's script, as CTest gives them.
-egpuctl, v4 = sys.argv[1], sys.argv[2]
+# The egpuctl built, as CTest gives it.
+egpuctl = sys.argv[1]
 
 # This laptop's PCI path, from the GPU up.
 LAPTOP = [GPU, PORT, SWITCH, ROOT_PORT]
@@ -100,244 +97,225 @@ RECORD_FILE = "/run/egpuctl/state.json"
 # Link Control 2 and L1 PM Substates Control 1.
 ASPM, LINK_STATUS, LNKCTL2, L1SS = "CAP_EXP+10.w", "CAP_EXP+12.w", "CAP_EXP+30.w", "ECAP_L1PM+08.l"
 
-# ---- v4 itself: its messages and what it writes, as egpuctl must say and do them
+# ---- what link --lock says, writes, runs and waits for, in the order it does them
 
-# v4's script, from which they are taken.
-script = open(v4, encoding="utf-8").read()
+# The failure for a GEN egpuctl doesn't take.
+GEN_MESSAGE = "GEN must be 1, 2, 3 or 4"
 
+# The failure when egpuctl doesn't run as root: (result code, message).
+NOT_ROOT = ("not-root", "Please run with sudo.")
 
-def from_v4(pattern, lines=False):
-    """Gives the first group of a pattern's first match in v4's script, or stops the test.
+# The failure under kernel lockdown.
+LOCKDOWN = ("lockdown", "Kernel lockdown is on (usually because of Secure Boot), which blocks PCI register writes.")
 
-    It is needed so that what egpuctl must say and do comes from v4 itself: a v4 without one
-    stops the test at once, with the pattern. It is used for each of them.
-
-    Args:
-        pattern: the regular expression, with one group; ^ and $ match at each line.
-        lines: whether . matches a line break too, for a group over several lines.
-
-    Returns:
-        The group's text.
-    """
-    match = re.search(pattern, script, re.M | (re.S if lines else 0))
-    if match is None:
-        sys.exit(f"check_run.py: v4 has no {pattern!r}")
-    return match.group(1)
-
-
-def as_egpuctl(text):
-    """Gives a text of v4's as egpuctl words it (Feature parity).
-
-    egpuctl's commands go where v4 named its own: system --prepare for v4's install and prepare,
-    and link --lock 4 for its run 4 none; and egpuctl's journal tag for v4's. It is needed for
-    v4's messages that name its commands. It is used for each of them.
-
-    Args:
-        text: v4's text, with $CMD where v4 named itself.
-
-    Returns:
-        The text in egpuctl's words.
-    """
-    return (text.replace("'$CMD install' (or 'prepare')", "'$CMD system --prepare'").replace("$CMD install", "$CMD system --prepare").replace("$CMD run 4 none", "$CMD link --lock 4").replace("$CMD", "sudo egpuctl").replace("|egpu-linklock'", "|egpuctl'"))
-
-
-# v4's failure for a GEN it doesn't take.
-GEN_MESSAGE = from_v4(r'die "(GEN must be 1, 2, 3 or 4)"')
-
-# v4's failure when it doesn't run as root: (result code, message).
-NOT_ROOT = ("not-root", from_v4(r'die "(Please run with sudo\.)"'))
-
-# v4's failure under kernel lockdown.
-LOCKDOWN = ("lockdown", from_v4(r'die "(Kernel lockdown is on .*?)"'))
-
-# v4's failure when the driver is loaded and the block file isn't in place; ${when} is when it
+# The failure when the driver is loaded and the block file isn't in place; {when} is when it
 # loaded.
-LOADED_NO_BLOCK = as_egpuctl(from_v4(r'if ! modconf_active; then\n\s*die "(.*?)"$', True))
+LOADED_NO_BLOCK = (
+    "The NVIDIA driver is already loaded{when}.\n"
+    "    The boot blacklist only stops automatic loading. Apps that use the NVIDIA libraries load\n"
+    "    the driver through NVIDIA's helper (nvidia-modprobe), and that ignores the blacklist.\n"
+    "    Fix: run 'sudo egpuctl system --prepare', which blocks that too, then reboot."
+)
 
-# v4's failure when the driver is loaded and the boot blacklist isn't in place.
-LOADED_NO_BLACKLIST = as_egpuctl(from_v4(r'elif ! cmdline_active; then\n\s*die "(.*?)"$', True))
+# The failure when the driver is loaded and the boot blacklist isn't in place.
+LOADED_NO_BLACKLIST = (
+    "The NVIDIA driver is already loaded{when}.\n"
+    "    The boot parameters are not active in this boot (they are missing from /proc/cmdline).\n"
+    "    Check that 'update-grub' finished without errors ('sudo egpuctl system --prepare' runs it again),\n"
+    "    then reboot."
+)
 
-# v4's failure when the driver is loaded with both blocks in place: its third explanation.
-LOADED = as_egpuctl(from_v4(r'^  else\n\s*die "(The NVIDIA driver .*?)"$', True))
+# The failure when the driver is loaded with both blocks in place: the third explanation.
+LOADED = (
+    "The NVIDIA driver is already loaded{when}, so the link can't be changed safely.\n"
+    "    If you already set up the eGPU in this boot, there is nothing to do: 'sudo egpuctl status'\n"
+    "    shows the state. Otherwise send the output of:\n"
+    "        journalctl -b -o short-monotonic | grep -m8 -iE 'nvidia|NVRM|egpuctl'"
+)
 
-# What v4 says of when the driver loaded, from the kernel log; ${t} is the time.
-WHEN = from_v4(r'when="( \(it was loaded \$\{t\} s after boot\))"')
+# What the explanations say of when the driver loaded, from the kernel log.
+WHEN = " (it was loaded {seconds} s after boot)"
 
-# v4's failure when no NVIDIA GPU is on the bus.
-NO_GPU = ("no-gpu", from_v4(r'die "(No NVIDIA GPU on the PCI bus\..*?)"'))
+# The failure when no NVIDIA GPU is on the bus.
+NO_GPU = ("no-gpu", "No NVIDIA GPU on the PCI bus. Is the box on, plugged in and authorized? (boltctl list)")
 
-# v4's failure when the GPU asked for isn't on the bus; $GPU is its address.
-NOT_FOUND = from_v4(r"die \"(GPU address '\$GPU' not found)\"")
+# The failure when the GPU --gpu names isn't on the bus.
+NOT_FOUND = "GPU address '{gpu}' not found"
 
-# v4's failure when the GPU is bound to a driver; $drv is the driver.
-BOUND = as_egpuctl(from_v4(r'die "(The GPU is already bound .*?)"$'))
+# The failure when the GPU is bound to a driver.
+BOUND = "The GPU is already bound to the '{driver}' driver. Run 'sudo egpuctl system --prepare', reboot, then try again."
 
-# v4's failure when the port's PCI Express capability can't be read; $DSP is the port.
-PORT_UNREADABLE = from_v4(r'die "(Cannot read the PCIe capability of \$DSP)"')
+# The failure when the port's PCI Express capability can't be read.
+PORT_UNREADABLE = "Cannot read the PCIe capability of {port}"
 
-# v4's failure when the port above the GPU isn't a switch's downstream port.
-NOT_SWITCH = from_v4(r'\|\| die "(\$DSP above the GPU is a .*)"$')
+# The failure when the port above the GPU isn't a switch's downstream port; {kind} is its type.
+NOT_SWITCH = "{port} above the GPU is a {kind}, not an eGPU switch port. Stopping."
 
-# v4's warning when USB4's low-power states are on.
-CLX = as_egpuctl(from_v4(r'&& warn "(USB4 low-power states .*)"$'))
+# The warning when USB4's low-power states are on.
+CLX = "USB4 low-power states (CLx) are still enabled; 'sudo egpuctl system --prepare' + reboot turns them off"
 
-# v4's warning when the block file isn't in place.
-NOT_BLOCKED = as_egpuctl(from_v4(r'modconf_active \|\| warn "(.*)"$'))
+# The warning when the block file isn't in place.
+NOT_BLOCKED = "Driver autoload is not fully blocked; run 'sudo egpuctl system --prepare' and reboot"
 
-# v4's line that names the GPU and its functions.
-GPU_LINE = from_v4(r'log "(GPU \$GPU \(functions: .*)"$')
+# The line that names the GPU and its functions.
+GPU_LINE = "GPU {gpu} (functions: {functions})"
 
-# v4's line that names the path from the GPU to the laptop.
-PATH_LINE = from_v4(r'log "(Path from GPU to the laptop: .*)"$')
+# The line that names the path from the GPU to the laptop.
+PATH_LINE = "Path from GPU to the laptop: {path}"
 
-# v4's failure when GEN is above what the link supports.
-GEN_TOO_HIGH = from_v4(r'die "(Gen\$gen is above what this link supports)"')
+# The failure when GEN is above what the link supports.
+GEN_TOO_HIGH = "Gen{gen} is above what this link supports"
 
-# v4's failure when Link Control 2 can't be written.
-LNKCTL2_FAILED = from_v4(r'die "(Could not write Link Control 2 on \$DSP)"')
+# The failure when Link Control 2 can't be written.
+LNKCTL2_FAILED = "Could not write Link Control 2 on {device}"
 
-# v4's failure when the retrain can't be started.
-RETRAIN_FAILED = from_v4(r'die "(Could not trigger link retraining on \$DSP)"')
+# The failure when the retrain can't be started.
+RETRAIN_FAILED = "Could not trigger link retraining on {port}"
 
-# v4's warning when nvidia-smi isn't installed.
-SMI_MISSING = from_v4(r'warn "(nvidia-smi not found; clocks untouched)"')
+# The warning when nvidia-smi isn't installed.
+SMI_MISSING = "nvidia-smi not found; clocks untouched"
 
-# Steps 1 to 3 as the run makes them: keep_awake()'s warnings, report_link(), and step 3's
-# warnings and failures. This is v4's warning when a device can't be kept awake.
-AWAKE_FAILED = from_v4(r'warn "(Could not disable runtime suspend on \$dev)"')
+# Steps 1 to 3: the path kept awake, the line for each link, and step 3's warnings and
+# failures. This is the warning when a device can't be kept awake.
+AWAKE_FAILED = "Could not disable runtime suspend on {device}"
 
-# v4's warning when a device on the path isn't in D0.
-NOT_D0 = from_v4(r'warn "(\$dev is in power state \$s \(expected D0\))"')
+# The warning when a device on the path isn't in D0.
+NOT_D0 = "{device} is in power state {state} (expected D0)"
 
-# v4's report_link(), a line per link after step 2's writes.
-LINK_REPORT = from_v4(r'^report_link\(\) \{ log "(.*)"; \}$')
+# A line per link after step 2's writes: the port, the device below it, the ASPM of both and the
+# device's L1 substates, in the words aspm_words() and l1ss_words() give.
+LINK_REPORT = "link {port} -> {device}: port {port_aspm}, device {device_aspm}, {device_l1ss}"
 
-# v4's warning when the link is still training after the lock's writes.
-STILL_TRAINING = from_v4(r'wait_training \|\| warn "(Link was still training .*?)"$')
+# The warning when the link is still training after the lock's writes.
+STILL_TRAINING = "Link was still training before the retrain"
 
-# v4's warning when the link doesn't finish training after the retrain.
-TRAINING_TIMEOUT = from_v4(r'wait_training \|\| warn "(Link did not report .*?)"$')
+# The warning when the link doesn't finish training after the retrain.
+TRAINING_TIMEOUT = "Link did not report training finished within 4 s"
 
-# v4's failure when the GPU doesn't come back after the retrain.
+# The failure when the GPU doesn't come back after the retrain.
 GPU_LOST = (
     "gpu-lost-after-retrain",
-    from_v4(r'check_alive \|\| die "(The GPU did not come back .*?)"$'),
+    "The GPU did not come back after retraining. The driver was NOT loaded. Reboot (box connected) before trying again.",
 )
 
-# v4's failure when the link is above GEN after the retrain.
-LOCK_NOT_TAKEN = from_v4(r'\(\( cur <= gen \)\) \|\| die "(.*)"$')
+# The failure when the link is above GEN after the retrain.
+LOCK_NOT_TAKEN = "The link is at {speed}; the lock did not take. The driver was NOT loaded."
 
-# v4's warning when the link trained below GEN.
-BELOW_GEN = from_v4(r'\(\( cur == gen \)\) \|\| warn "(.*)"$')
+# The warning when the link trained below GEN, {wanted}.
+BELOW_GEN = "The link trained at {speed}, below the requested {wanted}"
 
-# Step 4: load_mod()'s failures, then the checks once the driver is loaded. This is v4's failure
+# Step 4: the modules' failures, then the checks once the driver is loaded. This is the failure
 # when nvidia doesn't load.
-LOAD_FAILED = ("driver-load-failed", from_v4(r'load_mod nvidia \S+ \|\| die "(.*?)"$'))
+LOAD_FAILED = ("driver-load-failed", "Loading the nvidia module failed (see: sudo dmesg | tail -n 40)")
 
-# v4's warning when another module doesn't load; $m is the module.
-MODULE_FAILED = from_v4(r'load_mod "\$m" \|\| warn "(.*?)"$')
+# The warning when another module doesn't load.
+MODULE_FAILED = "Loading {module} failed"
 
-# v4's warning when Link Control 2 can't be read once the driver is loaded.
-LNKCTL2_UNREADABLE = from_v4(r'warn "(Cannot read Link Control 2 of \$dev)"')
+# The warning when Link Control 2 can't be read once the driver is loaded.
+LNKCTL2_UNREADABLE = "Cannot read Link Control 2 of {device}"
 
-# v4's warning when the driver changed Link Control 2.
-LNKCTL2_CHANGED = from_v4(r'warn "(The driver changed Link Control 2 on \$dev; .*?)"')
+# The warning when the driver changed Link Control 2.
+LNKCTL2_CHANGED = "The driver changed Link Control 2 on {device}; restoring the lock"
 
-# v4's warning when the driver turned ASPM on again.
-ASPM_BACK = from_v4(r'warn "(ASPM was re-enabled on \$dev; .*?)"')
+# The warning when the driver turned ASPM on again.
+ASPM_BACK = "ASPM was re-enabled on {device}; turning it off again"
 
-# v4's failure when the GPU stops answering after the driver loaded.
+# The failure when the GPU stops answering after the driver loaded.
 GPU_LOST_AFTER_LOAD = (
     "gpu-lost-after-load",
-    from_v4(r'check_alive \|\| die "(The GPU stopped answering .*?)"$'),
+    "The GPU stopped answering after the driver loaded. Don't start anything on it; reboot.",
 )
 
-# v4's warning when the link is above GEN once the driver is loaded.
-ABOVE_LOCK = from_v4(r'\(\( cur <= gen \)\) \|\| warn "(.*)"$')
+# The warning when the link is above GEN once the driver is loaded.
+ABOVE_LOCK = "The link is now at {speed}, above the lock. Don't use the eGPU; reboot and report this."
 
-# Step 5, v4's set_clocks() with CLOCKS none, and the end of the run. link --lock does what v4's
-# run GEN none did, and nothing else: v4's low and p0 have no counterpart.
+# Step 5 and the end of the run. link --lock leaves the clocks at the driver's defaults; the
+# clock command sets them.
 CLOCKS = "none"
 
-# v4's warning when persistence mode can't be turned on.
-PM_FAILED = from_v4(r'nvidia-smi -pm 1 .*\|\| warn "(.*?)"$')
+# The warning when persistence mode can't be turned on.
+PM_FAILED = "Could not enable persistence mode"
 
-# v4's line for the clocks it leaves at driver defaults.
-DEFAULT_CLOCKS = from_v4(r'none\) log "(.*?)" ;;')
+# The line for the clocks left at driver defaults.
+DEFAULT_CLOCKS = "Clocks and power left at driver defaults"
 
-# v4's last line, with $gen and $clocks.
-SETUP_FINISHED = from_v4(r'log "(Setup finished: .*?)"$')
+# The run's last line.
+SETUP_FINISHED = "Setup finished: Gen{gen} lock, clocks={clocks}"
 
-# v4's closing text, which it prints when stdout is a terminal; egpuctl names itself where v4
-# said "this script", with its journal tag.
-READY = (from_v4(r'cat <<EOF\n\n(== Ready\..*?)\nEOF', True).replace("$TAG", "egpuctl").replace("this script", "egpuctl"))
+# The closing text, printed when stdout is a terminal.
+READY = (
+    "== Ready. The eGPU link is locked at {speed} and the NVIDIA driver is loaded.\n"
+    "   Start games with prime-run (Steam launch options: prime-run %command%).\n"
+    "   If the laptop ever resets, after it boots again run:\n"
+    "       sudo journalctl -b -1 -t egpuctl   (how far egpuctl got)\n"
+    '       sudo journalctl -b 0 -g "reset reason"   (why the laptop reset)'
+)
 
-# v4's waits in step 3: wait_training() polls Link Training POLLS times at most, POLL s apart;
-# after the retrain, v4 sleeps, waits for the training, and sleeps again. A link that keeps
+# The waits in step 3: Link Training is polled POLLS times at most, POLL s apart, until the
+# link has trained; after the retrain, the run waits, polls, and waits again. A link that keeps
 # training makes the run wait WAITS s in all.
-POLLS = int(from_v4(r'^wait_training\(\) \{.*?i < (\d+);', True))
+POLLS = 40
 
 # How far apart the polls are, in seconds.
-POLL = float(from_v4(r'^wait_training\(\) \{.*?sleep ([\d.]+)', True))
+POLL = 0.1
 
-# How long v4 sleeps after the retrain's write, in seconds.
-AFTER_RETRAIN = float(from_v4(r'retraining on \$DSP"\n\s*sleep ([\d.]+)', True))
+# How long the run waits after the retrain's write, in seconds.
+AFTER_RETRAIN = 0.1
 
-# How long it sleeps after the training.
-AFTER_TRAINING = float(from_v4(r'within 4 s"\n\s*sleep ([\d.]+)', True))
+# How long it waits after the training.
+AFTER_TRAINING = 0.3
 
-# The run's whole wait when the link keeps training: wait_training() twice, and both sleeps.
+# The run's whole wait when the link keeps training: the polls twice, and both waits.
 WAITS = 2 * POLLS * POLL + AFTER_RETRAIN + AFTER_TRAINING
 
-# v4's step titles. This is the checks'.
-STEP_CHECKS = from_v4(r'step "(Checks)"')
+# The step titles. This is the checks'.
+STEP_CHECKS = "Checks"
 
 # The title of the state before the steps.
-STEP_BEFORE = from_v4(r'step "(Before)"')
+STEP_BEFORE = "Before"
 
 # Step 1's title: the path kept awake.
-STEP_AWAKE = from_v4(r'step "1/5 (.*)"$')
+STEP_AWAKE = "Keeping the eGPU path awake (no runtime suspend)"
 
 # Step 2's title: ASPM off.
-STEP_ASPM = from_v4(r'step "2/5 (.*)"$')
+STEP_ASPM = "Turning off ASPM and L1 substates on the eGPU links"
 
-# Step 3's title, the lock, with $(gen_name "$gen").
-STEP_LOCK = from_v4(r'step "3/5 (.*)"$')
+# Step 3's title, the lock.
+STEP_LOCK = "Locking the GPU link to {speed}"
 
 # Step 4's title: the driver.
-STEP_DRIVER = from_v4(r'step "4/5 (.*)"$')
+STEP_DRIVER = "Loading the NVIDIA driver with runtime D3 off"
 
-# Step 5's title, the clocks, with $clocks.
-STEP_CLOCKS = from_v4(r'step "5/5 (.*)"$')
+# Step 5's title, the clocks.
+STEP_CLOCKS = "Clocks: {clocks}"
 
-# v4's writes, as it passed them to setpci: ASPM off, L1 substates off, the lock's mask and its
-# value, and the retrain. This is ASPM off.
-ASPM_OFF = from_v4(r'wr "\$parent" (CAP_EXP\+10\.w=\S+) ')
+# The writes, in setpci's notation: ASPM off, L1 substates off, the lock's mask and its value,
+# and the retrain. This is ASPM off.
+ASPM_OFF = "CAP_EXP+10.w=0000:0003"
 
-# L1 substates off, on Control 1, +08.l, where v4 wrote +04.l (Feature parity).
-L1SS_OFF = "ECAP_L1PM+08.l=" + from_v4(r'wr "\$f" ECAP_L1PM\+04\.l=(\S+) ')
+# L1 substates off: their enable bits in L1 PM Substates Control 1.
+L1SS_OFF = "ECAP_L1PM+08.l=00000000:0000000f"
 
 # The lock's mask on Link Control 2.
-LOCK_MASK = from_v4(r"\"CAP_EXP\+30\.w=\$\(printf '%04x' \"\$want\"\):(\w+)\"")
+LOCK_MASK = "002f"
 
 # The bits the lock sets besides the target speed: Hardware Autonomous Speed Disable.
-LOCK_BITS = int(from_v4(r"want=\$\(\( (0x\w+) \| gen \)\)"), 16)
+LOCK_BITS = 0x20
 
 # The retrain: the port's Retrain Link bit.
-RETRAIN = from_v4(r'wr "\$DSP" (CAP_EXP\+10\.w=\S+) ')
+RETRAIN = "CAP_EXP+10.w=0020:0020"
 
-# What v4's steps 4 and 5 run: modprobe for each module, the first with its parameter, udevadm
-# settle after them, and nvidia-smi. These are the modules, in v4's order.
-MODULES = from_v4(r"^NV_MODULES=\(([^)]*)\)").split()
+# What steps 4 and 5 run: modprobe for each module, the first with its parameter, udevadm
+# settle after them, and nvidia-smi. These are the modules, in the order they load.
+MODULES = ["nvidia", "nvidia_modeset", "nvidia_drm", "nvidia_uvm"]
 
 # nvidia's parameter: runtime D3 off.
-NVIDIA_PARAMETER = from_v4(r"load_mod nvidia (\S+) \|\|")
+NVIDIA_PARAMETER = "NVreg_DynamicPowerManagement=0x00"
 
 # modprobe's option that gets past the block file's install lines.
-IGNORE_INSTALL = from_v4(r'modprobe (--ignore-install) "\$@"')
+IGNORE_INSTALL = "--ignore-install"
 
-# The block's check, which tells whether the block works: modprobe's dry run for each of v4's
-# modules.
+# The block's check, which tells whether the block works: modprobe's dry run for each module.
 SHOW = [("modprobe", ["--show-depends", module]) for module in MODULES]
 
 
@@ -381,11 +359,11 @@ def checks_calls(system):
     return ([SETTLE] if udevadm else []) + block_calls(system)
 
 
-# The settle v4 runs after the modules.
-SETTLE_AFTER_LOAD = ("udevadm", from_v4(r"udevadm (settle --timeout=30) ").split())
+# The settle the run makes after the modules.
+SETTLE_AFTER_LOAD = ("udevadm", ["settle", "--timeout=30"])
 
 # nvidia-smi's arguments in step 5: persistence mode on.
-PERSISTENCE = from_v4(r"nvidia-smi (-pm 1) ")
+PERSISTENCE = "-pm 1"
 
 # egpuctl's own words for what is new: the dry run, --gpu, the target checked again (H1), a
 # write that fails, a signal held during the lock or the driver's load (R3), and the run lock.
@@ -527,7 +505,7 @@ def finished(gen):
     Returns:
         The text.
     """
-    return SETUP_FINISHED.replace("$gen", str(gen)).replace("$clocks", CLOCKS)
+    return SETUP_FINISHED.format(gen=gen, clocks=CLOCKS)
 
 
 # ---- run's messages, as (kind, ...), and what output.c makes of them
@@ -883,8 +861,8 @@ def checks(path=LAPTOP, functions=LAPTOP_FUNCTIONS, dry=True, warnings=()):
     return [
         step(0, STEP_CHECKS + (DRY if dry else "")),
         *map(warn, warnings),
-        info(GPU_LINE.replace("$GPU", path[0]).replace("${GPU_FUNCS[*]}", " ".join(functions))),
-        info(PATH_LINE.replace("${CHAIN[*]}", " ".join(path))),
+        info(GPU_LINE.format(gpu=path[0], functions=" ".join(functions))),
+        info(PATH_LINE.format(path=" ".join(path))),
     ]
 
 
@@ -987,7 +965,7 @@ def lock_title(gen):
     Returns:
         The title.
     """
-    return STEP_LOCK.replace('$(gen_name "$gen")', speed(gen))
+    return STEP_LOCK.format(speed=speed(gen))
 
 
 def lock_write(gen):
@@ -1081,9 +1059,9 @@ def plan(system, gen=4, path=LAPTOP, smi=True, udevadm=True, unreadable=(), abse
     events.append(step(3, dry(lock_title(gen))))
     for device in (port, gpu):
         if not write(device, lock_write(gen)):
-            return events, ("write-failed", LNKCTL2_FAILED.replace("$DSP", device))
+            return events, ("write-failed", LNKCTL2_FAILED.format(device=device))
     if not write(port, RETRAIN):
-        return events, ("write-failed", RETRAIN_FAILED.replace("$DSP", port))
+        return events, ("write-failed", RETRAIN_FAILED.format(port=port))
     events.append(info(check_lock(speed(gen))))
 
     # 4/5 the modules, then udevadm settle
@@ -1096,7 +1074,7 @@ def plan(system, gen=4, path=LAPTOP, smi=True, udevadm=True, unreadable=(), abse
     events.append(info(CHECK_DRIVER))
 
     # 5/5 the clocks, then the lock record
-    events.append(step(5, dry(STEP_CLOCKS.replace("$clocks", CLOCKS))))
+    events.append(step(5, dry(STEP_CLOCKS.format(clocks=CLOCKS))))
     if not smi:
         events.append(warn(SMI_MISSING))
     else:
@@ -1328,11 +1306,11 @@ def keep_awake_events(system, path, awake):
         if os.path.isfile(control) and not os.path.islink(control):
             awake.append(device)
         else:
-            events.append(warn(AWAKE_FAILED.replace("$dev", device)))
+            events.append(warn(AWAKE_FAILED.format(device=device)))
     for device in path:
         state = os.path.join(system.sys, system.devices[device], "power_state")
         if os.path.exists(state) and file_value(state) != "D0":
-            events.append(warn(NOT_D0.replace("$dev", device).replace("$s", file_value(state))))
+            events.append(warn(NOT_D0.format(device=device, state=file_value(state))))
     return events
 
 
@@ -1437,14 +1415,14 @@ def model_run(system, gen=4, path=LAPTOP, unreadable=(), absent=(), read_only=()
     events.append(step(2, STEP_ASPM))
     aspm_off_links()
     for link_port, child in links(system, path):
-        events.append(info(LINK_REPORT.replace('$(aspm_line "$1")', aspm_words(regs.read(link_port, ASPM))).replace('$(aspm_line "$2")', aspm_words(regs.read(child, ASPM))).replace('$(l1ss_line "$2")', l1ss_words(regs.read(child, L1SS))).replace("$1", link_port).replace("$2", child)))
+        events.append(info(LINK_REPORT.format(port=link_port, device=child, port_aspm=aspm_words(regs.read(link_port, ASPM)), device_aspm=aspm_words(regs.read(child, ASPM)), device_l1ss=l1ss_words(regs.read(child, L1SS)))))
 
     # 3/5 the lock, the journal synced before the retrain, where the fake journalctl acts, then
     # the retrain and the checks after it
     events.append(step(3, lock_title(gen)))
     for device in (port, gpu):
         if not write(device, lock):
-            return done(("write-failed", LNKCTL2_FAILED.replace("$DSP", device)))
+            return done(("write-failed", LNKCTL2_FAILED.format(device=device)))
     lnkctl2 = [regs.read(port, LNKCTL2), regs.read(gpu, LNKCTL2)]
     if training(regs, port):
         events.append(warn(STILL_TRAINING))
@@ -1455,15 +1433,15 @@ def model_run(system, gen=4, path=LAPTOP, unreadable=(), absent=(), read_only=()
     if changed_at_sync is not None:
         return done(changed_at_sync)
     if not write(port, RETRAIN):
-        return done(("write-failed", RETRAIN_FAILED.replace("$DSP", port)))
+        return done(("write-failed", RETRAIN_FAILED.format(port=port)))
     if training(regs, port):
         events.append(warn(TRAINING_TIMEOUT))
     if not alive(system, regs, gpu, port):
         return done(GPU_LOST)
     if at_or_below_gen() > gen:
-        return done(("lock-not-taken", LOCK_NOT_TAKEN.replace('$(gen_name "$cur")', speed(at_or_below_gen()))))
+        return done(("lock-not-taken", LOCK_NOT_TAKEN.format(speed=speed(at_or_below_gen()))))
     if at_or_below_gen() < gen:
-        events.append(warn(BELOW_GEN.replace('$(gen_name "$cur")', speed(at_or_below_gen())).replace('$(gen_name "$gen")', speed(gen))))
+        events.append(warn(BELOW_GEN.format(speed=speed(at_or_below_gen()), wanted=speed(gen))))
     events.extend(state_lines(regs, path))
     if after_lock is not None:
         return done(after_lock)
@@ -1488,7 +1466,7 @@ def model_run(system, gen=4, path=LAPTOP, unreadable=(), absent=(), read_only=()
         if module in load.fails:
             if said:
                 events.append(warn(said))
-            events.append(warn(MODULE_FAILED.replace("$m", module)))
+            events.append(warn(MODULE_FAILED.format(module=module)))
         else:
             modules.append(module)
     if udevadm:
@@ -1499,27 +1477,27 @@ def model_run(system, gen=4, path=LAPTOP, unreadable=(), absent=(), read_only=()
     for i, device in enumerate((port, gpu)):
         value = regs.read(device, LNKCTL2)
         if value is None:
-            events.append(warn(LNKCTL2_UNREADABLE.replace("$dev", device)))
+            events.append(warn(LNKCTL2_UNREADABLE.format(device=device)))
         elif value & int(LOCK_MASK, 16) != LOCK_BITS | gen:
-            events.append(warn(LNKCTL2_CHANGED.replace("$dev", device)))
+            events.append(warn(LNKCTL2_CHANGED.format(device=device)))
             if write(device, lock):
                 lnkctl2[i] = regs.read(device, LNKCTL2)
     for device in (port, gpu):
         value = regs.read(device, ASPM)
         if value is not None and value & 3:
-            events.append(warn(ASPM_BACK.replace("$dev", device)))
+            events.append(warn(ASPM_BACK.format(device=device)))
             aspm_off_links()
             break
     if not alive(system, regs, gpu, port):
         return done(GPU_LOST_AFTER_LOAD)
     if at_or_below_gen() > gen:
-        events.append(warn(ABOVE_LOCK.replace('$(gen_name "$cur")', speed(at_or_below_gen()))))
+        events.append(warn(ABOVE_LOCK.format(speed=speed(at_or_below_gen()))))
     events.extend(state_lines(regs, path))
     if load.interrupted is not None:
         return done(interrupted_loaded(load.interrupted))
 
     # 5/5 persistence mode through nvidia-smi; the clocks stay at driver defaults
-    events.append(step(5, STEP_CLOCKS.replace("$clocks", CLOCKS)))
+    events.append(step(5, STEP_CLOCKS.format(clocks=CLOCKS)))
     if smi is None:
         events.append(warn(SMI_MISSING))
     else:
@@ -2143,15 +2121,15 @@ def loaded(text, seconds=fakesys.DRIVER_LOADED_AT):
     It is needed for each of v4's explanations. It is used by their scenarios.
 
     Args:
-        text: the explanation, with ${when} where the time goes.
+        text: the explanation, with {when} where the time goes.
         seconds: when the driver loaded, in seconds after boot, or None when the kernel log
             doesn't say.
 
     Returns:
         The failure, as (result code, message).
     """
-    when = "" if seconds is None else WHEN.replace("${t}", str(int(seconds)))
-    return ("driver-already-loaded", text.replace("${when}", when))
+    when = "" if seconds is None else WHEN.format(seconds=int(seconds))
+    return ("driver-already-loaded", text.format(when=when))
 
 
 def driver_loaded(block=True, blacklist=True, box=True, kernel_log=None):
@@ -2244,7 +2222,7 @@ def second_gpu(system):
 scenario("no box", lambda s: fakesys.laptop(s, box=False), first_step, fails=NO_GPU, calls=EARLY)
 scenario("several GPUs", second_gpu, first_step, fails=SEVERAL, calls=EARLY)
 scenario("several GPUs, --gpu picks one", second_gpu, dry_run(), args=("4", "--gpu", GPU), modes=(True,))
-scenario("--gpu not on the bus", fakesys.laptop, first_step, fails=("gpu-not-found", NOT_FOUND.replace("$GPU", "0000:05:00.0")), args=("4", "--gpu", "0000:05:00.0"), calls=EARLY)
+scenario("--gpu not on the bus", fakesys.laptop, first_step, fails=("gpu-not-found", NOT_FOUND.format(gpu="0000:05:00.0")), args=("4", "--gpu", "0000:05:00.0"), calls=EARLY)
 
 print("== the GPU bound to a driver, and the port above it")
 
@@ -2273,8 +2251,8 @@ def bound(driver):
     return build
 
 
-scenario("bound to vfio-pci", bound("vfio-pci"), first_step, fails=("gpu-bound", BOUND.replace("$drv", "vfio-pci")), calls=EARLY)
-scenario("bound to a driver with control codes in its name", bound("bad\x1b[31mname"), first_step, fails=("gpu-bound", BOUND.replace("$drv", "bad?[31mname")), calls=EARLY)
+scenario("bound to vfio-pci", bound("vfio-pci"), first_step, fails=("gpu-bound", BOUND.format(driver="vfio-pci")), calls=EARLY)
+scenario("bound to a driver with control codes in its name", bound("bad\x1b[31mname"), first_step, fails=("gpu-bound", BOUND.format(driver="bad?[31mname")), calls=EARLY)
 
 
 def port_silent(system):
@@ -2289,7 +2267,7 @@ def port_silent(system):
     system.set_config(PORT, b"\xff" * fakesys.CONFIG_SIZE)
 
 
-scenario("the port reads as all ones", port_silent, first_step, fails=("port-unreadable", PORT_UNREADABLE.replace("$DSP", PORT)), calls=EARLY)
+scenario("the port reads as all ones", port_silent, first_step, fails=("port-unreadable", PORT_UNREADABLE.format(port=PORT)), calls=EARLY)
 
 # A GPU in a slot below a root port, as in a desktop, with no switch above it: its two
 # functions.
@@ -2314,7 +2292,7 @@ def desktop(system):
     system.add_device(DESKTOP_AUDIO, ROOT_PORT, NVIDIA, 0x22eb, AUDIO, driver="snd_hda_intel", pcie=Pcie(TYPE_ENDPOINT, target=4, **link))
 
 
-scenario("a root port above the GPU", desktop, first_step, fails=("not-switch-port", NOT_SWITCH.replace("$DSP", ROOT_PORT).replace('$(type_name "$pt")', "root port")), calls=EARLY)
+scenario("a root port above the GPU", desktop, first_step, fails=("not-switch-port", NOT_SWITCH.format(port=ROOT_PORT, kind="root port")), calls=EARLY)
 scenario("a root port above the GPU, --force", desktop, dry_run(path=DESKTOP, functions=[DESKTOP_GPU, DESKTOP_AUDIO]), args=("4", "--force"), modes=(True,))
 
 print("== USB4 low-power states and the block file: v4's warnings")
@@ -2334,7 +2312,7 @@ UNCHECKED = "Could not check the block: 'modprobe --show-depends nvidia' exited 
 
 # The fourth explanation for a driver loaded already: the block doesn't work.
 LOADED_SKIPPED = (
-    "The NVIDIA driver is already loaded${when}, so the link can't be changed safely.\n"
+    "The NVIDIA driver is already loaded{when}, so the link can't be changed safely.\n"
     "    Both blocks are in place, but modprobe gets past the block for apps (see above), so\n"
     "    the driver may have loaded on its own. Fix the block as said above, then reboot."
 )
@@ -2388,7 +2366,7 @@ scenario("the driver loaded, both blocks in place, but the driver 620's softdeps
 scenario("the driver loaded, and the check fails: its warning, then v4's third explanation", then(driver_loaded(), failing_check), lambda s, dry: first_step(s, dry) + [warn(UNCHECKED)], fails=loaded(LOADED), calls=FIRST_CHECK, modes=(True,))
 
 print("== GEN above what the link supports")
-scenario("GEN 4 on a port of Gen3", laptop_with(**{PORT: dict(max_speed=3, speed=3)}), lambda s, dry: checks(dry=dry), fails=("gen-too-high", GEN_TOO_HIGH.replace("$gen", "4")))
+scenario("GEN 4 on a port of Gen3", laptop_with(**{PORT: dict(max_speed=3, speed=3)}), lambda s, dry: checks(dry=dry), fails=("gen-too-high", GEN_TOO_HIGH.format(gen=4)))
 scenario("GEN 3 on a port of Gen3", laptop_with(**{PORT: dict(max_speed=3, speed=3)}), dry_run(gen=3), args=("3",), modes=(True,))
 
 
@@ -2404,7 +2382,7 @@ def gpu_silent(system):
     system.set_config(GPU, b"\xff" * fakesys.CONFIG_SIZE)
 
 
-scenario("the GPU reads as all ones: its speed is 0, as in v4", gpu_silent, lambda s, dry: checks(dry=dry), fails=("gen-too-high", GEN_TOO_HIGH.replace("$gen", "1")), args=("1",))
+scenario("the GPU reads as all ones: its speed is 0, as in v4", gpu_silent, lambda s, dry: checks(dry=dry), fails=("gen-too-high", GEN_TOO_HIGH.format(gen=1)), args=("1",))
 
 print("== H1: the target checked again before the first write")
 
@@ -2822,7 +2800,7 @@ def port_upstream(system):
 
 scenario("the GPU comes back at the sync", gpu_back_at_sync, **real_run(changed_at_sync=GPU_GONE))
 scenario("the GPU moves below another port at the sync", gpu_moved_at_sync, **real_run(changed_at_sync=PORT_MOVED), restore=gpu_moved_back)
-scenario("the port turns into an upstream port at the sync", writes_at_sync(port_upstream), **real_run(at_sync=port_upstream, changed_at_sync=("not-switch-port", NOT_SWITCH.replace("$DSP", PORT).replace('$(type_name "$pt")', "switch upstream port"))))
+scenario("the port turns into an upstream port at the sync", writes_at_sync(port_upstream), **real_run(at_sync=port_upstream, changed_at_sync=("not-switch-port", NOT_SWITCH.format(port=PORT, kind="switch upstream port"))))
 
 print("== R3: Ctrl+C and termination signals held from the lock's first write until it is checked")
 
@@ -3179,7 +3157,7 @@ with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
     shown = b"".join(chunks)
 
 # v4's closing text for the lock at Gen4, as it follows the messages.
-ready = ("\n" + READY.replace('$(gen_name "$gen")', speed(4)) + "\n").encode()
+ready = ("\n" + READY.format(speed=speed(4)) + "\n").encode()
 if (rc, shown, err, journal) == (0, want_out + ready, want_err, want_journal):
     ok("on a terminal, v4's closing text, after a blank line, and not in the journal")
 else:

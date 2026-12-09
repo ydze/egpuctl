@@ -1,0 +1,12 @@
+command: egpuctl link --lock 4
+exit: 1
+timeline:
+  run     udevadm settle --timeout=10
+  info    == Checks
+  fail    Several NVIDIA GPUs found (0000:03:00.0 0000:0a:00.0). Choose one: sudo egpuctl ... --gpu <address>
+  run     journalctl --sync
+  run     sync
+lock record: as it was
+files changed:
+  run/egpuctl: folder 755
+  run/egpuctl/lock: a text file 600

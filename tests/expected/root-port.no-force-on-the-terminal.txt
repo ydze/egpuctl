@@ -1,0 +1,12 @@
+command: egpuctl link --lock 4
+exit: 1
+timeline:
+  run     udevadm settle --timeout=10
+  info    == Checks
+  fail    0000:00:01.1 above the GPU is a root port, not an eGPU switch port. Stopping.
+  run     journalctl --sync
+  run     sync
+lock record: as it was
+files changed:
+  run/egpuctl: folder 755
+  run/egpuctl/lock: a text file 600

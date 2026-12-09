@@ -1,39 +1,42 @@
-"""Compares egpuctl with v4, each run on its own copy of a simulated laptop: the harness.
+"""Checks what egpuctl does on a simulated laptop against what it must do: the harness.
 
-Each scenario builds this laptop in some state, runs v4 on one copy and egpuctl on another, and
-compares what each did: its exit code, what it printed, its timeline and every file of the fake
-system afterwards. It is needed because v4 is the source of truth for what egpuctl does: where
-the two differ, and the difference isn't one of the deliberate changes under Feature parity in
-docs/parity.md, egpuctl is wrong. It runs as CTest's test harness, in every build.
+Each scenario builds this laptop in some state and runs egpuctl on it, on the terminal, with
+--json or as a plan; each run is a check. What a check must show is in a file of its own in
+tests/expected: the command, the exit code, what egpuctl printed besides its messages, its
+timeline, its lock record and every file of the fake system it changed. It is needed because the
+lock is what keeps the laptop from resetting: a change to any write, wait, program or message
+egpuctl makes on the hardware shows as a difference here, and only an update the user has
+reviewed makes it the expected one. It runs as CTest's test harness, in every build, and by hand
+with --update after a change to egpuctl's texts.
 
-v4 runs unchanged, as the user runs it with sudo: by its own path, with a clean environment
-(sudo's has no INVOCATION_ID, which would make v4 act as a service). The fake system
-(fakesystem/) mounts its fakes over the real paths, v4's setpci, logger and dmesg among them
-(v4tools.py), and hardware.py serves the devices' registers and power/control: it plays the
-hardware's part, the retrain, a lock the hardware ignores, a GPU that dies, a box that comes
-back, a write the kernel refuses, the driver's changes as it loads.
+The fake system (fakesystem/) mounts its fakes over the real paths, and hardware.py serves the
+devices' registers and power/control: it plays the hardware's part, the retrain, a lock the
+hardware ignores, a GPU that dies, a box that comes back, a write the kernel refuses, the
+driver's changes as it loads. The timeline is everything a run did, in order: each message it
+logged, each program it ran, each write to a register or a power/control, and what the hardware
+did, as hardware.py saw it.
 
-The timeline is everything a run did, in order: each message it logged, each program it ran,
-each write to a register or a power/control, and what the hardware did, as hardware.py saw it.
-What egpuctl must do is worked out from what v4 did, with the deliberate changes, named where a
-scenario relies on one; anything else that differs fails. Always: egpuctl's names where v4 named
-itself, egpuctl's sync right before the retrain (R4), its run lock and its lock record. On the
-terminal both print their messages by the same rules, which the harness checks on v4's output
-too.
+Whatever the expected files say, every check also holds egpuctl to rules of its own. It causes
+no hazard: the driver loading while the link allows autonomous speed changes, which would reset
+the laptop once rendering starts. What it printed is its messages by output.c's rules, on the
+terminal or as JSON lines. Its lock record is readable by all, with the inode number the
+simulator gave the GPU's folder and times within the run. H4: after the retrain, a slow
+retrain, a link that keeps training and udev's settle, egpuctl waits at least as long as the
+lock needs, and at most H4_SLACK s longer. R1: a udevadm settle that hangs is stopped at its
+time limit. The scenarios run side by side, as most of their time is egpuctl's waits.
 
-For egpuctl's new parts, v4 is the reference as well: the dry run must plan exactly the writes
-and programs v4's run made; the JSON lines must carry v4's messages, and the result code of v4's
-stopping point; a held Ctrl+C must finish the lock as v4 does without one. Where egpuctl stops on
-purpose and v4 doesn't (H1, a write the kernel refuses), the simulator shows v4 then loading the
-driver on an unlocked link: a hazard, which the laptop would answer with a reset. egpuctl must
-never cause one. H4: where v4 sleeps, egpuctl waits as long, and never much longer than v4. The
-scenarios run side by side, as most of their time is v4's sleeps and process starts.
+Usage: check_harness.py EGPUCTL [--update | --update-all]
 
-Usage: check_harness.py EGPUCTL V4
-
-EGPUCTL is the egpuctl built, and V4 is v4's script, reference/egpu-linklock-v4.sh. It prints a
-header per scenario, one line per check under it, then a last line that sums up. Exits with 0
-when every check passed, 1 otherwise.
+EGPUCTL is the egpuctl built. Without an option, it prints a header per scenario, one line per
+check under it, then a last line that sums up, and exits with 0 when every check passed, 1
+otherwise; an expected file that no check has fails too. --update takes a check whose run
+differs from its expected file only in texts: its messages', its closing text, what it printed
+before its messages, its result's. It fails a check where more differs. --update-all takes every
+check whose run differs, and the files no check has go. Either writes the files it took anew,
+and removes those that go, only once every check has passed, or else changes none. git diff then
+shows what changed, for review. Like CTest, both run egpuctl on the fake system only, outside
+Claude Code's sandbox, which has no user namespaces:
+python3 -I -B tests/check_harness.py build/dev/egpuctl/egpuctl --update
 
 Author: Claude Code (Anthropic)
 Reviewer: Yuriy Dzera
@@ -62,285 +65,50 @@ from testlib import RUN, SEVERITY, SYSLOG, fail, finish, ok
 import fakesys
 from fakesys import AMD, AUDIO, BRIDGE, GPU, GPU_AUDIO, NVIDIA, PORT, ROOT_PORT, SWITCH, TYPE_ENDPOINT, TYPE_ROOT_PORT, VGA, Pcie
 
-# The egpuctl built and v4's script, as CTest gives them.
-egpuctl, v4 = sys.argv[1], sys.argv[2]
+# What the harness does with the expected files, by the options given: compares runs with them,
+# or writes them anew.
+MODES = {
+    (): "check",
+    ("--update",): "update",
+    ("--update-all",): "update-all",
+}
 
-# group.py, which starts v4 and egpuctl in a process group of their own, as a terminal does.
+# This run's mode, or None for options the harness doesn't take.
+MODE = MODES.get(tuple(sys.argv[2:])) if len(sys.argv) >= 2 else None
+if MODE is None:
+    sys.exit("Usage: check_harness.py EGPUCTL [--update | --update-all]")
+
+# The egpuctl built, with its full path, as each run starts in a scratch folder of its own.
+egpuctl = os.path.abspath(sys.argv[1])
+
+# The folder of the expected files, one per check.
+EXPECTED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "expected")
+
+# group.py, which starts egpuctl in a process group of its own, as a terminal does.
 GROUP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fakesystem", "group.py")
 
 # How many scenarios run at once.
 WORKERS = min(10, os.cpu_count() or 1)
 
-# ---- v4 itself: what it calls itself, and the texts the harness looks for in what it did
+# H4: how much longer than the lock needs egpuctl may wait at each point, in seconds.
+H4_SLACK = 0.5
 
-# v4's script, from which those texts are taken.
-script = open(v4, encoding="utf-8").read()
+# The longest the lock on this laptop may take in all, in seconds: its waits take 2.4 s there,
+# and the rest is egpuctl's own work on the simulated laptop.
+LOCK_TIME = 4.0
 
+# The lock record's path, from the fake system's root.
+RECORD = "run/egpuctl/state.json"
 
-def v4_text(pattern, lines=False):
-    """Gives the first group of a pattern's first match in v4's script, or stops the harness.
+# A stand-in for the copy of itself that the old script installed in /usr/local/sbin.
+OLD_COPY = "#!/usr/bin/env bash\n# the old script's copy of itself\n"
 
-    It is needed so that the texts the harness looks for come from v4 itself: a v4 without one
-    stops the harness at once, with the pattern. It is used for each of them.
+# The expected files the checks have had so far, by their names; those to write anew once every
+# check has passed, each (path, text); and the lock that guards both, as the scenarios run side
+# by side.
+used, pending, files_lock = set(), [], threading.Lock()
 
-    Args:
-        pattern: the regular expression, with one group; ^ and $ match at each line.
-        lines: whether . matches a line break too.
-
-    Returns:
-        The group's text.
-    """
-    match = re.search(pattern, script, re.M | (re.S if lines else 0))
-    if match is None:
-        sys.exit(f"check_harness.py: v4 has no {pattern!r}")
-    return match.group(1)
-
-
-# v4's CMD, as it names itself when it runs by its path, as here.
-V4_CMD = f"sudo bash {os.path.basename(v4)}"
-
-# v4's usage, which it prints for help and for a command it doesn't know.
-V4_USAGE = v4_text(r"^usage\(\) \{\n  cat <<EOF\n(.*?)\nEOF$", True).replace("$CMD", V4_CMD)
-
-# v4's warning when the link is still training after its wait.
-STILL_TRAINING = v4_text(r'wait_training \|\| warn "(Link was still training .*?)"$')
-
-# The start of v4's warning when it can't keep a device awake.
-AWAKE_FAILED = v4_text(r'warn "(Could not disable runtime suspend on )\$dev"')
-
-# v4's warning when a setpci write fails: its groups are the device, the write and setpci's output.
-SETPCI_FAILED = re.compile(re.escape(v4_text(r'warn "(setpci -s )\$1 \$2 failed: \$out"')) + r"(\S+) (\S+) failed: (.*)", re.S)
-
-# v4's warning when nvidia-smi isn't installed.
-SMI_MISSING = v4_text(r'warn "(nvidia-smi not found; clocks untouched)"')
-
-# The step in which v4's status showed its automatic setup.
-SETUP_STEP = "== " + v4_text(r'step "(Automatic setup)"')
-
-# The last line of v4's closing text after prepare, which points to install.
-AUTOMATICALLY = v4_text(r"^(   To have that happen automatically instead:  \$CMD install)$")
-
-# What v4's undo says when it removed its copy in /usr/local/sbin.
-REMOVED_COPY = "== " + v4_text(r'step "(Removed )\$INSTALL_BIN"') + "/usr/local/sbin/egpu-linklock"
-
-# v4's failure when the GPU stops answering after the driver loaded.
-LOST_AFTER_LOAD = v4_text(r'check_alive \|\| die "(The GPU stopped answering .*?)"$')
-
-# The end of v4's failure for several GPUs, which names EGPU_GPU.
-SEVERAL = v4_text(r'(Choose one: sudo EGPU_GPU=<address> \.\.\.)"')
-
-
-def as_egpuctl(text):
-    """Gives a text of v4's as egpuctl words it.
-
-    The changes are those under Feature parity: the commands named inside messages, the
-    program's name and the journal's tag. egpuctl's commands go where v4 named its own: system
-    --prepare for install and prepare, link --lock 4 for run 4 none; and egpuctl's tag goes in
-    the reset hints and in the search for the driver's messages. It is needed for everything
-    egpuctl must say where v4 said it. It is used for every message and closing text of v4's.
-
-    Args:
-        text: v4's text.
-
-    Returns:
-        The text in egpuctl's words.
-    """
-    return (text.replace(f"'{V4_CMD} install' (or 'prepare')", "'sudo egpuctl system --prepare'").replace(f"{V4_CMD} install", "sudo egpuctl system --prepare").replace(f"{V4_CMD} run 4 none", "sudo egpuctl link --lock 4").replace(V4_CMD, "sudo egpuctl").replace("|egpu-linklock'", "|egpuctl'").replace("-t egpu-linklock   (how far this script got)", "-t egpuctl   (how far egpuctl got)"))
-
-
-def as_egpuctl_args(args, dry=False):
-    """Gives v4's command line as egpuctl takes it.
-
-    run GEN none becomes link --lock GEN, prepare system --prepare, uninstall and undo system
-    --restore, and with dry their plans, with --plan; the options after them stay as they are.
-    Any other command line stays as it is. It is needed so that each scenario gives v4's command
-    line, and egpuctl's comes from it. It is used for every run of egpuctl.
-
-    Args:
-        args: v4's arguments.
-        dry: whether to give the plan's command line.
-
-    Returns:
-        egpuctl's arguments, as a tuple.
-
-    Raises:
-        Inconsistent: for v4's run with clocks other than none, which link --lock doesn't take.
-    """
-    command, *rest = args or ("",)
-    if command == "run":
-        gen, clocks_, *rest = rest
-        if clocks_ != "none":
-            raise Inconsistent(f"egpuctl has no counterpart of v4's run {gen} {clocks_}: link --lock takes no clocks")
-        return ("link", *(("--plan", "lock") if dry else ("--lock",)), gen, *rest)
-    if command in ("prepare", "uninstall", "undo"):
-        word = "prepare" if command == "prepare" else "restore"
-        return ("system", *(("--plan", word) if dry else ("--" + word,)), *rest)
-    return tuple(args)
-
-
-# The result codes (Interface): v4's stopping points, each as (a pattern of its message in
-# egpuctl's words, the code).
-CODES = [
-    (r"Please run with sudo\.", "not-root"),
-    (r"Kernel lockdown is on", "lockdown"),
-    (r"Another egpuctl link --lock, link --unlock, clock --lock, clock --unlock, system --prepare or system --restore is running", "busy"),
-    (r"The NVIDIA driver is already loaded", "driver-already-loaded"),
-    (r"No NVIDIA GPU on the PCI bus", "no-gpu"),
-    (r"Several NVIDIA GPUs found", "several-gpus"),
-    (r"GPU address '.*' not found", "gpu-not-found"),
-    (r"The GPU is already bound to", "gpu-bound"),
-    (r"Cannot read the PCIe capability of", "port-unreadable"),
-    (r"above the GPU is a .*, not an eGPU switch port", "not-switch-port"),
-    (r"Gen\d is above what this link supports", "gen-too-high"),
-    (r"Could not write Link Control 2 on|Could not trigger link retraining on", "write-failed"),
-    (r"The GPU did not come back after retraining", "gpu-lost-after-retrain"),
-    (r"the lock did not take", "lock-not-taken"),
-    (r"Loading the nvidia module failed", "driver-load-failed"),
-    (r"The GPU stopped answering after the driver loaded|since the lock\.", "gpu-lost-after-load"),
-    (r"since the checks\.|no longer answers as an NVIDIA GPU|is no longer the port above", "gpu-changed"),
-    (r"^Stopped by SIG", "interrupted"),
-    (r"must be|doesn't take|is given twice|--gpu needs|^egpuctl \S+ needs|takes one action|--plan needs", "bad-arguments"),
-    (r"/etc/default/grub not found", "grub-file-missing"),
-    (r"No GRUB_CMDLINE_LINUX_DEFAULT line", "no-grub-cmdline"),
-    (r"Neither update-grub nor grub-mkconfig found", "no-grub-tool"),
-    (r"Updating GRUB failed", "grub-update-failed"),
-]
-
-
-def code_of(text):
-    """Gives the result code of a failure, by its message.
-
-    It is needed for the result line egpuctl must print with --json where v4 failed. It is used
-    by result_of().
-
-    Args:
-        text: the failure's message, in egpuctl's words.
-
-    Returns:
-        The code, or a text that names no code, so that the check fails.
-    """
-    for pattern, code in CODES:
-        if re.search(pattern, text):
-            return code
-    return "(no code for this failure)"
-
-
-# ---- egpuctl's own words, where it does what v4 didn't (texts.h)
-
-# What the titles of a plan's steps end with.
-DRY = " (dry run)"
-
-# A plan's last line, and the text of its result.
-DRY_DONE = "Dry run: nothing was changed."
-
-# What the plan says after the retrain's write, of the checks that follow it; {} is the speed.
-CHECK_LOCK = "Would then wait for the link to train and check that the GPU answers, at {} or below"
-
-# What the plan says at the end of step 4, of the checks once the driver is loaded.
-CHECK_DRIVER = "Would then keep the path awake, restore the lock and turn ASPM off again where the driver changed them, and check that the GPU still answers"
-
-# What the plan says of the clocks, which link --lock leaves alone.
-KEEP_CLOCKS = "Would leave clocks and power at driver defaults"
-
-# The lock record's path.
-RECORD_FILE = "/run/egpuctl/state.json"
-
-# What the plan says of the lock record, at its end.
-WOULD_RECORD = f"Would record how the run ended in {RECORD_FILE}"
-
-# What status says when this boot has no lock record.
-NO_RECORD = "In this boot: no lock recorded ('sudo egpuctl link --lock 4' locks the link and loads the driver)"
-
-# What status says when the lock still applies.
-APPLIES = "The lock still applies: the same GPU, and Link Control 2 still holds it"
-
-# What status says when it doesn't run nvidia-smi because the link isn't locked.
-NOT_LOCKED = "nvidia-smi not run: the link isn't locked, so waking the GPU could reset the laptop"
-
-# The failure while another egpuctl holds the run lock (H7).
-BUSY = "Another egpuctl link --lock, link --unlock, clock --lock, clock --unlock, system --prepare or system --restore is running. Try again once it has finished."
-
-# The failure when the GPU went away or came back after the checks (H1).
-GPU_GONE = f"The GPU {GPU} went away or came back since the checks. Nothing more is written, and the driver was NOT loaded. Run it again once the box has settled."
-
-# The failure after a Ctrl+C held through the lock (R3).
-STOPPED_LOCK = "Stopped by SIGINT, held until the lock was done: the link is locked, but the driver was NOT loaded."
-
-# The failure after a Ctrl+C held while the driver loads (R3).
-STOPPED_DRIVER = "Stopped by SIGINT, held until the driver was checked: the link is locked and the driver is loaded, but persistence mode and the clocks were not set."
-
-# The warning when udevadm settle runs past its time limit (R1).
-SETTLE_STOPPED = "udevadm did not finish within 15 s and was stopped"
-
-# What restore says of v4's copy in /usr/local/sbin, which it keeps.
-KEPT_COPY = "Kept /usr/local/sbin/egpu-linklock, which egpu-linklock installed: delete it by hand once you no longer need it"
-
-# Each generation's speed, as the plan names it.
-SPEEDS = {
-    1: "2.5GT/s (Gen1)",
-    2: "5GT/s (Gen2)",
-    3: "8GT/s (Gen3)",
-    4: "16GT/s (Gen4)",
-    5: "32GT/s (Gen5)",
-}
-
-# The deliberate changes, by their row under Feature parity. egpuctl's names where v4 named
-# itself, in every run.
-NAMES = "egpuctl's names"
-
-# The journal synced right before the retrain, so that a reset there leaves step 3 in it.
-R4 = "R4: the journal synced before the retrain"
-
-# The run lock and the lock record, in every run past the preflight.
-RECORD = "the run lock and the lock record"
-
-# The check of the block, with modprobe --show-depends.
-CHECKED = "the block's check with modprobe --show-depends"
-
-# The softdep file, which prepare writes and v4 never did.
-SOFTDEP_ADDED = "prepare's softdep file"
-
-# The check of the block: modprobe's dry run for each of v4's modules, where the block file has
-# v4's line. The fake modprobe answers it as kmod would (kmod.py); this laptop has no softdep in
-# the harness, so the block works.
-BLOCK_CHECK = [("call", "modprobe", "--show-depends", module) for module in v4_text(r"^NV_MODULES=\(([^)]*)\)").split()]
-
-# What link --lock and status say when the block works.
-WORKS = "The block works: modprobe would load none of nvidia, nvidia_modeset, nvidia_drm and nvidia_uvm (modprobe --show-depends)"
-
-# v4's warning when the block file isn't in place, in egpuctl's words.
-NOT_BLOCKED = as_egpuctl(v4_text(r'modconf_active \|\| warn "(.*)"$').replace("$CMD", V4_CMD))
-
-# The start of what status says when the block file is in place.
-BLOCK_IN_PLACE = "Block for apps / nvidia-modprobe: in place ("
-
-# The softdep file, by its path from the fake system's root.
-SOFTDEP = "etc/modprobe.d/egpuctl-softdep.conf"
-
-
-def with_block_check(events, changes):
-    """Gives egpuctl's events, worked out from v4's, with the check of the block where it comes.
-
-    The check comes before the GPU's line in the checks, unless v4 warned that the block file
-    isn't in place; or, with the driver loaded and both blocks in place, before v4's third
-    explanation. It is needed because v4 had no such check. It is used by expect_run() and
-    dry_run().
-
-    Args:
-        events: the events, worked out from v4's.
-        changes: the deliberate changes the run shows, to which CHECKED is added where the check
-            comes.
-
-    Returns:
-        The events, with the check where it comes.
-    """
-    at = index_of(events, lambda e: e[0] == "msg" and (re.match(r"GPU \S+ \(functions: ", e[3]) is not None or e[3].startswith("FAIL: The NVIDIA driver is already loaded") and "so the link can't be changed safely" in e[3]))
-    if at is None or warning(NOT_BLOCKED) in events[:at]:
-        return events
-    changes.append(CHECKED)
-    return events[:at] + BLOCK_CHECK + events[at:]
-
-# ---- running v4 or egpuctl on a simulated laptop
+# ---- running egpuctl on a simulated laptop
 
 
 def clocks():
@@ -357,9 +125,10 @@ def clocks():
 
 @dataclasses.dataclass
 class Run:
-    """What one run of v4 or egpuctl did, as launch() gives it.
+    """What one run of egpuctl did, as launch() gives it.
 
     Attributes:
+        command: what ran: the prefix, then egpuctl and its arguments.
         rc: its exit code.
         out: its stdout.
         err: its stderr.
@@ -374,6 +143,7 @@ class Run:
         ended: clocks() as it ended.
         trouble: what went wrong in the harness itself, or "".
     """
+    command: tuple
     rc: int
     out: bytes
     err: bytes
@@ -391,8 +161,8 @@ class Run:
 def hexa(value, width):
     """Gives a register's value in hex, as setpci prints it.
 
-    It is needed so that the writes in the timeline read as setpci's. It is used by timeline()
-    and l1ss_control().
+    It is needed so that the writes in the timeline read as setpci's notation has them. It is
+    used by timeline().
 
     Args:
         value: the value.
@@ -408,9 +178,9 @@ def timeline(log):
     """Gives the events in the test's journal: the messages, and hardware.py's markers.
 
     A marker is a line that starts with byte 1, then JSON: a write to a register or a
-    power/control, a program's call, a setpci, a hazard, trouble in the harness, or what the
-    hardware did. It is needed because the timeline is what the harness compares. It is used by
-    launch() for every run.
+    power/control, a program's call, a hazard, trouble in the harness, or what the hardware did.
+    It is needed because the timeline is what the harness compares. It is used by launch() for
+    every run.
 
     Args:
         log: the journal's path, as run.sh writes it.
@@ -433,8 +203,6 @@ def timeline(log):
                     events.append(("power", marker["power"], marker["old"], marker["new"]))
                 elif "call" in marker:
                     events.append(("call", marker["call"], *marker["args"]))
-                elif "setpci" in marker:
-                    events.append(("setpci", marker["setpci"], marker["op"]))
                 elif "hazard" in marker:
                     events.append(("hazard", marker["hazard"]))
                 elif "trouble" in marker:
@@ -457,7 +225,6 @@ SKIPPED = (
     "calls",
     "programs",
     "usr/bin",
-    "v4bin",
     "run/mount",
     "hardware.json",
     "hardware.out.json",
@@ -497,35 +264,21 @@ def everything(system):
     return found
 
 
-def launch(system, who, args, stdout=subprocess.PIPE, prefix=(), environment=()):
-    """Runs v4 or egpuctl on a fake system, and gives back what it did.
+def launch(system, args, stdout=subprocess.PIPE, prefix=()):
+    """Runs egpuctl on a fake system, and gives back what it did.
 
     It runs in a process group of its own, as a terminal runs it (group.py), with a clean
-    environment; v4 has its programs as installed in the fake system, and mktemp's folder in it.
-    It is needed for every run the harness compares. It is used by Scenario.launch().
+    environment. It is needed for every run the harness checks. It is used by Scenario.launch().
 
     Args:
         system: the FakeSystem to run on.
-        who: "v4" or "egpuctl".
-        args: the arguments.
+        args: egpuctl's arguments.
         stdout: where its stdout goes, as subprocess.run() takes it: by default it is given back.
         prefix: what goes before the command, such as unshare's to run as a user but root.
-        environment: variables to set, as "NAME=value" strings.
 
     Returns:
         A Run.
     """
-    program = [v4] if who == "v4" else [egpuctl]
-    if who == "v4":
-        # Its programs, as installed in the fake system (add_v4_path()), and mktemp's folder.
-        variables = [
-            f"PATH={system.path('/v4bin')}",
-            "LC_ALL=C",
-            *environment,
-            f"TMPDIR={system.path('/tmp')}",
-        ]
-    else:
-        variables = ["PATH=/usr/bin", "LC_ALL=C", *environment]
     command = [
         *prefix,
         "/usr/bin/python3",
@@ -535,8 +288,9 @@ def launch(system, who, args, stdout=subprocess.PIPE, prefix=(), environment=())
         "/usr/bin/env",
         "-i",
         "--default-signal=INT,TERM,HUP,QUIT",
-        *variables,
-        *program,
+        "PATH=/usr/bin",
+        "LC_ALL=C",
+        egpuctl,
         *args,
     ]
     fakesys.forget_calls(system.root)
@@ -559,17 +313,16 @@ def launch(system, who, args, stdout=subprocess.PIPE, prefix=(), environment=())
     if os.path.exists(system.path("/hardware.out.json")):
         with open(system.path("/hardware.out.json"), encoding="ascii") as f:
             report = json.load(f)
-    return Run(p.returncode, p.stdout or b"", p.stderr, events, times, before, everything(system), report, took, started, ended, trouble)
+    return Run((*prefix, "egpuctl", *args), p.returncode, p.stdout or b"", p.stderr, events, times, before, everything(system), report, took, started, ended, trouble)
 
 
-# ---- what a run printed, from what it logged: the same rules for v4 (its log, step, warn and
-# die) and egpuctl (output.c)
+# ---- what a run printed, from what it logged, by output.c's rules
 
 def messages(events):
     """Gives the messages among the events of a timeline.
 
-    It is needed where only what a run said counts. It is used for the terminal's output, the
-    JSON and the result.
+    It is needed where only what a run said counts. It is used for the terminal's output and the
+    JSON.
 
     Args:
         events: a timeline.
@@ -600,8 +353,8 @@ def text_of(event):
 def terminal(events):
     """Gives what the messages among a timeline's events print on the terminal.
 
-    The rules are output.c's, and those of v4's log, step, warn and die. It is needed to work out
-    what a run must print. It is used to check v4's runs, and for what egpuctl's must print.
+    The rules are output.c's. It is needed to check that what a run printed is its messages. It
+    is used by view_of() for each run on the terminal.
 
     Args:
         events: a timeline.
@@ -641,8 +394,9 @@ def json_lines(events, total, result):
     """Gives what egpuctl prints with --json for the messages among events, then the result.
 
     Each is one JSON line, up to the result line, the last: a failure's message becomes the
-    result line. A step titled N/5 has its number, and the others 0. It is needed to work out
-    what egpuctl must print with --json. It is used by compare().
+    result line. A step titled N/5 has its number, and the others 0. It is needed to check that
+    what a run printed with --json is its messages. It is used by view_of() for each run with
+    --json.
 
     Args:
         events: a timeline.
@@ -671,503 +425,11 @@ def json_lines(events, total, result):
     return "".join(lines).encode()
 
 
-def msg(severity, text):
-    """Gives a message of egpuctl's, as its timeline holds it.
-
-    The journal's text has WARN: before a warning and FAIL: before a failure. It is needed for
-    the messages egpuctl must log. It is used by info(), warning() and failure(), and where v4's
-    messages are put in egpuctl's words.
-
-    Args:
-        severity: the syslog severity: "notice", "warning" or "err".
-        text: the message's text.
-
-    Returns:
-        A tuple ("msg", "egpuctl", severity, the journal's text).
-    """
-    prefix = {"warning": "WARN: ", "err": "FAIL: "}.get(severity, "")
-    return ("msg", "egpuctl", severity, prefix + text)
-
-
-def info(text):
-    """Gives an info message of egpuctl's, as its timeline holds it.
-
-    It is needed so that a list of events reads as what egpuctl says. It is used for every info
-    egpuctl must log where v4 logged none, or other words.
-
-    Args:
-        text: the message's text.
-
-    Returns:
-        The message.
-    """
-    return msg("notice", text)
-
-
-def warning(text):
-    """Gives a warning of egpuctl's, as its timeline holds it.
-
-    It is needed so that a list of events reads as what egpuctl says. It is used for every
-    warning egpuctl must log where v4 logged none, or other words.
-
-    Args:
-        text: the warning's text.
-
-    Returns:
-        The message.
-    """
-    return msg("warning", text)
-
-
-def failure(text):
-    """Gives a failure of egpuctl's, as its timeline holds it.
-
-    It is needed so that a list of events reads as what egpuctl says. It is used for every
-    failure egpuctl must log where v4 logged none, or other words.
-
-    Args:
-        text: the failure's text.
-
-    Returns:
-        The message.
-    """
-    return msg("err", text)
-
-
-# The programs egpuctl runs to sync the journal: right before the retrain (R4), and after a
-# failure.
-SYNC = [("call", "journalctl", "--sync"), ("call", "sync")]
-
-
-def render(event):
-    """Gives an event as the differences show it.
-
-    It is needed so that a timeline that differs reads as what happened. It is used by compare().
-
-    Args:
-        event: the event.
-
-    Returns:
-        One line, or a message's lines, those after the first indented.
-    """
-    kind = event[0]
-    if kind == "msg":
-        return f"{event[2]:<8} {event[3]}".replace("\n", "\n" + " " * 9)
-    if kind == "write":
-        _, device, register, old, wrote, now = event
-        if now == "refused":
-            return f"write    {device} {register} {old} -> {wrote}, refused: an I/O error"
-        back = "" if now == wrote else f", reads back {now}"
-        return f"write    {device} {register} {old} -> {wrote}{back}"
-    if kind == "power":
-        return f"write    {event[1]} power/control {event[2]} -> {event[3]}"
-    if kind == "call":
-        return "run      " + " ".join(shlex.quote(part) for part in event[1:])
-    if kind == "setpci":
-        return f"setpci   -s {event[1]} {event[2]}"
-    return f"{kind:<8} {' '.join(event[1:])}"
-
-
-# ---- what egpuctl must do, worked out from what v4 did
-
-@dataclasses.dataclass
-class Expected:
-    """What egpuctl must do, worked out from what v4 did.
-
-    Attributes:
-        rc: the exit code.
-        events: the timeline.
-        closing: the text v4 printed after its messages, which egpuctl prints after its own, on
-            stdout, on the terminal.
-        result: the result line with --json, as (ok, code, text).
-        files: every file of the fake system afterwards, or None if not worked out.
-        record: the lock record's members, if it writes one, or None.
-        changes: the deliberate changes from v4 it shows.
-        total: the number of numbered steps, in the JSON's step lines.
-        out_first: what it prints on stdout before its messages, on the terminal.
-        err_first: what it prints on stderr before its messages, on the terminal.
-    """
-    rc: int
-    events: list
-    closing: str = ""
-    result: tuple = (True, "done", "")
-    files: dict = None
-    record: dict = None
-    changes: list = dataclasses.field(default_factory=lambda: [NAMES])
-    total: int = 5
-    out_first: bytes = b""
-    err_first: bytes = b""
-
-
-class Inconsistent(Exception):
-    """What v4 printed isn't what its timeline says: the harness lost something.
-
-    The scenario fails with it, as with any trouble in the harness itself.
-    """
-
-
-# What bash prints on stderr itself, a redirection that failed say: "v4: line N: why".
-SHELL_ERROR = re.compile(rb"^" + re.escape(v4.encode()) + rb": line \d+: .*\n", re.M)
-
-
-def v4_said(run, err_too=True, shell_errors=False):
-    """Gives v4's closing text: what it printed on stdout after its messages, in egpuctl's words.
-
-    v4's stdout must be its messages, then that. It is needed because egpuctl must print the
-    same closing text, and because what v4 printed checks the harness's timeline. It is used by
-    expect_from() and expect_status().
-
-    Args:
-        run: v4's Run.
-        err_too: whether v4's stderr must be its messages only.
-        shell_errors: whether bash's own errors are between them on stderr, at least one.
-
-    Returns:
-        The closing text, without the line breaks around it.
-
-    Raises:
-        Inconsistent: when v4's stdout or stderr isn't what its timeline says.
-    """
-    out, err = terminal(run.events)
-    if not run.out.startswith(out):
-        raise Inconsistent("v4's stdout isn't its messages: " + "\n".join(differences("stdout", out.decode().splitlines(), run.out.decode(errors="replace").splitlines())))
-    v4_err = SHELL_ERROR.sub(b"", run.err) if shell_errors else run.err
-    if shell_errors and v4_err == run.err:
-        raise Inconsistent("v4's stderr has no error of bash's own")
-    if err_too and v4_err != err:
-        raise Inconsistent("v4's stderr isn't its messages: " + "\n".join(differences("stderr", err.decode().splitlines(), run.err.decode(errors="replace").splitlines())))
-    rest = run.out[len(out):].decode()
-    return as_egpuctl(rest.removeprefix("\n").removesuffix("\n"))
-
-
-def result_of(events, done_text):
-    """Gives the result line of a run: its failure, or done.
-
-    It is needed for what egpuctl must print with --json, and for its exit code. It is used
-    wherever an Expected is worked out.
-
-    Args:
-        events: the run's timeline.
-        done_text: the result's text when nothing failed.
-
-    Returns:
-        A tuple (ok, code, text).
-    """
-    for event in messages(events):
-        if event[2] == "err":
-            return False, code_of(text_of(event)), text_of(event)
-    return True, "done", done_text
-
-
-def expect_from(run, closing=None, err_too=True, shell_errors=False):
-    """Gives what egpuctl must do where v4 did a run, before what is particular to a command.
-
-    That is v4's events in egpuctl's words, without the setpci v4 runs and egpuctl doesn't, and
-    v4's files but those in its TMPDIR. It is needed as the start of every Expected worked out
-    from v4. It is used by expect_run(), expect_status(), expect_blocks() and the command line's
-    scenario.
-
-    Args:
-        run: v4's Run.
-        closing: the closing text, or None for v4's, in egpuctl's words.
-        err_too: as v4_said() takes it.
-        shell_errors: as v4_said() takes it.
-
-    Returns:
-        An Expected.
-    """
-    events = []
-    for event in run.events:
-        if event[0] == "msg":
-            events.append(msg(event[2], as_egpuctl(text_of(event))))
-        elif event[0] != "setpci":
-            events.append(event)
-    said = v4_said(run, err_too, shell_errors)
-    files = {path: state for path, state in run.files.items() if not path.startswith("tmp/")}
-    return Expected(run.rc, events, said if closing is None else closing, files=files)
-
-
-def index_of(events, wanted, start=0):
-    """Gives the index of the first event that a predicate matches.
-
-    It is needed to find where egpuctl's events differ from v4's. It is used throughout.
-
-    Args:
-        events: a timeline.
-        wanted: the predicate, a function of an event.
-        start: the index to start at.
-
-    Returns:
-        The index, or None.
-    """
-    for i in range(start, len(events)):
-        if wanted(events[i]):
-            return i
-    return None
-
-
-def is_step(event, number):
-    """Tells whether an event is the title of one of link --lock's five steps.
-
-    It is needed to find the steps in a timeline. It is used throughout.
-
-    Args:
-        event: the event.
-        number: the step's number.
-
-    Returns:
-        True if it is.
-    """
-    return event[0] == "msg" and re.match(rf"== {number}/5 ", event[3]) is not None
-
-
-def is_write(event, device, register, bits=0):
-    """Tells whether an event is a write to a device's register, with any of some bits set.
-
-    It is needed to find the lock's writes and the retrain in a timeline. It is used throughout.
-
-    Args:
-        event: the event.
-        device: the device's address.
-        register: the register, as hardware.py names it, such as "CAP_EXP+30.w".
-        bits: the bits, of which the value written must have one set; 0 for any value.
-
-    Returns:
-        True if it is.
-    """
-    return (event[0] == "write" and event[1] == device and event[2] == register and (not bits or int(event[4], 16) & bits != 0))
-
-
-def lock_files(files):
-    """Adds the run lock egpuctl leaves in /run to a run's files.
-
-    Its folder is root's and readable by all, and the empty lock file root's alone. It is needed
-    because v4 had no run lock. It is used by expect_run() and expect_blocks().
-
-    Args:
-        files: the files, as everything() gives them, which it changes.
-    """
-    files["run/egpuctl"] = ("other", stat.S_IFDIR | 0o755)
-    files["run/egpuctl/lock"] = ("file", stat.S_IFREG | 0o600, b"")
-
-
-def expect_run(run, gen=4, clocks_="none", port=PORT, gpu=GPU, edit=None, changes=(), files=True, shell_errors=False):
-    """Gives what egpuctl link --lock must do where v4's run did a run.
-
-    The changes that are always there come first: the check of the block, the journal's sync
-    before the retrain (R4), the run lock and the lock record; then edit, with its changes. It is
-    needed for every scenario of link --lock. It is used by run_modes(), and by the scenario on a
-    terminal.
-
-    Args:
-        run: v4's Run.
-        gen: the generation locked.
-        clocks_: v4's clocks argument.
-        port: the port above the GPU.
-        gpu: the GPU's address.
-        edit: a function of the events that gives what they must be, or None.
-        changes: the deliberate changes that edit makes.
-        files: whether to work out the files the run leaves; without, only the lock record is.
-        shell_errors: whether v4's stderr has bash's own errors, which egpuctl doesn't repeat.
-
-    Returns:
-        An Expected.
-    """
-    want = expect_from(run, shell_errors=shell_errors)
-    events = want.events = with_block_check(want.events, want.changes)
-    # R4: egpuctl syncs the journal right before the retrain, once the lock is written on both
-    # and the link has finished training, so a reset there leaves step 3 in the journal. What
-    # the hardware does as the GPU's Link Control 2 is written comes before it.
-    three = index_of(events, lambda e: is_step(e, 3))
-    if three is not None:
-        written = index_of(events, lambda e: is_write(e, gpu, "CAP_EXP+30.w"), three)
-        if written is not None and written + 1 < len(events):
-            at = written + 1
-            while at < len(events) and events[at][0] == "hw":
-                at += 1
-            if at < len(events) and events[at] == warning(STILL_TRAINING):
-                at += 1
-            events[at:at] = SYNC
-            want.changes.append(R4)
-    if edit is not None:
-        events = want.events = edit(events)
-    want.changes += changes
-    want.result = result_of(events, f"Setup finished: Gen{gen} lock, clocks={clocks_}")
-    want.rc = 0 if want.result[0] else 1
-    preflight = any(e[0] == "msg" and re.search(r"Please run with sudo|Kernel lockdown", e[3]) for e in events)
-    if not files:
-        want.files = None
-    elif not preflight:
-        lock_files(want.files)
-    if not preflight:
-        want.changes.append(RECORD)
-    if index_of(events, lambda e: is_step(e, 1)) is not None:
-        ok_, code, text = want.result
-        record = dict(v=1, version="1.0.0-dev", gpu=gpu, port=port, gen=gen, clocks=clocks_, ok=ok_, code=code, text=text)
-        written = {}
-        for event in events:
-            if event[0] == "write" and event[2] == "CAP_EXP+30.w" and event[5] != "refused":
-                written[event[1]] = int(event[4], 16)
-        if port in written and gpu in written:
-            record.update(port_lnkctl2=written[port], gpu_lnkctl2=written[gpu])
-        want.record = record
-    return want
-
-
-def shown(text):
-    """Gives a value as egpuctl shows what it read: control codes as ?, cut after 40 characters.
-
-    It is needed for the plan's lines of power/control, whose old value is what the file held.
-    It is used by dry_run().
-
-    Args:
-        text: the value.
-
-    Returns:
-        The value as shown.
-    """
-    text = "".join(c if " " <= c <= "~" else "?" for c in text)
-    return text if len(text) <= 40 else text[:40] + "..."
-
-
-def dry_run(run, system, gen=4, port=PORT):
-    """Gives what egpuctl link --plan lock must show where v4's run did a run.
-
-    The plan shows v4's checks as v4 made them, then for each of v4's five steps the writes v4
-    made and the programs it ran, as a plan, and what v4 checked after the writes, in words. A
-    plan changes nothing and runs no program but udevadm settle, and the journal's sync after a
-    failure. It is needed because the plan must be exactly what the lock does. It is used by
-    run_modes() for its mode "plan".
-
-    Args:
-        run: v4's Run.
-        system: a fresh copy of the system v4 ran on, whose registers tell why a write failed.
-        gen: the generation locked.
-        port: the port above the GPU.
-
-    Returns:
-        An Expected.
-    """
-    events, step, operation = [], None, None
-    for event in run.events:
-        kind = event[0]
-        if kind == "msg":
-            text = as_egpuctl(text_of(event))
-            heading = re.fullmatch(r"== ((\d)/5 )?(.*)", text, re.S)
-            if heading:
-                if step == 4:
-                    events.append(info(CHECK_DRIVER))
-                step = int(heading.group(2)) if heading.group(2) else 0
-                events.append(msg("notice", text + DRY))
-                continue
-            if not step or event[2] == "err" or text == SMI_MISSING:
-                events.append(msg(event[2], text))
-                continue
-            # What steps 1 to 3 couldn't write; the plan has none of step 4's writes.
-            refused = SETPCI_FAILED.fullmatch(text)
-            if refused and step in (2, 3):
-                device, write = refused.group(1), refused.group(2)
-                silent = system.config_bytes(device)[:2] == b"\xff\xff"
-                why = "it doesn't answer" if silent else "it doesn't have that register"
-                events.append(warning(f"Cannot write {device} {write}: {why}"))
-            elif text.startswith(AWAKE_FAILED) and step == 1:
-                device = text[len(AWAKE_FAILED):]
-                events.append(info(f"Would write {device} power/control=on: unreadable -> on"))
-        elif kind == "power" and step == 1:
-            _, device, old, _ = event
-            events.append(info(f"Would write {device} power/control=on: {shown(old)} -> on" + (" (no change)" if old == "on" else "")))
-        elif kind == "setpci":
-            operation = event[2]
-        elif kind == "write" and step in (2, 3) and operation is not None:
-            _, device, _, old, wrote, _ = event
-            events.append(info(f"Would write {device} {operation}: {old} -> {wrote}" + (" (no change)" if old == wrote else "")))
-            if step == 3 and device == port and operation == "CAP_EXP+10.w=0020:0020":
-                events.append(info(CHECK_LOCK.format(SPEEDS[gen])))
-            operation = None
-        elif kind == "call" and not step:
-            events.append(event)
-        elif kind == "call" and step == 4 and event[1] in ("modprobe", "udevadm"):
-            events.append(info("Would run " + " ".join(event[1:])))
-        elif kind == "call" and step == 5 and event[1:] == ("nvidia-smi", "-pm", "1"):
-            events.append(info("Would run nvidia-smi -pm 1"))
-        elif kind == "call" and event[1:] in (("journalctl", "--sync"), ("sync",)) and messages(events) and messages(events)[-1][2] == "err":
-            # The sync after the failure, which a plan runs too.
-            events.append(event)
-    failed = any(e[0] == "msg" and e[2] == "err" for e in events)
-    if not failed and step == 5:
-        if info("Would run nvidia-smi -pm 1") in events:
-            events.append(info(KEEP_CLOCKS))
-        events.append(info(WOULD_RECORD))
-    changes = [NAMES, "the dry run, which plans what v4 did"]
-    events = with_block_check(events, changes)
-    return Expected(1 if failed else 0, events, "" if failed else "== " + DRY_DONE, result_of(events, DRY_DONE), dict(run.before), None, changes)
-
-
-# ---- comparing
-
-def file_state(state):
-    """Gives a file's state as a failure shows it.
-
-    It is needed so that a failed check of the files reads in words. It is used by compare() and
-    record_problems().
-
-    Args:
-        state: the state, as everything() gives it, or None for nothing there.
-
-    Returns:
-        The state in words, with at most 200 characters of a file's bytes.
-    """
-    if state is None:
-        return "nothing"
-    if state[0] == "file":
-        return f"a file, {stat.S_IMODE(state[1]):o}, {state[2]!r:.200}"
-    if state[0] == "link":
-        return f"a link to {state[1]}"
-    return f"{state[0]}, {stat.S_IMODE(state[1]):o}"
-
-
-def record_problems(want, got, run):
-    """Gives how the lock record differs from what it must be.
-
-    Its members must be the wanted ones, with the inode the simulator gave the GPU's folder at
-    the start, and its times within the run; its file must be readable by all. It is needed
-    because v4 wrote no record, so its members are worked out instead. It is used by compare().
-
-    Args:
-        want: the members it must have, as Expected.record holds them.
-        got: its file's state, as everything() gives it, or None.
-        run: egpuctl's Run.
-
-    Returns:
-        A list of problems, one per line.
-    """
-    if got is None or got[0] != "file":
-        return [f"lock record: {file_state(got)}"]
-    try:
-        members = json.loads(got[2])
-    except ValueError:
-        return [f"lock record: not JSON: {got[2]!r:.200}"]
-    problems = []
-    if stat.S_IMODE(got[1]) != 0o644:
-        problems.append(f"lock record: mode {stat.S_IMODE(got[1]):o}")
-    inode = run.report.get("started", {}).get(want["gpu"])
-    expected = dict(v=want["v"], version=want["version"], time=members.get("time"), uptime=members.get("uptime"), gpu=want["gpu"], inode=inode)
-    expected.update((k, v) for k, v in want.items() if k not in expected)
-    if json.dumps(members) != json.dumps(expected):
-        problems.append(f"lock record: got  {members}")
-        problems.append(f"lock record: want {expected}")
-    for name, clock in (("time", 0), ("uptime", 1)):
-        value = members.get(name)
-        if not isinstance(value, int) or not (int(run.started[clock]) <= value <= int(run.ended[clock]) + 1):
-            problems.append(f"lock record: {name} {value} isn't within the run")
-    return problems
-
-
 def differences(label, want_lines, got_lines):
     """Gives a unified diff of two texts' lines.
 
-    It is needed so that a failed check shows only what differs. It is used by compare() and
-    v4_said().
+    It is needed so that a failed check shows only what differs. It is used by view_of() and
+    Scenario.check().
 
     Args:
         label: what the texts are, in the diff's header.
@@ -1180,75 +442,394 @@ def differences(label, want_lines, got_lines):
     return list(difflib.unified_diff(want_lines, got_lines, f"{label}: want", f"{label}: got", lineterm="", n=3))
 
 
-def compare(want, got, json_mode=False):
-    """Gives the ways egpuctl's run differs from what it must be.
+# ---- a run as its expected file has it
 
-    The exit code, stdout, stderr, the timeline, the lock record and the files are compared, and
-    the run must have caused no hazard. It is needed for every check of egpuctl against v4. It
-    is used by Scenario.check().
+# The sections of an expected file that hold texts egpuctl shows, which --update may change:
+# their lines below them, and their own line after its name, or for the result after its ok and
+# its code.
+TEXT_SECTIONS = ("stdout first", "stderr first", "closing", "result")
+
+# The words the timeline gives each message by its severity, as egpuctl logs them, and the
+# journal's prefix of each.
+MESSAGE_KINDS = {
+    "notice": ("info", ""),
+    "warning": ("warn", "WARN: "),
+    "err": ("fail", "FAIL: "),
+}
+
+
+def quoted(text):
+    """Gives a field of an expected file's line: as it is, or as a JSON string.
+
+    A field that holds only printable ASCII, but a space or a double quote, stays as it is; any
+    other, an empty one too, is a JSON string. It is needed so that the fields of a line can
+    always be told apart, and the file holds only printable ASCII. It is used for every field
+    that isn't a text at a line's end.
 
     Args:
-        want: the Expected.
-        got: egpuctl's Run.
-        json_mode: whether egpuctl ran with --json.
+        text: the field.
 
     Returns:
-        A list of problems, one per line; empty when the run is as it must be.
+        The field, as the line holds it.
+    """
+    return text if re.fullmatch(r'[!#-~]+', text) else json.dumps(text)
+
+
+def is_plain(line):
+    """Tells whether a line of a text can go into an expected file as it is.
+
+    It must be printable ASCII without a space at its end, so that the file has no trailing
+    whitespace. It is needed to choose between a text as it is and a JSON string. It is used by
+    text_lines() and file_lines().
+
+    Args:
+        line: the line, without its line break.
+
+    Returns:
+        True if it can.
+    """
+    return re.fullmatch(r"[ -~]*", line) is not None and not line.endswith(" ")
+
+
+def text_lines(head, text, indent):
+    """Gives the lines of a text at the end of an expected file's line: as it is, or as JSON.
+
+    A text of one line stays on the line after head. A text of several lines has its first line
+    there and the others below, each after indent. A text that can't go as it is, or that starts
+    with a space or a double quote, is a JSON string on the line. It is needed so that a
+    message reads as egpuctl shows it, while the file still tells each text exactly. It is used
+    for the messages, the result's text and what the hardware did.
+
+    Args:
+        head: what comes before the text on its first line.
+        text: the text.
+        indent: what each further line starts with.
+
+    Returns:
+        A list of lines.
+    """
+    parts = text.split("\n")
+    if text and all(is_plain(part) and part for part in parts) and text[0] not in ' "':
+        return [head + parts[0]] + [indent + part for part in parts[1:]]
+    return [head + json.dumps(text)]
+
+
+def block_lines(name, data, known):
+    """Gives a section of an expected file that holds what egpuctl printed: its name, its lines.
+
+    Bytes the same as one of the known outputs show by that output's name instead. Each line goes
+    below the name, after two spaces, an empty line as an empty line; bytes that can't go so are a
+    JSON string after the name. It is needed for what egpuctl prints before its messages, such as
+    its help, and its closing text. It is used by view_of(), only where there is something.
+
+    Args:
+        name: the section's name.
+        data: the bytes.
+        known: the known outputs, as a dict {name: bytes}.
+
+    Returns:
+        A list of lines.
+    """
+    for what, output in known.items():
+        if data == output:
+            return [f"{name}: {what}"]
+    text = data.decode("ascii", errors="replace")
+    parts = text.split("\n")
+    if text.encode("ascii", errors="replace") == data and all(is_plain(part) for part in parts):
+        return [f"{name}:"] + [f"  {part}" if part else "" for part in parts]
+    return [f"{name}: {json.dumps(data.decode(errors='surrogateescape'))}"]
+
+
+def event_lines(event):
+    """Gives the lines of one event of a timeline, as an expected file has them.
+
+    Each starts with two spaces and a word for its kind: info, warn and fail for egpuctl's
+    messages, then run, write, power, hw, hazard, trouble or unparsed. A message's further lines
+    go below it, after ten spaces. A message that isn't egpuctl's, or whose journal text hasn't
+    its severity's prefix, shows whole, as msg. It is needed so that the timeline reads as what
+    happened, yet tells each event exactly. It is used by view_of() for every event.
+
+    Args:
+        event: the event.
+
+    Returns:
+        A list of lines.
+    """
+    kind, indent = event[0], " " * 10
+    if kind == "msg":
+        _, tag, severity, text = event
+        word, prefix = MESSAGE_KINDS.get(severity, ("", None))
+        if tag == "egpuctl" and prefix is not None and text.startswith(prefix):
+            return text_lines(f"  {word:<7} ", text[len(prefix):], indent)
+        return [f"  msg     {quoted(tag)} {quoted(severity)} {json.dumps(text)}"]
+    if kind == "call":
+        return ["  run     " + " ".join(quoted(part) for part in event[1:])]
+    if kind == "write":
+        _, device, register, old, wrote, now = event
+        after = "" if now == wrote else ", refused" if now == "refused" else f", reads back {now}"
+        return [f"  write   {device} {register} {old} -> {wrote}{after}"]
+    if kind == "power":
+        _, device, old, new = event
+        return [f"  power   {quoted(device)} {quoted(old)} -> {quoted(new)}"]
+    return text_lines(f"  {kind:<7} ", " ".join(event[1:]), indent)
+
+
+def is_text(data):
+    """Tells whether a file's bytes are text: printable ASCII, tabs and line breaks.
+
+    It is needed to show a text file by its lines, and any other by its bytes. It is used by
+    file_lines().
+
+    Args:
+        data: the bytes.
+
+    Returns:
+        True if they are.
+    """
+    return re.fullmatch(rb"[ -~\t\n]*", data) is not None
+
+
+def byte_changes(old, new):
+    """Gives how a file's bytes changed, where its length didn't: each run of bytes that differ.
+
+    It is needed for a device's config file, its configuration space, in which a write changes a
+    few bytes. It is used by file_lines().
+
+    Args:
+        old: the bytes before.
+        new: the bytes after, as many.
+
+    Returns:
+        A text, such as "0x0d0: 02 00 -> 24 00; 0x0e0: 43 -> 40".
+    """
+    runs, at = [], 0
+    while at < len(new):
+        if old[at] == new[at]:
+            at += 1
+            continue
+        start = at
+        while at < len(new) and old[at] != new[at]:
+            at += 1
+        runs.append(f"0x{start:03x}: {old[start:at].hex(' ')} -> {new[start:at].hex(' ')}")
+    return "; ".join(runs)
+
+
+def file_lines(path, old, new):
+    """Gives the lines of a file of the fake system that a run changed.
+
+    A file that goes shows as removed; a link and a folder by what they are now. A file shows
+    with its permissions: a text file that was there as text by the lines that changed, as
+    unified_diff() gives them without context, and a new text file by its lines; a file whose
+    length stayed by the bytes that changed; any other by its bytes in hex. Lines go below the
+    path, after six spaces, or as a JSON string where they can't go so. It is needed so that the
+    changes read as what they are, yet tell the file exactly, given the fake system before the
+    run. It is used by view_of() for each file that changed.
+
+    Args:
+        path: the file's path, from the fake system's root.
+        old: its state before, as everything() gives it, or None.
+        new: its state after, or None.
+
+    Returns:
+        A list of lines.
+    """
+    head = f"  {quoted(path)}: "
+    if new is None:
+        return [head + "removed"]
+    if new[0] == "link":
+        return [head + f"link to {quoted(new[1])}"]
+    if new[0] == "other":
+        kind = "folder" if stat.S_ISDIR(new[1]) else f"other {stat.S_IFMT(new[1]):o}"
+        return [head + f"{kind} {stat.S_IMODE(new[1]):o}"]
+    mode, data = stat.S_IMODE(new[1]), new[2]
+    was = old[2] if old is not None and old[0] == "file" else None
+    if is_text(data) and (was is None or is_text(was)):
+        if was is None:
+            body = data.decode().split("\n")
+            body = body[:-1] if body[-1] == "" else body
+            what = "a text file"
+        else:
+            body = list(difflib.unified_diff(was.decode().split("\n"), data.decode().split("\n"), lineterm="", n=0))[2:]
+            what = "text"
+        if all(is_plain(line) for line in body):
+            return [head + f"{what} {mode:o}"] + [f"      {line}" if line else "" for line in body]
+        return [head + f"{what} {mode:o} {json.dumps(data.decode())}"]
+    if was is not None and len(was) == len(data):
+        return [head + f"bytes {mode:o}, {byte_changes(was, data)}"]
+    return [head + f"bytes {mode:o}, {data.hex()}"]
+
+
+def record_lines(run, problems):
+    """Gives the line of the lock record a run left, and checks what the expected file can't.
+
+    A record left as it was says so. A record written shows its members, with its time, its
+    uptime and the inode number as placeholders, as they differ from run to run; they must be
+    within the run, and the inode number the simulator gave the GPU's folder at the start. Its
+    file must be readable by all. It is needed because the record is how the tray and status
+    tell that the lock was made. It is used by view_of() for every run.
+
+    Args:
+        run: the Run.
+        problems: the list the record's problems are added to.
+
+    Returns:
+        A list of lines.
+    """
+    got, was = run.files.get(RECORD), run.before.get(RECORD)
+    if got == was:
+        return ["lock record: as it was"]
+    if got is None or got[0] != "file":
+        return file_lines(RECORD, was, got)
+    try:
+        members = json.loads(got[2])
+    except ValueError:
+        return [f"lock record: not JSON, {json.dumps(got[2].decode(errors='surrogateescape'))}"]
+    if not isinstance(members, dict):
+        return [f"lock record: not an object, {json.dumps(members)}"]
+    if stat.S_IMODE(got[1]) != 0o644:
+        problems.append(f"lock record: mode {stat.S_IMODE(got[1]):o}, want 644")
+    shown = dict(members)
+    for name, clock in (("time", 0), ("uptime", 1)):
+        if name in members:
+            value = members[name]
+            if not isinstance(value, int) or not (int(run.started[clock]) <= value <= int(run.ended[clock]) + 1):
+                problems.append(f"lock record: {name} {value} isn't within the run")
+            shown[name] = f"<{name}>"
+    if "inode" in members:
+        inode = run.report.get("started", {}).get(members.get("gpu"))
+        if members["inode"] != inode:
+            problems.append(f"lock record: inode {members['inode']}, but the simulator gave the GPU's folder {inode}")
+        shown["inode"] = "<inode>"
+    return ["lock record: " + json.dumps(shown, separators=(",", ":"))]
+
+
+def json_result(out, problems):
+    """Gives the result line of a run with --json, and the total its step lines give.
+
+    It is needed so that the expected file holds the result, and the rest of the JSON is
+    checked against the timeline. It is used by view_of() for each run with --json.
+
+    Args:
+        out: the run's stdout.
+        problems: the list a missing or broken result line is added to.
+
+    Returns:
+        A tuple (the result as (ok, code, text), or None; the total, or None without a step).
+    """
+    lines = out.decode(errors="replace").splitlines()
+    try:
+        parsed = [json.loads(line) for line in lines]
+    except ValueError:
+        problems.append(f"stdout with --json isn't JSON lines: {out!r:.300}")
+        return None, None
+    steps = [line for line in parsed if isinstance(line, dict) and line.get("event") == "step"]
+    total = steps[0].get("total") if steps else None
+    last = parsed[-1] if parsed else None
+    if not isinstance(last, dict) or last.get("event") != "result":
+        problems.append(f"stdout with --json ends without a result line: {out!r:.300}")
+        return None, total
+    return (last.get("ok"), last.get("code"), last.get("text")), total
+
+
+def view_of(run, json_mode, known, volatile):
+    """Gives a run as its expected file has it, and what is wrong with it whatever the file says.
+
+    The file has the command, the exit code, then with --json the result and the steps' total,
+    and on the terminal what egpuctl printed before its messages and after them, its closing
+    text; then the timeline, the lock record and the files the run changed. What it printed must
+    be its messages by output.c's rules, and on the terminal its messages go between the rest;
+    otherwise that is a problem. The volatile texts, which differ from run to run, are replaced
+    last. It is needed for every check. It is used by Scenario.check().
+
+    Args:
+        run: the Run.
+        json_mode: whether egpuctl ran with --json.
+        known: outputs shown by name, as block_lines() takes them.
+        volatile: pairs (text, placeholder).
+
+    Returns:
+        A tuple (the file's text, a list of problems).
     """
     problems = []
-    if got.trouble:
-        problems.append("the harness: " + got.trouble.strip())
-    if got.rc != want.rc:
-        problems.append(f"exit code: got {got.rc}, want {want.rc}")
+    lines = ["command: " + " ".join(quoted(part) for part in run.command), f"exit: {run.rc}"]
     if json_mode:
-        out, err = json_lines(want.events, want.total, want.result), b""
+        if run.err:
+            problems.append(f"stderr with --json: {run.err!r:.300}")
+        result, total = json_result(run.out, problems)
+        if result is not None:
+            want = json_lines(run.events, total, result)
+            if run.out != want:
+                problems += differences("stdout, from the timeline", want.decode().splitlines(), run.out.decode(errors="replace").splitlines())
+            ok_, code, text = result
+            lines += text_lines(f"result: {json.dumps(ok_)} {quoted(str(code))} ", str(text), "  ")
+        if total is not None:
+            lines.append(f"steps: {total}")
     else:
-        out, err = terminal(want.events)
-        out, err = want.out_first + out, want.err_first + err
-        if want.closing:
-            out += f"\n{want.closing}\n".encode()
-    for name, g, w in (("stdout", got.out, out), ("stderr", got.err, err)):
-        if g != w:
-            problems += differences(name, w.decode(errors="replace").splitlines(), g.decode(errors="replace").splitlines())
-    if got.events != want.events:
-        problems += differences("timeline", [render(e) for e in want.events], [render(e) for e in got.events])
-    files = dict(got.files)
-    record = files.pop("run/egpuctl/state.json", None)
-    if want.record:
-        problems += record_problems(want.record, record, got)
-    elif record != got.before.get("run/egpuctl/state.json"):
-        problems.append(f"lock record: {file_state(record)}, want it as it was")
-    if want.files is not None:
-        wanted = {k: v for k, v in want.files.items() if k != "run/egpuctl/state.json"}
-        for path in sorted(wanted.keys() | files.keys()):
-            if wanted.get(path) != files.get(path):
-                problems.append(f"{path}: got {file_state(files.get(path))}, want {file_state(wanted.get(path))}")
-    hazards = [e for e in got.events if e[0] == "hazard"]
-    if hazards:
-        problems.append(f"egpuctl caused a hazard: {hazards[0][1]}")
-    return problems
+        out, err = terminal(run.events)
+        at = run.out.find(out) if out else len(run.out)
+        rest = run.out[at + len(out):] if at >= 0 else b""
+        if at < 0 or rest and not (rest.startswith(b"\n") and rest.endswith(b"\n")):
+            problems += ["stdout isn't what it printed first, its messages, then its closing text:"] + differences("stdout", out.decode().splitlines(), run.out.decode(errors="replace").splitlines())
+        if not run.err.endswith(err):
+            problems += ["stderr doesn't end with its messages:"] + differences("stderr", err.decode().splitlines(), run.err.decode(errors="replace").splitlines())
+        out_first = run.out[:at] if at >= 0 else b""
+        err_first = run.err[:len(run.err) - len(err)] if run.err.endswith(err) else b""
+        if out_first:
+            lines += block_lines("stdout first", out_first, known)
+        if err_first:
+            lines += block_lines("stderr first", err_first, known)
+        if rest:
+            lines += block_lines("closing", rest[1:-1], {})
+    lines.append("timeline:")
+    for event in run.events:
+        lines += event_lines(event)
+    lines += record_lines(run, problems)
+    changed = []
+    for path in sorted(run.before.keys() | run.files.keys()):
+        if path != RECORD and run.before.get(path) != run.files.get(path):
+            changed += file_lines(path, run.before.get(path), run.files.get(path))
+    lines += ["files changed:", *changed] if changed else ["files changed: none"]
+    text = "\n".join(lines) + "\n"
+    for actual, placeholder in volatile:
+        text = text.replace(actual, placeholder)
+    return text, problems
 
 
-def gap_after(run, wanted):
-    """Gives the time from an event to the next one of the program's with a time.
+def skeleton(text):
+    """Gives an expected file without the texts --update may change.
 
-    What the hardware did at once doesn't count. It is needed to compare where v4 sleeps with
-    where egpuctl waits (H4). It is used by Scenario.waits() and the scenario of udevadm settle.
+    The texts are those of the messages, with their further lines, and of the sections in
+    TEXT_SECTIONS; each shows as "...". It is needed so that --update writes a file anew only
+    where nothing but a text changed: a write, a wait, a program or a file can change only with
+    --update-all, once the user has checked it. It is used by Scenario.check() with --update.
 
     Args:
-        run: a Run.
-        wanted: a predicate for the event, a function of an event; its first match counts.
+        text: the file's text.
 
     Returns:
-        The time in seconds, or None when there's no such event, or none after it.
+        The text without them.
     """
-    i = index_of(run.events, wanted)
-    if i is None or run.times[i] is None:
-        return None
-    for j in range(i + 1, len(run.events)):
-        if run.times[j] is not None and run.events[j][0] != "hw":
-            return run.times[j] - run.times[i]
-    return None
+    kept, section, masked = [], None, False
+    for line in text.splitlines():
+        if line and not line.startswith(" "):
+            section = line.split(":", 1)[0]
+            if section == "result":
+                line = " ".join(line.split(" ")[:3]) + " ..."
+            elif section in TEXT_SECTIONS:
+                line = section + ": ..."
+            kept.append(line)
+            masked = False
+            continue
+        if section in TEXT_SECTIONS:
+            continue
+        if section == "timeline" and line[2:3] != " ":
+            word = line.split()[0]
+            masked = word in ("info", "warn", "fail")
+            kept.append(f"  {word} ..." if masked else line)
+            continue
+        if not masked:
+            kept.append(line)
+    return "\n".join(kept)
 
 
 # ---- the laptop, and the fakes the harness gives it
@@ -1289,7 +870,7 @@ class Modprobe:
         return text + loading
 
 
-# The header nvidia-smi prints for v4's query.
+# The header nvidia-smi prints for status's query.
 SMI_HEADER = "pcie.link.gen.current, pcie.link.width.current, pstate, clocks.current.graphics [MHz], clocks.current.memory [MHz], power.draw [W]"
 
 # The values the fake nvidia-smi prints for it by default.
@@ -1300,25 +881,13 @@ SMI_VALUES = "4, 4, P8, 210 MHz, 405 MHz, 9.87 W"
 class Smi:
     """The fake nvidia-smi, as a scenario wants it.
 
-    Each setting exits with its code, and each query prints its answer.
+    Persistence mode exits with its code, and status's query prints its answer.
 
     Attributes:
         pm: the exit code of -pm, persistence mode.
-        lgc: the exit code of -lgc, the graphics clocks' lock.
-        pl: the exit code of -pl, the power limit.
-        lmc: the exit code of -lmc, the memory clocks' lock.
-        min_power: the answer to --query-gpu=power.min_limit.
-        max_graphics: the answer to --query-gpu=clocks.max.graphics.
-        max_memory: the answer to --query-gpu=clocks.max.memory.
         status: the answer to a query that starts with pcie., status's.
     """
     pm: int = 0
-    lgc: int = 0
-    pl: int = 0
-    lmc: int = 0
-    min_power: str = "62.50\n"
-    max_graphics: str = "3090\n"
-    max_memory: str = "14001\n"
     status: str = f"{SMI_HEADER}\n{SMI_VALUES}\n"
 
     def fake(self):
@@ -1329,35 +898,7 @@ class Smi:
         Returns:
             The script, bash, as FakeSystem.add_program() takes it.
         """
-        answers = (
-            ("power.min_limit", self.min_power),
-            ("clocks.max.graphics", self.max_graphics),
-            ("clocks.max.memory", self.max_memory),
-            ("pcie.*", self.status),
-        )
-        return ("case $1 in\n" + "".join(f"    -{name}) exit {code} ;;\n" for name, code in (("pm", self.pm), ("lgc", self.lgc), ("pl", self.pl), ("lmc", self.lmc))) + "".join(f"    --query-gpu={query}) printf '%s' {shlex.quote(text)} ;;\n" for query, text in answers) + "esac\n")
-
-
-class System(fakesys.FakeSystem):
-    """A fake system that also gives a device's configuration space.
-
-    The plan's warnings tell why a write failed by whether the device answers.
-    """
-
-    def config_bytes(self, address):
-        """Gives a device's configuration space, as its file holds it.
-
-        It is needed to tell a device that doesn't answer, whose space reads as all ones. It is
-        used by dry_run().
-
-        Args:
-            address: the device's PCI address.
-
-        Returns:
-            The bytes.
-        """
-        with open(self.config_path(address), "rb") as f:
-            return f.read()
+        return f"case $1 in\n    -pm) exit {self.pm} ;;\n    --query-gpu=pcie.*) printf '%s' {shlex.quote(self.status)} ;;\nesac\n"
 
 
 def laptop(*changes, hardware=None, modprobe=Modprobe(), smi=Smi(), base=fakesys.laptop, **options):
@@ -1368,7 +909,7 @@ def laptop(*changes, hardware=None, modprobe=Modprobe(), smi=Smi(), base=fakesys
     system the harness runs on. It is used by every scenario.
 
     Args:
-        *changes: functions of the System, run in order after base.
+        *changes: functions of the FakeSystem, run in order after base.
         hardware: hardware.py's settings, as FakeSystem.simulate() takes them, or None for none.
         modprobe: the fake modprobe.
         smi: the fake nvidia-smi, or None for not installed.
@@ -1376,7 +917,7 @@ def laptop(*changes, hardware=None, modprobe=Modprobe(), smi=Smi(), base=fakesys
         **options: base's arguments.
 
     Returns:
-        A function that builds the system on the System it is given.
+        A function that builds the system on the FakeSystem it is given.
     """
     def build(system):
         """Builds the laptop on a fake system, as laptop() was told.
@@ -1384,15 +925,13 @@ def laptop(*changes, hardware=None, modprobe=Modprobe(), smi=Smi(), base=fakesys
         It is needed as the build laptop() gives. It is used once per run.
 
         Args:
-            system: the System to build on.
+            system: the FakeSystem to build on.
         """
         base(system, **options)
-        system.add_v4_programs()
         system.add_program("modprobe", modprobe.fake())
         system.add_program("nvidia-smi", smi.fake() if smi else None, installed=smi is not None)
         for change in changes:
             change(system)
-        system.add_v4_path()
         system.simulate(**(hardware or {}))
     return build
 
@@ -1408,7 +947,7 @@ def registers(**fields_by_address):
             FakeSystem.set_pcie() takes them.
 
     Returns:
-        A function that changes the System it is given.
+        A function that changes the FakeSystem it is given.
     """
     def change(system):
         """Sets the fields on a fake system.
@@ -1416,7 +955,7 @@ def registers(**fields_by_address):
         It is needed as the change registers() gives. It is used once per run.
 
         Args:
-            system: the System to change.
+            system: the FakeSystem to change.
         """
         for address, fields in fields_by_address.items():
             system.set_pcie(address, **fields)
@@ -1433,7 +972,7 @@ def without(program):
         program: the program's name.
 
     Returns:
-        A function that changes the System it is given.
+        A function that changes the FakeSystem it is given.
     """
     return lambda system: system.add_program(program, installed=False)
 
@@ -1446,11 +985,11 @@ DESKTOP_GPU, DESKTOP_AUDIO = "0000:01:00.0", "0000:01:00.1"
 def desktop(system):
     """Builds a desktop: a GPU in a slot right below a root port, with no switch above it.
 
-    It is needed to show v4's failure for a port that isn't an eGPU's, and --force. It is used as
+    It is needed to show the failure for a port that isn't an eGPU's, and --force. It is used as
     laptop()'s base for that scenario.
 
     Args:
-        system: the System to build on.
+        system: the FakeSystem to build on.
     """
     system.load_module("thunderbolt", clx=False)
     link = dict(max_speed=4, max_width=16, speed=4, width=16)
@@ -1461,27 +1000,62 @@ def desktop(system):
 
 # ---- scenarios
 
+def slug(text):
+    """Gives a check's label as it names the check's expected file: lowercase words and dashes.
+
+    It is needed so that each check has a file of its own, named after what it checks. It is
+    used by Scenario.check().
+
+    Args:
+        text: the label.
+
+    Returns:
+        The name's part, such as "no-box-json" for "no box, --json".
+    """
+    return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+
+
+def read_expected(path):
+    """Gives an expected file's text, or None when there is none.
+
+    It is needed for every check. It is used by Scenario.check().
+
+    Args:
+        path: the file's path.
+
+    Returns:
+        The text, or None.
+    """
+    try:
+        with open(path, encoding="ascii") as f:
+            return f.read()
+    except FileNotFoundError:
+        return None
+
+
 class Scenario:
-    """One scenario: its runs, and the checks of egpuctl's runs against what v4's say.
+    """One scenario: its runs, and the checks of each run against its expected file.
 
     The scenarios run side by side, so each keeps its lines until all have run; main() then
     prints them in order.
 
     Attributes:
+        key: the first part of its checks' file names.
         name: the scenario's name, its header.
         lines: its checks' lines, each (verdict, what, detail), the verdict "ok" or "FAIL".
         folder: its scratch folder, which holds each of its systems.
     """
 
-    def __init__(self, name):
+    def __init__(self, key, name):
         """Starts a scenario, with its scratch folder.
 
         It is needed for every scenario. It is used by main().
 
         Args:
+            key: the first part of its checks' file names.
             name: the scenario's name.
         """
-        self.name, self.lines = name, []
+        self.key, self.name, self.lines = key, name, []
         self.folder = tempfile.mkdtemp(prefix="egpuctl-")
 
     def system(self, build):
@@ -1493,54 +1067,33 @@ class Scenario:
             build: the build, as laptop() gives it.
 
         Returns:
-            The System.
+            The FakeSystem.
         """
-        system = System(os.path.join(tempfile.mkdtemp(dir=self.folder), "root"))
+        system = fakesys.FakeSystem(os.path.join(tempfile.mkdtemp(dir=self.folder), "root"))
         build(system)
         return system
 
-    def launch(self, system, who, *args, **options):
-        """Runs v4 or egpuctl on a fake system; trouble in v4's run stops the scenario.
+    def launch(self, system, *args, **options):
+        """Runs egpuctl on a fake system built before.
 
-        It is needed for every run. It is used by v4() and egpuctl(), and for the runs on a
-        system built before.
-
-        Args:
-            system: the System to run on.
-            who: "v4" or "egpuctl".
-            *args: the arguments.
-            **options: launch()'s other arguments.
-
-        Returns:
-            The Run.
-
-        Raises:
-            Inconsistent: when the harness had trouble in v4's run.
-        """
-        run = launch(system, who, args, **options)
-        if who == "v4" and run.trouble:
-            raise Inconsistent("v4's run: " + run.trouble.strip())
-        return run
-
-    def v4(self, build, *args, **options):
-        """Runs v4 on a fresh fake system.
-
-        It is needed for every run of v4's. It is used by the scenarios and run_modes().
+        It is needed for the runs that follow another on one system, or need it held. It is used
+        by egpuctl() and the scenarios.
 
         Args:
-            build: the build of the system.
-            *args: v4's arguments.
+            system: the FakeSystem to run on.
+            *args: egpuctl's arguments.
             **options: launch()'s other arguments.
 
         Returns:
             The Run.
         """
-        return self.launch(self.system(build), "v4", *args, **options)
+        return launch(system, args, **options)
 
     def egpuctl(self, build, *args, **options):
         """Runs egpuctl on a fresh fake system.
 
-        It is needed for every run of egpuctl's. It is used by the scenarios and run_modes().
+        It is needed for every run on a system of its own. It is used by the scenarios and
+        run_modes().
 
         Args:
             build: the build of the system.
@@ -1550,7 +1103,7 @@ class Scenario:
         Returns:
             The Run.
         """
-        return self.launch(self.system(build), "egpuctl", *args, **options)
+        return self.launch(self.system(build), *args, **options)
 
     def good(self, what):
         """Records a check that passed.
@@ -1567,7 +1120,7 @@ class Scenario:
         """Records a check that failed.
 
         It is needed so that the line prints with the scenario's. It is used by check(),
-        expect(), waits() and main().
+        expect() and main().
 
         Args:
             what: the check's line.
@@ -1575,30 +1128,60 @@ class Scenario:
         """
         self.lines.append(("FAIL", what, detail))
 
-    def check(self, label, want, got, json_mode=False):
-        """Checks that egpuctl's run is what it must be.
+    def check(self, label, run, json_mode=False, known=None, volatile=()):
+        """Checks a run against its expected file, or with --update takes it to write anew.
 
-        A run that passes names the deliberate changes it shows, but egpuctl's names, which
-        every run shows. It is needed for every comparison with v4. It is used by the scenarios
-        and run_modes().
+        The run must also pass the rules no file can change: no trouble in the harness, no
+        hazard, its output from its messages, its lock record's mode, times and inode number.
+        With --update, a file is taken only where nothing but a text differs; with
+        --update-all, wherever it differs. main() writes the files taken once every check has
+        passed. It is needed for every run the harness makes. It is used by the scenarios and
+        run_modes().
 
         Args:
-            label: the check's name.
-            want: the Expected.
-            got: egpuctl's Run.
+            label: the check's name, which also names its file.
+            run: egpuctl's Run.
             json_mode: whether egpuctl ran with --json.
+            known: outputs shown by name, as block_lines() takes them, or None.
+            volatile: pairs (text, placeholder), as view_of() takes them.
         """
-        problems = compare(want, got, json_mode)
+        name = f"{self.key}.{slug(label)}.txt"
+        path = os.path.join(EXPECTED, name)
+        with files_lock:
+            if name in used:
+                self.bad(label, f"another check has the file {name}: give this one another label")
+                return
+            used.add(name)
+        text, problems = view_of(run, json_mode, known or {}, volatile)
+        if run.trouble:
+            problems.insert(0, "the harness: " + run.trouble.strip())
+        problems += [f"egpuctl caused a hazard: {e[1]}" for e in run.events if e[0] == "hazard"]
         if problems:
             self.bad(label, "\n".join(problems[:80]))
             return
-        shown_changes = [change for change in want.changes if change != NAMES]
-        self.good(f"{label}: as v4" + (f", but for {'; '.join(shown_changes)}" if shown_changes else ""))
+        old = read_expected(path)
+        if old == text:
+            self.good(f"{label}: as expected")
+            return
+        changes = differences(name, (old or "").splitlines(), text.splitlines())
+        texts_only = old is not None and skeleton(old) == skeleton(text)
+        if MODE == "check" or MODE == "update" and not texts_only:
+            if old is None:
+                why = "no expected file: --update-all writes it, once the run is right"
+            elif texts_only:
+                why = "only its texts differ: --update writes it anew"
+            else:
+                why = "more than its texts differ: --update-all writes it anew, once the run is right"
+            self.bad(label, f"{why}\n" + "\n".join(changes[:80]))
+            return
+        with files_lock:
+            pending.append((path, text))
+        self.good(f"{label}: to write anew\n" + "\n".join(changes[:80]))
 
     def expect(self, what, condition, detail=""):
         """Records a check of a condition.
 
-        It is needed for the checks that aren't comparisons with v4. It is used by the
+        It is needed for the checks of times, which no expected file holds. It is used by the
         scenarios and waits().
 
         Args:
@@ -1611,38 +1194,98 @@ class Scenario:
         else:
             self.bad(what, detail)
 
-    def waits(self, v4_run, run, points):
-        """Checks H4: egpuctl waits where v4 sleeps, as long, and not much longer.
+    def waits(self, run, points):
+        """Checks H4: egpuctl waits where the lock needs it, as long, and not much longer.
 
-        After each point, egpuctl must wait at least as long as v4's sleeps take there, and v4
-        too, but egpuctl at most 0.3 s longer than v4. It is needed because a lock that waits
-        too little can fail where v4's works. It is used by the scenarios with v4's sleeps.
+        After each point, egpuctl must wait at least as long as the lock needs there, and at
+        most H4_SLACK s longer. It is needed because a lock that waits too little can fail, and
+        one that waits much longer holds the laptop up for nothing. It is used by the scenarios
+        with the lock's waits.
 
         Args:
-            v4_run: v4's Run.
             run: egpuctl's Run.
-            points: the points, each (what, a predicate for an event, the time v4's sleeps take
+            points: the points, each (what, a predicate for an event, the wait the lock needs
                 there).
         """
         for what, wanted, least in points:
-            mine, theirs = gap_after(run, wanted), gap_after(v4_run, wanted)
-            if mine is None or theirs is None:
-                self.bad(f"H4: the wait after {what}", f"egpuctl {mine}, v4 {theirs}")
+            took = gap_after(run, wanted)
+            if took is None:
+                self.bad(f"H4: the wait after {what}", "no such event, or none after it")
                 continue
-            self.expect(f"H4: after {what}, egpuctl waits {mine:.2f} s, v4 {theirs:.2f} s, both at least {least} s", least <= mine <= theirs + 0.3 and theirs >= least)
+            self.expect(f"H4: after {what}, egpuctl waits {took:.2f} s: at least {least} s, at most {H4_SLACK} s more", least <= took <= least + H4_SLACK)
 
 
-# The scenarios, each (name, function, slow), in the order they print in.
+def index_of(events, wanted, start=0):
+    """Gives the index of the first event that a predicate matches.
+
+    It is needed to find an event in a timeline. It is used by gap_after().
+
+    Args:
+        events: a timeline.
+        wanted: the predicate, a function of an event.
+        start: the index to start at.
+
+    Returns:
+        The index, or None.
+    """
+    for i in range(start, len(events)):
+        if wanted(events[i]):
+            return i
+    return None
+
+
+def is_write(event, device, register, bits=0):
+    """Tells whether an event is a write to a device's register, with any of some bits set.
+
+    It is needed to find the lock's writes and the retrain in a timeline. It is used by the
+    points of H4.
+
+    Args:
+        event: the event.
+        device: the device's address.
+        register: the register, as hardware.py names it, such as "CAP_EXP+30.w".
+        bits: the bits, of which the value written must have one set; 0 for any value.
+
+    Returns:
+        True if it is.
+    """
+    return (event[0] == "write" and event[1] == device and event[2] == register and (not bits or int(event[4], 16) & bits != 0))
+
+
+def gap_after(run, wanted):
+    """Gives the time from an event to the next one of the program's with a time.
+
+    What the hardware did at once doesn't count. It is needed to measure egpuctl's waits (H4,
+    R1). It is used by Scenario.waits() and the scenario of udevadm settle.
+
+    Args:
+        run: a Run.
+        wanted: a predicate for the event, a function of an event; its first match counts.
+
+    Returns:
+        The time in seconds, or None when there's no such event, or none after it.
+    """
+    i = index_of(run.events, wanted)
+    if i is None or run.times[i] is None:
+        return None
+    for j in range(i + 1, len(run.events)):
+        if run.times[j] is not None and run.events[j][0] != "hw":
+            return run.times[j] - run.times[i]
+    return None
+
+
+# The scenarios, each (key, name, function, slow), in the order they print in.
 scenarios = []
 
 
-def scenario(name, slow=False):
+def scenario(key, name, slow=False):
     """Gives a decorator that adds a function to the scenarios.
 
     It is needed so that each scenario is a function under its name. It is used for each of
     them.
 
     Args:
+        key: the first part of its checks' file names.
         name: the scenario's name, its header.
         slow: whether it takes long, so that it starts first.
 
@@ -1660,62 +1303,64 @@ def scenario(name, slow=False):
         Returns:
             The function.
         """
-        scenarios.append((name, function, slow))
+        scenarios.append((key, name, function, slow))
         return function
     return register
 
 
-def run_modes(s, build, args, modes=("terminal",), gen=4, clocks_="none", label="", edit=None, changes=(), files=True, v4_options=None, egpuctl_args=None, reference_build=None, port=PORT, gpu=GPU, prefix=(), shell_errors=False):
-    """Runs v4, then egpuctl in each mode, and checks egpuctl's runs against v4's.
+# The modes a scenario runs link --lock in, by the words its checks' names end with.
+MODE_NAMES = {
+    "terminal": "on the terminal",
+    "json": "--json",
+    "plan": "--plan lock",
+}
 
-    v4 runs on a system that build makes, or reference_build, then egpuctl in each mode, each on
-    a fresh system, with v4's arguments in egpuctl's words. What egpuctl's runs must be is v4's
-    run with the changes that are always there, then edit and changes (expect_run()). It is
-    needed for every scenario of link --lock. It is used by them.
+
+def plan_of(args):
+    """Gives the command line of link --lock's plan: link --plan lock and the same arguments.
+
+    It is needed for the mode "plan". It is used by run_modes().
+
+    Args:
+        args: link --lock's arguments, starting with "link", "--lock".
+
+    Returns:
+        The plan's arguments, as a tuple.
+    """
+    return ("link", "--plan", "lock", *args[2:])
+
+
+def run_modes(s, build, args, modes=("terminal",), label="", prefix=()):
+    """Runs egpuctl in each mode, each on a fresh system, and checks each run.
+
+    The modes are "terminal", "json" (--json) and "plan" (link --plan lock). It is needed for
+    the scenarios that run a command in several modes. It is used by them.
 
     Args:
         s: the Scenario.
-        build: the build of the system egpuctl runs on.
-        args: v4's arguments.
-        modes: the modes: "terminal", "json" (--json) and "plan" (link --plan lock).
-        gen: the generation locked.
-        clocks_: v4's clocks argument.
+        build: the build of the system.
+        args: egpuctl's arguments.
+        modes: the modes.
         label: what the checks' names start with, or "".
-        edit: as expect_run() takes it.
-        changes: as expect_run() takes them.
-        files: as expect_run() takes it.
-        v4_options: launch()'s other arguments for v4's run, such as its environment.
-        egpuctl_args: v4's arguments for egpuctl's runs where they differ, before
-            as_egpuctl_args(), or None.
-        reference_build: the build of the system v4 runs on where it differs, or None.
-        port: the port above the GPU.
-        gpu: the GPU's address.
-        prefix: what goes before both commands, as launch() takes it.
-        shell_errors: as expect_run() takes it.
+        prefix: what goes before the command, as launch() takes it.
 
     Returns:
-        A tuple (v4's Run, a dict {mode: egpuctl's Run}).
+        A dict {mode: egpuctl's Run}.
     """
-    reference = s.v4(reference_build or build, *args, prefix=prefix, **(v4_options or {}))
-    want = expect_run(reference, gen, clocks_, port, gpu, edit, changes, files, shell_errors)
     runs = {}
     for mode in modes:
-        command = as_egpuctl_args(egpuctl_args or args, dry=mode == "plan")
+        command = plan_of(args) if mode == "plan" else args
         flags = ["--json"] if mode == "json" else []
         got = runs[mode] = s.egpuctl(build, *command, *flags, prefix=prefix)
-        name = ", ".join(part for part in (label, {"terminal": "on the terminal", "json": "--json", "plan": "--plan lock"}[mode]) if part)
-        if mode == "plan":
-            s.check(name, dry_run(reference, s.system(build), gen, port), got)
-        else:
-            s.check(name, want, got, json_mode=mode == "json")
-    return reference, runs
+        s.check(", ".join(part for part in (label, MODE_NAMES[mode]) if part), got, json_mode=mode == "json")
+    return runs
 
 
-# v4's run 4 none: the lock at Gen4, the clocks left alone.
-RUN_4_NONE = ("run", "4", "none")
+# link --lock 4: the lock at Gen4, as the user runs it.
+LOCK_4 = ("link", "--lock", "4")
 
-# Its counterpart, link --lock 4.
-LOCK_4 = as_egpuctl_args(RUN_4_NONE)
+# link --lock 3.
+LOCK_3 = ("link", "--lock", "3")
 
 # The retrain, a point of H4: the write of the port's Retrain Link bit.
 RETRAIN = ("the retrain", lambda e: is_write(e, PORT, "CAP_EXP+10.w", 0x0020))
@@ -1723,92 +1368,48 @@ RETRAIN = ("the retrain", lambda e: is_write(e, PORT, "CAP_EXP+10.w", 0x0020))
 # Whether an event is the write of the GPU's Link Control 2, the lock's.
 GPU_LOCK = lambda e: is_write(e, GPU, "CAP_EXP+30.w")
 
-# What the simulator logs as it sends SIGINT to the program, as Ctrl+C would.
-SIGINT = ("hw", "SIGINT to the program, as Ctrl+C sends it")
+# Runs egpuctl as a user other than root, inside the test's namespace.
+AS_USER = ("/usr/bin/unshare", "--map-user=1000", "--map-group=1000")
 
 
-def hazards(run):
-    """Gives the hazards the simulator saw in a run.
+# -- this laptop, and the laptop changed
 
-    It is needed to show that v4 caused one where egpuctl stops. It is used by the scenarios of
-    H1 and of a write the kernel refuses.
-
-    Args:
-        run: a Run.
-
-    Returns:
-        A list of its hazard events.
-    """
-    return [e for e in run.events if e[0] == "hazard"]
-
-
-def cut_at(wanted, *more):
-    """Gives an edit that ends the events before the first a predicate matches, then adds more.
-
-    It is needed where egpuctl stops and v4 goes on. It is used as expect_run()'s edit, or in
-    one.
-
-    Args:
-        wanted: the predicate, a function of an event.
-        *more: the events that end the timeline instead.
-
-    Returns:
-        The edit, a function of the events.
-    """
-    def edit(events):
-        """Cuts the events as cut_at() was told.
-
-        It is needed as the edit cut_at() gives. It is used once per run.
-
-        Args:
-            events: the events.
-
-        Returns:
-            The edited events.
-        """
-        at = index_of(events, wanted)
-        return (events if at is None else events[:at]) + list(more)
-    return edit
-
-
-# -- v4's runs on this laptop
-
-@scenario("this laptop, link --lock 4 (v4's run 4 none): as v4, and the plan is exactly v4's writes")
+@scenario("lock-laptop", "this laptop, link --lock 4, with --json and the plan; its waits (H4)")
 def _(s):
-    """Checks link --lock 4 on this laptop against v4's run 4 none, with --json and the plan.
+    """Checks link --lock 4 on this laptop, with --json and its plan, and its waits.
 
-    egpuctl must also wait where v4 sleeps (H4), and take no longer in all. It is needed because
-    this is the run the user makes every boot. It runs once, from main().
+    egpuctl must wait after the retrain and after udev's settle as long as the lock needs (H4),
+    and take no longer than LOCK_TIME in all. It is needed because this is the run the user
+    makes every boot. It runs once, from main().
 
     Args:
         s: the Scenario.
     """
-    reference, runs = run_modes(s, laptop(), RUN_4_NONE, modes=("terminal", "json", "plan"))
-    s.expect("v4 locks the link and loads the driver, and the simulator sees no hazard", reference.rc == 0 and not hazards(reference), f"exit {reference.rc}")
+    runs = run_modes(s, laptop(), LOCK_4, modes=("terminal", "json", "plan"))
     points = (
         (*RETRAIN, 0.4),
         ("udev's settle once the driver is loaded", lambda e: e == ("call", "udevadm", "settle", "--timeout=30"), 2.0),
     )
-    s.waits(reference, runs["terminal"], points)
-    s.expect(f"H4: egpuctl's whole run, {runs['terminal'].took:.1f} s, takes no longer than v4's, {reference.took:.1f} s", runs["terminal"].took <= reference.took + 0.3)
+    s.waits(runs["terminal"], points)
+    took = runs["terminal"].took
+    s.expect(f"H4: egpuctl's whole run takes {took:.1f} s, at most {LOCK_TIME} s", took <= LOCK_TIME)
 
 
-@scenario("link --lock 3 (v4's run 3 none): GEN 3, which the link trains at")
+@scenario("lock-gen3", "link --lock 3: GEN 3, which the link trains at")
 def _(s):
-    """Checks link --lock 3 against v4's run 3 none, and its plan.
+    """Checks link --lock 3 and its plan: the link trains at Gen3, below its Gen4.
 
-    The link trains at Gen3, below its Gen4. It is needed for a generation other than the one
-    the user locks. It runs once, from main().
+    It is needed for a generation other than the one the user locks. It runs once, from main().
 
     Args:
         s: the Scenario.
     """
-    run_modes(s, laptop(), ("run", "3", "none"), ("terminal", "plan"), gen=3)
+    run_modes(s, laptop(), LOCK_3, ("terminal", "plan"))
 
 
-@scenario("ASPM on everywhere: v4's writes turn it off, link by link")
+@scenario("aspm-on", "ASPM on everywhere: turned off, link by link")
 def _(s):
-    """Checks a lock with ASPM on in every device, and its plan, against v4's.
+    """Checks a lock with ASPM on in every device, and its plan.
 
     It is needed because ASPM is what the lock turns off on the path. It runs once, from main().
 
@@ -1822,17 +1423,17 @@ def _(s):
         SWITCH: dict(aspm=1),
         ROOT_PORT: dict(aspm=2),
     }
-    run_modes(s, laptop(registers(**aspm)), RUN_4_NONE, ("terminal", "plan"))
+    run_modes(s, laptop(registers(**aspm)), LOCK_4, ("terminal", "plan"))
 
 
 def odd_power(system):
     """Sets power/control on, missing, odd and a folder, and power states but D0, and none.
 
-    It is needed for v4's warnings about the path's power management. It is used as a change for
+    It is needed for the warnings about the path's power management. It is used as a change for
     laptop() in that scenario.
 
     Args:
-        system: the System to change.
+        system: the FakeSystem to change.
     """
     system.set_power_control(PORT, "on")
     system.set_power_control(GPU_AUDIO, None)
@@ -1842,29 +1443,29 @@ def odd_power(system):
     system.set_power_state(SWITCH, None)
 
 
-@scenario("power/control on, missing, odd and a folder, power states but D0: v4's warnings")
+@scenario("power-odd", "power/control on, missing, odd and a folder, power states but D0: warnings")
 def _(s):
-    """Checks a lock with odd power/control files and power states, and its plan, against v4's.
+    """Checks a lock with odd power/control files and power states, and its plan.
 
-    bash's own error before v4's warning for the folder isn't egpuctl's to repeat. It is needed
-    because the lock keeps the path awake through these files. It runs once, from main().
+    It is needed because the lock keeps the path awake through these files. It runs once, from
+    main().
 
     Args:
         s: the Scenario.
     """
-    run_modes(s, laptop(odd_power), RUN_4_NONE, ("terminal", "plan"), shell_errors=True, changes=["power/control: v4's warning, without bash's own error before it"])
+    run_modes(s, laptop(odd_power), LOCK_4, ("terminal", "plan"))
 
 
-@scenario("neither nvidia-smi nor udevadm installed: v4's warning, and no settle")
+@scenario("no-smi-udevadm", "neither nvidia-smi nor udevadm installed: a warning, and no settle")
 def _(s):
-    """Checks a lock without nvidia-smi and without udevadm, and its plan, against v4's.
+    """Checks a lock without nvidia-smi and without udevadm, and its plan.
 
     It is needed because both are optional for the lock. It runs once, from main().
 
     Args:
         s: the Scenario.
     """
-    run_modes(s, laptop(without("udevadm"), smi=None), RUN_4_NONE, ("terminal", "plan"))
+    run_modes(s, laptop(without("udevadm"), smi=None), LOCK_4, ("terminal", "plan"))
 
 
 def second_gpu(system):
@@ -1873,83 +1474,69 @@ def second_gpu(system):
     It is needed for the scenario of two GPUs. It is used as a change for laptop().
 
     Args:
-        system: the System to change.
+        system: the FakeSystem to change.
     """
     system.add_device("0000:0a:00.0", "0000:02:01.0", NVIDIA, 0x2d04, VGA, pcie=Pcie(TYPE_ENDPOINT, target=5, **fakesys.GPU_LINK))
 
 
-@scenario("two GPUs: v4 stops; --gpu picks one, as v4's EGPU_GPU did")
+@scenario("two-gpus", "two GPUs: the lock stops; --gpu picks one")
 def _(s):
-    """Checks a lock with two GPUs against v4's: without a choice it stops, and --gpu picks one.
+    """Checks a lock with two GPUs: without a choice it stops, and --gpu picks one.
 
-    egpuctl's --gpu stands for v4's EGPU_GPU. It is needed because a lock must never guess the
-    GPU. It runs once, from main().
+    It is needed because a lock must never guess the GPU. It runs once, from main().
 
     Args:
         s: the Scenario.
     """
-    def naming(events):
-        """Edits the events: egpuctl's failure names --gpu where v4's named EGPU_GPU.
-
-        It is needed as the edit of the run without a choice. It is used once per run.
-
-        Args:
-            events: the events, worked out from v4's.
-
-        Returns:
-            The edited events.
-        """
-        return [msg(e[2], text_of(e).replace(SEVERAL, "Choose one: sudo egpuctl ... --gpu <address>")) if e[0] == "msg" else e for e in events]
-    run_modes(s, laptop(second_gpu), RUN_4_NONE, ("terminal", "json"), label="no choice", edit=naming, changes=["--gpu, where v4 had EGPU_GPU"])
-    run_modes(s, laptop(second_gpu), RUN_4_NONE, ("terminal", "plan"), label="--gpu", v4_options=dict(environment=[f"EGPU_GPU={GPU}"]), egpuctl_args=(*RUN_4_NONE, "--gpu", GPU), changes=["--gpu, where v4 had EGPU_GPU"])
+    run_modes(s, laptop(second_gpu), LOCK_4, ("terminal", "json"), label="no choice")
+    run_modes(s, laptop(second_gpu), (*LOCK_4, "--gpu", GPU), ("terminal", "plan"), label="--gpu")
 
 
-@scenario("a root port above the GPU: v4's failure; --force goes on, as v4's EGPU_FORCE did")
+@scenario("root-port", "a root port above the GPU: the lock stops; --force goes on")
 def _(s):
-    """Checks a lock on a desktop GPU against v4's: it stops, and with --force it goes on.
+    """Checks a lock on a desktop GPU: it stops, and with --force it goes on, and its plan.
 
-    egpuctl's --force stands for v4's EGPU_FORCE. It is needed because the lock is meant for an
-    eGPU's switch port. It runs once, from main().
+    It is needed because the lock is meant for an eGPU's switch port. It runs once, from main().
 
     Args:
         s: the Scenario.
     """
     build = laptop(base=desktop, hardware=dict(gpu=DESKTOP_GPU, port=ROOT_PORT, box=None))
-    run_modes(s, build, RUN_4_NONE, label="no --force", gpu=DESKTOP_GPU, port=ROOT_PORT)
-    run_modes(s, build, RUN_4_NONE, ("terminal", "plan"), label="--force", gpu=DESKTOP_GPU, port=ROOT_PORT, v4_options=dict(environment=["EGPU_FORCE=1"]), egpuctl_args=(*RUN_4_NONE, "--force"), changes=["--force, where v4 had EGPU_FORCE"])
+    run_modes(s, build, LOCK_4, label="no --force")
+    run_modes(s, build, (*LOCK_4, "--force"), ("terminal", "plan"), label="--force")
 
 
 # -- the hardware's part
 
-@scenario("GEN 3, but the hardware ignores the lock: the link stays at Gen4, v4's failure")
+@scenario("lock-ignored", "GEN 3, but the hardware ignores the lock: the link stays at Gen4, a failure")
 def _(s):
-    """Checks a lock at Gen3 that the hardware ignores against v4's: it fails.
+    """Checks a lock at Gen3 that the hardware ignores: it fails.
 
-    It is needed because a lock that doesn't take must never load the driver. It runs once,
-    from main().
-
-    Args:
-        s: the Scenario.
-    """
-    run_modes(s, laptop(hardware=dict(retrain="ignores")), ("run", "3", "none"), ("terminal", "json"), gen=3)
-
-
-@scenario("the link trains below GEN: v4's warning, and on")
-def _(s):
-    """Checks a lock whose link trains at Gen3, below the Gen4 locked, against v4's.
-
-    It is needed because a link below the lock is safe, and v4 only warned. It runs once, from
+    It is needed because a lock that doesn't take must never load the driver. It runs once, from
     main().
 
     Args:
         s: the Scenario.
     """
-    run_modes(s, laptop(hardware=dict(train_at=3)), RUN_4_NONE)
+    run_modes(s, laptop(hardware=dict(retrain="ignores")), LOCK_3, ("terminal", "json"))
 
 
-@scenario("the GPU dies at the retrain: v4's failure, and the driver isn't loaded")
+@scenario("below-gen", "the link trains below GEN: a warning, and on")
 def _(s):
-    """Checks a lock whose GPU dies at the retrain against v4's: it fails, no driver loaded.
+    """Checks a lock whose link trains at Gen3, below the Gen4 locked.
+
+    It is needed because a link below the lock is safe, so it only warns. It runs once, from
+    main().
+
+    Args:
+        s: the Scenario.
+    """
+    run_modes(s, laptop(hardware=dict(train_at=3)), LOCK_4)
+
+
+@scenario("gpu-dies", "the GPU dies at the retrain: a failure, and the driver isn't loaded")
+def _(s):
+    """Checks a lock whose GPU dies at the retrain: it fails, no driver loaded.
 
     It is needed because the driver must never load on a GPU that is gone. It runs once, from
     main().
@@ -1957,42 +1544,42 @@ def _(s):
     Args:
         s: the Scenario.
     """
-    run_modes(s, laptop(hardware=dict(retrain="dies")), RUN_4_NONE, ("terminal", "json"))
+    run_modes(s, laptop(hardware=dict(retrain="dies")), LOCK_4, ("terminal", "json"))
 
 
-@scenario("the link keeps training: v4's two warnings, after its waits", slow=True)
+@scenario("keeps-training", "the link keeps training: two warnings, after the waits (H4)", slow=True)
 def _(s):
-    """Checks a lock whose link never finishes training against v4's, and its waits (H4).
+    """Checks a lock whose link never finishes training, and its waits (H4).
 
-    It is needed because v4 waits for the training twice, and egpuctl must wait as long. It runs
-    once, from main(), among the first, as it is slow.
+    It is needed because the lock waits for the training twice, as long as each poll allows.
+    It runs once, from main(), among the first, as it is slow.
 
     Args:
         s: the Scenario.
     """
-    reference, runs = run_modes(s, laptop(registers(**{PORT: dict(training=True)})), RUN_4_NONE)
-    s.waits(reference, runs["terminal"], (("the lock's writes", GPU_LOCK, 4.0), (*RETRAIN, 4.4)))
+    runs = run_modes(s, laptop(registers(**{PORT: dict(training=True)})), LOCK_4)
+    s.waits(runs["terminal"], (("the lock's writes", GPU_LOCK, 4.0), (*RETRAIN, 4.4)))
 
 
-@scenario("a retrain that takes 0.25 s: v4's polls, every 0.1 s")
+@scenario("slow-retrain", "a retrain that takes 0.25 s: polled every 0.1 s (H4)")
 def _(s):
-    """Checks a lock whose retrain takes 0.25 s against v4's, and the wait after it (H4).
+    """Checks a lock whose retrain takes 0.25 s, and the wait after it (H4).
 
-    It is needed because v4 polls the training, and egpuctl must wait as long. It runs once,
-    from main().
+    It is needed because the lock polls the training, and must wait as long as it takes. It
+    runs once, from main().
 
     Args:
         s: the Scenario.
     """
-    reference, runs = run_modes(s, laptop(hardware=dict(training_ms=250)), RUN_4_NONE)
-    s.waits(reference, runs["terminal"], ((*RETRAIN, 0.6),))
+    runs = run_modes(s, laptop(hardware=dict(training_ms=250)), LOCK_4)
+    s.waits(runs["terminal"], ((*RETRAIN, 0.6),))
 
 
 # -- the driver's part
 
-@scenario("the driver undoes the lock and turns ASPM on: v4's warnings, both restored")
+@scenario("driver-undoes", "the driver undoes the lock and turns ASPM on: warnings, both restored")
 def _(s):
-    """Checks a lock whose driver undoes the lock and turns ASPM on against v4's.
+    """Checks a lock whose driver undoes the lock and turns ASPM on.
 
     Both are restored once the driver is loaded. It is needed because the NVIDIA driver does
     that as it loads. It runs once, from main().
@@ -2001,54 +1588,38 @@ def _(s):
         s: the Scenario.
     """
     driver = dict(writes=[[PORT, "CAP_EXP+30.w", 0x0044], [GPU, "CAP_EXP+30.w", 0x0005], [GPU, "CAP_EXP+10.w", 0x0042]])
-    run_modes(s, laptop(hardware=dict(driver=driver)), RUN_4_NONE)
+    run_modes(s, laptop(hardware=dict(driver=driver)), LOCK_4)
 
 
-@scenario("the driver retrains the link at Gen5: v4's warning, and on")
+@scenario("driver-gen5", "the driver retrains the link at Gen5: a warning, and on")
 def _(s):
-    """Checks a lock whose driver retrains the link at Gen5 against v4's: a warning, and on.
+    """Checks a lock whose driver retrains the link at Gen5: a warning, and on.
 
-    It is needed for v4's check of the speed once the driver is loaded. It runs once, from
+    It is needed for the check of the speed once the driver is loaded. It runs once, from
     main().
 
     Args:
         s: the Scenario.
     """
-    run_modes(s, laptop(hardware=dict(driver=dict(speed=5))), RUN_4_NONE)
+    run_modes(s, laptop(hardware=dict(driver=dict(speed=5))), LOCK_4)
 
 
-@scenario("the link goes down as the driver loads: v4's failure, given before step 4's writes")
+@scenario("driver-link-down", "the link goes down as the driver loads: a failure before step 4's writes (H1)")
 def _(s):
-    """Checks a lock whose link goes down as the driver loads against v4's: it fails earlier.
+    """Checks a lock whose link goes down as the driver loads: it fails before step 4's writes.
 
-    egpuctl checks the target again once the driver is loaded (H1), so it fails before step 4's
-    writes. It is needed because nothing must be written to a link that is gone. It runs once,
-    from main().
+    egpuctl checks the target again once the driver is loaded (H1). It is needed because
+    nothing must be written to a link that is gone. It runs once, from main().
 
     Args:
         s: the Scenario.
     """
-    settled = ("call", "udevadm", "settle", "--timeout=30")
-
-    def edit(events):
-        """Edits the events: egpuctl fails right after udev's settle.
-
-        It is needed as the edit of this scenario. It is used once per run.
-
-        Args:
-            events: the events, worked out from v4's.
-
-        Returns:
-            The edited events.
-        """
-        at = events.index(settled)
-        return events[:at + 1] + [failure(LOST_AFTER_LOAD), *SYNC]
-    run_modes(s, laptop(hardware=dict(driver=dict(down=True))), RUN_4_NONE, edit=edit, files=False, changes=["H1: the target checked again once the driver is loaded"])
+    run_modes(s, laptop(hardware=dict(driver=dict(down=True))), LOCK_4)
 
 
-@scenario("nvidia doesn't load: modprobe's message, then v4's failure")
+@scenario("nvidia-fails", "nvidia doesn't load: modprobe's message, then a failure")
 def _(s):
-    """Checks a lock whose nvidia module doesn't load against v4's: modprobe's message, a failure.
+    """Checks a lock whose nvidia module doesn't load: modprobe's message, a failure.
 
     It is needed because a failed load must say why. It runs once, from main().
 
@@ -2056,12 +1627,12 @@ def _(s):
         s: the Scenario.
     """
     output = "modprobe: ERROR: could not insert 'nvidia': No such device\n"
-    run_modes(s, laptop(modprobe=Modprobe(("nvidia",), output, 1)), RUN_4_NONE, ("terminal", "json"))
+    run_modes(s, laptop(modprobe=Modprobe(("nvidia",), output, 1)), LOCK_4, ("terminal", "json"))
 
 
-@scenario("nvidia_uvm doesn't load: modprobe's lines as one warning, v4's after it, and on")
+@scenario("uvm-fails", "nvidia_uvm doesn't load: modprobe's lines as one warning, another after it, and on")
 def _(s):
-    """Checks a lock whose nvidia_uvm doesn't load against v4's: warnings, and on.
+    """Checks a lock whose nvidia_uvm doesn't load: warnings, and on.
 
     It is needed because only nvidia itself is needed for the lock. It runs once, from main().
 
@@ -2072,27 +1643,27 @@ def _(s):
         "modprobe: FATAL: Module nvidia_uvm not found in directory /lib/modules/7.2.9-1-MANJARO\n"
         "modprobe: a second line\n"
     )
-    run_modes(s, laptop(modprobe=Modprobe(("nvidia_uvm",), output, 1)), RUN_4_NONE)
+    run_modes(s, laptop(modprobe=Modprobe(("nvidia_uvm",), output, 1)), LOCK_4)
 
 
-@scenario("modprobe fails, but the modules are there: loaded, as v4 judges it")
+@scenario("modprobe-fails", "modprobe fails, but the modules are there: loaded, by /sys/module")
 def _(s):
-    """Checks a lock whose modprobe fails though the modules load against v4's: loaded.
+    """Checks a lock whose modprobe fails though the modules load: loaded.
 
-    It is needed because v4 judges the load by /sys/module, not by modprobe's exit code. It runs
-    once, from main().
+    It is needed because a module counts as loaded by /sys/module, not by modprobe's exit code.
+    It runs once, from main().
 
     Args:
         s: the Scenario.
     """
-    run_modes(s, laptop(modprobe=Modprobe(exits=1)), RUN_4_NONE)
+    run_modes(s, laptop(modprobe=Modprobe(exits=1)), LOCK_4)
 
 
-# -- v4's checks before anything is written
+# -- the checks before anything is written
 
-@scenario("the driver loaded already: v4's three explanations, and when it loaded")
+@scenario("driver-loaded", "the driver loaded already: the three explanations, and when it loaded")
 def _(s):
-    """Checks a lock with the driver loaded already against v4's, with each block missing.
+    """Checks a lock with the driver loaded already, with each block missing.
 
     It is needed because the lock must never change the link under a loaded driver, and must
     say why the driver loaded. It runs once, from main().
@@ -2107,12 +1678,12 @@ def _(s):
         ("the kernel log doesn't say when", lambda system: system.set_kernel_log(fakesys.kernel_log(*fakesys.BOOT_LOG))),
     ):
         modes = ("terminal", "json") if label == "both blocks in place" else ("terminal",)
-        run_modes(s, laptop(change, driver=True), RUN_4_NONE, modes, label=label)
+        run_modes(s, laptop(change, driver=True), LOCK_4, modes, label=label)
 
 
-@scenario("no box, a GPU bound to vfio-pci, the port all ones, GEN above the port: v4's failures")
+@scenario("checks-stop", "no box, a GPU bound to vfio-pci, the port all ones, GEN above the port: failures")
 def _(s):
-    """Checks a lock against v4's where its checks stop it, with --json and the plan.
+    """Checks a lock where its checks stop it, with --json and the plan.
 
     It is needed because each check must stop the lock before anything is written. It runs
     once, from main().
@@ -2126,104 +1697,51 @@ def _(s):
         ("the port all ones", laptop(lambda system: system.set_config(PORT, b"\xff" * fakesys.CONFIG_SIZE))),
         ("a port of Gen3", laptop(registers(**{PORT: dict(max_speed=3, speed=3)}))),
     ):
-        run_modes(s, build, RUN_4_NONE, ("terminal", "json", "plan"), label=label)
+        run_modes(s, build, LOCK_4, ("terminal", "json", "plan"), label=label)
 
 
-@scenario("USB4 low-power states on, and no block file: v4's warnings")
+@scenario("clx-no-block", "USB4 low-power states on, and no block file: warnings")
 def _(s):
-    """Checks a lock with USB4's low-power states on and no block file against v4's: warnings.
+    """Checks a lock with USB4's low-power states on and no block file: warnings, and its plan.
 
-    It is needed because both are risks v4 warned of and went on. It runs once, from main().
-
-    Args:
-        s: the Scenario.
-    """
-    run_modes(s, laptop(lambda system: system.set_block_file(None), clx=True), RUN_4_NONE, ("terminal", "plan"))
-
-
-@scenario("not root, and kernel lockdown: v4's preflight, before anything")
-def _(s):
-    """Checks a lock not as root, and under kernel lockdown, against v4's preflight.
-
-    It is needed because the preflight must stop it before anything else. It runs once, from
+    It is needed because both are risks the lock warns of, and goes on. It runs once, from
     main().
 
     Args:
         s: the Scenario.
     """
-    run_modes(s, laptop(), RUN_4_NONE, ("terminal", "json"), label="not root", prefix=("/usr/bin/unshare", "--map-user=1000", "--map-group=1000"))
-    run_modes(s, laptop(lambda system: system.set_lockdown("integrity")), RUN_4_NONE, ("terminal", "json"), label="lockdown")
+    run_modes(s, laptop(lambda system: system.set_block_file(None), clx=True), LOCK_4, ("terminal", "plan"))
 
 
-# L1 PM Substates Control 1 of each device, some with enable bits set.
-L1SS = {GPU: 0x4000000f, GPU_AUDIO: 0x5, PORT: 0x0, ROOT_PORT: 0x3}
-
-
-def l1ss_words(value):
-    """Gives v4's words for a device's L1 PM Substates.
-
-    It is needed to work out the lines that show Control 1, as egpuctl reads it, where v4 showed
-    Capabilities. It is used by l1ss_control().
-
-    Args:
-        value: the register's value.
-
-    Returns:
-        The words.
-    """
-    return "L1 substates off" if value & 0xf == 0 else f"L1 substates ON (0x{value & 0xf:x})"
-
-
-def l1ss_control(events):
-    """Edits v4's events for L1 PM Substates as egpuctl does them, through Control 1.
-
-    v4 read and wrote the Capabilities register, ECAP_L1PM+04.l, which is read-only; egpuctl
-    reads Control 1, ECAP_L1PM+08.l, and writes it to turn its enable bits off, and its lines
-    show Control 1. It is needed as the edit of that scenario. It is used once.
-
-    Args:
-        events: the events, worked out from v4's.
-
-    Returns:
-        The edited events.
-    """
-    control, edited = dict(L1SS), []
-    for event in events:
-        if event[0] == "write" and event[2] == "ECAP_L1PM+04.l":
-            device, old = event[1], control[event[1]]
-            control[device] = old & ~0xf
-            edited.append(("write", device, "ECAP_L1PM+08.l", hexa(old, 4), hexa(control[device], 4), hexa(control[device], 4)))
-            continue
-        if event[0] == "msg":
-            text = text_of(event)
-            line = re.fullmatch(r"(\S+)(: .*; .*; )L1 substates .*", text)
-            link = re.fullmatch(r"(link \S+ -> (\S+): .*, )L1 substates .*", text)
-            if line and line.group(1) in control:
-                text = line.group(1) + line.group(2) + l1ss_words(control[line.group(1)])
-            elif link and link.group(2) in control:
-                text = link.group(1) + l1ss_words(control[link.group(2)])
-            event = msg(event[2], text)
-        edited.append(event)
-    return edited
-
-
-@scenario("L1 PM Substates: v4 wrote the read-only Capabilities register; egpuctl turns their enable bits off")
+@scenario("preflight", "not root, and kernel lockdown: stopped before anything")
 def _(s):
-    """Checks a lock with L1 PM Substates on against v4's, which wrote the wrong register.
+    """Checks a lock not as root, and under kernel lockdown.
 
-    v4's writes to Capabilities must change nothing, and egpuctl's go to Control 1. It is needed
-    because L1 substates on the path are a risk the lock removes. It runs once, from main().
+    It is needed because both must stop it before anything else. It runs once, from main().
 
     Args:
         s: the Scenario.
     """
-    reference, _ = run_modes(s, laptop(registers(**{d: dict(l1ss=v) for d, v in L1SS.items()})), RUN_4_NONE, edit=l1ss_control, files=False, changes=["L1 PM Substates through Control 1, not Capabilities"])
-    s.expect("v4's writes to the Capabilities register change nothing", all(e[4] != e[5] for e in reference.events if e[0] == "write" and e[2] == "ECAP_L1PM+04.l"))
+    run_modes(s, laptop(), LOCK_4, ("terminal", "json"), label="not root", prefix=AS_USER)
+    run_modes(s, laptop(lambda system: system.set_lockdown("integrity")), LOCK_4, ("terminal", "json"), label="lockdown")
 
 
-@scenario("a GPU function that doesn't answer: v4's setpci fails there; egpuctl doesn't write it")
+@scenario("l1ss", "L1 PM Substates: their enable bits turned off in Control 1")
 def _(s):
-    """Checks a lock whose GPU audio function doesn't answer against v4's, and its plan.
+    """Checks a lock with L1 PM Substates on: their enable bits off, in Control 1.
+
+    Capabilities, which is read-only, keeps its value. It is needed because L1 substates on the
+    path are a risk the lock removes. It runs once, from main().
+
+    Args:
+        s: the Scenario.
+    """
+    run_modes(s, laptop(registers(**{GPU: dict(l1ss=0x4000000f), GPU_AUDIO: dict(l1ss=0x5), PORT: dict(l1ss=0x0), ROOT_PORT: dict(l1ss=0x3)})), LOCK_4)
+
+
+@scenario("audio-silent", "a GPU function that doesn't answer: not written (H3)")
+def _(s):
+    """Checks a lock whose GPU audio function doesn't answer, and its plan.
 
     egpuctl doesn't write a register that doesn't answer (H3). It is needed because a write to
     a device that is gone can reset the laptop. It runs once, from main().
@@ -2231,24 +1749,8 @@ def _(s):
     Args:
         s: the Scenario.
     """
-    def edit(events):
-        """Edits the events: egpuctl's warning where v4's setpci failed.
-
-        It is needed as the edit of this scenario. It is used once per run.
-
-        Args:
-            events: the events, worked out from v4's.
-
-        Returns:
-            The edited events.
-        """
-        edited = []
-        for event in events:
-            failed = event[0] == "msg" and SETPCI_FAILED.fullmatch(text_of(event))
-            edited.append(warning(f"Cannot write {failed.group(1)} {failed.group(2)}: it doesn't answer") if failed else event)
-        return edited
     silent = laptop(lambda system: system.set_config(GPU_AUDIO, b"\xff" * fakesys.CONFIG_SIZE))
-    run_modes(s, silent, RUN_4_NONE, ("terminal", "plan"), edit=edit, changes=["H3: a register that doesn't answer isn't written"])
+    run_modes(s, silent, LOCK_4, ("terminal", "plan"))
 
 
 def read_terminal(fd, chunks):
@@ -2272,16 +1774,15 @@ def read_terminal(fd, chunks):
         chunks.append(data)
 
 
-def on_terminal(s, build, who, args):
-    """Runs v4 or egpuctl with stdout a terminal, a pty, and gives back what it did.
+def on_terminal(s, build, args):
+    """Runs egpuctl with stdout a terminal, a pty, and gives back what it did.
 
-    v4 prints its closing text only on a terminal. It is needed for that scenario. It is used
-    for both its runs.
+    egpuctl prints its closing text only on a terminal. It is needed for that scenario. It is
+    used for its run.
 
     Args:
         s: the Scenario.
         build: the build of the system.
-        who: "v4" or "egpuctl".
         args: the arguments.
 
     Returns:
@@ -2293,7 +1794,7 @@ def on_terminal(s, build, who, args):
     reader = threading.Thread(target=read_terminal, args=(master, chunks))
     reader.start()
     try:
-        run = s.launch(s.system(build), who, *args, stdout=slave)
+        run = s.launch(s.system(build), *args, stdout=slave)
     finally:
         os.close(slave)
         reader.join()
@@ -2302,9 +1803,9 @@ def on_terminal(s, build, who, args):
     return run
 
 
-@scenario("on a terminal: v4's closing text after its messages, in egpuctl's words")
+@scenario("pty", "on a terminal: the closing text after the messages")
 def _(s):
-    """Checks link --lock 4 on a terminal against v4's: its closing text, in egpuctl's words.
+    """Checks link --lock 4 on a terminal: its closing text after its messages.
 
     It is needed because the closing text tells the user what to do next. It runs once, from
     main().
@@ -2312,130 +1813,69 @@ def _(s):
     Args:
         s: the Scenario.
     """
-    reference = on_terminal(s, laptop(), "v4", RUN_4_NONE)
-    want = expect_run(reference)
-    s.expect("v4 has a closing text on a terminal", want.closing.startswith("== Ready."), want.closing)
-    s.check("on a terminal", want, on_terminal(s, laptop(), "egpuctl", LOCK_4))
+    s.check("on a terminal", on_terminal(s, laptop(), LOCK_4))
 
 
-# -- egpuctl's new parts: v4 is the reference for what they keep
+# -- signals, a box that comes back, writes refused, programs that hang, the run lock
 
-@scenario("Ctrl+C during the lock: v4 ends halfway; egpuctl holds it until the lock is done")
+@scenario("ctrl-c-lock", "Ctrl+C during the lock: held until the lock is done (R3)")
 def _(s):
-    """Checks a Ctrl+C during the lock's writes: v4 ends halfway, egpuctl finishes the lock (R3).
+    """Checks a Ctrl+C during the lock's writes: egpuctl finishes the lock, then stops (R3).
 
-    egpuctl's run must be v4's without the Ctrl+C, up to the end of step 3. It is needed because
-    a lock written on one end only can reset the laptop. It runs once, from main().
+    It is needed because a lock written on one end only can reset the laptop. It runs once,
+    from main().
 
     Args:
         s: the Scenario.
     """
     hold = dict(events=[dict(on=dict(write=[GPU, "CAP_EXP+30.w"]), do="signal", signal="INT")])
-    interrupted = s.v4(laptop(hardware=hold), *RUN_4_NONE)
-    s.expect("v4 ends at SIGINT, with the lock written but the link not retrained", interrupted.rc == 130 and interrupted.events[-1] == SIGINT and index_of(interrupted.events, RETRAIN[1]) is None, f"exit {interrupted.rc}, last {interrupted.events[-1:]}")
-
-    def edit(events):
-        """Edits the events: the Ctrl+C after the GPU's lock, then egpuctl stops after step 3.
-
-        It is needed as the edit of this scenario. It is used once per run.
-
-        Args:
-            events: the events, worked out from v4's run without the Ctrl+C.
-
-        Returns:
-            The edited events.
-        """
-        at = index_of(events, GPU_LOCK) + 1
-        events = events[:at] + [SIGINT] + events[at:]
-        return cut_at(lambda e: is_step(e, 4), failure(STOPPED_LOCK), *SYNC)(events)
-    run_modes(s, laptop(hardware=hold), RUN_4_NONE, ("terminal", "json"), edit=edit, files=False, reference_build=laptop(), changes=["R3: Ctrl+C held from the lock's first write to the end of step 3"])
+    run_modes(s, laptop(hardware=hold), LOCK_4, ("terminal", "json"))
 
 
-@scenario("Ctrl+C while the driver loads: v4 ends then; egpuctl holds it to the end of step 4")
+@scenario("ctrl-c-driver", "Ctrl+C while the driver loads: held to the end of step 4 (R3)")
 def _(s):
-    """Checks a Ctrl+C while the driver loads: v4 ends, egpuctl holds it to step 4's end (R3).
+    """Checks a Ctrl+C while the driver loads: egpuctl holds it to the end of step 4 (R3).
 
-    egpuctl's run must be v4's without the Ctrl+C, up to the end of step 4. It is needed because
-    the driver must be checked once it is loaded. It runs once, from main().
+    It is needed because the driver must be checked once it is loaded. It runs once, from
+    main().
 
     Args:
         s: the Scenario.
     """
     hold = dict(events=[dict(on=dict(driver=["nvidia"]), do="signal", signal="INT")])
-    interrupted = s.v4(laptop(hardware=hold), *RUN_4_NONE)
-    s.expect("v4 ends at SIGINT, as the driver loads", interrupted.rc == 130 and interrupted.events[-1] == SIGINT, f"exit {interrupted.rc}")
-    loading = (
-        "call",
-        "modprobe",
-        "--ignore-install",
-        "nvidia",
-        "NVreg_DynamicPowerManagement=0x00",
-    )
-
-    def edit(events):
-        """Edits the events: the Ctrl+C as nvidia loads, then egpuctl stops after step 4.
-
-        It is needed as the edit of this scenario. It is used once per run.
-
-        Args:
-            events: the events, worked out from v4's run without the Ctrl+C.
-
-        Returns:
-            The edited events.
-        """
-        at = events.index(loading) + 1
-        events = events[:at] + [SIGINT] + events[at:]
-        return cut_at(lambda e: is_step(e, 5), failure(STOPPED_DRIVER), *SYNC)(events)
-    run_modes(s, laptop(hardware=hold), RUN_4_NONE, edit=edit, files=False, reference_build=laptop(), changes=["R3: Ctrl+C held while the driver loads, to the end of step 4"])
+    run_modes(s, laptop(hardware=hold), LOCK_4)
 
 
-@scenario("the box drops and comes back during the lock: v4 loads the driver on an unlocked link; egpuctl stops before the retrain")
+@scenario("replug", "the box drops and comes back during the lock: the lock stops before the retrain (H1)")
 def _(s):
-    """Checks a box that drops and comes back during the lock: egpuctl stops (H1), v4 goes on.
+    """Checks a box that drops and comes back during the lock: egpuctl stops (H1).
 
-    The simulator sees v4 load the driver on the unlocked link, a hazard. It is needed because
-    that is what reset the laptop. It runs once, from main().
+    Loading the driver on the link, unlocked once the box came back, would be a hazard. It is
+    needed because that is what reset the laptop. It runs once, from main().
 
     Args:
         s: the Scenario.
     """
     replug = dict(events=[dict(on=dict(write=[GPU, "CAP_EXP+30.w"]), do="replug")])
-    reference, _ = run_modes(s, laptop(hardware=replug), RUN_4_NONE, ("terminal", "json"), edit=cut_at(RETRAIN[1], failure(GPU_GONE), *SYNC), files=False, changes=["H1: the target checked again before the retrain"])
-    s.expect("v4 goes on, and the simulator sees it load the driver on the unlocked link", bool(hazards(reference)), "no hazard")
+    run_modes(s, laptop(hardware=replug), LOCK_4, ("terminal", "json"))
 
 
-@scenario("the kernel refuses the port's writes: v4 never notices and loads the driver; egpuctl stops at the lock")
+@scenario("refused", "the kernel refuses the port's writes: the lock stops at Link Control 2")
 def _(s):
-    """Checks a port whose writes the kernel refuses: egpuctl stops at the lock, v4 goes on.
+    """Checks a port whose writes the kernel refuses: egpuctl stops at the lock.
 
-    The simulator sees v4 load the driver on the unlocked link, a hazard. It is needed because a
+    Loading the driver on the link that wasn't locked would be a hazard. It is needed because a
     lock that wasn't written must never load the driver. It runs once, from main().
 
     Args:
         s: the Scenario.
     """
-    def edit(events):
-        """Edits the events: egpuctl's warnings for the refused writes, then its failure.
-
-        It is needed as the edit of this scenario. It is used once per run.
-
-        Args:
-            events: the events, worked out from v4's.
-
-        Returns:
-            The edited events.
-        """
-        aspm = index_of(events, lambda e: is_write(e, PORT, "CAP_EXP+10.w")) + 1
-        events = events[:aspm] + [warning(f"Cannot write {PORT} CAP_EXP+10.w=0000:0003: the write failed")] + events[aspm:]
-        lock = index_of(events, lambda e: is_write(e, PORT, "CAP_EXP+30.w")) + 1
-        return events[:lock] + [warning(f"Cannot write {PORT} CAP_EXP+30.w=0024:002f: the write failed"), failure(f"Could not write Link Control 2 on {PORT}"), *SYNC]
-    reference, _ = run_modes(s, laptop(hardware=dict(refuse=[PORT])), RUN_4_NONE, ("terminal", "json"), edit=edit, files=False, changes=["a write the kernel refuses stops the lock"])
-    s.expect("v4 says it is done, and the simulator sees it load the driver on the unlocked link", reference.rc == 0 and bool(hazards(reference)), f"exit {reference.rc}")
+    run_modes(s, laptop(hardware=dict(refuse=[PORT])), LOCK_4, ("terminal", "json"))
 
 
-@scenario("udevadm settle hangs: v4 waits for it; egpuctl stops it at its limit and goes on", slow=True)
+@scenario("settle-hangs", "udevadm settle hangs: stopped at its time limit, and on (R1)", slow=True)
 def _(s):
-    """Checks a udevadm settle that hangs: v4 waits, egpuctl stops it after 15 s and goes on (R1).
+    """Checks a udevadm settle that hangs: egpuctl stops it after 15 s and goes on (R1).
 
     It is needed because no program may hold the lock up for good. It runs once, from main(),
     among the first, as it is slow.
@@ -2444,88 +1884,32 @@ def _(s):
         s: the Scenario.
     """
     hang = laptop(lambda system: system.add_program("udevadm", "[[ $2 == --timeout=10 ]] && exec sleep 20\n"))
-    settle = ("call", "udevadm", "settle", "--timeout=10")
-
-    def edit(events):
-        """Edits the events: egpuctl's warning right after the settle it stopped.
-
-        It is needed as the edit of this scenario. It is used once per run.
-
-        Args:
-            events: the events, worked out from v4's.
-
-        Returns:
-            The edited events.
-        """
-        at = events.index(settle) + 1
-        return events[:at] + [warning(SETTLE_STOPPED)] + events[at:]
-    reference, runs = run_modes(s, hang, RUN_4_NONE, edit=edit, changes=["R1: a time limit for every program"])
-    mine, theirs = gap_after(runs["terminal"], lambda e: e == settle), gap_after(reference, lambda e: e == settle)
-    s.expect(f"R1: v4 waits for it, {theirs or 0:.1f} s; egpuctl stops it after 15 s, {mine or 0:.1f} s", mine is not None and theirs is not None and 15 <= mine < 17 and theirs >= 20)
+    runs = run_modes(s, hang, LOCK_4)
+    took = gap_after(runs["terminal"], lambda e: e == ("call", "udevadm", "settle", "--timeout=10"))
+    s.expect(f"R1: egpuctl stops it after 15 s, {took or 0:.1f} s", took is not None and 15 <= took < 17)
 
 
-@scenario("another egpuctl holds the run lock: egpuctl stops before anything; v4 has no lock")
+@scenario("busy", "another egpuctl holds the run lock: the lock stops before anything (H7)")
 def _(s):
     """Checks link --lock while another egpuctl holds the run lock: it stops before anything (H7).
 
-    v4 has no run lock and runs regardless. It is needed because two runs at once would write
-    the same registers. It runs once, from main().
+    It is needed because two runs at once would write the same registers. It runs once, from
+    main().
 
     Args:
         s: the Scenario.
     """
-    reference = s.v4(laptop(), *RUN_4_NONE)
-    s.expect("v4 runs regardless", reference.rc == 0, f"exit {reference.rc}")
     system = s.system(laptop())
     with system.hold_run_lock():
-        got = s.launch(system, "egpuctl", *LOCK_4)
-    want = Expected(1, [failure(BUSY), *SYNC], result=(False, "busy", BUSY), files=dict(got.before), changes=[NAMES, "H7: the run lock"])
-    s.check("on the terminal", want, got)
+        got = s.launch(system, *LOCK_4)
+    s.check("on the terminal", got)
 
 
 # -- status
 
-def expect_status(run, lock_lines, smi="none"):
-    """Gives what egpuctl status must show where v4's status did a run.
-
-    The lock record's lines go where v4 showed its automatic setup, and the block's check comes
-    after the block file's line. nvidia-smi's lines become messages where v4 let it print them
-    (smi "lines"); otherwise a warning takes the place of v4's nvidia-smi, as the link isn't
-    locked. It is needed for every scenario of status. It is used by them.
-
-    Args:
-        run: v4's Run.
-        lock_lines: the messages of the lock record.
-        smi: "lines" where egpuctl runs nvidia-smi as v4 did; anything else where it doesn't.
-
-    Returns:
-        An Expected.
-    """
-    want = expect_from(run, closing="", err_too=True)
-    events = want.events
-    at = events.index(info(SETUP_STEP))
-    events[at:at + 2] = [info("== Link lock"), *lock_lines]
-    want.changes.append("status: the lock record for v4's automatic setup")
-    block = index_of(events, lambda e: e[0] == "msg" and e[3].startswith(BLOCK_IN_PLACE))
-    if block is not None:
-        events[block + 1:block + 1] = [*BLOCK_CHECK, info(WORKS)]
-        want.changes.append(CHECKED)
-    call = index_of(events, lambda e: e[:2] == ("call", "nvidia-smi"))
-    if call is not None and smi == "lines":
-        events[call + 1:call + 1] = [info(line) for line in v4_said(run).splitlines()]
-        want.changes.append("status: nvidia-smi's lines as messages")
-    elif call is not None:
-        events[call:call + 1] = [warning(NOT_LOCKED)]
-        want.changes.append("status: nvidia-smi only once the link is locked")
-    want.total = 0
-    want.result = result_of(events, f"Status of the eGPU at {GPU}")
-    want.rc = 0 if want.result[0] else 1
-    return want
-
-
-@scenario("status, this laptop ready to lock; no box; supergfxd; a GPU that doesn't answer")
+@scenario("status", "status, this laptop ready to lock; no box; supergfxd; a GPU that doesn't answer")
 def _(s):
-    """Checks status against v4's on this laptop ready to lock, and in three other states.
+    """Checks status on this laptop ready to lock, and in three other states.
 
     It is needed because status is what the user reads before the lock. It runs once, from
     main().
@@ -2539,42 +1923,29 @@ def _(s):
         ("supergfxd enabled", laptop(lambda system: system.set_services(enabled=("supergfxd.service",)))),
         ("the GPU doesn't answer", laptop(lambda system: system.set_config(GPU, b"\xff" * fakesys.CONFIG_SIZE))),
     ):
-        reference = s.v4(build, "status")
-        s.check(label, expect_status(reference, [info(NO_RECORD)]), s.egpuctl(build, "status"))
+        s.check(label, s.egpuctl(build, "status"))
 
 
-@scenario("status after each one's run: the lock that applies, and nvidia-smi's numbers")
+@scenario("status-locked", "status after a lock: the lock that applies, and nvidia-smi's numbers")
 def _(s):
-    """Checks status after each one's lock against v4's: the lock that applies, nvidia-smi's lines.
+    """Checks status after a lock: the lock that applies, nvidia-smi's lines, no file changed.
 
-    status must also change no file. It is needed because status is what the user reads after
-    the lock. It runs once, from main().
+    The lock record's uptime, which status shows, differs from run to run. It is needed because
+    status is what the user reads after the lock. It runs once, from main().
 
     Args:
         s: the Scenario.
     """
-    mine, theirs = s.system(laptop()), s.system(laptop())
-    s.launch(theirs, "v4", *RUN_4_NONE)
-    s.launch(mine, "egpuctl", *LOCK_4)
-    reference = s.launch(theirs, "v4", "status")
-    with open(mine.path(RECORD_FILE), encoding="ascii") as f:
+    system = s.system(laptop())
+    s.launch(system, *LOCK_4)
+    with open(system.path("/" + RECORD), encoding="ascii") as f:
         uptime = json.load(f)["uptime"]
-    lines = [
-        info(f"In this boot: Setup finished: Gen4 lock, clocks=none ({uptime} s after boot)"),
-        info(APPLIES),
-    ]
-    want = expect_status(reference, lines, smi="lines")
-    # v4's system has no run lock and no record, so its files aren't egpuctl's; that status
-    # changes nothing is checked below.
-    want.files = None
-    got = s.launch(mine, "egpuctl", "status")
-    s.check("on the terminal", want, got)
-    s.expect("status changes no file", got.files == got.before)
+    s.check("on the terminal", s.launch(system, "status"), volatile=[(f"({uptime} s after boot)", "(<uptime> s after boot)")])
 
 
-@scenario("status, the driver loaded and the link not locked: v4 runs nvidia-smi, egpuctl doesn't")
+@scenario("status-driver", "status, the driver loaded and the link not locked: no nvidia-smi")
 def _(s):
-    """Checks status with the driver loaded and no lock against v4's: no nvidia-smi.
+    """Checks status with the driver loaded and no lock: no nvidia-smi.
 
     It is needed because nvidia-smi wakes the GPU, which on an unlocked link can reset the
     laptop. It runs once, from main().
@@ -2582,94 +1953,35 @@ def _(s):
     Args:
         s: the Scenario.
     """
-    build = laptop(driver=True)
-    reference = s.v4(build, "status")
-    s.check("on the terminal", expect_status(reference, [info(NO_RECORD)], smi="skipped"), s.egpuctl(build, "status"))
+    s.check("on the terminal", s.egpuctl(laptop(driver=True), "status"))
 
 
-# -- system --prepare and --restore, v4's prepare and undo
-
-def expect_blocks(run, command):
-    """Gives what system --prepare or --restore must do where v4's prepare or undo did a run.
-
-    update-grub's lines become messages once it has finished, after one that says it runs. For
-    prepare, v4's closing text loses its last line, which pointed to install, and the softdep
-    file comes right after the block file; for undo, v4's copy in /usr/local/sbin is kept, and
-    said so. It is needed for every scenario of prepare and restore. It is used by them.
-
-    Args:
-        run: v4's Run.
-        command: v4's command, "prepare" or "undo".
-
-    Returns:
-        An Expected.
-
-    Raises:
-        Inconsistent: when v4's stderr isn't its messages, then update-grub's lines.
-    """
-    want = expect_from(run, err_too=False)
-    events = want.events
-    own_err = terminal(run.events)[1]
-    if not run.err.startswith(own_err):
-        raise Inconsistent("v4's stderr isn't its messages, then update-grub's lines")
-    lines = run.err[len(own_err):].decode().splitlines()
-    tool = index_of(events, lambda e: e[0] == "call" and e[1] in ("update-grub", "grub-mkconfig"))
-    if tool is not None:
-        events[tool:tool + 1] = [
-            info(f"Updating the GRUB menu with {events[tool][1]}"),
-            events[tool],
-            *map(info, lines),
-        ]
-        want.changes.append("update-grub's lines as messages, after one that says it runs")
-    if command == "prepare":
-        closing = as_egpuctl(AUTOMATICALLY.replace("$CMD", V4_CMD))
-        if want.closing.endswith("\n" + closing):
-            want.closing = want.closing.removesuffix("\n" + closing)
-            want.changes.append("prepare's closing text without install")
-        # The softdep file comes right after the block file, as v4 never wrote it.
-        block = index_of(events, lambda e: e[0] == "msg" and (e[3].startswith("Block for apps / nvidia-modprobe: already in place (") or e[3] == "Created /etc/modprobe.d/egpu-linklock.conf"))
-        if block is not None:
-            events.insert(block + 1, info(f"Created /{SOFTDEP}"))
-            want.files[SOFTDEP] = ("file", stat.S_IFREG | 0o644, fakesys.SOFTDEP.encode())
-            want.changes.append(SOFTDEP_ADDED)
-    elif info(REMOVED_COPY) in events:
-        events.remove(info(REMOVED_COPY))
-        reload_ = events.index(("call", "udevadm", "control", "--reload")) + 1
-        events.insert(reload_, info(KEPT_COPY))
-        copy = "usr/local/sbin/egpu-linklock"
-        want.files[copy] = run.before[copy]
-        want.changes.append("undo keeps v4's copy in /usr/local/sbin")
-    done = "Done. Reboot now." if command == "prepare" else "Done. Reboot to return to the normal setup."
-    want.total = 0
-    want.result = result_of(events, done)
-    want.rc = 0 if want.result[0] else 1
-    if not any(e[0] == "msg" and re.search(r"Please run with sudo|Kernel lockdown", e[3]) for e in events):
-        lock_files(want.files)
-        want.changes.append("the run lock")
-    return want
-
+# -- system --prepare and --restore
 
 def fresh(system):
-    """Makes this laptop as it was before v4's prepare: no block file, no parameters.
+    """Makes this laptop as it was before any prepare: no block file, no parameters.
 
     The menu is built without them. It is needed for prepare's scenarios on a fresh laptop. It
     is used as a change for laptop().
 
     Args:
-        system: the System to change.
+        system: the FakeSystem to change.
     """
     system.set_block_file(None)
     system.set_file("/etc/default/grub", fakesys.grub_file(params=False))
     system.rebuild_menu()
 
 
-# v4's prepare in egpuctl's words: system --prepare.
-PREPARE = as_egpuctl_args(("prepare",))
+# system --prepare.
+PREPARE = ("system", "--prepare")
+
+# system --restore.
+RESTORE = ("system", "--restore")
 
 
-@scenario("system --prepare (v4's prepare): on this laptop as v4 left it, on a fresh one, and with grub-mkconfig")
+@scenario("prepare", "system --prepare: on this laptop, on a fresh one, and with grub-mkconfig")
 def _(s):
-    """Checks system --prepare against v4's prepare, on the terminal and with --json.
+    """Checks system --prepare, on the terminal and with --json.
 
     It is needed because prepare changes how the laptop boots. It runs once, from main().
 
@@ -2677,22 +1989,19 @@ def _(s):
         s: the Scenario.
     """
     for label, build in (
-        ("as v4 left it", laptop()),
+        ("this laptop", laptop()),
         ("fresh", laptop(fresh)),
         ("grub-mkconfig", laptop(fresh, without("update-grub"))),
     ):
-        reference = s.v4(build, "prepare")
-        want = expect_blocks(reference, "prepare")
-        s.check(label, want, s.egpuctl(build, *PREPARE))
-        s.check(f"{label}, --json", want, s.egpuctl(build, *PREPARE, "--json"), json_mode=True)
+        run_modes(s, build, PREPARE, ("terminal", "json"), label=label)
 
 
-@scenario("system --prepare without /etc/default/grub, or without its line: v4's failures")
+@scenario("prepare-fails", "system --prepare without /etc/default/grub, or without its line: failures")
 def _(s):
-    """Checks system --prepare without the GRUB file, or without its line, against v4's.
+    """Checks system --prepare without the GRUB file, or without its line.
 
-    It is needed because prepare must stop, as v4 did, where it can't add the parameters. It
-    runs once, from main().
+    It is needed because prepare must stop where it can't add the parameters. It runs once,
+    from main().
 
     Args:
         s: the Scenario.
@@ -2701,140 +2010,94 @@ def _(s):
         ("no GRUB file", lambda system: system.set_file("/etc/default/grub", None)),
         ("no GRUB_CMDLINE_LINUX_DEFAULT", lambda system: system.set_file("/etc/default/grub", "GRUB_TIMEOUT=5\n")),
     ):
-        reference = s.v4(laptop(fresh, change), "prepare")
-        want = expect_blocks(reference, "prepare")
-        s.check(label, want, s.egpuctl(laptop(fresh, change), *PREPARE))
-        s.check(f"{label}, --json", want, s.egpuctl(laptop(fresh, change), *PREPARE, "--json"), json_mode=True)
+        run_modes(s, laptop(fresh, change), PREPARE, ("terminal", "json"), label=label)
 
 
 def boot_service(system):
-    """Puts v4's boot service in place, and its copy in /usr/local/sbin, as its install left them.
+    """Puts the old script's boot service in place, and its copy in /usr/local/sbin.
 
     It is needed for restore's scenario with them. It is used as a change for laptop().
 
     Args:
-        system: the System to change.
+        system: the FakeSystem to change.
     """
     system.set_boot_service()
-    system.set_file("/usr/local/sbin/egpu-linklock", script, 0o755)
+    system.set_file("/usr/local/sbin/egpu-linklock", OLD_COPY, 0o755)
 
 
-@scenario("system --restore (v4's undo and uninstall): on this laptop as v4 left it, and with v4's boot service and copy")
+@scenario("restore", "system --restore: on this laptop, and with the old boot service and copy")
 def _(s):
-    """Checks system --restore against v4's undo and uninstall, also with v4's boot service.
+    """Checks system --restore, on this laptop and with the old boot service.
 
     It is needed because restore changes how the laptop boots. It runs once, from main().
 
     Args:
         s: the Scenario.
     """
-    for label, build, command in (
-        ("as v4 left it", laptop(), "undo"),
-        ("as v4's uninstall", laptop(), "uninstall"),
-        ("v4's boot service", laptop(boot_service), "undo"),
+    for label, build in (
+        ("this laptop", laptop()),
+        ("the old boot service", laptop(boot_service)),
     ):
-        reference = s.v4(build, command)
-        restore = as_egpuctl_args((command,))
-        s.check(label, expect_blocks(reference, "undo"), s.egpuctl(build, *restore))
+        s.check(label, s.egpuctl(build, *RESTORE))
 
 
 # -- the command line
 
-@scenario("the command line: v4's failures and exit codes, with egpuctl's help (S3)")
+@scenario("cli", "the command line: grammar errors, help and unknown commands (S3)")
 def _(s):
-    """Checks the command line against v4's: its failures and exit codes, with egpuctl's help.
+    """Checks the command line: grammar errors and their exit codes, help and unknown commands.
 
-    egpuctl takes its arguments by a fixed grammar (S3), so a word too many fails, where v4
-    ignored it. It is needed because a mistyped command must change nothing. It runs once, from
-    main().
+    egpuctl takes its arguments by a fixed grammar (S3), so a word too many fails. Its help
+    shows in the expected files by its name, as the cli test checks it. It is needed because a
+    mistyped command must change nothing. It runs once, from main().
 
     Args:
         s: the Scenario.
     """
     system = s.system(laptop())
-    overview = s.launch(system, "egpuctl", "help").out
-    help_link = s.launch(system, "egpuctl", "link", "help").out
-    # v4's run 4 fast has no counterpart, as link --lock takes no CLOCKS.
-    for args in (
-        ("run", "5", "none"),
-        ("frobnicate",),
-        (),
-        ("help",),
-        ("-h",),
-        ("--help",),
-        ("run", "4", "none", "extra"),
+    known = {
+        "egpuctl help": s.launch(system, "help").out,
+        "egpuctl link help": s.launch(system, "link", "help").out,
+    }
+    for label, args in (
+        ("link --lock 5", ("link", "--lock", "5")),
+        ("an unknown command", ("frobnicate",)),
+        ("no command", ()),
+        ("the help command", ("help",)),
+        ("-h", ("-h",)),
+        ("--help", ("--help",)),
+        ("a word too many", ("link", "--lock", "4", "extra")),
     ):
-        mine = as_egpuctl_args(args)
-        label = " ".join(args) or "no command"
-        label += f" (egpuctl {' '.join(mine)})" if mine != args else ""
-        reference = s.v4(laptop(), *args)
-        if args[-1:] == ("extra",):
-            s.expect("run 4 none extra: v4 ignores what is too many and runs", reference.rc == 0, f"exit {reference.rc}")
-            text = "egpuctl link doesn't take 'extra'"
-            want = Expected(1, [failure(text), *SYNC], result=(False, "bad-arguments", text), files=dict(reference.before), err_first=help_link, changes=[NAMES, "S3: arguments to a fixed grammar"])
-        else:
-            s.expect(f"{label}: v4 prints its usage on stdout", reference.out.startswith(V4_USAGE.encode() + b"\n"), repr(reference.out[:200]))
-            want = Expected(reference.rc, [e for e in expect_from(reference, closing="").events], files=dict(reference.files), changes=[NAMES, "help: egpuctl's, not v4's usage"])
-            want.result = result_of(want.events, "")
-            if args in ((), ("help",), ("-h",), ("--help",)):
-                # Help asked for: the overview, on stdout.
-                want.rc, want.out_first = 0, overview
-            elif args == ("frobnicate",):
-                # A command egpuctl doesn't know: the overview, on stderr.
-                want.err_first = overview
-            else:
-                # A mistake in link's arguments: its help, then [X].
-                want.err_first = help_link
-        s.check(label, want, s.egpuctl(laptop(), *mine))
-        if args[:1] == ("run",):
-            s.check(f"{label}, --json", want, s.egpuctl(laptop(), *mine, "--json"), json_mode=True)
-
-
-@scenario("install: v4 sets up its boot service; egpuctl doesn't know it, and changes nothing")
-def _(s):
-    """Checks install: v4 sets up its boot service; egpuctl doesn't know it, and changes nothing.
-
-    It is needed because the boot service is gone from egpuctl, so v4's install must change
-    nothing there. It runs once, from main().
-
-    Args:
-        s: the Scenario.
-    """
-    reference = s.v4(laptop(), "install")
-    service = (
-        "etc/systemd/system/egpu-linklock.service",
-        "etc/udev/rules.d/99-egpu-linklock.rules",
-        "usr/local/sbin/egpu-linklock",
-    )
-    s.expect("v4's install writes its unit, its udev rule and its copy", reference.rc == 0 and all(path in reference.files and path not in reference.before for path in service), f"exit {reference.rc}")
-    system = s.system(laptop())
-    overview = s.launch(system, "egpuctl", "help").out
-    got = s.launch(system, "egpuctl", "install")
-    want = Expected(1, [], err_first=overview, files=dict(got.before), changes=[NAMES, "install is gone, with the boot service"])
-    s.check("on the terminal", want, got)
+        s.check(label, s.egpuctl(laptop(), *args), known=known)
+        if args[:1] == ("link",):
+            s.check(f"{label}, --json", s.egpuctl(laptop(), *args, "--json"), json_mode=True)
 
 
 def main():
     """Runs the scenarios side by side, then prints their lines in order, and sums up.
 
     The slow ones start first. Trouble in the harness itself fails the scenario it happens in,
-    not the rest. It is needed because most of a scenario's time is v4's sleeps and process
-    starts. It runs once, as the script starts.
+    not the rest. Then the expected files no check has fail, but with --update-all, where they
+    go. With either update, the files the checks took are written anew, and those that go are
+    removed, only once every check has passed: a failed check changes none, so that the files
+    never hold half an update. It is needed because most of a scenario's time is egpuctl's
+    waits. It runs once, as the script starts.
     """
     results = {}
     lock = threading.Lock()
 
-    def go(index, name, function):
+    def go(index, key, name, function):
         """Runs one scenario, and keeps it under its index.
 
         It is needed as the work of one thread. It is used once per scenario.
 
         Args:
             index: the scenario's place in the order they print in.
+            key: the first part of its checks' file names.
             name: its name.
             function: its function.
         """
-        s = Scenario(name)
+        s = Scenario(key, name)
         try:
             function(s)
         except Exception as e:
@@ -2845,11 +2108,13 @@ def main():
         with lock:
             results[index] = s
 
+    os.makedirs(EXPECTED, exist_ok=True)
     # The slow ones first, so that they don't finish last.
-    ordered = sorted(enumerate(scenarios), key=lambda item: not item[1][2])
+    ordered = sorted(enumerate(scenarios), key=lambda item: not item[1][3])
     with concurrent.futures.ThreadPoolExecutor(WORKERS) as pool:
-        for index, (name, function, _) in ordered:
-            pool.submit(go, index, name, function)
+        for index, (key, name, function, _) in ordered:
+            pool.submit(go, index, key, name, function)
+    failed = False
     for index in range(len(scenarios)):
         s = results[index]
         print(f"== {s.name}")
@@ -2857,7 +2122,26 @@ def main():
             if verdict == "ok":
                 ok(what)
             else:
+                failed = True
                 fail(what, detail)
+    stale = sorted(name for name in os.listdir(EXPECTED) if name not in used)
+    if stale and MODE != "update-all":
+        print("== expected files that no check has")
+        for name in stale:
+            fail(f"{name}: no check has it", "--update-all removes it, once every check passes")
+        failed = True
+    if MODE != "check" and (pending or stale):
+        print("== the expected files")
+        if failed:
+            fail("none written anew or removed", "a check failed: once it passes, run the harness again")
+        else:
+            for path, text in sorted(pending):
+                with open(path, "w", encoding="ascii") as f:
+                    f.write(text)
+                ok(f"{os.path.basename(path)}: written anew")
+            for name in stale:
+                os.remove(os.path.join(EXPECTED, name))
+                ok(f"{name}: removed")
     finish()
 
 

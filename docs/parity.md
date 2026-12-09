@@ -2,7 +2,7 @@
 
 Part of egpuctl's design: `docs/DESIGN.md` is the core, and lists every part.
 
-egpuctl keeps everything v4 does, except the boot service and what existed only for it. The rows marked Changed are the deliberate differences the comparison harness allows.
+egpuctl keeps everything v4 does, except the boot service and what existed only for it. The rows marked Changed are the deliberate differences the comparison harness allowed until step 26; since then the harness's expected files hold them.
 
 | v4 feature | In egpuctl | Notes |
 | --- | --- | --- |

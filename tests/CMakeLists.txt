@@ -70,20 +70,17 @@ add_test(NAME clock COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DI
 # (R3), its plan, which changes nothing, the run lock (H7) and the lock record.
 add_test(NAME unlock COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_unlock.py $<TARGET_FILE:egpuctl>)
 
-# egpuctl system --prepare and --restore on fake systems, as v4's cmd_prepare() and
-# cmd_uninstall(): output, programs and every file they change; their plans, which change
-# nothing. v4 is read for its texts and its sed and awk, never run here.
-add_test(NAME blocks COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_blocks.py $<TARGET_FILE:egpuctl> ${PROJECT_SOURCE_DIR}/reference/egpu-linklock-v4.sh)
+# egpuctl system --prepare and --restore on fake systems: output, programs and every file they
+# change, the GRUB file's edit against sed and awk's; their plans, which change nothing.
+add_test(NAME blocks COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_blocks.py $<TARGET_FILE:egpuctl>)
 
-# egpuctl link --lock on fake systems: v4's checks and five steps, link --plan lock's plan of
-# every write, which changes nothing, the run lock (H7) and the lock record. v4 is read for its
-# messages and its modules, never run here.
-add_test(NAME run COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_run.py $<TARGET_FILE:egpuctl> ${PROJECT_SOURCE_DIR}/reference/egpu-linklock-v4.sh)
+# egpuctl link --lock on fake systems: its checks and five steps, link --plan lock's plan of
+# every write, which changes nothing, the run lock (H7) and the lock record.
+add_test(NAME run COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_run.py $<TARGET_FILE:egpuctl>)
 
-# The comparison harness: v4 itself and egpuctl, each on a copy of a simulated laptop
-# (fakesystem/hardware.py), compared: what they print, log, run and write, and every file
-# afterwards. v4 runs here, unchanged, but only on the fake system, inside the test's namespace.
-add_test(NAME harness COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_harness.py $<TARGET_FILE:egpuctl> ${PROJECT_SOURCE_DIR}/reference/egpu-linklock-v4.sh)
+# The harness: egpuctl on a simulated laptop (fakesystem/hardware.py), each run against its
+# expected file in expected/: what it prints, logs, runs and writes, and every file afterwards.
+add_test(NAME harness COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_harness.py $<TARGET_FILE:egpuctl>)
 
 # S7 on the built program, and what a release build must be: S2/S5, it clears and never reads the
 # environment; S4, it runs programs only through pidfd_spawn(); and its libraries come only from

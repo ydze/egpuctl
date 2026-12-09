@@ -2,9 +2,9 @@
 
 Writes its own process ID, which is the new group's, to PIDFILE, then becomes COMMAND. It is
 needed because a Ctrl+C on a terminal reaches the whole job: the hardware simulator sends its
-signal to that group (hardware.py), so v4's bash and the program it waits for both get it, as
-they would on a terminal. The comparison harness starts v4 and egpuctl through it, in the
-test's namespace (check_harness.py).
+signal to that group (hardware.py), so egpuctl and the program it waits for both get it, as
+they would on a terminal. The harness starts egpuctl through it, in the test's namespace
+(check_harness.py).
 
 Python ignores SIGPIPE and SIGXFSZ, and an ignored signal stays ignored across exec, so both are
 set back to their defaults first.

@@ -1,0 +1,36 @@
+command: egpuctl system --restore
+exit: 0
+closing:
+  == Done. Reboot to return to the normal setup. Note: without the link lock, the NVIDIA
+     driver loads at boot as before, and rendering on the eGPU will reset the laptop again.
+timeline:
+  info    == Removing the automatic setup
+  info    Removed /etc/udev/rules.d/99-egpu-linklock.rules
+  info    Removed /etc/systemd/system/egpu-linklock.service
+  run     systemctl daemon-reload
+  run     udevadm control --reload
+  info    Kept /usr/local/sbin/egpu-linklock, which egpu-linklock installed: delete it by hand once you no longer need it
+  info    == Removing the driver-autoload blocks
+  info    Removed /etc/modprobe.d/egpu-linklock.conf
+  info    Removed from the kernel command line: modprobe.blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm thunderbolt.clx=0
+  info    Updating the GRUB menu with update-grub
+  run     update-grub
+  info    Generating grub configuration file ...
+  info    Found linux image: /boot/vmlinuz-7.2-x86_64
+  info    Found initrd image: /boot/amd-ucode.img /boot/initramfs-7.2-x86_64.img
+  info    done
+lock record: as it was
+files changed:
+  boot/grub/grub.cfg: text 600
+      @@ -2 +2 @@
+      -GRUB_CMDLINE_LINUX_DEFAULT='modprobe.blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm thunderbolt.clx=0 quiet splash udev.log_priority=3'
+      +GRUB_CMDLINE_LINUX_DEFAULT='quiet splash udev.log_priority=3'
+  etc/default/grub: text 644
+      @@ -6 +6 @@
+      -GRUB_CMDLINE_LINUX_DEFAULT='modprobe.blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm thunderbolt.clx=0 quiet splash udev.log_priority=3'
+      +GRUB_CMDLINE_LINUX_DEFAULT='quiet splash udev.log_priority=3'
+  etc/modprobe.d/egpu-linklock.conf: removed
+  etc/systemd/system/egpu-linklock.service: removed
+  etc/udev/rules.d/99-egpu-linklock.rules: removed
+  run/egpuctl: folder 755
+  run/egpuctl/lock: a text file 600

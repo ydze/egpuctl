@@ -1,0 +1,15 @@
+command: egpuctl link --lock 4
+exit: 1
+timeline:
+  run     udevadm settle --timeout=10
+  info    == Checks
+  fail    The NVIDIA driver is already loaded (it was loaded 9 s after boot).
+              The boot blacklist only stops automatic loading. Apps that use the NVIDIA libraries load
+              the driver through NVIDIA's helper (nvidia-modprobe), and that ignores the blacklist.
+              Fix: run 'sudo egpuctl system --prepare', which blocks that too, then reboot.
+  run     journalctl --sync
+  run     sync
+lock record: as it was
+files changed:
+  run/egpuctl: folder 755
+  run/egpuctl/lock: a text file 600

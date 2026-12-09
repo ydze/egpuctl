@@ -1,0 +1,6 @@
+command: egpuctl --help
+exit: 0
+stdout first: egpuctl help
+timeline:
+lock record: as it was
+files changed: none

@@ -1,0 +1,11 @@
+command: egpuctl system --prepare
+exit: 1
+timeline:
+  info    == Blocking automatic loading of the NVIDIA driver
+  fail    /etc/default/grub not found
+  run     journalctl --sync
+  run     sync
+lock record: as it was
+files changed:
+  run/egpuctl: folder 755
+  run/egpuctl/lock: a text file 600

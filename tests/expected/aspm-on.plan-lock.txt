@@ -1,0 +1,48 @@
+command: egpuctl link --plan lock 4
+exit: 0
+closing:
+  == Dry run: nothing was changed.
+timeline:
+  run     udevadm settle --timeout=10
+  info    == Checks (dry run)
+  run     modprobe --show-depends nvidia
+  run     modprobe --show-depends nvidia_modeset
+  run     modprobe --show-depends nvidia_drm
+  run     modprobe --show-depends nvidia_uvm
+  info    GPU 0000:03:00.0 (functions: 0000:03:00.0 0000:03:00.1)
+  info    Path from GPU to the laptop: 0000:03:00.0 0000:02:00.0 0000:01:00.0 0000:00:01.1
+  info    == Before (dry run)
+  info    GPU link now: 16GT/s (Gen4) x4   (GPU max 32GT/s (Gen5), port max 16GT/s (Gen4))
+  info    0000:02:00.0: target 16GT/s (Gen4), autonomous speed changes on; ASPM L1; no L1 substates
+  info    0000:03:00.0: target 32GT/s (Gen5), autonomous speed changes on; ASPM L0s+L1; no L1 substates
+  info    == 1/5 Keeping the eGPU path awake (no runtime suspend) (dry run)
+  info    Would write 0000:03:00.0 power/control=on: auto -> on
+  info    Would write 0000:02:00.0 power/control=on: auto -> on
+  info    Would write 0000:01:00.0 power/control=on: auto -> on
+  info    Would write 0000:00:01.1 power/control=on: auto -> on
+  info    Would write 0000:03:00.0 power/control=on: on -> on (no change)
+  info    Would write 0000:03:00.1 power/control=on: auto -> on
+  info    == 2/5 Turning off ASPM and L1 substates on the eGPU links (dry run)
+  info    Would write 0000:03:00.0 CAP_EXP+10.w=0000:0003: 0043 -> 0040
+  info    Would write 0000:03:00.1 CAP_EXP+10.w=0000:0003: 0042 -> 0040
+  info    Would write 0000:02:00.0 CAP_EXP+10.w=0000:0003: 0042 -> 0040
+  info    Would write 0000:01:00.0 CAP_EXP+10.w=0000:0003: 0041 -> 0040
+  info    Would write 0000:00:01.1 CAP_EXP+10.w=0000:0003: 0042 -> 0040
+  info    == 3/5 Locking the GPU link to 16GT/s (Gen4) (dry run)
+  info    Would write 0000:02:00.0 CAP_EXP+30.w=0024:002f: 0004 -> 0024
+  info    Would write 0000:03:00.0 CAP_EXP+30.w=0024:002f: 0005 -> 0024
+  info    Would write 0000:02:00.0 CAP_EXP+10.w=0020:0020: 0040 -> 0060
+  info    Would then wait for the link to train and check that the GPU answers, at 16GT/s (Gen4) or below
+  info    == 4/5 Loading the NVIDIA driver with runtime D3 off (dry run)
+  info    Would run modprobe --ignore-install nvidia NVreg_DynamicPowerManagement=0x00
+  info    Would run modprobe --ignore-install nvidia_modeset
+  info    Would run modprobe --ignore-install nvidia_drm
+  info    Would run modprobe --ignore-install nvidia_uvm
+  info    Would run udevadm settle --timeout=30
+  info    Would then keep the path awake, restore the lock and turn ASPM off again where the driver changed them, and check that the GPU still answers
+  info    == 5/5 Clocks: none (dry run)
+  info    Would run nvidia-smi -pm 1
+  info    Would leave clocks and power at driver defaults
+  info    Would record how the run ended in /run/egpuctl/state.json
+lock record: as it was
+files changed: none

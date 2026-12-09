@@ -1,0 +1,74 @@
+command: egpuctl link --lock 4
+exit: 1
+timeline:
+  run     udevadm settle --timeout=10
+  info    == Checks
+  run     modprobe --show-depends nvidia
+  run     modprobe --show-depends nvidia_modeset
+  run     modprobe --show-depends nvidia_drm
+  run     modprobe --show-depends nvidia_uvm
+  info    GPU 0000:03:00.0 (functions: 0000:03:00.0 0000:03:00.1)
+  info    Path from GPU to the laptop: 0000:03:00.0 0000:02:00.0 0000:01:00.0 0000:00:01.1
+  info    == Before
+  info    GPU link now: 16GT/s (Gen4) x4   (GPU max 32GT/s (Gen5), port max 16GT/s (Gen4))
+  info    0000:02:00.0: target 16GT/s (Gen4), autonomous speed changes on; ASPM off; no L1 substates
+  info    0000:03:00.0: target 32GT/s (Gen5), autonomous speed changes on; ASPM off; no L1 substates
+  info    == 1/5 Keeping the eGPU path awake (no runtime suspend)
+  power   0000:03:00.0 auto -> on
+  power   0000:02:00.0 auto -> on
+  power   0000:01:00.0 auto -> on
+  power   0000:00:01.1 auto -> on
+  power   0000:03:00.0 on -> on
+  power   0000:03:00.1 auto -> on
+  info    == 2/5 Turning off ASPM and L1 substates on the eGPU links
+  write   0000:03:00.0 CAP_EXP+10.w 0040 -> 0040
+  write   0000:03:00.1 CAP_EXP+10.w 0040 -> 0040
+  write   0000:02:00.0 CAP_EXP+10.w 0040 -> 0040
+  write   0000:01:00.0 CAP_EXP+10.w 0040 -> 0040
+  write   0000:00:01.1 CAP_EXP+10.w 0040 -> 0040
+  info    link 0000:02:00.0 -> 0000:03:00.0: port ASPM off, device ASPM off, no L1 substates
+  info    link 0000:00:01.1 -> 0000:01:00.0: port ASPM off, device ASPM off, no L1 substates
+  info    == 3/5 Locking the GPU link to 16GT/s (Gen4)
+  write   0000:02:00.0 CAP_EXP+30.w 0004 -> 0024
+  write   0000:03:00.0 CAP_EXP+30.w 0005 -> 0024
+  run     journalctl --sync
+  run     sync
+  write   0000:02:00.0 CAP_EXP+10.w 0040 -> 0060, reads back 0040
+  hw      0000:02:00.0 retrains its link, which trains at Gen4
+  info    GPU link now: 16GT/s (Gen4) x4   (GPU max 32GT/s (Gen5), port max 16GT/s (Gen4))
+  info    0000:02:00.0: target 16GT/s (Gen4), autonomous speed changes OFF; ASPM off; no L1 substates
+  info    0000:03:00.0: target 16GT/s (Gen4), autonomous speed changes OFF; ASPM off; no L1 substates
+  info    == 4/5 Loading the NVIDIA driver with runtime D3 off
+  run     journalctl --sync
+  run     sync
+  run     modprobe --ignore-install nvidia NVreg_DynamicPowerManagement=0x00
+  warn    modprobe: ERROR: could not insert 'nvidia': No such device
+  fail    Loading the nvidia module failed (see: sudo dmesg | tail -n 40)
+  run     journalctl --sync
+  run     sync
+lock record: {"v":1,"version":"1.0.0-dev","time":"<time>","uptime":"<uptime>","gpu":"0000:03:00.0","inode":"<inode>","port":"0000:02:00.0","gen":4,"clocks":"none","ok":false,"code":"driver-load-failed","text":"Loading the nvidia module failed (see: sudo dmesg | tail -n 40)","port_lnkctl2":36,"gpu_lnkctl2":36}
+files changed:
+  run/egpuctl: folder 755
+  run/egpuctl/lock: a text file 600
+  sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/0000:02:00.0/0000:03:00.0/config: bytes 644, 0x0a0: 05 -> 24
+  sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/0000:02:00.0/0000:03:00.0/power/control: text 644
+      @@ -1 +1 @@
+      -auto
+      +on
+  sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/0000:02:00.0/0000:03:00.1/power/control: text 644
+      @@ -1 +1 @@
+      -auto
+      +on
+  sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/0000:02:00.0/config: bytes 644, 0x0a0: 04 -> 24
+  sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/0000:02:00.0/power/control: text 644
+      @@ -1 +1 @@
+      -auto
+      +on
+  sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/power/control: text 644
+      @@ -1 +1 @@
+      -auto
+      +on
+  sys/devices/pci0000:00/0000:00:01.1/power/control: text 644
+      @@ -1 +1 @@
+      -auto
+      +on

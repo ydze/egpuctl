@@ -1,0 +1,24 @@
+command: egpuctl status
+exit: 0
+timeline:
+  info    == Link lock
+  info    In this boot: no lock recorded ('sudo egpuctl link --lock 4' locks the link and loads the driver)
+  run     systemctl is-enabled supergfxd.service
+  run     systemctl is-active supergfxd.service
+  info    == Driver autoload blocks
+  info    Boot blacklist: active in this boot
+  info    Block for apps / nvidia-modprobe: in place (/etc/modprobe.d/egpu-linklock.conf)
+  run     modprobe --show-depends nvidia
+  run     modprobe --show-depends nvidia_modeset
+  run     modprobe --show-depends nvidia_drm
+  run     modprobe --show-depends nvidia_uvm
+  info    The block works: modprobe would load none of nvidia, nvidia_modeset, nvidia_drm and nvidia_uvm (modprobe --show-depends)
+  info    NVIDIA driver: not loaded
+  info    == eGPU link state
+  info    Path from GPU to the laptop: 0000:03:00.0 0000:02:00.0 0000:01:00.0 0000:00:01.1
+  info    GPU link now: unreadable   (GPU max unknown (0), port max 16GT/s (Gen4))
+  info    0000:02:00.0: target 16GT/s (Gen4), autonomous speed changes on; ASPM off; no L1 substates
+  info    0000:03:00.0: LnkCtl2 unreadable; ASPM ?; no L1 substates
+  warn    GPU does NOT answer on the bus
+lock record: as it was
+files changed: none

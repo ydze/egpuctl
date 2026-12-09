@@ -1,0 +1,8 @@
+command: /usr/bin/unshare --map-user=1000 --map-group=1000 egpuctl link --lock 4
+exit: 1
+timeline:
+  fail    Please run with sudo.
+  run     journalctl --sync
+  run     sync
+lock record: as it was
+files changed: none

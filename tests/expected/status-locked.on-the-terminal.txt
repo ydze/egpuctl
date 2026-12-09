@@ -1,0 +1,28 @@
+command: egpuctl status
+exit: 0
+timeline:
+  info    == Link lock
+  info    In this boot: Setup finished: Gen4 lock, clocks=none (<uptime> s after boot)
+  info    The lock still applies: the same GPU, and Link Control 2 still holds it
+  run     systemctl is-enabled supergfxd.service
+  run     systemctl is-active supergfxd.service
+  info    == Driver autoload blocks
+  info    Boot blacklist: active in this boot
+  info    Block for apps / nvidia-modprobe: in place (/etc/modprobe.d/egpu-linklock.conf)
+  run     modprobe --show-depends nvidia
+  run     modprobe --show-depends nvidia_modeset
+  run     modprobe --show-depends nvidia_drm
+  run     modprobe --show-depends nvidia_uvm
+  info    The block works: modprobe would load none of nvidia, nvidia_modeset, nvidia_drm and nvidia_uvm (modprobe --show-depends)
+  info    NVIDIA driver: loaded
+  info    == eGPU link state
+  info    Path from GPU to the laptop: 0000:03:00.0 0000:02:00.0 0000:01:00.0 0000:00:01.1
+  info    GPU link now: 16GT/s (Gen4) x4   (GPU max 32GT/s (Gen5), port max 16GT/s (Gen4))
+  info    0000:02:00.0: target 16GT/s (Gen4), autonomous speed changes OFF; ASPM off; no L1 substates
+  info    0000:03:00.0: target 16GT/s (Gen4), autonomous speed changes OFF; ASPM off; no L1 substates
+  info    GPU answers on the bus
+  run     nvidia-smi --query-gpu=pcie.link.gen.current,pcie.link.width.current,pstate,clocks.gr,clocks.mem,power.draw --format=csv
+  info    pcie.link.gen.current, pcie.link.width.current, pstate, clocks.current.graphics [MHz], clocks.current.memory [MHz], power.draw [W]
+  info    4, 4, P8, 210 MHz, 405 MHz, 9.87 W
+lock record: as it was
+files changed: none

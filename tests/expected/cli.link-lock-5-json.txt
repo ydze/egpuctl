@@ -1,0 +1,9 @@
+command: egpuctl link --lock 5 --json
+exit: 1
+result: false bad-arguments GEN must be 1, 2, 3 or 4
+timeline:
+  fail    GEN must be 1, 2, 3 or 4
+  run     journalctl --sync
+  run     sync
+lock record: as it was
+files changed: none

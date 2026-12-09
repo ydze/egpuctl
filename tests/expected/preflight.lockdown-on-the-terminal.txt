@@ -1,0 +1,8 @@
+command: egpuctl link --lock 4
+exit: 1
+timeline:
+  fail    Kernel lockdown is on (usually because of Secure Boot), which blocks PCI register writes.
+  run     journalctl --sync
+  run     sync
+lock record: as it was
+files changed: none

@@ -1,11 +1,11 @@
-"""The eGPU's hardware, simulated for the comparison harness.
+"""The eGPU's hardware, simulated for the harness.
 
 It serves the fake /sys/devices/pci0000:00 through FUSE, mounted over that real path, and plays
 the hardware's part behind it: whatever reads or writes a device's registers or its
-power/control there talks to it, v4's fake setpci and egpuctl through libpci alike, and every
-other file there is served as the fake system has it. It is needed because the harness checks
-what v4 and egpuctl do to the hardware, and a plain file keeps whatever is written to it, where
-a register keeps only some bits, and a retrain changes the link. run.sh starts it inside the
+power/control there talks to it, egpuctl through libpci and the tests alike, and every other
+file there is served as the fake system has it. It is needed because the harness checks what
+egpuctl does to the hardware, and a plain file keeps whatever is written to it, where a register
+keeps only some bits, and a retrain changes the link. run.sh starts it inside the
 test's namespace once the fakes are mounted, when the fake system has ROOT/hardware.json, the
 scenario (FakeSystem.simulate() in fakesys.py), and stops it once its command has ended.
 
@@ -31,7 +31,6 @@ object. So the test sees one timeline of what the program said, ran and wrote, i
 The fakes talk to it through /sys/devices/pci0000:00/.egpuctl-hardware, the hub: what one open
 of it writes, fields with a NUL byte between them, counts when it is closed.
   call NAME ARG...       a fake program starts
-  setpci SLOT OPERATION  v4's fake setpci is about to write
   driver MODULE          the fake modprobe loads MODULE
   trouble TEXT           a fake was asked for more than it can do: the test fails on it
 
@@ -1074,10 +1073,9 @@ class Simulator:
     def flush(self, handle):
         """Takes what a fake wrote to the hub, once it closes it.
 
-        A call goes to the timeline and to the scenario's events, a setpci write to the
-        timeline, a driver load to load_driver(); anything else is trouble, which fails the
-        test. It is needed because a fake tells the simulator through the hub. It is used for
-        each FLUSH and RELEASE.
+        A call goes to the timeline and to the scenario's events, a driver load to
+        load_driver(); anything else is trouble, which fails the test. It is needed because a
+        fake tells the simulator through the hub. It is used for each FLUSH and RELEASE.
 
         Args:
             handle: the open file, or None if it is gone.
@@ -1089,8 +1087,6 @@ class Simulator:
         if kind == "call":
             self.mark(call=fields[0], args=fields[1:])
             self.happened("call", *fields)
-        elif kind == "setpci":
-            self.mark(setpci=fields[0], op=fields[1])
         elif kind == "driver":
             self.load_driver(fields[0])
         else:

@@ -1,0 +1,71 @@
+command: egpuctl system --prepare --json
+exit: 0
+result: true done Done. Reboot now.
+steps: 0
+timeline:
+  info    == Blocking automatic loading of the NVIDIA driver
+  info    Created /etc/modprobe.d/egpu-linklock.conf
+  info    Created /etc/modprobe.d/egpuctl-softdep.conf
+  info    Added to the kernel command line: modprobe.blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm thunderbolt.clx=0
+  info    Backup of the old file: /etc/default/grub.egpu-backup
+  info    Updating the GRUB menu with grub-mkconfig
+  run     grub-mkconfig -o /boot/grub/grub.cfg
+  info    Generating grub configuration file ...
+  info    Found linux image: /boot/vmlinuz-7.2-x86_64
+  info    Found initrd image: /boot/amd-ucode.img /boot/initramfs-7.2-x86_64.img
+  info    done
+lock record: as it was
+files changed:
+  boot/grub/grub.cfg: text 600
+      @@ -2 +2 @@
+      -GRUB_CMDLINE_LINUX_DEFAULT='quiet splash udev.log_priority=3'
+      +GRUB_CMDLINE_LINUX_DEFAULT='modprobe.blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm thunderbolt.clx=0 quiet splash udev.log_priority=3'
+  etc/default/grub: text 644
+      @@ -6 +6 @@
+      -GRUB_CMDLINE_LINUX_DEFAULT='quiet splash udev.log_priority=3'
+      +GRUB_CMDLINE_LINUX_DEFAULT='modprobe.blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm thunderbolt.clx=0 quiet splash udev.log_priority=3'
+  etc/default/grub.egpu-backup: a text file 644
+      # GRUB boot loader configuration
+
+      GRUB_DEFAULT=saved
+      GRUB_TIMEOUT=5
+      GRUB_DISTRIBUTOR="Manjaro"
+      GRUB_CMDLINE_LINUX_DEFAULT='quiet splash udev.log_priority=3'
+      GRUB_CMDLINE_LINUX=""
+
+      # Preload both GPT and MBR modules so that they are not missed
+      GRUB_PRELOAD_MODULES="part_gpt part_msdos"
+
+      # Uncomment to enable booting from LUKS encrypted devices
+      #GRUB_ENABLE_CRYPTODISK=y
+
+      GRUB_TIMEOUT_STYLE=hidden
+      GRUB_TERMINAL_INPUT=console
+      GRUB_GFXMODE=auto
+      GRUB_GFXPAYLOAD_LINUX=keep
+      GRUB_DISABLE_RECOVERY=true
+      GRUB_THEME="/usr/share/grub/themes/manjaro/theme.txt"
+      GRUB_DISABLE_OS_PROBER=false
+  etc/modprobe.d/egpu-linklock.conf: a text file 644
+      # Written by egpu-linklock ("install" or "prepare"); removed by "egpu-linklock uninstall".
+      # Makes every automatic attempt to load the NVIDIA driver fail (udev, and apps that load
+      # it through nvidia-modprobe), so the eGPU stays untouched until "egpu-linklock run"
+      # loads the driver on purpose with "modprobe --ignore-install".
+      install nvidia /bin/false
+      install nvidia_modeset /bin/false
+      install nvidia_drm /bin/false
+      install nvidia_uvm /bin/false
+  etc/modprobe.d/egpuctl-softdep.conf: a text file 644
+      # Written by "egpuctl prepare"; removed by "egpuctl undo".
+      # modprobe skips a module's "install" line (egpu-linklock.conf) when the module has a softdep,
+      # and it uses only the first softdep line it finds for a module, reading its files sorted by
+      # name. nvidia.ko 620 brings its own softdep (modules.softdep), and
+      # nvidia-utils.conf adds another. These empty ones come first, as this file's name sorts
+      # before both, so the install lines apply again. "egpuctl run" loads the modules with
+      # "modprobe --ignore-install", which skips their softdeps either way.
+      softdep nvidia pre:
+      softdep nvidia_modeset pre:
+      softdep nvidia_drm pre:
+      softdep nvidia_uvm pre:
+  run/egpuctl: folder 755
+  run/egpuctl/lock: a text file 600

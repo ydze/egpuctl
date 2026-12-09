@@ -1,0 +1,10 @@
+command: egpuctl link --plan lock 4
+exit: 1
+timeline:
+  run     udevadm settle --timeout=10
+  info    == Checks (dry run)
+  fail    Cannot read the PCIe capability of 0000:02:00.0
+  run     journalctl --sync
+  run     sync
+lock record: as it was
+files changed: none
