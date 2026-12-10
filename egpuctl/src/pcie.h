@@ -1,17 +1,17 @@
 /**
  * @file pcie.h
- * @brief PCI configuration registers through libpci: read at v4's widths (H2), never taken from a
- * device that doesn't answer (H3), and put in v4's words.
+ * @brief PCI configuration registers through libpci: read at their widths (H2), never taken from
+ * a device that doesn't answer (H3), and put in words.
  *
- * @details Reads the registers v4 reads, each at its width; writes the three v4 writes, as
- * setpci's masked writes did; and puts their values in v4's words, and writes in setpci's
- * notation. libpci reads a device's configuration space from /sys/bus/pci/devices/ADDRESS/config,
- * where the kernel gives it to root, and finds the device's capabilities in it. Each read is done
- * afresh, as v4 ran setpci for each one: libpci looks for the capability again, then reads the
- * register, so a device that went away reads as unreadable, never as an old value. It is needed
- * because the lock is made of these registers, and egpuctl must never act on a value a device
- * doesn't hold. It is used by link to check, lock and unlock the link, by status and the lock
- * record to show and check it, and by clock to check that the link is locked.
+ * @details Reads the registers egpuctl uses, each at its width; writes the three the lock writes,
+ * as setpci's masked writes do; and puts their values in words, and writes in setpci's notation.
+ * libpci reads a device's configuration space from /sys/bus/pci/devices/ADDRESS/config, where the
+ * kernel gives it to root, and finds the device's capabilities in it. Each read is done afresh:
+ * libpci looks for the capability again, then reads the register, so a device that went away reads
+ * as unreadable, never as an old value. It is needed because the lock is made of these registers,
+ * and egpuctl must never act on a value a device doesn't hold. It is used by link to check, lock
+ * and unlock the link, by status and the lock record to show and check it, and by clock to check
+ * that the link is locked.
  *
  * @par Reads and writes
  * A read opens the config file read-only. Only pcie_write(), which link --lock and link --unlock
@@ -37,7 +37,7 @@
 /**
  * @brief The registers egpuctl uses, each in one place and of one width (H2).
  *
- * @details v4's names for them, in setpci's notation, are in brackets; pcie_reg_name() gives them.
+ * @details Their names in setpci's notation are in brackets; pcie_reg_name() gives them.
  */
 enum pcie_reg {
     /** Vendor ID [VENDOR_ID.w]. */
@@ -95,15 +95,15 @@ enum pcie_status {
 [[nodiscard]] enum pcie_status pcie_read(const char address[static PCI_ADDRESS_SIZE], enum pcie_reg reg, uint32_t *value);
 
 /**
- * @brief Writes the bits in @p mask of the register @p reg, as v4's setpci REG=VALUE:MASK did.
+ * @brief Writes the bits in @p mask of the register @p reg, as setpci's REG=VALUE:MASK does.
  *
  * @details Reads the register, then writes it back at its width with the bits in @p mask from
  * @p value and the others as they were (H2); bits past its width don't count. A register that
- * can't be read isn't written (H3). Only the three registers v4 writes can be written: Link
+ * can't be read isn't written (H3). Only the three registers the lock writes can be written: Link
  * Control, Link Control 2 and L1 PM Substates Control 1; any other is left alone. It is needed so
- * that each write changes only the field it means to, on a device that still answers, and so
- * that a write the kernel refuses, which setpci never noticed, is reported. It is used for every
- * register write of link --lock and link --unlock: ASPM, L1 substates, the lock and the retrain.
+ * that each write changes only the field it means to, on a device that still answers, and so that
+ * a write the kernel refuses is reported, never missed. It is used for every register write of
+ * link --lock and link --unlock: ASPM, L1 substates, the lock and the retrain.
  *
  * @param[in]  address  The device's PCI address.
  * @param[in]  reg      Link Control, Link Control 2 or L1 PM Substates Control 1.
@@ -121,12 +121,12 @@ enum pcie_status {
 [[nodiscard]] enum pcie_status pcie_write(const char address[static PCI_ADDRESS_SIZE], enum pcie_reg reg, uint32_t value, uint32_t mask, uint32_t *written);
 
 /**
- * @brief Gives the name of @p reg in setpci's notation, as v4 wrote it, such as "CAP_EXP+30.w".
+ * @brief Gives the name of @p reg in setpci's notation, such as "CAP_EXP+30.w".
  *
  * @details Returns the name kept in the table of registers, next to the register's place and
  * width: the name pcie_write_text() puts in each write that link's plan and messages show.
  * egpuctl itself never calls it. It is needed by the tests, which check those names: each must be
- * setpci's, as v4 wrote it, because a plan must show exactly v4's writes (H6). It is used by the
+ * setpci's, so that every write a plan shows (H6) reads as setpci would take it. It is used by the
  * unit test of pcie.c, which checks every name, and by the driver of the registers check, which
  * reads or writes a register named on its command line.
  *
@@ -163,7 +163,7 @@ void pcie_close(void);
 /** @brief Size of every text the functions below write, its NUL included: each one fits. */
 constexpr size_t PCIE_TEXT_SIZE = 64;
 
-// ---- Writes, as v4 asked setpci for them: REG=VALUE:MASK changes only the bits in MASK (H2).
+// ---- Writes, in setpci's notation: REG=VALUE:MASK changes only the bits in MASK (H2).
 
 /**
  * @brief Gives what a masked write leaves in a register that holds @p old.
@@ -184,8 +184,8 @@ constexpr size_t PCIE_TEXT_SIZE = 64;
  * @brief Writes @p value of the register @p reg in hexadecimal, as setpci shows it.
  *
  * @details Writes 4 lowercase digits for a 16-bit register and 8 for a 32-bit one, with leading
- * zeros. It is needed so that a plan shows values as v4's setpci calls had them. It is used when
- * a plan shows what a register holds and what a write would leave there.
+ * zeros. It is needed so that a plan shows values at the register's width, as setpci does. It is
+ * used when a plan shows what a register holds and what a write would leave there.
  *
  * @param[out] text   Receives the digits.
  * @param[in]  reg    The register, for its width.
@@ -194,12 +194,12 @@ constexpr size_t PCIE_TEXT_SIZE = 64;
 void pcie_hex(char text[static PCIE_TEXT_SIZE], enum pcie_reg reg, uint32_t value);
 
 /**
- * @brief Writes a masked write of @p reg in setpci's notation, as v4 passed it to setpci.
+ * @brief Writes a masked write of @p reg in setpci's notation.
  *
  * @details Writes the register's name, then @p value and @p mask with as many digits as the
- * register has: "CAP_EXP+30.w=0024:002f". It is needed so that a plan, and a warning about a
- * write that wasn't made, name the write as v4 did. It is used for each register write that link
- * --lock or link --unlock would make, or couldn't make.
+ * register has: "CAP_EXP+30.w=0024:002f". It is needed so that a plan, and a warning about a write
+ * that wasn't made, name the write exactly, as setpci would take it. It is used for each register
+ * write that link --lock or link --unlock would make, or couldn't make.
  *
  * @param[out] text   Receives the write.
  * @param[in]  reg    The register.
@@ -208,14 +208,15 @@ void pcie_hex(char text[static PCIE_TEXT_SIZE], enum pcie_reg reg, uint32_t valu
  */
 void pcie_write_text(char text[static PCIE_TEXT_SIZE], enum pcie_reg reg, uint32_t value, uint32_t mask);
 
-// ---- v4's words for register values.
+// ---- Words for register values.
 
 /**
- * @brief Writes a link speed in v4's words, as v4's gen_name(): "16GT/s (Gen4)".
+ * @brief Writes a link speed in words: "16GT/s (Gen4)".
  *
  * @details Names the generations 1 to 5; any other speed is "unknown (N)". It is needed so that
- * every message shows a speed as v4 did. It is used for the speed to lock at, the speed a link
- * trained at, the highest speeds of the GPU and the port, and a link's target speed.
+ * every message shows a speed alike, as a rate and its generation. It is used for the speed to
+ * lock at, the speed a link trained at, the highest speeds of the GPU and the port, and a link's
+ * target speed.
  *
  * @param[out] text   Receives the words.
  * @param[in]  speed  The speed as its generation, as a link speed field holds it.
@@ -223,7 +224,7 @@ void pcie_write_text(char text[static PCIE_TEXT_SIZE], enum pcie_reg reg, uint32
 void pcie_speed_text(char text[static PCIE_TEXT_SIZE], unsigned speed);
 
 /**
- * @brief Writes a Device/Port Type in v4's words, as v4's type_name(): "switch downstream port".
+ * @brief Writes a Device/Port Type in words: "switch downstream port".
  *
  * @details Names the five types the path can hold; any other is "port type N". It is needed for
  * the message that stops link when the port above the GPU isn't a switch downstream port. It is
@@ -235,11 +236,11 @@ void pcie_speed_text(char text[static PCIE_TEXT_SIZE], unsigned speed);
 void pcie_type_text(char text[static PCIE_TEXT_SIZE], unsigned type);
 
 /**
- * @brief Writes the link's speed and width in v4's words, as v4's link_line(): "16GT/s (Gen4) x4".
+ * @brief Writes the link's speed and width in words: "16GT/s (Gen4) x4".
  *
  * @details Takes the Current Link Speed and the Negotiated Link Width from @p link_status. It is
- * needed to show the link as v4 did. It is used through pcie_link_words(), and by the unit tests,
- * which give it every value.
+ * needed to show the speed and width the link runs at. It is used through pcie_link_words(), and
+ * by the unit tests, which give it every value.
  *
  * @param[out] text         Receives the words.
  * @param[in]  link_status  Link Status, as read.
@@ -247,12 +248,11 @@ void pcie_type_text(char text[static PCIE_TEXT_SIZE], unsigned type);
 void pcie_link_text(char text[static PCIE_TEXT_SIZE], uint32_t link_status);
 
 /**
- * @brief Writes Link Control 2 in v4's words, as v4's lnkctl2_line().
+ * @brief Writes Link Control 2 in words.
  *
  * @details Gives the Target Link Speed, and whether autonomous speed changes are on: "target
- * 16GT/s (Gen4), autonomous speed changes OFF". It is needed to show whether the lock holds, as
- * v4 did. It is used through pcie_lnkctl2_words(), and by the unit tests, which give it every
- * value.
+ * 16GT/s (Gen4), autonomous speed changes OFF". It is needed to show whether the lock holds. It is
+ * used through pcie_lnkctl2_words(), and by the unit tests, which give it every value.
  *
  * @param[out] text            Receives the words.
  * @param[in]  link_control_2  Link Control 2, as read.
@@ -260,11 +260,11 @@ void pcie_link_text(char text[static PCIE_TEXT_SIZE], uint32_t link_status);
 void pcie_lnkctl2_text(char text[static PCIE_TEXT_SIZE], uint32_t link_control_2);
 
 /**
- * @brief Writes ASPM Control in Link Control in v4's words, as v4's aspm_line(): "ASPM off".
+ * @brief Writes ASPM Control in Link Control in words: "ASPM off".
  *
  * @details Names each value the field can hold: off, L0s, L1, or L0s+L1. It is needed to show
- * whether ASPM is off, as v4 did. It is used through pcie_aspm_words(), and by the unit tests,
- * which give it every value.
+ * whether ASPM is off. It is used through pcie_aspm_words(), and by the unit tests, which give it
+ * every value.
  *
  * @param[out] text          Receives the words.
  * @param[in]  link_control  Link Control, as read.
@@ -272,21 +272,21 @@ void pcie_lnkctl2_text(char text[static PCIE_TEXT_SIZE], uint32_t link_control_2
 void pcie_aspm_text(char text[static PCIE_TEXT_SIZE], uint32_t link_control);
 
 /**
- * @brief Writes the enable bits of L1 PM Substates Control 1 in v4's words, as v4's l1ss_line().
+ * @brief Writes the enable bits of L1 PM Substates Control 1 in words.
  *
  * @details Gives "L1 substates off" when none of the four is on, otherwise "L1 substates ON
- * (0xf)" with the bits that are. It is needed to show whether L1 substates are off, as v4 did. It
- * is used through pcie_l1ss_words(), and by the unit tests, which give it every value.
+ * (0xf)" with the bits that are. It is needed to show whether L1 substates are off. It is
+ * used through pcie_l1ss_words(), and by the unit tests, which give it every value.
  *
  * @param[out] text       Receives the words.
  * @param[in]  control_1  L1 PM Substates Control 1, as read.
  */
 void pcie_l1ss_text(char text[static PCIE_TEXT_SIZE], uint32_t control_1);
 
-// ---- A device's registers, read and put in v4's words, as v4's helper functions do.
+// ---- A device's registers, read and put in words.
 
 /**
- * @brief Reads the Device/Port Type of the device at @p address, as v4's port_type().
+ * @brief Reads the Device/Port Type of the device at @p address.
  *
  * @details Reads PCI Express Capabilities and takes its Device/Port Type field. It is needed to
  * check that the port above the GPU is a switch downstream port, where the lock goes, and to find
@@ -302,7 +302,7 @@ void pcie_l1ss_text(char text[static PCIE_TEXT_SIZE], uint32_t control_1);
 [[nodiscard]] bool pcie_port_type(const char address[static PCI_ADDRESS_SIZE], unsigned *type);
 
 /**
- * @brief Reads the Max Link Speed of the device at @p address, as v4's max_gen().
+ * @brief Reads the Max Link Speed of the device at @p address.
  *
  * @details Reads Link Capabilities and takes its Max Link Speed field. It is needed to check that
  * the link can run at the speed asked for, and to know each end's default target. It is used in
@@ -310,12 +310,13 @@ void pcie_l1ss_text(char text[static PCIE_TEXT_SIZE], uint32_t control_1);
  *
  * @param[in] address  The device's PCI address.
  *
- * @return The speed as its generation, or 0 if it can't be read, which v4 showed as "unknown (0)".
+ * @return The speed as its generation, or 0 if it can't be read, which pcie_speed_text() shows as
+ *         "unknown (0)".
  */
 [[nodiscard]] unsigned pcie_max_speed(const char address[static PCI_ADDRESS_SIZE]);
 
 /**
- * @brief Reads the Current Link Speed of the device at @p address, as v4's cur_gen().
+ * @brief Reads the Current Link Speed of the device at @p address.
  *
  * @details Reads Link Status and takes its Current Link Speed field. It is needed to check the
  * speed the link trained at. It is used by link --lock after the retrain and after the driver
@@ -323,16 +324,17 @@ void pcie_l1ss_text(char text[static PCIE_TEXT_SIZE], uint32_t control_1);
  *
  * @param[in] address  The device's PCI address.
  *
- * @return The speed as its generation, or 0 if it can't be read, which v4 showed as "unknown (0)".
+ * @return The speed as its generation, or 0 if it can't be read, which pcie_speed_text() shows as
+ *         "unknown (0)".
  */
 [[nodiscard]] unsigned pcie_current_speed(const char address[static PCI_ADDRESS_SIZE]);
 
 /**
- * @brief Writes a Link Status already read in v4's words, or v4's word for one that couldn't be.
+ * @brief Writes a Link Status already read in words, or the word for one that couldn't be.
  *
- * @details With @p status PCIE_OK, writes as pcie_link_text() does; otherwise "unreadable", as
- * v4's link_line() did. It is needed so that a register read once can be both judged and shown.
- * It is used when link and status show the link.
+ * @details With @p status PCIE_OK, writes as pcie_link_text() does; otherwise "unreadable". It is
+ * needed so that a register read once can be both judged and shown. It is used when link and
+ * status show the link.
  *
  * @param[out] text         Receives the words.
  * @param[in]  status       What pcie_read() returned for Link Status.
@@ -341,13 +343,11 @@ void pcie_l1ss_text(char text[static PCIE_TEXT_SIZE], uint32_t control_1);
 void pcie_link_words(char text[static PCIE_TEXT_SIZE], enum pcie_status status, uint32_t link_status);
 
 /**
- * @brief Writes a Link Control 2 already read in v4's words, or v4's words for one that couldn't
- * be.
+ * @brief Writes a Link Control 2 already read in words, or the words for one that couldn't be.
  *
  * @details With @p status PCIE_OK, writes as pcie_lnkctl2_text() does; otherwise "LnkCtl2
- * unreadable", as v4's lnkctl2_line() did. It is needed so that a register read once can be both
- * judged and shown. It is used when link and status show the port and the GPU, and when status
- * finds the lock lost.
+ * unreadable". It is needed so that a register read once can be both judged and shown. It is used
+ * when link and status show the port and the GPU, and when status finds the lock lost.
  *
  * @param[out] text            Receives the words.
  * @param[in]  status          What pcie_read() returned for Link Control 2.
@@ -356,12 +356,12 @@ void pcie_link_words(char text[static PCIE_TEXT_SIZE], enum pcie_status status, 
 void pcie_lnkctl2_words(char text[static PCIE_TEXT_SIZE], enum pcie_status status, uint32_t link_control_2);
 
 /**
- * @brief Writes the ASPM Control of a Link Control already read in v4's words, or v4's words for
- * one that couldn't be.
+ * @brief Writes the ASPM Control of a Link Control already read in words, or the words for one
+ * that couldn't be.
  *
- * @details With @p status PCIE_OK, writes as pcie_aspm_text() does; otherwise "ASPM ?", as v4's
- * aspm_line() did. It is needed so that a register read once can be both judged and shown. It is
- * used when link and status show the port and the GPU, and by pcie_aspm_line().
+ * @details With @p status PCIE_OK, writes as pcie_aspm_text() does; otherwise "ASPM ?". It is
+ * needed so that a register read once can be both judged and shown. It is used when link and
+ * status show the port and the GPU, and by pcie_aspm_line().
  *
  * @param[out] text          Receives the words.
  * @param[in]  status        What pcie_read() returned for Link Control.
@@ -370,13 +370,13 @@ void pcie_lnkctl2_words(char text[static PCIE_TEXT_SIZE], enum pcie_status statu
 void pcie_aspm_words(char text[static PCIE_TEXT_SIZE], enum pcie_status status, uint32_t link_control);
 
 /**
- * @brief Writes an L1 PM Substates Control 1 already read in v4's words, or v4's words for one
- * that couldn't be.
+ * @brief Writes an L1 PM Substates Control 1 already read in words, or the words for one that
+ * couldn't be.
  *
  * @details With @p status PCIE_OK, writes as pcie_l1ss_text() does; otherwise "no L1 substates",
- * v4's words for a device without the capability, which it also used for one that doesn't answer.
- * It is needed so that a register read once can be both judged and shown. It is used when link
- * and status show the port and the GPU, and by pcie_l1ss_line().
+ * for a device without the capability, and for one that doesn't answer too. It is needed so that a
+ * register read once can be both judged and shown. It is used when link and status show the port
+ * and the GPU, and by pcie_l1ss_line().
  *
  * @param[out] text       Receives the words.
  * @param[in]  status     What pcie_read() returned for L1 PM Substates Control 1.
@@ -385,8 +385,7 @@ void pcie_aspm_words(char text[static PCIE_TEXT_SIZE], enum pcie_status status, 
 void pcie_l1ss_words(char text[static PCIE_TEXT_SIZE], enum pcie_status status, uint32_t control_1);
 
 /**
- * @brief Reads ASPM Control of the device at @p address and writes it in v4's words, as v4's
- * aspm_line().
+ * @brief Reads ASPM Control of the device at @p address and writes it in words.
  *
  * @details Reads Link Control afresh and writes as pcie_aspm_words() does. It is needed where a
  * register is only shown, not judged. It is used when link --lock shows each link once ASPM is
@@ -398,8 +397,7 @@ void pcie_l1ss_words(char text[static PCIE_TEXT_SIZE], enum pcie_status status, 
 void pcie_aspm_line(char text[static PCIE_TEXT_SIZE], const char address[static PCI_ADDRESS_SIZE]);
 
 /**
- * @brief Reads the L1 substates of the device at @p address and writes them in v4's words, as
- * v4's l1ss_line().
+ * @brief Reads the L1 substates of the device at @p address and writes them in words.
  *
  * @details Reads L1 PM Substates Control 1 afresh and writes as pcie_l1ss_words() does. It is
  * needed where a register is only shown, not judged. It is used when link --lock shows each link

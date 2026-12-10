@@ -16,10 +16,10 @@ records its calls (calls()) and does what its test says (add_program()). /run ho
 record and the clock record; /etc/modprobe.d holds v4's block file, and where a test puts them,
 the softdep file and the driver 620's softdeps, which the fake modprobe's --show-depends reads
 (kmod.py). The other folders prepare and restore change are there too: /etc/default with the
-GRUB file, /boot with the GRUB menu, which the fake update-grub and grub-mkconfig rebuild, the
-folders of v4's boot service, and /usr/local/sbin; snapshot() tells what is in them. /dev/kmsg
-is the kernel log (set_kernel_log()). hold_run_lock() takes egpuctl's run lock, as another
-egpuctl would hold it, and simulate() has hardware.py play the hardware's part in a run.
+GRUB file, and /boot with the GRUB menu, which the fake update-grub and grub-mkconfig rebuild;
+snapshot() tells what is in them. /dev/kmsg is the kernel log (set_kernel_log()). hold_run_lock()
+takes egpuctl's run lock, as another egpuctl would hold it, and simulate() has hardware.py play
+the hardware's part in a run.
 
 Author: Claude Code (Anthropic)
 Reviewer: Yuriy Dzera
@@ -58,7 +58,7 @@ CMDLINE = f"BOOT_IMAGE=/boot/vmlinuz-7.2-x86_64 root=UUID=00000000-0000-0000-000
 
 # The folders prepare and restore change, from the fake system's root; run.sh mounts each over the
 # real one, and snapshot() tells what is in them.
-CHANGED = ("etc/default", "etc/modprobe.d", "etc/systemd/system", "etc/udev/rules.d", "usr/local/sbin", "boot")
+CHANGED = ("etc/default", "etc/modprobe.d", "boot")
 
 # The name of v4's block file, in /etc/modprobe.d.
 BLOCK_FILE = "egpu-linklock.conf"
@@ -260,32 +260,6 @@ def menu(grub):
     """
     data = grub.encode() if isinstance(grub, str) else grub
     return MENU_HEADER.encode() + b"".join(line + b"\n" for line in lines(data) if line.startswith(b"GRUB_CMDLINE_LINUX"))
-
-
-# The udev rule of egpu-linklock v4's boot service, as its install left it.
-V4_RULE = (
-    '# Written by "egpu-linklock install"; removed by "egpu-linklock uninstall".\n'
-    "# When an NVIDIA GPU appears on the PCI bus (the eGPU, at boot or when plugged in), start\n"
-    "# egpu-linklock.service, which locks its PCIe link speed and then loads the NVIDIA driver.\n"
-    'ACTION=="add", SUBSYSTEM=="pci", ATTR{vendor}=="0x10de", ATTR{class}=="0x03*", TAG+="systemd", ENV{SYSTEMD_WANTS}+="egpu-linklock.service"\n'
-)
-
-# The systemd unit of v4's boot service, as its install left it with GEN 4.
-V4_UNIT = (
-    '# Written by "egpu-linklock install"; removed by "egpu-linklock uninstall".\n'
-    "# Started by /etc/udev/rules.d/99-egpu-linklock.rules when the eGPU appears (at boot or when plugged in).\n"
-    "[Unit]\n"
-    "Description=Lock the eGPU PCIe link speed, then load the NVIDIA driver\n"
-    "ConditionPathExists=/etc/modprobe.d/egpu-linklock.conf\n"
-    "Before=plymouth-quit.service display-manager.service\n"
-    "\n"
-    "[Service]\n"
-    "Type=oneshot\n"
-    "RemainAfterExit=yes\n"
-    "ExecStart=/usr/local/sbin/egpu-linklock run 4 none\n"
-    "SyslogIdentifier=egpu-linklock\n"
-    "TimeoutStartSec=60\n"
-)
 
 
 def write(path, text):
@@ -836,15 +810,6 @@ class FakeSystem:
         """
         with open(self.path("/etc/default/grub"), "rb") as f:
             self.set_file("/boot/grub/grub.cfg", menu(f.read()), 0o600)
-
-    def set_boot_service(self):
-        """Puts egpu-linklock v4's boot service in place, as its install left it.
-
-        It is needed for the tests of what restore removes, and of what status says. It is used
-        by them.
-        """
-        self.set_file("/etc/udev/rules.d/99-egpu-linklock.rules", V4_RULE)
-        self.set_file("/etc/systemd/system/egpu-linklock.service", V4_UNIT)
 
     def snapshot(self):
         """Tells what is in the folders prepare and restore change.

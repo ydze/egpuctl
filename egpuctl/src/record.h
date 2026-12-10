@@ -220,7 +220,7 @@ enum record_verdict {
  * @param[out] device  For RECORD_LNKCTL2_CHANGED, receives the record's port or GPU; nullptr
  *                     otherwise.
  * @param[out] now     For RECORD_LNKCTL2_CHANGED, receives what that device's Link Control 2
- *                     holds now, in v4's words; empty otherwise.
+ *                     holds now, in pcie.c's words; empty otherwise.
  *
  * @return Whether the lock still applies, and if not, why.
  */

@@ -29,7 +29,7 @@ Two questions are still open; ask the user when the step that needs the answer c
 | The lock record's format (under State file), fixed in step 9 so `status` reads it; `run` writes it in step 13 | Nov 22 |
 | `status` runs nvidia-smi only when the GPU answers and the link is locked | Nov 22 |
 | How `status` works (under "status"), and its JSON (under Interface); it only reads, so it takes no run lock | Nov 22 |
-| `undo` leaves the old script's copy in `/usr/local/sbin`, and says so | Nov 22 |
+| `undo` leaves the old script's copy in `/usr/local/sbin`, and says so (until step 28, which drops the note with the boot service's cleanup) | Nov 22 |
 | How prepare and undo work (under "prepare and restore"), files written whole (under "Files in /etc and /boot"), and the code `file-read-failed` | Nov 22 |
 | prepare writes the block text the laptop already had, byte for byte, so it finds that file in place | Nov 22 |
 | S6's fixed permissions: set by egpuctl, never by the umask; root's and 0644 for a new file, the old file's own for an edited one, and its times too for the backup (under the requirements) | Nov 22 |
@@ -109,6 +109,7 @@ Two questions are still open; ask the user when the step that needs the answer c
 | The tray's Start, Lock clocks, Unlock clocks and Full status run one at a time; `busy` returns it to Ready, its state as it was | Dec 6 |
 | The docs and the harness's expected files define egpuctl's behaviour and texts; the texts and the files prepare writes may change (steps 26 to 31 in plan.md) | Dec 8 |
 | The harness compares each run with its expected file in `tests/expected/`; `--update` takes a change of texts alone, `--update-all` any change, and either writes only once every check passes | Dec 8 |
+| `system --restore` drops the old boot service's cleanup: its step, the reloads of systemd and udev, and the note about `/usr/local/sbin` (step 28), as the laptop has neither | Dec 8 |
 | Folder names `egpuctl/` and `egpuctl-tray/` in the repository | Nov 14 |
 | Program names egpuctl and egpuctl-tray | Oct 23 |
 | Every text in texts.h, as `#define` literals the compiler checks, compiled in | Oct 23 |

@@ -1,14 +1,15 @@
 /**
  * @file host.c
- * @brief Implementation of host.h: v4's checks of the laptop, made from sysfs, /proc and what
+ * @brief Implementation of host.h: the checks of the laptop, made from sysfs, /proc and what
  * systemctl and modprobe say.
  *
  * @details Implements host.h. The checks read their files with sysfs.c's safe reads into one
  * buffer, large enough for any kernel command line or block file; systemctl and modprobe run
  * through program.c, with short time limits. Judging what "modprobe --show-depends" printed is
- * kept apart from running it, so that the unit tests and the fuzzer can give it any output. Keeping
- * v4's checks of the laptop in one file is needed so that a review can compare them with v4's
- * functions one by one. It runs whenever a command checks the laptop around the eGPU.
+ * kept apart from running it, so that the unit tests and the fuzzer can give it any output.
+ * Keeping the checks of the laptop in one file is needed so that every command judges the laptop
+ * alike, and a review finds each check in one place. It runs whenever a command checks the laptop
+ * around the eGPU.
  *
  * @see host.h
  *
@@ -41,9 +42,8 @@ static constexpr char DRIVER_MODULE[] = "/sys/module/nvidia";
 /** @} */
 
 /**
- * @name What v4's grep calls looked for
- * The blacklist anywhere on the command line (grep -F), and the block's first line at the start
- * of a line (grep '^...').
+ * @name What the checks of the blocks look for
+ * The blacklist anywhere on the command line, and the block's first line at the start of a line.
  */
 /** @{ */
 static constexpr char BLACKLIST[] = "modprobe.blacklist=nvidia";
@@ -78,8 +78,8 @@ void host_preflight(void)
     if (geteuid() != 0) {
         output_fail(RESULT_NOT_ROOT, TXT_PREFLIGHT_NOT_ROOT);
     }
-    // v4: [[ -r $ld ]] && grep -qE '\[(integrity|confidentiality)\]' "$ld". A lockdown file that
-    // can't be read doesn't stop it.
+    // A lockdown file that can't be read doesn't stop it: a kernel without the lockdown module has
+    // none.
     char text[256];
     if (sysfs_read(LOCKDOWN, text, sizeof text) == SYSFS_OK && sysfs_lockdown_blocks_writes(text)) {
         output_fail(RESULT_LOCKDOWN, TXT_PREFLIGHT_LOCKDOWN);
@@ -111,8 +111,8 @@ bool host_block_text_blocks(const char *text)
  *
  * @details Compares the file's bytes with @p wanted without its last line break, after dropping
  * the NUL bytes and allowing any line breaks at the end, as bash's $(<) drops and removes them. It
- * is needed so that system --prepare judges a file it would write exactly as v4 judged it. It is
- * used for the block file and the softdep file.
+ * is needed so that system --prepare leaves alone a file already in place, one with more line
+ * breaks at its end or none too. It is used for the block file and the softdep file.
  *
  * @param[in] text           The file's bytes; not NUL-terminated.
  * @param[in] length         How many there are.
@@ -163,21 +163,19 @@ bool host_boot_blacklist_active(void)
 
 bool host_block_file_active(void)
 {
-    // v4's [[ -f ]] follows a link, and modprobe does too.
+    // modprobe follows a link, so the check does too.
     return sysfs_read_followed(HOST_BLOCK_FILE, file_text, sizeof file_text) == SYSFS_OK && host_block_text_blocks(file_text);
 }
 
 bool host_driver_loaded(void)
 {
-    // v4's [[ -d ]].
+    // The kernel makes the module's folder when it loads, and removes it when it unloads.
     return sysfs_kind(DRIVER_MODULE, true) == SYSFS_DIRECTORY;
 }
 
 bool host_warn_conflicts(void)
 {
-    // v4: systemctl is-enabled supergfxd.service >/dev/null 2>&1 ||
-    //     systemctl is-active supergfxd.service >/dev/null 2>&1
-    // Without systemctl, both failed in v4, and quietly.
+    // Without systemctl there is no systemd to run supergfxd, so there is nothing to warn about.
     if (!program_installed(PROGRAM_SYSTEMCTL)) {
         return false;
     }

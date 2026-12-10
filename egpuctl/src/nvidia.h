@@ -1,14 +1,14 @@
 /**
  * @file nvidia.h
- * @brief What nvidia-smi prints: for status, v4's query read as one GPU's values; for clock, the
+ * @brief What nvidia-smi prints: for status, the query read as one GPU's values; for clock, the
  * list of the clocks the driver supports, read for its lowest pair.
  *
- * @details Runs v4's query of the GPU's link, P-state, clocks and power, and reads what nvidia-smi
+ * @details Runs the query of the GPU's link, P-state, clocks and power, and reads what nvidia-smi
  * printed as one GPU's values, each kept as nvidia-smi wrote it, with its unit. It also reads the
  * list of memory and graphics clocks the driver supports, and finds the lowest memory clock and
  * the lowest graphics clock listed with it. Both readers take only what nvidia-smi prints when all
  * is well, so that an error message, a second GPU or a list cut short is an error, never values
- * acted on. They are needed because status shows these numbers as v4 did, and clock --lock low
+ * acted on. They are needed because status shows these numbers, and clock --lock low
  * locks the clocks at the lowest pair. They are used by status with the driver loaded, and by
  * clock --lock low.
  *
@@ -26,7 +26,7 @@
 
 #include "program.h"
 
-/** @brief The values of v4's query, in its order, with nvidia-smi's names for them. */
+/** @brief The values the query asks for, in its order, with nvidia-smi's names for them. */
 enum nvidia_value {
     /** pcie.link.gen.current. */
     NVIDIA_LINK_GEN,
@@ -42,7 +42,7 @@ enum nvidia_value {
     NVIDIA_POWER_DRAW,
 };
 
-/** @brief How many values v4's query asks for. */
+/** @brief How many values the query asks for. */
 constexpr size_t NVIDIA_VALUES = NVIDIA_POWER_DRAW + 1;
 
 /**
@@ -51,19 +51,19 @@ constexpr size_t NVIDIA_VALUES = NVIDIA_POWER_DRAW + 1;
  */
 constexpr size_t NVIDIA_VALUE_SIZE = 32;
 
-/** @brief One GPU's values, as v4's query printed them. */
+/** @brief One GPU's values, as the query printed them. */
 struct nvidia_numbers {
     /** Each value as nvidia-smi printed it, with its unit; by enum nvidia_value. */
     char values[NVIDIA_VALUES][NVIDIA_VALUE_SIZE];
 };
 
 /**
- * @brief Runs v4's query: nvidia-smi --query-gpu=... --format=csv.
+ * @brief Runs the query: nvidia-smi --query-gpu=... --format=csv.
  *
  * @details nvidia-smi prints a header line, then a line of values for each GPU; @p result gets
- * stdout and stderr in the order written, as v4 showed both. It is needed for the numbers status
- * shows. It is used by status once the driver is loaded, the GPU answers and its link is locked,
- * as only then may nvidia-smi wake the GPU.
+ * stdout and stderr in the order written, so that an error nvidia-smi prints can be shown where it
+ * came. It is needed for the numbers status shows. It is used by status once the driver is loaded,
+ * the GPU answers and its link is locked, as only then may nvidia-smi wake the GPU.
  *
  * @param[out] result  Receives what nvidia-smi printed, and how it ended.
  *
@@ -73,7 +73,7 @@ struct nvidia_numbers {
 [[nodiscard]] bool nvidia_query(struct program_result *result);
 
 /**
- * @brief Reads what v4's query printed as one GPU's values.
+ * @brief Reads what the query printed as one GPU's values.
  *
  * @details Takes the header line, then exactly one line of values, each line NVIDIA_VALUES cells
  * that ", " splits, and each value printable ASCII that fits NVIDIA_VALUE_SIZE. It is needed so

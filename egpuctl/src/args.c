@@ -170,7 +170,7 @@ static const struct action_info {
 /** @brief The option that asks for a plan of an action, instead of the action. */
 static constexpr char PLAN[] = "--plan";
 
-/** @brief The names of the CLOCKS values, as v4 spelled them. */
+/** @brief The names of the CLOCKS values, as the command line and the records spell them. */
 static const char *const clocks_names[] = {
     [CLOCKS_NONE] = "none",
     [CLOCKS_LOW] = "low",
@@ -287,7 +287,7 @@ static bool is_help(const char *arg)
 }
 
 /**
- * @brief Parses GEN as v4 checked it: one digit from 1 to 4.
+ * @brief Parses GEN: one digit from 1 to 4.
  *
  * @details Accepts exactly `^[1-4]$`, the PCIe generations link --lock can lock the link at. It is
  * needed so that link --lock gets only a speed it can write into Link Control 2. It is used for
@@ -311,7 +311,7 @@ static bool is_help(const char *arg)
 /**
  * @brief Parses CLOCKS as clock --lock takes it: low or none.
  *
- * @details Accepts exactly `^(low|none)$`. v4's p0, which pinned the GPU at high clocks, isn't
+ * @details Accepts exactly `^(low|none)$`. run's p0, which pinned the GPU at high clocks, isn't
  * one: clock locks only the lowest clocks the driver lists, or puts the driver's defaults back. It
  * is needed so that clock --lock gets only what it knows how to do. It is used for the argument
  * after clock's --lock, or after --plan lock.
@@ -354,9 +354,9 @@ const char *args_clocks_name(enum clocks clocks)
 /**
  * @brief Tells whether @p c is a lowercase hexadecimal digit.
  *
- * @details Accepts 0-9 and a-f, but not A-F, as v4's BDF_RE does. It is needed because sysfs
- * names devices in lowercase, so an address in uppercase names no device. It is used for each
- * hexadecimal position of a PCI address that is checked.
+ * @details Accepts 0-9 and a-f, but not A-F. It is needed because sysfs names devices in
+ * lowercase, so an address in uppercase names no device. It is used for each hexadecimal position
+ * of a PCI address that is checked.
  *
  * @param[in] c  A character.
  *
@@ -387,10 +387,10 @@ bool args_is_pci_address(const char *text)
  *
  * @details Starts at the argument at @p i: @p action is the action it named, or nullptr for
  * --plan, after which the next argument must name one of the command's actions by its word. Then
- * it takes GEN or CLOCKS if the action needs one; as in v4, a missing GEN gets the same error as a
- * wrong one, and so does CLOCKS. It is needed so that an action, its plan and its argument are
- * read the same way for every command. It is used for each argument that is one of the command's
- * actions or --plan.
+ * it takes GEN or CLOCKS if the action needs one; a missing GEN gets the same error as a wrong
+ * one, which says what GEN must be, and so does CLOCKS. It is needed so that an action, its plan
+ * and its argument are read the same way for every command. It is used for each argument that is
+ * one of the command's actions or --plan.
  *
  * @param[in]     action  The action the argument named, or nullptr for --plan.
  * @param[in]     argc    Number of arguments.
@@ -423,7 +423,8 @@ bool args_is_pci_address(const char *text)
     if (action->argument == TAKES_NOTHING) {
         return ARGS_OK;
     }
-    // Like v4, a missing GEN gets the same message as a wrong one, and so does CLOCKS.
+    // A missing GEN gets the same message as a wrong one, which says what GEN must be; so does
+    // CLOCKS.
     const enum args_error bad = action->argument == TAKES_GEN ? ARGS_BAD_GEN : ARGS_BAD_CLOCKS;
     (*i)++;
     if (*i >= argc) {

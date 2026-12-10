@@ -9,8 +9,8 @@
  * boot makes it, and each one makes sure it is a folder of root's that anyone can read, whatever
  * the umask, so the tray can read the records. It is needed so that two runs never write the same
  * registers and files at once. link --lock, link --unlock, clock --lock, clock --unlock, system
- * --prepare and system --restore take it right after v4's preflight, before anything else; status
- * and the dry runs (--plan), which change nothing, don't.
+ * --prepare and system --restore take it right after the preflight check, before anything else;
+ * status and the dry runs (--plan), which change nothing, don't.
  *
  * @see runlock.c
  *
@@ -34,8 +34,8 @@ constexpr char RUNLOCK_FILE[] = "/run/egpuctl/lock";
  * @details Makes /run/egpuctl if it isn't there, sets its owner and permissions, opens the lock
  * file and takes an exclusive flock() on it without waiting. The lock stays held until egpuctl
  * exits. It is needed so that a second egpuctl that would change the system stops before it
- * changes anything. It is used by every command that changes the system, right after v4's
- * preflight.
+ * changes anything. It is used by every command that changes the system, right after the
+ * preflight check.
  *
  * @warning Stops egpuctl with busy if another egpuctl holds the lock, or, after the reason, with
  * "Could not take the run lock" if the folder or the file can't be made.

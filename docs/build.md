@@ -66,7 +66,7 @@ One CMake project builds both programs; the user's folder names, `egpuctl/` and 
                            hardware.py (the hardware simulator), group.py (a process group of
                            its own), kmod.py (the fake modprobe's --show-depends),
                            supported-clocks.csv (the laptop's list of clocks); a fake /sys,
-                           /proc/cmdline, /run, /dev/kmsg, /etc, /usr/local, /boot
+                           /proc/cmdline, /run, /dev/kmsg, /etc, /boot
   tools/check.sh           every check a step must pass
   tools/check_docs.py      the documentation comments and the code's layout, in C, Python
                            and bash, against conventions.md

@@ -3,13 +3,12 @@
 --prepare puts the blocks in place, and --restore takes them away; their dry runs are system
 --plan prepare and --plan restore. Each scenario builds a fake system and runs one of them on it,
 on the terminal and with --json, each on a fresh one. stdout, stderr, the journal, the programs
-called and every file in the folders prepare and restore change (/etc/default, /etc/modprobe.d,
-/etc/systemd/system, /etc/udev/rules.d, /usr/local/sbin and /boot, with their permissions) are
-compared with what they must be. What the GRUB file must become comes from sed and awk, run on a
-scratch copy of the file: an edit written another way than egpuctl's, as a second opinion. It is
-needed because these two commands change how the laptop boots: a wrong GRUB file can keep it
-from booting, and without the block the driver loads before the lock. It runs as CTest's test
-blocks, in every build.
+called and every file in the folders prepare and restore change (/etc/default, /etc/modprobe.d
+and /boot, with their permissions) are compared with what they must be. What the GRUB file must
+become comes from sed and awk, run on a scratch copy of the file: an edit written another way
+than egpuctl's, as a second opinion. It is needed because these two commands change how the
+laptop boots: a wrong GRUB file can keep it from booting, and without the block the driver loads
+before the lock. It runs as CTest's test blocks, in every build.
 
 Prepare writes the softdep file too, which restore removes; the fake systems here start as
 prepare leaves the laptop, with both files, unless a scenario says otherwise, as for this laptop
@@ -61,26 +60,14 @@ BACKUP = "/etc/default/grub.egpu-backup"
 # The GRUB menu, which update-grub and grub-mkconfig rebuild.
 MENU = "/boot/grub/grub.cfg"
 
-# The udev rule of v3's and v4's boot service, which restore removes.
-RULE = "/etc/udev/rules.d/99-egpu-linklock.rules"
-
-# The systemd unit of that boot service, which restore removes too.
-UNIT = "/etc/systemd/system/egpu-linklock.service"
-
-# v4's copy of itself, which v4 installed and restore keeps.
-COPY = "/usr/local/sbin/egpu-linklock"
-
 # The programs prepare and restore run. This one rebuilds the GRUB menu.
 UPDATE_GRUB = ("update-grub", [])
 
 # This one rebuilds it when update-grub isn't installed, as in v4.
 GRUB_MKCONFIG = ("grub-mkconfig", ["-o", MENU])
 
-# What restore runs after the boot service's step, as v4: systemd and udev read their files again.
-RELOADS = [("systemctl", ["daemon-reload"]), ("udevadm", ["control", "--reload"])]
-
 # What restore runs when it succeeds.
-RESTORE_CALLS = RELOADS + [UPDATE_GRUB]
+RESTORE_CALLS = [UPDATE_GRUB]
 
 # What they say: v4's words, and new ones where egpuctl does something v4 didn't. This is
 # prepare's step title.
@@ -143,16 +130,10 @@ DRY_CLOSING = "== " + DRY_DONE
 # What a plan says of the menu it would rebuild.
 WOULD_UPDATE = "Would update the GRUB menu with update-grub"
 
-# Restore's first step title: v3's and v4's boot service.
-SETUP = "Removing the automatic setup"
-
-# Restore's second step title: the block file, the softdep file and the parameters.
+# Restore's step title: the block file, the softdep file and the parameters.
 BLOCKS = "Removing the driver-autoload blocks"
 
-# The first step title of restore's plan.
-SETUP_DRY = SETUP + " (dry run)"
-
-# The second step title of restore's plan.
+# The step title of restore's plan.
 BLOCKS_DRY = BLOCKS + " (dry run)"
 
 # What restore says when it removed the parameters from the GRUB file.
@@ -166,15 +147,6 @@ NO_BLOCK = f"{BLOCK} is not there; nothing to remove"
 
 # What restore says when the GRUB file hasn't the parameters.
 NO_PARAMS = f"The boot parameters are not in {GRUB}; nothing to remove"
-
-# What restore says of v4's copy, which it keeps.
-KEPT = f"Kept {COPY}, which egpu-linklock installed: delete it by hand once you no longer need it"
-
-# What restore's plan says of it.
-WOULD_KEEP = f"Would keep {COPY}, which egpu-linklock installed: delete it by hand once you no longer need it"
-
-# v4's copy of itself, as a stand-in: its first lines.
-V4_COPY_TEXT = "#!/usr/bin/env bash\n# egpu-linklock v4\n"
 
 # The text of restore's result in JSON.
 RESTORE_DONE = "Done. Reboot to return to the normal setup."
@@ -684,7 +656,7 @@ def prepared(block=True, softdep=None, params=True, menu=True):
     return changes
 
 
-def restored(block=True, params=True, service=False):
+def restored(block=True, params=True):
     """Gives a function that tells what restore changes, as scenario() takes it.
 
     The menu is rebuilt in any case. It is needed for the scenarios in which restore changes
@@ -693,7 +665,6 @@ def restored(block=True, params=True, service=False):
     Args:
         block: whether it removes the block file and the softdep file.
         params: whether it removes the parameters from the GRUB file.
-        service: whether it removes the boot service.
 
     Returns:
         The function.
@@ -711,8 +682,6 @@ def restored(block=True, params=True, service=False):
         """
         found = {}
         mode, data = grub_of(before)
-        if service:
-            found[RULE] = found[UNIT] = None
         if block:
             found[BLOCK] = found[SOFTDEP] = None
         if params:
@@ -1131,10 +1100,9 @@ print("== system --prepare: v4's preflight")
 scenario("not root", fresh, [], fails=NOT_ROOT, prefix=AS_USER)
 scenario("kernel lockdown, as in v4", then(fresh, lambda system: system.set_lockdown("integrity")), [], fails=LOCKDOWN)
 
-print("== system --restore: as prepare leaves the laptop, as v4 left it, and with v3's or v4's boot service")
+print("== system --restore: as prepare leaves the laptop, and as v4 left it")
 # Restore's messages as prepare leaves the laptop.
 RESTORED = [
-    step(SETUP),
     step(BLOCKS),
     removed(BLOCK),
     removed(SOFTDEP),
@@ -1143,31 +1111,19 @@ RESTORED = [
 ]
 
 # Restore's messages as v4 left the laptop: no softdep file.
-V4_RESTORED = [step(SETUP), step(BLOCKS), removed(BLOCK), info(REMOVED_PARAMS), *updating()]
+V4_RESTORED = [step(BLOCKS), removed(BLOCK), info(REMOVED_PARAMS), *updating()]
 restore("as prepare leaves it", as_prepare_leaves_it, RESTORED, calls=RESTORE_CALLS, changes=restored())
-restore("as v4 left it: nothing said of the softdep file, as for v4's boot service", as_v4_left_it, V4_RESTORED, calls=RESTORE_CALLS, changes=restored())
+restore("as v4 left it: nothing said of the softdep file", as_v4_left_it, V4_RESTORED, calls=RESTORE_CALLS, changes=restored())
 restore("the softdep file a link: the link removed, never followed", then(put("/etc/modprobe.d/real", fakesys.SOFTDEP), link(SOFTDEP, "real")), RESTORED, calls=RESTORE_CALLS, changes=restored())
-restore("a folder in the softdep file's place: left, as for v4's boot service", folder_at(SOFTDEP), V4_RESTORED, calls=RESTORE_CALLS, changes=lambda before: {**restored()(before), SOFTDEP: before[rel(SOFTDEP)]})
-restore("with v4's boot service", lambda system: system.set_boot_service(), [step(SETUP), removed(RULE), removed(UNIT), *RESTORED[1:]], calls=RESTORE_CALLS, changes=restored(service=True))
-restore("the boot service's files links: the links removed, never followed", then(put("/etc/udev/rules.d/real.rules", fakesys.V4_RULE), link(RULE, "real.rules"), put("/etc/systemd/system/real.service", fakesys.V4_UNIT), link(UNIT, "real.service")), [step(SETUP), removed(RULE), removed(UNIT), *RESTORED[1:]], calls=RESTORE_CALLS, changes=restored(service=True))
-restore("a dangling link and a folder in their place: left, as v4's [[ -f ]] is false", then(link(RULE, "nowhere"), folder_at(UNIT)), RESTORED, calls=RESTORE_CALLS, changes=restored())
-restore("v4's copy in /usr/local/sbin: kept, and said", put(COPY, V4_COPY_TEXT, 0o755), [step(SETUP), info(KEPT), *RESTORED[1:]], calls=RESTORE_CALLS, changes=restored())
-restore("nothing to remove: v4's lines, and the menu rebuilt all the same", fresh, [step(SETUP), step(BLOCKS), info(NO_BLOCK), info(NO_PARAMS), *updating()], calls=RESTORE_CALLS)
+restore("a folder in the softdep file's place: left, and nothing said", folder_at(SOFTDEP), V4_RESTORED, calls=RESTORE_CALLS, changes=lambda before: {**restored()(before), SOFTDEP: before[rel(SOFTDEP)]})
+restore("nothing to remove: v4's lines, and the menu rebuilt all the same", fresh, [step(BLOCKS), info(NO_BLOCK), info(NO_PARAMS), *updating()], calls=RESTORE_CALLS)
 
 print("== system --plan restore: what --restore would change, and nothing changed")
-# What restore's plan says of systemctl and udevadm.
-RELOADS_PLANNED = [
-    info("Would run systemctl daemon-reload"),
-    info("Would run udevadm control --reload"),
-]
-
 # What restore's plan says the GRUB_CMDLINE_LINUX_DEFAULT line would read, without the parameters.
 BARE = f"Line 6 would read: {BARE_LINE.rstrip()}"
 
 # Restore's plan as prepare leaves the laptop.
 RESTORE_PLAN = [
-    step(SETUP_DRY),
-    *RELOADS_PLANNED,
     step(BLOCKS_DRY),
     would_remove(BLOCK),
     would_remove(SOFTDEP),
@@ -1176,14 +1132,12 @@ RESTORE_PLAN = [
     info(WOULD_UPDATE),
 ]
 restore("as prepare leaves it", as_prepare_leaves_it, RESTORE_PLAN, plan=True)
-restore("as v4 left it", as_v4_left_it, [*RESTORE_PLAN[:5], *RESTORE_PLAN[6:]], plan=True)
-restore("with v4's boot service and its copy", then(lambda system: system.set_boot_service(), put(COPY, V4_COPY_TEXT, 0o755)), [step(SETUP_DRY), would_remove(RULE), would_remove(UNIT), *RELOADS_PLANNED, info(WOULD_KEEP), *RESTORE_PLAN[3:]], plan=True)
-restore("nothing to remove: the menu rebuilt all the same", fresh, [step(SETUP_DRY), *RELOADS_PLANNED, step(BLOCKS_DRY), info(NO_BLOCK), info(NO_PARAMS), info(WOULD_UPDATE)], plan=True)
+restore("as v4 left it", as_v4_left_it, [*RESTORE_PLAN[:2], *RESTORE_PLAN[3:]], plan=True)
+restore("nothing to remove: the menu rebuilt all the same", fresh, [step(BLOCKS_DRY), info(NO_BLOCK), info(NO_PARAMS), info(WOULD_UPDATE)], plan=True)
 # The GRUB file as prepare leaves it, and a second line with the parameters and odd bytes.
 ODD = PREPARED + f"GRUB_CMDLINE_LINUX_DEFAULT='{PARAMS} a\x1b[31m b'\r\n"
-restore("two lines with the parameters, one with odd bytes: each as v4's awk would leave it", grub(ODD), [*RESTORE_PLAN[:7], *would_read(ODD.encode()), info(WOULD_UPDATE)], plan=True)
-restore("neither systemctl nor udevadm: nothing to run", then(program("systemctl", installed=False), program("udevadm", installed=False)), [step(SETUP_DRY), *RESTORE_PLAN[3:]], plan=True)
-restore("no GRUB file: v4's message, after the files it would remove", put(GRUB, None), RESTORE_PLAN[:6], fails=NOT_FOUND, plan=True)
+restore("two lines with the parameters, one with odd bytes: each as v4's awk would leave it", grub(ODD), [*RESTORE_PLAN[:4], *would_read(ODD.encode()), info(WOULD_UPDATE)], plan=True)
+restore("no GRUB file: v4's message, after the files it would remove", put(GRUB, None), RESTORE_PLAN[:3], fails=NOT_FOUND, plan=True)
 restore("no update-grub: grub-mkconfig", program("update-grub", installed=False), [*RESTORE_PLAN[:-1], info("Would update the GRUB menu with grub-mkconfig")], plan=True)
 restore("neither update-grub nor grub-mkconfig: v4's message", NO_GRUB_TOOL, RESTORE_PLAN[:-1], fails=NO_TOOL, plan=True)
 restore("not root: v4's preflight, as for --restore", as_prepare_leaves_it, [], fails=NOT_ROOT, prefix=AS_USER, plan=True)
@@ -1201,18 +1155,13 @@ for name, text, mode in (
     restore(f"the parameters {name}", grub(text, mode), RESTORED, calls=RESTORE_CALLS, changes=restored())
 
 print("== system --restore: what stops it, with v4's messages")
-restore("no GRUB file: after the block file and the softdep file", put(GRUB, None), [step(SETUP), step(BLOCKS), removed(BLOCK), removed(SOFTDEP)], fails=NOT_FOUND, calls=RELOADS, changes=lambda before: {BLOCK: None, SOFTDEP: None})
-restore("the block file can't be removed", as_prepare_leaves_it, [step(SETUP), step(BLOCKS), warn(f"{BLOCK}: Device or resource busy")], fails=("file-remove-failed", f"Could not remove {BLOCK}"), calls=RELOADS, prefix=mounted_on_itself(BLOCK))
-restore("the softdep file can't be removed", as_prepare_leaves_it, [step(SETUP), step(BLOCKS), removed(BLOCK), warn(f"{SOFTDEP}: Device or resource busy")], fails=("file-remove-failed", f"Could not remove {SOFTDEP}"), calls=RELOADS, changes=lambda before: {BLOCK: None}, prefix=mounted_on_itself(SOFTDEP))
-restore("the boot service's rule can't be removed", lambda system: system.set_boot_service(), [step(SETUP), warn(f"{RULE}: Device or resource busy")], fails=("file-remove-failed", f"Could not remove {RULE}"), prefix=mounted_on_itself(RULE))
-restore("the new GRUB file can't be written: the old one as it was", as_prepare_leaves_it, [step(SETUP), step(BLOCKS), removed(BLOCK), removed(SOFTDEP), warn(f"{GRUB}: File too large")], fails=EDIT_FAILED, calls=RELOADS, changes=lambda before: {BLOCK: None, SOFTDEP: None}, prefix=size_limit(len(grub_edit("awk", PREPARED.encode())) - 1))
-restore("update-grub fails", program("update-grub", FAILING_UPDATE), [step(SETUP), step(BLOCKS), removed(BLOCK), removed(SOFTDEP), info(REMOVED_PARAMS), info("Updating the GRUB menu with update-grub"), info(GRUB_ERROR)], fails=UPDATE_FAILED, calls=RESTORE_CALLS, changes=lambda before: {BLOCK: None, SOFTDEP: None, GRUB: file_state(grub_edit("awk", PREPARED.encode()))})
+restore("no GRUB file: after the block file and the softdep file", put(GRUB, None), [step(BLOCKS), removed(BLOCK), removed(SOFTDEP)], fails=NOT_FOUND, changes=lambda before: {BLOCK: None, SOFTDEP: None})
+restore("the block file can't be removed", as_prepare_leaves_it, [step(BLOCKS), warn(f"{BLOCK}: Device or resource busy")], fails=("file-remove-failed", f"Could not remove {BLOCK}"), prefix=mounted_on_itself(BLOCK))
+restore("the softdep file can't be removed", as_prepare_leaves_it, [step(BLOCKS), removed(BLOCK), warn(f"{SOFTDEP}: Device or resource busy")], fails=("file-remove-failed", f"Could not remove {SOFTDEP}"), changes=lambda before: {BLOCK: None}, prefix=mounted_on_itself(SOFTDEP))
+restore("the new GRUB file can't be written: the old one as it was", as_prepare_leaves_it, [step(BLOCKS), removed(BLOCK), removed(SOFTDEP), warn(f"{GRUB}: File too large")], fails=EDIT_FAILED, changes=lambda before: {BLOCK: None, SOFTDEP: None}, prefix=size_limit(len(grub_edit("awk", PREPARED.encode())) - 1))
+restore("update-grub fails", program("update-grub", FAILING_UPDATE), [step(BLOCKS), removed(BLOCK), removed(SOFTDEP), info(REMOVED_PARAMS), info("Updating the GRUB menu with update-grub"), info(GRUB_ERROR)], fails=UPDATE_FAILED, calls=RESTORE_CALLS, changes=lambda before: {BLOCK: None, SOFTDEP: None, GRUB: file_state(grub_edit("awk", PREPARED.encode()))})
 restore("not root", as_prepare_leaves_it, [], fails=NOT_ROOT, prefix=AS_USER)
 restore("kernel lockdown, as in v4", lambda system: system.set_lockdown("confidentiality"), [], fails=LOCKDOWN)
-
-print("== system --restore: systemctl and udevadm, as v4 ran them")
-restore("neither installed: as in v4, nothing", then(program("systemctl", installed=False), program("udevadm", installed=False)), RESTORED, calls=[UPDATE_GRUB], changes=restored())
-restore("daemon-reload's stdout shows; its stderr and its failure don't, as in v4", program("systemctl", 'echo "a line on stdout"; echo "a line on stderr" >&2; exit 1'), [step(SETUP), info("a line on stdout"), *RESTORED[1:]], calls=RESTORE_CALLS, changes=restored())
 
 print("== H7: the run lock, which system --prepare and --restore take after v4's preflight")
 # The failure while another egpuctl holds the run lock: (result code, message).

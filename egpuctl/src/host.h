@@ -1,10 +1,10 @@
 /**
  * @file host.h
- * @brief v4's checks of the laptop around the eGPU: root and kernel lockdown, the driver autoload
+ * @brief The checks of the laptop around the eGPU: root and kernel lockdown, the driver autoload
  * blocks, whether the driver is loaded, and software that fights over the eGPU.
  *
  * @details Checks that egpuctl runs as root and that kernel lockdown allows PCI register writes
- * (v4's preflight()); whether the boot blacklist and the block file are in place, and whether
+ * (the preflight check); whether the boot blacklist and the block file are in place, and whether
  * modprobe would get past the block; whether the NVIDIA driver is loaded; and whether supergfxd
  * is enabled or running. It also holds what system --prepare writes into the block file and the
  * softdep file. These checks are needed because the link can only be locked safely while the
@@ -26,18 +26,19 @@
 #include <stddef.h>
 
 /**
- * @brief The block for apps and nvidia-modprobe, which system --prepare writes (v4's MODCONF).
+ * @brief The block for apps and nvidia-modprobe, which system --prepare writes.
  *
- * @details It keeps v4's name, so v4 and egpuctl see the same block.
+ * @details It is the name of the block file already on the laptop, so that prepare finds the
+ * block there in place.
  */
 constexpr char HOST_BLOCK_FILE[] = "/etc/modprobe.d/egpu-linklock.conf";
 
 /**
- * @brief What system --prepare writes into the block file: v4's MODCONF_TEXT byte for byte.
+ * @brief What system --prepare writes into the block file.
  *
- * @details It ends with the line break that v4's printf '%s\n' adds. With v4's own text, v4 and
- * egpuctl each find the other's block in place, so switching between them changes nothing. It
- * isn't in texts.h: it is what the file holds, which v4 compares byte for byte, not a message.
+ * @details It is byte for byte the block file already on the laptop, its line break at the end
+ * included, so that prepare finds it in place and changes nothing. It isn't in texts.h: it is what
+ * the file holds, which prepare compares byte for byte, not a message.
  */
 constexpr char HOST_BLOCK_TEXT[] =
     "# Written by egpu-linklock (\"install\" or \"prepare\"); removed by \"egpu-linklock uninstall\".\n"
@@ -82,19 +83,18 @@ constexpr char HOST_SOFTDEP_TEXT[] =
     "softdep nvidia_uvm pre:\n";
 
 /**
- * @brief Stops egpuctl unless it runs as root and kernel lockdown allows PCI register writes, as
- * v4's preflight().
+ * @brief Stops egpuctl unless it runs as root and kernel lockdown allows PCI register writes: the
+ * preflight check.
  *
  * @details Checks the effective user, then the lockdown mode in /sys/kernel/security/lockdown; a
- * lockdown file that can't be read doesn't stop it. v4 also checked that setpci was installed;
- * egpuctl has libpci built in. It is needed so that a command stops at its start, with v4's
- * message, before it has read or changed anything. It is used at the start of link, clock, status
- * and system.
+ * lockdown file that can't be read doesn't stop it, as a kernel without the lockdown module has
+ * none. It is needed so that a command stops at its start, with a message that says why, before
+ * it has read or changed anything. It is used at the start of link, clock, status and system.
  */
 void host_preflight(void);
 
 /**
- * @brief Tells whether the boot blacklist is active in this boot, as v4's cmdline_active().
+ * @brief Tells whether the boot blacklist is active in this boot.
  *
  * @details Reads /proc/cmdline and looks for "modprobe.blacklist=nvidia" in it. It is needed
  * because the blacklist keeps the driver from loading at boot, before link --lock can lock the
@@ -107,14 +107,12 @@ void host_preflight(void);
 [[nodiscard]] bool host_boot_blacklist_active(void);
 
 /**
- * @brief Tells whether the block for apps and nvidia-modprobe is in place, as v4's
- * modconf_active().
+ * @brief Tells whether the block for apps and nvidia-modprobe is in place.
  *
- * @details Reads HOST_BLOCK_FILE, following a link as v4's test and modprobe do, and looks for a
- * line that starts "install nvidia /bin/false". It is needed because the block keeps apps from
- * loading the driver through nvidia-modprobe, which ignores the boot blacklist. It is used by
- * status to show the blocks, and by link --lock in its checks and to explain a driver that is
- * already loaded.
+ * @details Reads HOST_BLOCK_FILE, following a link as modprobe does, and looks for a line that
+ * starts "install nvidia /bin/false". It is needed because the block keeps apps from loading the
+ * driver through nvidia-modprobe, which ignores the boot blacklist. It is used by status to show
+ * the blocks, and by link --lock in its checks and to explain a driver that is already loaded.
  *
  * @retval true   The block file holds the block's line.
  * @retval false  It doesn't, or it can't be read.
@@ -122,7 +120,7 @@ void host_preflight(void);
 [[nodiscard]] bool host_block_file_active(void);
 
 /**
- * @brief Tells whether the NVIDIA driver is loaded, as v4's driver_loaded().
+ * @brief Tells whether the NVIDIA driver is loaded.
  *
  * @details Looks whether /sys/module/nvidia is a directory. It is needed because the link can
  * only be locked or unlocked safely while the driver isn't loaded, and the clocks only set while
@@ -134,13 +132,12 @@ void host_preflight(void);
 [[nodiscard]] bool host_driver_loaded(void);
 
 /**
- * @brief Warns when supergfxd is enabled or running, with v4's three warnings, as v4's
- * warn_conflicts().
+ * @brief Warns when supergfxd is enabled or running, with three warnings.
  *
  * @details Asks systemctl whether supergfxd.service is enabled, then whether it is active; without
- * systemctl, it finds nothing, quietly, as v4 did. It is needed because supergfxd treats the eGPU
- * as a built-in GPU: it tries to load the driver and changes its power management. It is used by
- * status.
+ * systemctl, it finds nothing, quietly, as without systemd no service runs. It is needed because
+ * supergfxd treats the eGPU as a built-in GPU: it tries to load the driver and changes its power
+ * management. It is used by status.
  *
  * @retval true   supergfxd is enabled or running, and the warnings were shown.
  * @retval false  It is neither, or systemctl isn't installed.
@@ -150,9 +147,9 @@ void host_preflight(void);
 /**
  * @brief Tells whether a kernel command line holds the boot blacklist.
  *
- * @details Looks for "modprobe.blacklist=nvidia" anywhere in @p cmdline, as v4's grep -F did. It
- * is needed apart from host_boot_blacklist_active() so that the unit tests can give it any text.
- * It is used by host_boot_blacklist_active().
+ * @details Looks for "modprobe.blacklist=nvidia" anywhere in @p cmdline. It is needed apart from
+ * host_boot_blacklist_active() so that the unit tests can give it any text. It is used by
+ * host_boot_blacklist_active().
  *
  * @param[in] cmdline  The text of /proc/cmdline, NUL-terminated.
  *
@@ -164,9 +161,9 @@ void host_preflight(void);
 /**
  * @brief Tells whether a block file's text holds the block.
  *
- * @details Looks for a line that starts "install nvidia /bin/false", as v4's grep '^...' did. It
- * is needed apart from host_block_file_active() so that the unit tests can give it any text. It is
- * used by host_block_file_active().
+ * @details Looks for a line that starts "install nvidia /bin/false". It is needed apart from
+ * host_block_file_active() so that the unit tests can give it any text. It is used by
+ * host_block_file_active().
  *
  * @param[in] text  The file's text, NUL-terminated.
  *
@@ -178,10 +175,11 @@ void host_preflight(void);
 /**
  * @brief Tells whether the block file holds what system --prepare writes, as prepare tests it.
  *
- * @details Compares @p text with HOST_BLOCK_TEXT as v4's "$(<"$MODCONF")" == "$MODCONF_TEXT"
- * did: once bash's $(<) has dropped the NUL bytes and removed the line breaks at the end. It is
- * needed so that prepare leaves alone a block that is already in place, v4's or its own. It is
- * used by system --prepare, and when the block doesn't work, to say what would fix it.
+ * @details Compares @p text with HOST_BLOCK_TEXT once the NUL bytes are dropped and the line
+ * breaks at the end removed from both, as bash's "$(<FILE)" reads a file. It is needed so that
+ * prepare leaves alone a block that is already in place, one with more or fewer line breaks at
+ * its end too. It is used by system --prepare, and when the block doesn't work, to say what would
+ * fix it.
  *
  * @param[in] text    The file's bytes; not NUL-terminated.
  * @param[in] length  How many there are.
@@ -211,7 +209,7 @@ void host_preflight(void);
 /** @brief How many modules the block file blocks. */
 constexpr size_t HOST_MODULES = 4;
 
-/** @brief The modules the block file blocks, in v4's order (its NV_MODULES). */
+/** @brief The modules the block file blocks, in their load order: each after those it needs. */
 extern const char *const host_modules[HOST_MODULES];
 
 /**
@@ -276,11 +274,11 @@ enum host_block {
  * @brief Asks "modprobe --show-depends" for each of the four modules whether a load would get
  * past the block.
  *
- * @details Asks for the modules in v4's order. For the first that would get past, or can't be
- * told, a warning says so and what to do, and the rest aren't asked. v4 only looked whether the
- * block file has its line. It is needed because modprobe skips the block for a module with a
- * softdep, which the block file alone doesn't show. It is used by status, by link --lock in its
- * checks, and when link --lock finds the driver already loaded with both blocks in place.
+ * @details Asks for the modules in the order of host_modules, nvidia first. For the first that
+ * would get past, or can't be told, a warning says so and what to do, and the rest aren't asked.
+ * It is needed because modprobe skips the block for a module with a softdep, which the block file
+ * alone doesn't show. It is used by status, by link --lock in its checks, and when link --lock
+ * finds the driver already loaded with both blocks in place.
  *
  * @retval HOST_BLOCK_WORKS    modprobe would load none of the four.
  * @retval HOST_BLOCK_SKIPPED  It would load one; a warning said which, and what would fix it.

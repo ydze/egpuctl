@@ -1,7 +1,7 @@
 /**
  * @file egpu.h
- * @brief Finding the eGPU, as v4's discover() does: the NVIDIA GPU on the PCI bus, its functions,
- * and the PCI path from it up to the root port.
+ * @brief Finding the eGPU: the NVIDIA GPU on the PCI bus, its functions, and the PCI path from it
+ * up to the root port.
  *
  * @details Finds the one NVIDIA GPU on the PCI bus, or the one --gpu names, lists the functions of
  * its device, and works out the PCI path from it up to the root port, whose second device is the
@@ -39,7 +39,7 @@
 // For SYSFS_PATH_SIZE.
 #include "sysfs.h"
 
-/** @brief NVIDIA's PCI vendor ID: what v4 looks for, and what the GPU must still answer with. */
+/** @brief NVIDIA's PCI vendor ID: what the search looks for, and what the GPU must answer with. */
 constexpr unsigned EGPU_VENDOR_NVIDIA = 0x10de;
 
 /** @brief How many functions a PCI device has at most, numbered 0 to 7. */
@@ -63,21 +63,21 @@ constexpr size_t EGPU_GPUS_MAX = 16;
  */
 constexpr size_t EGPU_LIST_SIZE = EGPU_PATH_MAX * PCI_ADDRESS_SIZE;
 
-/** @brief What egpu_find() found, with v4's names in brackets. */
+/** @brief What egpu_find() found. */
 struct egpu {
-    /** The GPU [GPU]. */
+    /** The GPU. */
     char gpu[PCI_ADDRESS_SIZE];
-    /** The port right above it, path[1] [DSP]. */
+    /** The port right above it, path[1]. */
     char port[PCI_ADDRESS_SIZE];
     /** How many of functions hold an address. */
     size_t function_count;
-    /** Every function of the GPU's device, the GPU itself included, in order [GPU_FUNCS]. */
+    /** Every function of the GPU's device, the GPU itself included, in order. */
     char functions[EGPU_FUNCTIONS_MAX][PCI_ADDRESS_SIZE];
     /** How many of path hold an address. */
     size_t path_length;
-    /** The GPU, the port above it, and so on up to the root port [CHAIN]. */
+    /** The GPU, the port above it, and so on up to the root port. */
     char path[EGPU_PATH_MAX][PCI_ADDRESS_SIZE];
-    /** How many NVIDIA GPUs the search found, for "Several NVIDIA GPUs found" [found]. */
+    /** How many NVIDIA GPUs the search found, for "Several NVIDIA GPUs found". */
     size_t gpu_count;
     /** The first EGPU_GPUS_MAX of them, by address. */
     char gpus[EGPU_GPUS_MAX][PCI_ADDRESS_SIZE];
@@ -100,15 +100,16 @@ enum egpu_result {
 };
 
 /**
- * @brief Finds the eGPU, as v4's discover() does, and fills @p egpu.
+ * @brief Finds the eGPU and fills @p egpu.
  *
  * @details Without --gpu, looks through /sys/bus/pci/devices for the one NVIDIA GPU on the bus:
  * vendor 0x10de, class 0x0300xx (a VGA controller) or 0x0302xx (a 3D controller). With --gpu, it
- * takes that address without a search, as v4 took EGPU_GPU. Then it checks that the GPU is on the
- * bus, lists its device's functions, and takes the PCI path from the end of its resolved sysfs
- * path. It is needed because every command that looks at the hardware works on that GPU and the
- * devices above it. It is used at the start of link, clock and status, and by link --lock again
- * to check that the GPU and the port above it are still the same (H1).
+ * takes that address without a search, whatever the device is, so the user can name a GPU the
+ * search wouldn't count. Then it checks that the GPU is on the bus, lists its device's functions,
+ * and takes the PCI path from the end of its resolved sysfs path. It is needed because every
+ * command that looks at the hardware works on that GPU and the devices above it. It is used at the
+ * start of link, clock and status, and by link --lock again to check that the GPU and the port
+ * above it are still the same (H1).
  *
  * @param[in]  address  --gpu's address, as args_parse() checked it, or "" to search the bus.
  * @param[out] egpu     Receives what was found; after a failure, what egpu_fail() needs.
@@ -119,11 +120,11 @@ enum egpu_result {
 [[nodiscard]] enum egpu_result egpu_find(const char address[static PCI_ADDRESS_SIZE], struct egpu *egpu);
 
 /**
- * @brief Stops egpuctl with v4's message for why no eGPU was found.
+ * @brief Stops egpuctl with the message for why no eGPU was found.
  *
- * @details Fails with the result code and the text for @p result; for several GPUs, the text
- * lists the first EGPU_GPUS_MAX by address. It is needed so that every command reports these the
- * same way, in v4's words. It is used when egpu_find() found no eGPU, and when the GPU it found
+ * @details Fails with the result code and the text for @p result; for several GPUs, the text lists
+ * the first EGPU_GPUS_MAX by address. It is needed so that every command reports these the same
+ * way, in the same words. It is used when egpu_find() found no eGPU, and when the GPU it found
  * turns out not to be there after all.
  *
  * @param[in] result  Why no eGPU was found; not EGPU_FOUND.
@@ -134,7 +135,7 @@ enum egpu_result {
 [[noreturn]] void egpu_fail(enum egpu_result result, const struct egpu *egpu);
 
 /**
- * @brief Lists every function of the device at @p address that is on the bus, as v4's funcs_of().
+ * @brief Lists every function of the device at @p address that is on the bus.
  *
  * @details Looks in /sys/bus/pci/devices for functions 0 to 7 of the device, the device itself
  * included, and gives those that are there in order. It is needed because a device can have other
@@ -170,9 +171,9 @@ enum egpu_result {
 /**
  * @brief Writes the first @p count addresses of @p list into @p text, with a space between.
  *
- * @details Joins the addresses as v4 printed ${CHAIN[*]}. It is needed to show the path and the
- * functions in a message, and to list the GPUs found. It is used when a command shows the eGPU it
- * found, and when egpu_fail() lists several GPUs.
+ * @details Gives "" for no address, and no space after the last. It is needed to show the path and
+ * the functions in a message, and to list the GPUs found. It is used when a command shows the eGPU
+ * it found, and when egpu_fail() lists several GPUs.
  *
  * @param[out] text   Receives the addresses, NUL-terminated.
  * @param[in]  list   The addresses.

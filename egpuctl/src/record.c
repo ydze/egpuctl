@@ -652,10 +652,9 @@ enum record_verdict record_applies(const struct record *record, const char **dev
 /**
  * @brief Takes @p member, the clock record's member @p which, into @p to, a struct clock_record.
  *
- * @details Checks each member for its type and range: an address for gpu, low or none for
- * clocks, never v4's p0, and 1 to NVIDIA_CLOCK_MAX for memory and graphics. It is needed so that
- * only a record of the right form is taken. It is given to read_members() by
- * parse_clock_record().
+ * @details Checks each member for its type and range: an address for gpu, low or none for clocks,
+ * never run's p0, and 1 to NVIDIA_CLOCK_MAX for memory and graphics. It is needed so that only a
+ * record of the right form is taken. It is given to read_members() by parse_clock_record().
  *
  * @param[out] to      The struct clock_record that receives the member.
  * @param[in]  which   The member, an enum clock_member.
@@ -686,7 +685,7 @@ enum record_verdict record_applies(const struct record *record, const char **dev
     case CLOCK_MEMBER_INODE:
         return take_int(member, 0, LLONG_MAX, &record->inode);
     case CLOCK_MEMBER_CLOCKS:
-        // clock's CLOCKS: low or none, never v4's p0.
+        // clock's CLOCKS: low or none, never run's p0, which clock has never written.
         return string && args_parse_clocks(text, &clocks) && clocks != CLOCKS_P0 && copy(record->clocks, sizeof record->clocks, text);
     case CLOCK_MEMBER_MEMORY:
         if (!take_int(member, 1, NVIDIA_CLOCK_MAX, &number)) {

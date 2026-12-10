@@ -102,10 +102,9 @@ enum sysfs_kind {
  * @brief Reads the value of the small file at @p path into @p text, following a link at its end.
  *
  * @details Works as sysfs_read(), but opens what a symbolic link at the end of @p path points to,
- * which must still be a regular file. It is needed for files that v4 and modprobe read through a
- * link, so that egpuctl judges them as they do: v4's [[ -f ]] and grep follow a link, and so
- * does modprobe. It is used for files that only root can write and that are read only for what
- * they hold, such as the block file in /etc/modprobe.d.
+ * which must still be a regular file. It is needed for files that modprobe reads through a link,
+ * so that egpuctl judges them as modprobe does. It is used for files that only root can write and
+ * that are read only for what they hold, such as the block file in /etc/modprobe.d.
  *
  * @param[in]  path  Absolute path of the file, or of a link to it.
  * @param[out] text  Receives the value, NUL-terminated; empty after any failure.
@@ -118,8 +117,8 @@ enum sysfs_kind {
 /**
  * @brief Writes @p text to the sysfs attribute at @p path.
  *
- * @details Writes all of @p text to a regular file that is already there, as v4's echo wrote it,
- * so @p text ends with its line break: "on\n". It never follows a link at the end of @p path and
+ * @details Writes all of @p text to a regular file that is already there, as echo writes it, so
+ * @p text ends with its line break: "on\n". It never follows a link at the end of @p path and
  * never makes a file, and it reports a value the kernel refused, which sysfs reports from
  * write(). This care is needed because egpuctl writes as root: a link or a FIFO where an
  * attribute should be must neither redirect the write nor make it hang. It is used when link
@@ -177,10 +176,10 @@ enum sysfs_kind {
  * @brief Tells what is at @p path: nothing, a regular file, a directory, a link or else.
  *
  * @details Looks at @p path with lstat(), or with stat() when @p follow_link is set, and maps the
- * file's type to an enum sysfs_kind. It is needed for the checks v4 made with bash's file tests,
- * such as [[ -d ]] and [[ -L ]], which egpuctl makes with the same meaning. It is used whenever a
- * command checks whether a device, a module or a driver link is there: a GPU's directory and its
- * functions, the driver's directory in /sys/module, a device's driver link.
+ * file's type to an enum sysfs_kind. It is needed because the kernel shows a device or a loaded
+ * module as a directory, and a bound driver as a link. It is used whenever a command checks
+ * whether a device, a module or a driver link is there: a GPU's directory and its functions, the
+ * driver's directory in /sys/module, a device's driver link.
  *
  * @param[in] path         Absolute path to look at.
  * @param[in] follow_link  Whether a link at the end of @p path counts as what it points to.
@@ -248,11 +247,11 @@ enum sysfs_kind {
  * @brief Tells whether the text of /sys/kernel/security/lockdown says lockdown blocks PCI
  * register writes.
  *
- * @details Looks for "[integrity]" or "[confidentiality]" anywhere in @p text, which is v4's
- * test: the kernel shows the active mode in brackets, and in either of these two modes it refuses
- * writes to PCI configuration space from user space. It is needed so that a command stops at its
- * start with v4's message, before it has changed anything. It is used in the preflight check at
- * the start of every command that looks at the system.
+ * @details Looks for "[integrity]" or "[confidentiality]" anywhere in @p text: the kernel shows
+ * the active mode in brackets, and in either of these two modes it refuses writes to PCI
+ * configuration space from user space. It is needed so that a command stops at its start with a
+ * message that says why, before it has changed anything. It is used in the preflight check at the
+ * start of every command that looks at the system.
  *
  * @param[in] text  Contents of the lockdown file, NUL-terminated.
  *

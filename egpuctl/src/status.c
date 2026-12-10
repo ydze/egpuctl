@@ -1,8 +1,8 @@
 /**
  * @file status.c
- * @brief Implementation of status.h: the status command, in v4's order, and its result line.
+ * @brief Implementation of status.h: the status command and its result line.
  *
- * @details Implements status.h. Each part of v4's status has its function here: the records and
+ * @details Implements status.h. Each part of status has its function here: the records and
  * whether they still apply, the driver autoload blocks and nvidia-smi's numbers; the eGPU's link
  * is read and shown by link.c. What each part found is kept in one place, so that the result
  * line's JSON is written from it at the end. It runs for egpuctl status.
@@ -105,10 +105,9 @@ static struct program_result smi;
 /**
  * @brief Shows the lock record: what the last run in this boot did, and whether it still applies.
  *
- * @details v4's "Automatic setup" becomes the lock record. Reads it, says what the last run did
- * and, for a lock, checks with record_applies() that the GPU and its Link Control 2 are still as
- * the lock left them. It is needed so that the user sees whether the link is still locked. It is
- * used first in status.
+ * @details Reads the lock record, says what the last run did and, for a lock, checks with
+ * record_applies() that the GPU and its Link Control 2 are still as the lock left them. It is
+ * needed so that the user sees whether the link is still locked. It is used first in status.
  *
  * @param[out] record  Receives the record, when there is one that can be read.
  *
@@ -192,12 +191,12 @@ static struct program_result smi;
 }
 
 /**
- * @brief Shows v4's "Driver autoload blocks", and whether the driver is loaded.
+ * @brief Shows the "Driver autoload blocks", and whether the driver is loaded.
  *
  * @details Checks the boot blacklist, the block file and, where the file has its line, whether
- * modprobe runs it, which v4 took for granted; then whether the nvidia module is loaded. What it
- * finds goes in found. It is needed because the blocks are what keep the driver from loading
- * before the link is locked. It is used in status, after the conflicts.
+ * modprobe runs it, as it skips the line for a module with a softdep; then whether the nvidia
+ * module is loaded. What it finds goes in found. It is needed because the blocks are what keep
+ * the driver from loading before the link is locked. It is used in status, after the conflicts.
  */
 static void show_blocks(void)
 {
@@ -226,13 +225,13 @@ static void show_blocks(void)
 }
 
 /**
- * @brief Shows nvidia-smi's numbers, v4's last lines, when it is safe to run it.
+ * @brief Shows nvidia-smi's numbers, status's last lines, when it is safe to run it.
  *
- * @details v4 ran nvidia-smi whenever the driver was loaded. egpuctl doesn't wake a GPU whose link
- * isn't locked, as that can change its speed, which resets the laptop, nor one that doesn't
- * answer, which would keep nvidia-smi waiting (Feature parity); it says why instead. It is needed
- * for the numbers v4 showed. It is used last in status, when the driver is loaded and nvidia-smi
- * is installed.
+ * @details Runs nvidia-smi only for a GPU that answers and whose link is locked. Waking a GPU
+ * whose link isn't locked can change its speed, which resets the laptop, and one that doesn't
+ * answer would keep nvidia-smi waiting; for either it says why instead. It is needed for the
+ * link, P-state, clocks and power the driver reports. It is used last in status, when the driver
+ * is loaded and nvidia-smi is installed.
  */
 static void show_numbers(void)
 {

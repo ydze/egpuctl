@@ -1,13 +1,13 @@
 /**
  * @file status.h
- * @brief The status command: the lock, the blocks and the eGPU's link, in v4's order.
+ * @brief The status command: the lock, the blocks and the eGPU's link.
  *
- * @details Shows the lock record (where v4 showed its boot service) and the clock record, the
- * software that fights over the eGPU, the driver autoload blocks, then the eGPU's link and, with
- * the driver loaded and the link locked, nvidia-smi's numbers. It changes nothing, so it takes no
- * run lock. With --json, the result line carries what status found, as below; a register that
- * can't be read gives null. It is needed so that the user and the tray can see what state the
- * eGPU, its link and the system are in. It is used by egpuctl status, from a terminal or the tray.
+ * @details Shows the lock record and the clock record, the software that fights over the eGPU,
+ * the driver autoload blocks, then the eGPU's link and, with the driver loaded and the link
+ * locked, nvidia-smi's numbers. It changes nothing, so it takes no run lock. With --json, the
+ * result line carries what status found, as below; a register that can't be read gives null. It
+ * is needed so that the user and the tray can see what state the eGPU, its link and the system
+ * are in. It is used by egpuctl status, from a terminal or the tray.
  *
  * @par The result line's data
  * Each key of the result line's JSON, in the order status adds them:
@@ -44,13 +44,13 @@
 /**
  * @brief Shows the status, then gives the result line.
  *
- * @details Runs v4's preflight, shows the records, the conflicts and the blocks, finds the eGPU,
- * reads and shows its link, and runs nvidia-smi only when the GPU answers and its link is locked.
- * It is needed for egpuctl status. It is used by main() for the status command.
+ * @details Runs the preflight check, shows the records, the conflicts and the blocks, finds the
+ * eGPU, reads and shows its link, and runs nvidia-smi only when the GPU answers and its link is
+ * locked. It is needed for egpuctl status. It is used by main() for the status command.
  *
  * @param[in] args  The command line: the GPU given with --gpu, if any.
  *
- * @warning Stops with v4's message where v4's status stopped: not root, kernel lockdown, no eGPU.
+ * @warning Stops, with the reason, where it can't go on: not root, kernel lockdown, no eGPU.
  */
 void status_command(const struct args *args);
 

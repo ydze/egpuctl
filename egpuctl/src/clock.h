@@ -17,8 +17,8 @@
  * leaves the record as it was. Its plan (clock --plan lock CLOCKS, clock --plan unlock) does every
  * check, reads the driver's list for low, and shows the nvidia-smi calls it would make; it changes
  * nothing, takes no run lock and writes no record. It is needed to hold the GPU at its lowest
- * clocks, where v4's run GEN low limited them, and to give them back to the driver. It is run from
- * a terminal or the tray, once link --lock has locked the link and loaded the driver.
+ * clocks when the user asks for them, apart from the lock, and to give them back to the driver. It
+ * is run from a terminal or the tray, once link --lock has locked the link and loaded the driver.
  *
  * @par What each command does
  * @verbatim
@@ -45,7 +45,7 @@
 /**
  * @brief Runs clock --lock or --unlock, or with args->plan its plan, then gives the result line.
  *
- * @details Runs v4's preflight, takes the run lock unless it is a plan, does the checks, then
+ * @details Runs the preflight check, takes the run lock unless it is a plan, does the checks, then
  * locks the clocks low or puts them back at the driver's defaults, as clock.h says. It is needed
  * for egpuctl clock. It is used by main() for the clock command, as args_parse() found it.
  *

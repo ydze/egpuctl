@@ -4,15 +4,14 @@
 # It runs COMMAND under unshare --map-root-user --mount, with the fake system at ROOT mounted
 # over the real paths: ROOT/run over /run, ROOT/sys over /sys, ROOT/proc/cmdline over
 # /proc/cmdline, ROOT/dev/kmsg over /dev/kmsg, the kernel log, the folders prepare and restore
-# change (ROOT/etc/modprobe.d, ROOT/etc/default, ROOT/etc/systemd/system, ROOT/etc/udev/rules.d,
-# ROOT/usr/local/sbin and ROOT/boot) over the real ones, and each fake program ROOT/usr/bin/NAME
-# over /usr/bin/NAME (see fakesys.py). /dev/log leads to listener.py instead of the journal, so
-# every syslog() message lands in OUT, one JSON string per line. With ROOT/hardware.json,
-# hardware.py simulates the hardware, serving /sys/devices/pci0000:00 from the start to the end
-# of COMMAND. It is needed because egpuctl reads, writes and runs what is at the real paths, and
-# has no test hooks (S5): in the namespace those paths are the fakes, root's user ID has none of
-# root's power, and every fake is checked in place before COMMAND runs, so nothing real is read,
-# written or run. Every test that runs egpuctl or v4 runs it through this script.
+# change (ROOT/etc/modprobe.d, ROOT/etc/default and ROOT/boot) over the real ones, and each fake
+# program ROOT/usr/bin/NAME over /usr/bin/NAME (see fakesys.py). /dev/log leads to listener.py
+# instead of the journal, so every syslog() message lands in OUT, one JSON string per line. With
+# ROOT/hardware.json, hardware.py simulates the hardware, serving /sys/devices/pci0000:00 from the
+# start to the end of COMMAND. It is needed because egpuctl reads, writes and runs what is at the
+# real paths, and has no test hooks (S5): in the namespace those paths are the fakes, root's user
+# ID has none of root's power, and every fake is checked in place before COMMAND runs, so nothing
+# real is read, written or run. Every test that runs egpuctl or v4 runs it through this script.
 #
 # Usage: run.sh ROOT OUT COMMAND [ARGS...]
 #
@@ -30,7 +29,7 @@ shift 2
 
 # Mounted over the real folder of the same name, in this order: /run first, as /dev/log leads
 # into it, to an empty file the fake /run has for the socket.
-folders=(run sys etc/modprobe.d etc/default etc/systemd/system etc/udev/rules.d usr/local/sbin boot)
+folders=(run sys etc/modprobe.d etc/default boot)
 for folder in "${folders[@]}" usr/bin; do
     if [[ ! -d $root/$folder || -L $root/$folder ]]; then
         echo "run.sh: $root is not a fake system: no folder $folder" >&2

@@ -49,7 +49,7 @@
 
 /** @brief Every program egpuctl runs; program.c has their paths. */
 enum program {
-    /** journalctl --sync, as v4's flush_logs(). */
+    /** journalctl --sync, which gets the journal onto the disk. */
     PROGRAM_JOURNALCTL,
     /** sync, the same. */
     PROGRAM_SYNC,
@@ -70,13 +70,13 @@ enum program {
 /** @brief How many programs enum program names. */
 constexpr unsigned PROGRAM_COUNT = PROGRAM_GRUB_MKCONFIG + 1;
 
-/** @brief Where a program's output goes, as v4 redirected it. */
+/** @brief Where a program's output goes, as a shell would redirect it. */
 enum program_output {
-    /** stdout and stderr to /dev/null: v4's "cmd >/dev/null 2>&1". */
+    /** stdout and stderr to /dev/null, as "cmd >/dev/null 2>&1". */
     PROGRAM_DISCARD,
-    /** stdout kept, stderr to /dev/null: v4's "$(cmd 2>/dev/null)". */
+    /** stdout kept, stderr to /dev/null, as "$(cmd 2>/dev/null)". */
     PROGRAM_STDOUT,
-    /** Both kept, in the order written: v4's "$(cmd 2>&1)". */
+    /** Both kept, in the order written, as "$(cmd 2>&1)". */
     PROGRAM_STDOUT_STDERR,
 };
 
@@ -151,9 +151,9 @@ struct program_result {
  * @brief Shows every line of what a program printed, each as a message.
  *
  * @details Shows each line with output_info(); a last line that was cut says so (C2). It is needed
- * because v4 let these programs print to the terminal, and egpuctl's own output also goes to the
- * journal and to JSON. It is used for what nvidia-smi printed in status and clock, and for what
- * update-grub or systemctl printed in system --prepare and --restore.
+ * so that what these programs print reaches the journal and the JSON too, not only the terminal.
+ * It is used for what nvidia-smi printed in status and clock, and for what update-grub or
+ * grub-mkconfig printed in system --prepare and --restore.
  *
  * @param[in] result  What program_run() gave.
  */
@@ -173,11 +173,11 @@ void program_show_output(const struct program_result *result);
 void program_would_run(enum program program, const char *const args[]);
 
 /**
- * @brief Tells whether @p program is installed, as v4's "command -v" tests it.
+ * @brief Tells whether @p program is installed.
  *
  * @details Checks that the program's path leads to a regular file that egpuctl may execute. It is
  * needed because some programs are optional, such as nvidia-smi and update-grub, and a missing one
- * calls for v4's message, not a failed start. It is used before running such a program.
+ * calls for a message of its own, not a failed start. It is used before running such a program.
  *
  * @param[in] program  The program.
  *

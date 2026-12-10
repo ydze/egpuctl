@@ -1,13 +1,14 @@
 /**
  * @file egpu.c
- * @brief Implementation of egpu.h: the eGPU found in sysfs, as v4's discover() finds it.
+ * @brief Implementation of egpu.h: the eGPU found in sysfs.
  *
  * @details Implements egpu.h by reading /sys/bus/pci/devices: the vendor and class of every
  * device to find NVIDIA's GPUs, the entries of a device's functions, and where the GPU's entry
- * links to under /sys/devices for its path. The GPUs found are kept sorted by address, as v4's
- * glob listed them. Keeping the search in one file, with v4's tests, is needed so that egpuctl
- * picks the same GPU v4 did, and a review can compare the two. It runs at the start of link,
- * clock and status, and again when link --lock checks the target (H1).
+ * links to under /sys/devices for its path. The GPUs found are kept sorted by address, so what
+ * egpuctl lists doesn't depend on the order the folder is read in. Keeping the search in one file
+ * is needed so that every command finds the GPU the same way, and a review finds each test in one
+ * place. It runs at the start of link, clock and status, and again when link --lock checks the
+ * target (H1).
  *
  * @see egpu.h
  *
@@ -32,7 +33,7 @@ static constexpr char DEVICES[] = "/sys/bus/pci/devices";
 
 /**
  * @name GPU classes
- * The classes v4 counts as a GPU, without the programming interface, which is the low byte.
+ * The classes that count as a GPU, without the programming interface, which is the low byte.
  */
 /** @{ */
 /** VGA compatible controller. */
@@ -42,7 +43,7 @@ static constexpr unsigned CLASS_3D = 0x0302;
 /** @} */
 
 /**
- * @brief Tells whether the device at @p address is an NVIDIA GPU, by v4's test.
+ * @brief Tells whether the device at @p address is an NVIDIA GPU, by its vendor and class.
  *
  * @details Reads the device's vendor and class from sysfs: vendor 0x10de, and class 0x0300xx or
  * 0x0302xx. A device whose vendor or class can't be read isn't one. It is needed to tell the GPU
@@ -69,10 +70,10 @@ static constexpr unsigned CLASS_3D = 0x0302;
 /**
  * @brief Adds @p address to the GPUs found, keeping them sorted.
  *
- * @details Inserts @p address into egpu->gpus in order, as v4's glob listed them, and counts it
- * in egpu->gpu_count. When the list is full, it keeps the first ones by address, and gpu_count
- * still counts every GPU. It is needed so that "Several NVIDIA GPUs found" lists the same GPUs in
- * the same order whatever order the folder is read in. It is used for each NVIDIA GPU the search
+ * @details Inserts @p address into egpu->gpus in order of address, and counts it in
+ * egpu->gpu_count. When the list is full, it keeps the first ones by address, and gpu_count still
+ * counts every GPU. It is needed so that "Several NVIDIA GPUs found" lists the same GPUs in the
+ * same order whatever order the folder is read in. It is used for each NVIDIA GPU the search
  * finds.
  *
  * @param[in,out] egpu     Holds the GPUs found so far.
@@ -103,7 +104,7 @@ static void add_gpu(struct egpu *egpu, const char address[static PCI_ADDRESS_SIZ
 }
 
 /**
- * @brief Searches the PCI bus for the one NVIDIA GPU, as v4's loop over /sys/bus/pci/devices.
+ * @brief Searches the PCI bus for the one NVIDIA GPU.
  *
  * @details Reads every entry of the folder, adds each NVIDIA GPU to egpu->gpus, and takes the GPU
  * into egpu->gpu if it is the only one. A folder that couldn't be read to its end may hide a GPU,
@@ -120,7 +121,7 @@ static void add_gpu(struct egpu *egpu, const char address[static PCI_ADDRESS_SIZ
 {
     DIR *folder = opendir(DEVICES);
     if (folder == nullptr) {
-        // As v4's glob, which found nothing in it either.
+        // A folder that can't be read shows no GPU, as one read only in part does below.
         return EGPU_NO_GPU;
     }
     bool complete = false;
@@ -131,8 +132,8 @@ static void add_gpu(struct egpu *egpu, const char address[static PCI_ADDRESS_SIZ
             complete = errno == 0;
             break;
         }
-        // Only names in v4's pattern. v4 also counted others, a PCI domain above ffff, and
-        // then stopped at its address check; egpuctl can't name them either.
+        // Only names that are full PCI addresses, as --gpu takes one: a device in a PCI domain
+        // above ffff has a longer name, which egpuctl's buffers and messages don't take.
         if (args_is_pci_address(entry->d_name) && is_nvidia_gpu(entry->d_name)) {
             add_gpu(egpu, entry->d_name);
         }
@@ -152,8 +153,8 @@ static void add_gpu(struct egpu *egpu, const char address[static PCI_ADDRESS_SIZ
 
 size_t egpu_functions(const char address[static PCI_ADDRESS_SIZE], char functions[static EGPU_FUNCTIONS_MAX][PCI_ADDRESS_SIZE])
 {
-    // v4 matched the glob DDDD:BB:DD.* in /sys/bus/pci/devices, and the kernel numbers functions
-    // 0 to 7, so these are the same addresses, in the same order.
+    // The kernel numbers a device's functions 0 to 7, and names each entry by its address, so
+    // trying every number finds them all, in order.
     size_t count = 0;
     for (unsigned function = 0; function < EGPU_FUNCTIONS_MAX; function++) {
         char candidate[PCI_ADDRESS_SIZE];
@@ -177,20 +178,21 @@ enum egpu_result egpu_find(const char address[static PCI_ADDRESS_SIZE], struct e
             return result;
         }
     } else {
-        // --gpu: v4 took EGPU_GPU as the one GPU found, without looking at the bus.
+        // --gpu: the address given, without a search; the check below finds whether it is there.
         memcpy(egpu->gpu, address, PCI_ADDRESS_SIZE);
         egpu->gpu[PCI_ADDRESS_SIZE - 1] = '\0';
     }
 
-    // v4: [[ $GPU =~ $BDF_RE && -e $(dev_path "$GPU") ]] || die "GPU address '$GPU' not found"
+    // The GPU must be on the bus: --gpu's address may name nothing, and the GPU found may have
+    // gone since.
     char device[SYSFS_PATH_SIZE];
     if (!args_is_pci_address(egpu->gpu) || !sysfs_path(device, "%s/%s", DEVICES, egpu->gpu) || sysfs_kind(device, true) != SYSFS_DIRECTORY) {
         return EGPU_NOT_FOUND;
     }
     egpu->function_count = egpu_functions(egpu->gpu, egpu->functions);
 
-    // v4: readlink -f, then the PCI addresses from the end of that path. A device's folder is
-    // named by its address, so the path must end with the GPU; anything else isn't its path.
+    // The PCI addresses from the end of the resolved path. A device's folder is named by its
+    // address, so the path must end with the GPU; anything else isn't its path.
     char resolved[SYSFS_PATH_SIZE];
     if (realpath(device, resolved) == nullptr || !egpu_parse_path(resolved, egpu) || egpu->path_length == 0 || strcmp(egpu->path[0], egpu->gpu) != 0) {
         return EGPU_NO_PATH;

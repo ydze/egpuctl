@@ -57,7 +57,7 @@ The user asked for v4 to go from the repository, with every mention of it in the
 
 - [x] **26. The tests without v4:** the `run` and `blocks` tests hold what they took from v4 as constants, with sed and awk of their own; the harness runs egpuctl alone and compares each run with its expected file in `tests/expected/`, which `--update` writes anew where only texts changed; `v4tools.py` is gone. `step-26`, Dec 9.
 - [x] **27. The docs and CLAUDE.md without v4:** `reference/` deleted, parity.md folded into commands.md and helper.md; README.md and CHANGELOG.md with the user's OK. `step-27`, Dec 9.
-- [ ] **28. The helper's sources:** comments and names with the real reasons in place of v4, the texts that name v4, and restore without the old boot service's cleanup and its note about /usr/local/sbin.
+- [x] **28. The helper's sources:** comments and names with the real reasons in place of v4, the texts that name v4, and restore without the old boot service's cleanup and its note about /usr/local/sbin. `step-28`, Dec 10.
 - [ ] **29. The tests and tools** the same way; then `tools/check_docs.py` refuses "v4" and "egpu-linklock".
 - [ ] **30. The terminal texts** the user wants changed, once the tests' expected texts are gathered in `tests/texts.py`.
 - [ ] **31. Prepare's files:** their new content, and the block file renamed, with no migration code: the user removes the old one by hand before `system --prepare`.

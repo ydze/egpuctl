@@ -185,7 +185,7 @@ bool kmsg_find(const char *text, long long *seconds)
     // next message. It also keeps a FIFO in the way from making open() hang.
     const int fd = open(KMSG, O_RDONLY | O_NONBLOCK | O_CLOEXEC | O_NOCTTY);
     if (fd < 0) {
-        // As v4's dmesg 2>/dev/null, which then printed nothing.
+        // Not found, quietly: the time only adds to a message, which stands without it.
         return false;
     }
     struct stat st;

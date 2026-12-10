@@ -1,11 +1,10 @@
 /**
  * @file link.c
- * @brief Implementation of link.h: the link's registers read once, shown in v4's words, and
+ * @brief Implementation of link.h: the link's registers read once, shown in pcie.c's words, and
  * checked.
  *
- * @details Implements link.h. The registers are read through pcie.c in v4's order, so a register
- * that fails fails where it did in v4, and pcie.c turns each into v4's words. It runs in status,
- * clock, link --lock and link --unlock.
+ * @details Implements link.h. The registers are read through pcie.c, in the order they are shown,
+ * and pcie.c turns each into words. It runs in status, clock, link --lock and link --unlock.
  *
  * @see link.h
  *
@@ -36,11 +35,11 @@ static void read_register(const char address[static PCI_ADDRESS_SIZE], enum pcie
 }
 
 /**
- * @brief Reads the registers of one device that v4's show_state() read.
+ * @brief Reads the registers of one end of the link that link_show() shows.
  *
- * @details In v4's order: lnkctl2_line(), aspm_line(), l1ss_line(), then max_gen() for the first
- * line. It is needed so that each end of the link is read alike. It is used by link_read(), for
- * the port, then the GPU.
+ * @details In this order: Link Control 2, Link Control for ASPM, L1 PM Substates Control 1, then
+ * Link Capabilities for the highest speed in the first line. It is needed so that each end of the
+ * link is read alike. It is used by link_read(), for the port, then the GPU.
  *
  * @param[in]  address  The device's PCI address.
  * @param[out] device   Receives its registers.
@@ -61,7 +60,7 @@ void link_read(const struct egpu *egpu, struct link_state *state)
 }
 
 /**
- * @brief Gives a device's highest speed as v4's `gen_name "$(max_gen DEV)"` did.
+ * @brief Gives a device's highest speed in words, such as "16GT/s (Gen4)".
  *
  * @details It is "unknown (0)" when the register can't be read. It is needed for the first line
  * link_show() shows. It is used for the GPU and the port.
@@ -76,9 +75,9 @@ static void max_speed_text(char text[static PCIE_TEXT_SIZE], const struct link_d
 }
 
 /**
- * @brief Shows one device's line: Link Control 2, ASPM and L1 substates, in v4's words.
+ * @brief Shows one device's line: Link Control 2, ASPM and L1 substates, in pcie.c's words.
  *
- * @details v4's `"$dev: $(lnkctl2_line "$dev"); $(aspm_line "$dev"); $(l1ss_line "$dev")"`. It is
+ * @details The device, then the three in that order, as TXT_LINK_DEVICE lays them out. It is
  * needed so that each end of the link shows alike. It is used by link_show(), for the port, then
  * the GPU.
  *

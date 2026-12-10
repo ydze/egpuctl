@@ -299,8 +299,9 @@ enum reading {
  * @brief Keeps @p chunk of the program's output in @p result.
  *
  * @details Appends the chunk without its NUL bytes, as bash's $(...) drops them. What doesn't fit
- * is dropped too, and marked (C2). It is needed so that the output is kept as v4 saw it, and a
- * program can't overrun the buffer. It is used for every chunk read.
+ * is dropped too, and marked (C2). It is needed so that the output reads whole as a C string, no
+ * NUL byte cutting it short, and a program can't overrun the buffer. It is used for every chunk
+ * read.
  *
  * @param[in,out] result  Holds the output so far.
  * @param[in]     chunk   What was read.

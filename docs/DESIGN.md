@@ -1,6 +1,6 @@
 # egpuctl: Design summary for Claude Code
 
-As of 2026-12-09, after development step 27, the docs without the old script. The doc online, "egpuctl: Design summary for Claude Code", has the text of 2026-11-21, before the decisions of steps 1 to 5.
+As of 2026-12-10, after development step 28, the helper's sources without the old script. The doc online, "egpuctl: Design summary for Claude Code", has the text of 2026-11-21, before the decisions of steps 1 to 5.
 
 ## How to use this document
 
@@ -14,14 +14,14 @@ This is the full brief for building egpuctl and egpuctl-tray. You, Claude Code, 
 
 Where they disagree, ask the user which is right.
 
-**What exists already (Dec 9, 2026)**
+**What exists already (Dec 10, 2026)**
 
-- `~/Projects/egpuctl` is a git repository on branch `master`. It starts with a commit GitHub made (LICENSE and README) and has the remote `origin`, github.com/ydze/egpuctl. Steps 1 to 27 are committed and tagged `step-01` to `step-27`. Nothing has been pushed.
+- `~/Projects/egpuctl` is a git repository on branch `master`. It starts with a commit GitHub made (LICENSE and README) and has the remote `origin`, github.com/ydze/egpuctl. Steps 1 to 28 are committed and tagged `step-01` to `step-28`. Nothing has been pushed.
 - The helper is whole: every command of the command line under "The command line". The harness checks it in 38 scenarios, with a simulator in the hardware's place, against expected files that hold what each run does (`tests/expected/`); every parser and the register reader have fuzz targets; `./tools/package.sh` builds the package and checks it, and only the user installs it (under Packaging).
 - Every source in `egpuctl/src` has its Doxygen comments, to the rules in conventions.md (step 21), and the scripts in `tools/` and `packaging/PKGBUILD` have their comments, to what those rules mean for Python and bash (step 22), as do the C tests in `tests/unit` and `tests/fuzz` (step 23), the fake system in `tests/fakesystem` with `tests/testlib.py` (step 24), and the Python tests, `tests/check_*.py` (step 25). `tools/check_docs.py` checks all of them as part of `./tools/check.sh`.
 - Before step 18 the commands had other names: `run GEN CLOCKS` (now `link --lock GEN`), `prepare` (`system --prepare`) and `undo` or `uninstall` (`system --restore`), each dry run through `--dry-run` (now `--plan`). laptop.md and decisions.md quote the commands as the user ran them then.
 - On the laptop (under "The user's laptop"): the package of step 20 and the doc commits after it (`1.0.0dev.r29.g0a4ae96-1`) is installed since Dec 5, in place of step 17's, so the user locks with `sudo egpuctl link --lock 4`. Its plan and its first lock, the same evening in the boot after the install, did exactly what step 17's did. Since Nov 28 the laptop runs kernel 7.4.0-rc2 and the driver 620, and the softdep file is in place, put there by hand with prepare's text.
-- Rollout's stage 3, a week of cold boots locking from the terminal, is under way: by Dec 2 the user had used egpuctl for days, "working great, no issues at all", and on Dec 7 the package of step 20 "works well", but they want a few more days of testing before the gate is passed. The refactoring they asked for on Dec 2, the new command line with `clock` and `link --unlock`, is done (steps 18 to 20). Meanwhile every source was documented (steps 21 to 25, under "Development plan"), and on Dec 8 the user asked for the old script to leave the repository, so that egpuctl's texts and prepare's files can change: steps 26 to 31, of which 26 and 27 are done. The tray's own steps come once the helper has passed the gate.
+- Rollout's stage 3, a week of cold boots locking from the terminal, is under way: by Dec 2 the user had used egpuctl for days, "working great, no issues at all", and on Dec 7 the package of step 20 "works well", but they want a few more days of testing before the gate is passed. The refactoring they asked for on Dec 2, the new command line with `clock` and `link --unlock`, is done (steps 18 to 20). Meanwhile every source was documented (steps 21 to 25, under "Development plan"), and on Dec 8 the user asked for the old script to leave the repository, so that egpuctl's texts and prepare's files can change: steps 26 to 31, of which 26 to 28 are done. The tray's own steps come once the helper has passed the gate.
 - The user's own `README.md`, `LICENSE` and `.editorconfig`. Claude Code drafted the README's text for their review and keeps it up to date, with their OK, as a step changes what it says; the README is theirs, so add to it only with their OK. Their Claude Code settings, `.claude/settings.local.json`, stay out of git; their global gitignore covers them.
 
 **How to work with the user**

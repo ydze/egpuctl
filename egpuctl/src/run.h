@@ -1,16 +1,16 @@
 /**
  * @file run.h
- * @brief link --lock GEN, v4's cmd_run() with CLOCKS none, and link --unlock.
+ * @brief link --lock GEN, which locks the eGPU's link and loads the driver, and link --unlock.
  *
- * @details link --lock runs v4's checks, shows the link before, then v4's five steps, below. It
- * takes no CLOCKS: v4's low and p0 are gone with run's command line. First it takes the run lock
- * (H7), so no other egpuctl changes the system meanwhile. Before each step's writes, before the
- * retrain and before step 4's writes, it checks that the GPU and the port above it are still what
- * the checks found (H1). From the first Link Control 2 write until the driver is checked, Ctrl+C
- * and termination signals are held (R3): one that came during the lock stops the run at the end
- * of step 3, before the driver loads; one that came while the driver loaded stops it at the end
- * of step 4, before the clocks. The journal is synced before the retrain, before the driver loads
- * and at the end (R4). From step 1 on, how the run ended goes into the lock record (record.h), on
+ * @details link --lock runs its checks, shows the link before, then the five steps below. It takes
+ * no CLOCKS: clock sets them, once the link is locked. First it takes the run lock (H7), so no
+ * other egpuctl changes the system meanwhile. Before each step's writes, before the retrain and
+ * before step 4's writes, it checks that the GPU and the port above it are still what the checks
+ * found (H1). From the first Link Control 2 write until the driver is checked, Ctrl+C and
+ * termination signals are held (R3): one that came during the lock stops the run at the end of
+ * step 3, before the driver loads; one that came while the driver loaded stops it at the end of
+ * step 4, before the clocks. The journal is synced before the retrain, before the driver loads and
+ * at the end (R4). From step 1 on, how the run ended goes into the lock record (record.h), on
  * success or failure; a run that stops in its checks changed nothing and leaves the record as it
  * was. A dry run (link --plan lock GEN) does every check, then shows each write the five steps
  * would make, with its device, register, what is there now and what the write would leave there
@@ -44,15 +44,15 @@
 /**
  * @brief Runs link --lock, or with args->plan its dry run, then gives the result line.
  *
- * @details Runs v4's preflight, takes the run lock unless it is a dry run, lets udev settle, does
- * the checks, shows the link before, then the five steps, as run.h says. It is needed for egpuctl
- * link --lock. It is used by main() for link --lock and link --plan lock, as args_parse() found
- * them.
+ * @details Runs the preflight check, takes the run lock unless it is a dry run, lets udev settle,
+ * does the checks, shows the link before, then the five steps, as run.h says. It is needed for
+ * egpuctl link --lock. It is used by main() for link --lock and link --plan lock, as args_parse()
+ * found them.
  *
  * @param[in] args  The command line: GEN, --gpu, --force and whether it is a dry run.
  *
- * @warning Stops with v4's message where v4's run stopped; from step 1 on, the lock record says
- * how it ended.
+ * @warning Stops, with the reason, where a check fails or a step can't be done; from step 1 on,
+ * the lock record says how it ended.
  */
 void run_command(const struct args *args);
 

@@ -1,9 +1,9 @@
 /**
  * @file nvidia.c
- * @brief Implementation of nvidia.h: v4's query run through program.c, and nvidia-smi's output
+ * @brief Implementation of nvidia.h: the query run through program.c, and nvidia-smi's output
  * read strictly.
  *
- * @details Implements nvidia.h. The query runs nvidia-smi with v4's arguments and a time limit;
+ * @details Implements nvidia.h. The query runs nvidia-smi with fixed arguments and a time limit;
  * the readers split what it printed at nvidia-smi's own separators, a comma and a space, and
  * refuse anything else: a cell that is empty, too long or not printable ASCII, a number that
  * doesn't fit, a line more or a line less. Reading strictly is needed because these values are
@@ -39,7 +39,7 @@ static const char *const value_names[] = {
 static_assert(ARRAY_SIZE(value_names) == NVIDIA_VALUES, "a name for every value");
 
 /**
- * @brief Time limit of v4's query, in seconds (R1).
+ * @brief Time limit of the query, in seconds (R1).
  *
  * @details nvidia-smi answers within a second, or a few while the driver starts the GPU. A GPU
  * that hangs keeps it waiting in the driver, which the limit ends.
@@ -52,12 +52,12 @@ bool nvidia_query(struct program_result *result)
 }
 
 /**
- * @brief Splits a line of v4's query into its cells at each ", ".
+ * @brief Splits a line of the query's output into its cells at each ", ".
  *
  * @details Checks that there are NVIDIA_VALUES cells, none empty, all printable ASCII. With
  * @p numbers, it keeps the cells, and then each must fit NVIDIA_VALUE_SIZE; for the header,
- * @p numbers is nullptr, and only the cells are counted. It is needed so that a line is taken
- * only if it has exactly the values v4 asked for. It is used for the header line and the line of
+ * @p numbers is nullptr, and only the cells are counted. It is needed so that a line is taken only
+ * if it has exactly the values the query asked for. It is used for the header line and the line of
  * values.
  *
  * @param[in]  line     The line; not NUL-terminated.

@@ -100,9 +100,6 @@ LOCK_TIME = 4.0
 # The lock record's path, from the fake system's root.
 RECORD = "run/egpuctl/state.json"
 
-# A stand-in for the copy of itself that the old script installed in /usr/local/sbin.
-OLD_COPY = "#!/usr/bin/env bash\n# the old script's copy of itself\n"
-
 # The expected files the checks have had so far, by their names; those to write anew once every
 # check has passed, each (path, text); and the lock that guards both, as the scenarios run side
 # by side.
@@ -2013,32 +2010,16 @@ def _(s):
         run_modes(s, laptop(fresh, change), PREPARE, ("terminal", "json"), label=label)
 
 
-def boot_service(system):
-    """Puts the old script's boot service in place, and its copy in /usr/local/sbin.
-
-    It is needed for restore's scenario with them. It is used as a change for laptop().
-
-    Args:
-        system: the FakeSystem to change.
-    """
-    system.set_boot_service()
-    system.set_file("/usr/local/sbin/egpu-linklock", OLD_COPY, 0o755)
-
-
-@scenario("restore", "system --restore: on this laptop, and with the old boot service and copy")
+@scenario("restore", "system --restore: on this laptop")
 def _(s):
-    """Checks system --restore, on this laptop and with the old boot service.
+    """Checks system --restore, on this laptop.
 
     It is needed because restore changes how the laptop boots. It runs once, from main().
 
     Args:
         s: the Scenario.
     """
-    for label, build in (
-        ("this laptop", laptop()),
-        ("the old boot service", laptop(boot_service)),
-    ):
-        s.check(label, s.egpuctl(build, *RESTORE))
+    s.check("this laptop", s.egpuctl(laptop(), *RESTORE))
 
 
 # -- the command line

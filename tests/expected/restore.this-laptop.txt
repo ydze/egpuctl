@@ -4,9 +4,6 @@ closing:
   == Done. Reboot to return to the normal setup. Note: without the link lock, the NVIDIA
      driver loads at boot as before, and rendering on the eGPU will reset the laptop again.
 timeline:
-  info    == Removing the automatic setup
-  run     systemctl daemon-reload
-  run     udevadm control --reload
   info    == Removing the driver-autoload blocks
   info    Removed /etc/modprobe.d/egpu-linklock.conf
   info    Removed from the kernel command line: modprobe.blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm thunderbolt.clx=0

@@ -17,7 +17,7 @@ egpuctl is one C23 program that locks the eGPU's link before it loads the driver
 | `clock --plan lock CLOCKS`, `clock --plan unlock` | Every check of `clock`, the driver's list for `low`, then the nvidia-smi calls it would make, without changing anything |
 | `status` | The lock record and the clock record, conflicting software, the driver blocks and whether modprobe would get past them, the driver, the link state of the path, nvidia-smi numbers |
 | `system --prepare` | Adds the modprobe.d block, the softdep file and the kernel parameters, each file written whole (S6); rebuilds the GRUB menu only if needed |
-| `system --restore` | Removes the driver blocks, the softdep file and the kernel parameters, plus the old boot service's files if still present; pacman removes egpuctl itself |
+| `system --restore` | Removes the driver blocks, the softdep file and the kernel parameters; pacman removes egpuctl itself |
 | `system --plan prepare`, `system --plan restore` | What `--prepare` or `--restore` would change, without changing anything |
 | `help`, `COMMAND help`, `version` | Built-in help; the program version and interface number |
 
@@ -71,7 +71,7 @@ Finally it records the result in the state file and syncs the journal. When stdo
 
 - **status**: the lock record from the state file, and whether it still applies, then the clock record where there is one. Then come the supergfxd warning, "Driver autoload blocks" (the boot blacklist in `/proc/cmdline`, the block file, the driver) and "eGPU link state" (the path, the state lines, whether the GPU answers). When the driver is loaded and the link locked, it adds `nvidia-smi` numbers: link gen and width, P-state, clocks, power.
 - **system --prepare**: it writes `/etc/modprobe.d/egpu-linklock.conf` unless the file already has its exact text, and `/etc/modprobe.d/egpuctl-softdep.conf` the same way. It adds the parameters to `GRUB_CMDLINE_LINUX_DEFAULT` unless they're there, after a backup to `/etc/default/grub.egpu-backup`. It rebuilds the menu (`update-grub`, else `grub-mkconfig -o /boot/grub/grub.cfg`) only when `grub.cfg` lacks the parameters.
-- **system --restore**: it removes the old boot service's files, `/etc/systemd/system/egpu-linklock.service` and `/etc/udev/rules.d/99-egpu-linklock.rules`, if present, then reloads systemd and udev. It removes the modprobe.d file, the softdep file and the parameters from the GRUB file, rebuilds the menu, and warns that the resets come back. The old script's copy in `/usr/local/sbin` stays, and restore says so.
+- **system --restore**: it removes the modprobe.d file, the softdep file and the parameters from the GRUB file, rebuilds the menu, and warns that the resets come back.
 
 **How each part is built**
 
@@ -115,7 +115,7 @@ Finally it records the result in the state file and syncs the journal. When stdo
 - It sets SIGCHLD back to its default first: had whoever started egpuctl ignored it, the kernel would reap each program at once, and egpuctl couldn't learn how it ended.
 - In a session of its own, a program doesn't get Ctrl+C from the terminal: Ctrl+C stops egpuctl, and the program it was waiting for runs on without it, to its own end. Outside a hold, Ctrl+C ends egpuctl at once. R3 holds it during the lock, the journal's sync before the retrain included, and while the driver loads, through step 4's checks, so a modprobe it would have left loading on its own is always followed by them; step 5, the clocks, isn't held. It holds it during `clock`'s nvidia-smi calls too, from the first change on, and during the unlock, from its sync (under "link --lock", "link --unlock" and "clock").
 - The journal's sync is `journalctl --sync` (10 s) then `sync` (60 s). The other calls each have their own limit: in the lock, `udevadm settle` 15 s before the checks and 35 s after the driver's load, `modprobe` 60 s, `nvidia-smi` 60 s; in `status` and the lock, `modprobe --show-depends` 10 s; in `clock`, `nvidia-smi` 60 s.
-- `program_show_output()` shows each line a program printed as a message, so it reaches the journal and the JSON too: status's and clock's nvidia-smi, prepare's and restore's update-grub, restore's systemctl and udevadm. `program_would_run()` gives a plan's "Would run modprobe --ignore-install nvidia …", for the lock's plan, restore's and clock's. A last line that was cut says so (C2).
+- `program_show_output()` shows each line a program printed as a message, so it reaches the journal and the JSON too: status's and clock's nvidia-smi, prepare's and restore's update-grub. `program_would_run()` gives a plan's "Would run modprobe --ignore-install nvidia …", for the lock's plan, restore's and clock's. A last line that was cut says so (C2).
 
 **The run lock (H7)**, as `runlock.c` takes it:
 

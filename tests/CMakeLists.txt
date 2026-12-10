@@ -6,7 +6,7 @@
 # own, and a check is a Python script that runs a program. Every test that starts a program runs
 # it on a fake system (fakesystem/run.sh): a private user and mount namespace with a fake /sys,
 # /proc/cmdline, /run, kernel log, journal and system programs, and fakes of the folders system
-# changes in /etc, /usr/local and /boot, mounted over the real ones, so no test reads or changes
+# changes in /etc and /boot, mounted over the real ones, so no test reads or changes
 # the real system, writes to the real journal or runs a real system program. It is needed so that
 # one command runs every test on any build: "ctest --preset dev" (or sanitize, release) after a
 # build, or all at once with "cmake --workflow --preset dev"; makepkg runs them too, on the

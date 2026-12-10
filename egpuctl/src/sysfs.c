@@ -147,8 +147,8 @@ enum sysfs_status sysfs_read_followed(const char *path, char *text, size_t size)
 
 bool sysfs_write(const char *path, const char *text)
 {
-    // No O_CREAT: only a file that is there. O_TRUNC, as v4's echo opened it: sysfs ignores
-    // it, and a regular file elsewhere, such as the tests' fakes, then holds the value alone.
+    // No O_CREAT: only a file that is there. O_TRUNC, as a shell's > opens it: sysfs ignores it,
+    // and a regular file elsewhere, such as the tests' fakes, then holds the value alone.
     // O_NONBLOCK, so a FIFO in the way can't make open() hang; fstat() then turns it away.
     const int fd = open(path, O_WRONLY | O_TRUNC | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY);
     if (fd < 0) {

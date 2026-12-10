@@ -1,7 +1,7 @@
 /**
  * @file grub.c
- * @brief Implementation of grub.h: v4's sed and awk on /etc/default/grub, and the GRUB menu
- * rebuilt.
+ * @brief Implementation of grub.h: the parameters added to /etc/default/grub and removed from it,
+ * and the GRUB menu rebuilt.
  *
  * @details Implements grub.h. An edit is built line by line into a buffer the caller gives, and
  * every byte put into it is checked against its room, so that an edit that doesn't fit fails
@@ -63,9 +63,9 @@ bool grub_has_params(const char *text, size_t length)
 /**
  * @brief Tells whether @p line is where the parameters go.
  *
- * @details It is if it starts with GRUB_CMDLINE_LINUX_DEFAULT= and a quote, single or double, as
- * v4's `^GRUB_CMDLINE_LINUX_DEFAULT=["']` finds it. It is needed so that the parameters go only
- * into such a line. It is used by grub_has_cmdline() and grub_add_params().
+ * @details It is if it starts with GRUB_CMDLINE_LINUX_DEFAULT= and a quote, single or double. It
+ * is needed so that the parameters go only into such a line. It is used by grub_has_cmdline() and
+ * grub_add_params().
  *
  * @param[in] line    The line, without its line break.
  * @param[in] length  Its length in bytes.
@@ -173,8 +173,9 @@ bool grub_add_params(const char *text, size_t length, char *edited, size_t size,
 /**
  * @brief Finds the first parameters in @p line; with @p space, the first that a space follows.
  *
- * @details It is needed for v4's awk, which looks first for the parameters followed by a space,
- * then for the parameters alone. It is used by grub_remove_params(), for each line.
+ * @details It is needed because restore takes away the space prepare put after the parameters
+ * with them, so the line reads as it did before, and the parameters alone where no space follows
+ * them, as in a line edited by hand. It is used by grub_remove_params(), for each line.
  *
  * @param[in] line    The line, without its line break.
  * @param[in] length  Its length in bytes.
@@ -236,7 +237,8 @@ bool grub_menu_has_params(void)
 
 void grub_update_menu(bool dry_run)
 {
-    // v4: command -v update-grub, or else command -v grub-mkconfig.
+    // update-grub is Manjaro's way to rebuild the menu; where it is missing, grub-mkconfig, which
+    // update-grub runs itself.
     static const char *const update_grub[] = { nullptr };
     static const char *const grub_mkconfig[] = { "-o", GRUB_MENU, nullptr };
     enum program program = PROGRAM_UPDATE_GRUB;
@@ -253,8 +255,8 @@ void grub_update_menu(bool dry_run)
         return;
     }
 
-    // v4 let it print to the terminal as it went. Here its lines become messages once it has
-    // finished, so a message first says what takes the time.
+    // Its lines become messages once it has finished, so that they reach the journal and the
+    // JSON too; a message first says what takes the time.
     output_info(TXT_GRUB_UPDATING, program_name(program));
     // Static, as it is 64 KB.
     static struct program_result result;

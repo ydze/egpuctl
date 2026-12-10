@@ -266,8 +266,9 @@ static void print_result_line(struct json *json, enum result_code code)
 
 void output_sync(void)
 {
-    // As in v4, how journalctl and sync end doesn't matter, but program_run() reports one that
-    // couldn't start or ran past its time limit. The result is static: it's 64 KB.
+    // How journalctl and sync end doesn't matter: the sync only makes the record safer, and the
+    // command goes on either way. program_run() still reports one that couldn't start or ran past
+    // its time limit. The result is static: it's 64 KB.
     static struct program_result result;
     (void)program_run(PROGRAM_JOURNALCTL, (const char *const[]){ "--sync", nullptr }, PROGRAM_DISCARD, JOURNAL_SYNC_LIMIT, &result);
     (void)program_run(PROGRAM_SYNC, (const char *const[]){ nullptr }, PROGRAM_DISCARD, SYNC_LIMIT, &result);

@@ -46,10 +46,11 @@ static void print_help(FILE *out, const struct command_info *topic)
  * @brief Reports a command line that doesn't fit the grammar, then exits with EXIT_FAILED.
  *
  * @details An unknown command gets only the overview, on stderr, and leaves nothing in the
- * journal, as in v4. Any other error is a failure like any other, reported through output_fail():
- * on the terminal after the command's help, as v4 printed its usage first, and with --json as a
- * result line with the result code bad-arguments. It is needed so that a bad command line stops
- * egpuctl before it reads or changes anything (S3), with v4's messages. It is used right after the
+ * journal, as it names no command whose run could be recorded. Any other error is a failure like
+ * any other, reported through output_fail(): on the terminal after the command's help, so that the
+ * way to use it is right above what was wrong, and with --json as a result line with the result
+ * code bad-arguments. It is needed so that a bad command line stops egpuctl before it reads or
+ * changes anything (S3), with a message that says what is wrong. It is used right after the
  * command line is parsed, when args_parse() has found an error.
  *
  * @param[in] error  What args_parse() found wrong.
@@ -58,14 +59,15 @@ static void print_help(FILE *out, const struct command_info *topic)
  */
 [[noreturn]] static void fail_args(enum args_error error, const struct args *args)
 {
-    // An unknown command gets only the overview and leaves nothing in the journal, as in v4.
+    // An unknown command gets only the overview, which lists the commands there are, and leaves
+    // nothing in the journal.
     if (error == ARGS_UNKNOWN_COMMAND || error == ARGS_OK) {
         print_help(stderr, nullptr);
         exit(EXIT_FAILED);
     }
 
     // Anything else is a failure like any other. On the terminal the command's help comes
-    // first, as v4 printed its usage first.
+    // first, so that the failure's reason is the last line.
     if (!args->json) {
         print_help(stderr, args->info);
     }

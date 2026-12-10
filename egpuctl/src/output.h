@@ -1,16 +1,16 @@
 /**
  * @file output.h
- * @brief egpuctl's messages: on the terminal as v4 showed them, in the journal, and as JSON lines.
+ * @brief egpuctl's messages: on the terminal, in the journal, and as JSON lines.
  *
  * @details Prints a command's steps, information, warnings, failure and result, each on the
  * terminal, or with --json as one JSON object per line on stdout, and each into the journal (R5).
- * One place for every message is needed so that the terminal keeps v4's look, the tray gets a
+ * One place for every message is needed so that the terminal has one look, the tray gets a
  * stream it can read line by line, and the journal keeps the record of every run, even one whose
  * reader went away. It is used by every command, from output_init() at its start to its result
  * at its end.
  *
  * @par On the terminal
- * The four kinds of message look like v4's:
+ * The four kinds of message:
  * @verbatim
  *   step      a blank line, then "== 1/5 Title" or "== Title"   stdout
  *   info      "  text"                                          stdout
@@ -20,7 +20,7 @@
  *
  * @par In the journal
  * With the tag egpuctl and the facility user, they read "== Title" and "text" at notice,
- * "WARN: text" at warning and "FAIL: text" at err, as v4's logger calls did.
+ * "WARN: text" at warning and "FAIL: text" at err.
  *
  * @par With --json
  * stdout carries one JSON object per line instead, and nothing else:
@@ -50,7 +50,7 @@
 /**
  * @brief The code in the result line: done, or why the command stopped.
  *
- * @details The codes follow v4's stopping points, whose messages are quoted with each code. A
+ * @details One code for each way a command can stop, whose message is quoted with the code. A
  * code may be added, but a name never changes once it is out, as the tray acts on the names.
  */
 enum result_code {
@@ -176,10 +176,10 @@ void output_init(bool json);
 /**
  * @brief Gives a step's title: "== 1/5 Title" on the terminal, a step line with --json.
  *
- * @details Formats the title and prints it on stdout after a blank line, as v4's step() did, or
- * as a step line, and writes it into the journal at notice. Steps are needed so that whoever
- * follows a run, on the terminal or in the tray, sees how far it got. It is used at the start of
- * each step of a command, and for a heading without a number.
+ * @details Formats the title and prints it on stdout after a blank line, or as a step line, and
+ * writes it into the journal at notice. Steps are needed so that whoever follows a run, on the
+ * terminal or in the tray, sees how far it got. It is used at the start of each step of a
+ * command, and for a heading without a number.
  *
  * @param[in] n       The step's number, 1 to @p total; 0 for a step without a number.
  * @param[in] total   How many steps the command has.
@@ -191,10 +191,10 @@ void output_init(bool json);
 /**
  * @brief Gives a line of information: "  text" on the terminal, an info line with --json.
  *
- * @details Formats the text and prints it on stdout, indented as v4's log() did, or as an info
- * line, and writes it into the journal at notice. It is needed for what a command finds or does
- * that the user should see and that isn't a warning. It is used whenever a command reports a
- * fact, a value, or a change it makes or would make.
+ * @details Formats the text and prints it on stdout, indented by two spaces, or as an info line,
+ * and writes it into the journal at notice. It is needed for what a command finds or does that
+ * the user should see and that isn't a warning. It is used whenever a command reports a fact, a
+ * value, or a change it makes or would make.
  *
  * @param[in] format  printf format of the text.
  * @param[in] ...     The format's arguments.
@@ -204,10 +204,9 @@ void output_init(bool json);
 /**
  * @brief Gives a warning: "  [!] text" on stderr, a warn line with --json.
  *
- * @details Formats the text and prints it on stderr as v4's warn() did, or as a warn line, and
- * writes it into the journal at warning, after "WARN: ". It is needed for what the user should
- * know about that doesn't stop the command. It is used wherever v4 warned, and where egpuctl adds
- * a warning of its own.
+ * @details Formats the text and prints it on stderr, or as a warn line, and writes it into the
+ * journal at warning, after "WARN: ". It is needed for what the user should know about that
+ * doesn't stop the command. It is used for every warning, in every command.
  *
  * @param[in] format  printf format of the text.
  * @param[in] ...     The format's arguments.
@@ -218,11 +217,10 @@ void output_init(bool json);
  * @brief Reports a failure, syncs the journal and exits with EXIT_FAILED.
  *
  * @details Formats the text, calls the function set with output_on_fail() if there is one, then
- * prints the failure on stderr after a blank line, "[X] text", as v4's die() did, or a result
- * line with "ok":false and @p code; writes it into the journal at err, after "FAIL: "; syncs the
- * journal with output_sync(); and exits. It is needed so that every failure ends a command the
- * same way: the reason shown, the record on the disk, exit code 1. It is used wherever a command
- * must stop.
+ * prints the failure on stderr after a blank line, "[X] text", or a result line with "ok":false
+ * and @p code; writes it into the journal at err, after "FAIL: "; syncs the journal with
+ * output_sync(); and exits. It is needed so that every failure ends a command the same way: the
+ * reason shown, the record on the disk, exit code 1. It is used wherever a command must stop.
  *
  * @param[in] code    Why the command stopped, for the result line.
  * @param[in] format  printf format of the message.
@@ -249,10 +247,10 @@ void output_on_fail(void (*hook)(enum result_code code, const char *text));
 /**
  * @brief Gets the journal onto the disk: journalctl --sync, then sync.
  *
- * @details Runs journalctl --sync, then sync, each with its time limit (R1), as v4's
- * flush_logs() did. It is needed so that a reset of the laptop still leaves the record of the run
- * in the journal (R4). It is used before a change that could reset the laptop, once a command has
- * recorded how it ended, and on every failure.
+ * @details Runs journalctl --sync, then sync, each with its time limit (R1). It is needed so that
+ * a reset of the laptop still leaves the record of the run in the journal (R4). It is used before
+ * a change that could reset the laptop, once a command has recorded how it ended, and on every
+ * failure.
  */
 void output_sync(void);
 
@@ -295,12 +293,12 @@ void output_sync(void);
 void output_done_end(void);
 
 /**
- * @brief Prints one of v4's closing texts, such as prepare's "== Done. Reboot now. ...".
+ * @brief Prints a closing text, such as prepare's "== Done. Reboot now. ...".
  *
- * @details Prints the text on stdout after a blank line, as v4 printed these texts with cat,
- * outside its log: never into the journal, and nothing with --json or once the result is out. It
- * is needed so that the terminal ends as v4's did. It is used at the end of a command, before
- * its result.
+ * @details Prints the text on stdout after a blank line, for the person at the terminal alone:
+ * never into the journal, and nothing with --json or once the result is out. It is needed to tell
+ * the user what to do next, which the journal's record doesn't need. It is used at the end of a
+ * command, before its result.
  *
  * @param[in] format  printf format of the text.
  * @param[in] ...     The format's arguments.

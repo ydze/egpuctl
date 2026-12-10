@@ -125,7 +125,7 @@ SOFTDEP_FILE = "/etc/modprobe.d/egpuctl-softdep.conf"
 WORKS = "The block works: modprobe would load none of nvidia, nvidia_modeset, nvidia_drm and nvidia_uvm (modprobe --show-depends)"
 
 # What status says to fix a block that doesn't work.
-FIX = f"'sudo egpuctl system --prepare', then a reboot, should fix it: it writes {BLOCK} as v4 did, and {SOFTDEP_FILE}, without which modprobe skips the install line of a module with a softdep"
+FIX = f"'sudo egpuctl system --prepare', then a reboot, should fix it: it writes {BLOCK}, and {SOFTDEP_FILE}, without which modprobe skips the install line of a module with a softdep"
 
 
 def skipped(asked, loaded):

@@ -5,14 +5,14 @@
  *
  * @details Gives the offset of every register egpuctl reads or writes, the mask of every field
  * in them it looks at, and the values of those fields, under the specification's names, so that
- * the code says Link Control 2 and Target Link Speed where v4 wrote CAP_EXP+30.w and 000f. A
- * register lies at an offset into a capability: a structure in the device's configuration space,
- * whose own place differs from device to device and which libpci finds (pcie.c). v4 named each
- * register in setpci's notation, quoted below in brackets: CAP_EXP+30.w is the 16-bit register
- * 0x30 bytes into the PCI Express capability, ECAP_L1PM+08.l the 32-bit one 8 bytes into the L1
- * PM Substates extended capability. It is needed so that each number is written once, where a
- * review can check it against the specification. It is used wherever egpuctl reads, writes or
- * shows a register.
+ * the code says Link Control 2 and Target Link Speed, not CAP_EXP+30.w and 000f. A register lies
+ * at an offset into a capability: a structure in the device's configuration space, whose own place
+ * differs from device to device and which libpci finds (pcie.c). Each register's name in setpci's
+ * notation, which plans and messages show, is quoted below in brackets: CAP_EXP+30.w is the
+ * 16-bit register 0x30 bytes into the PCI Express capability, ECAP_L1PM+08.l the 32-bit one 8
+ * bytes into the L1 PM Substates extended capability. It is needed so that each number is written
+ * once, where a review can check it against the specification. It is used wherever egpuctl reads,
+ * writes or shows a register.
  *
  * @par Fields
  * A field is a mask over its register, and pcie_field() shifts it down: the PCI Express
@@ -149,15 +149,15 @@ constexpr unsigned PCIE_LINK_CONTROL_2 = 0x30;
 constexpr uint32_t PCIE_LINK_CONTROL_2_TARGET_LINK_SPEED = 0x000f;
 /** Hardware Autonomous Speed Disable: the link no longer changes its speed on its own. */
 constexpr uint32_t PCIE_LINK_CONTROL_2_HW_AUTONOMOUS_SPEED_DISABLE = 0x0020;
-/** Both: the bits the lock sets, v4's mask 002f. */
+/** Both: the bits the lock sets, the mask 002f. */
 constexpr uint32_t PCIE_LINK_CONTROL_2_LOCK = PCIE_LINK_CONTROL_2_TARGET_LINK_SPEED | PCIE_LINK_CONTROL_2_HW_AUTONOMOUS_SPEED_DISABLE;
 /** @} */
 
 /**
  * @name L1 PM Substates Control 1
- * A register of the L1 PM Substates extended capability, 32 bits [ECAP_L1PM+08.l]. v4 read and
- * wrote ECAP_L1PM+04.l instead, the L1 PM Substates Capabilities register, whose bits only say
- * what the device supports (see Feature parity in docs/parity.md).
+ * A register of the L1 PM Substates extended capability, 32 bits [ECAP_L1PM+08.l]. It holds the
+ * enable bits; the L1 PM Substates Capabilities register before it, at 04, is read-only, and its
+ * bits only say what the device supports.
  */
 /** @{ */
 /** The register's offset. */
@@ -170,7 +170,7 @@ constexpr uint32_t PCIE_L1_PM_SUBSTATES_PCI_PM_L1_1_ENABLE = 0x00000002;
 constexpr uint32_t PCIE_L1_PM_SUBSTATES_ASPM_L1_2_ENABLE = 0x00000004;
 /** ASPM L1.1 Enable. */
 constexpr uint32_t PCIE_L1_PM_SUBSTATES_ASPM_L1_1_ENABLE = 0x00000008;
-/** All four: the bits v4 turns off, its mask 0x0000000f. */
+/** All four: the bits the lock turns off, the mask 0x0000000f. */
 constexpr uint32_t PCIE_L1_PM_SUBSTATES_ENABLES = PCIE_L1_PM_SUBSTATES_PCI_PM_L1_2_ENABLE | PCIE_L1_PM_SUBSTATES_PCI_PM_L1_1_ENABLE | PCIE_L1_PM_SUBSTATES_ASPM_L1_2_ENABLE | PCIE_L1_PM_SUBSTATES_ASPM_L1_1_ENABLE;
 /** @} */
 

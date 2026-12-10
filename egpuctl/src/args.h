@@ -43,7 +43,7 @@ enum action {
     /** For the commands without actions. */
     ACTION_NONE,
     /**
-     * link --lock GEN: v4's run, with the clocks at the driver's defaults; clock --lock CLOCKS:
+     * link --lock GEN: the lock, with the clocks at the driver's defaults; clock --lock CLOCKS:
      * the clocks CLOCKS asks for.
      */
     ACTION_LOCK,
@@ -52,9 +52,9 @@ enum action {
      * the driver's defaults.
      */
     ACTION_UNLOCK,
-    /** system --prepare: v4's prepare. */
+    /** system --prepare: the driver blocks put in place. */
     ACTION_PREPARE,
-    /** system --restore: v4's uninstall. */
+    /** system --restore: the driver blocks taken away. */
     ACTION_RESTORE,
 };
 
@@ -90,30 +90,30 @@ constexpr size_t PCI_ADDRESS_SIZE = sizeof "0000:03:00.0";
 /**
  * @brief CLOCKS: what clock --lock takes, and what the lock record and the clock record keep.
  *
- * @details clock --lock takes low or none, and the clock record keeps that. The lock record keeps
- * v4's CLOCKS: link --lock leaves the clocks at the driver's defaults, "none", but a record that
- * v4 or an older egpuctl wrote with run 4 low or run 4 p0 says "low" or "p0".
+ * @details clock --lock takes low or none, and the clock record keeps that. link --lock leaves
+ * the clocks at the driver's defaults, so its lock record says "none"; a lock record that the old
+ * run command wrote with run 4 low or run 4 p0 says "low" or "p0", which status still reads.
  */
 enum clocks {
     /** The driver's defaults. */
     CLOCKS_NONE,
     /**
      * clock's low: the lowest memory clock the driver lists, and the lowest graphics clock it
-     * lists with it. In the lock record, v4's low: graphics clocks 210-1000 MHz, the power limit
+     * lists with it. In the lock record, run's low: graphics clocks 210-1000 MHz, the power limit
      * at its minimum.
      */
     CLOCKS_LOW,
-    /** v4's p0, in the lock record only: the GPU pinned at high clocks. */
+    /** run's p0, in the lock record only: the GPU pinned at high clocks. */
     CLOCKS_P0,
 };
 
 /**
- * @brief Parses CLOCKS as v4 checked it: "low", "p0" or "none".
+ * @brief Parses CLOCKS as a record holds it: "low", "p0" or "none".
  *
- * @details Accepts exactly one of v4's three names, `^(low|p0|none)$`, and nothing else. It is
- * needed to read the CLOCKS member of a record, which v4 or an older egpuctl may have written
- * with any of the three; clock --lock itself takes only low and none, which args_parse() checks.
- * It is used whenever a lock record or a clock record is read.
+ * @details Accepts exactly one of the three names, `^(low|p0|none)$`, and nothing else. It is
+ * needed to read the CLOCKS member of a record, which the old run command may have written with
+ * any of the three; clock --lock itself takes only low and none, which args_parse() checks. It is
+ * used whenever a lock record or a clock record is read.
  *
  * @param[in]  arg     NUL-terminated text to parse.
  * @param[out] clocks  Receives the value; set only on success.
@@ -124,10 +124,10 @@ enum clocks {
 [[nodiscard]] bool args_parse_clocks(const char *arg, enum clocks *clocks);
 
 /**
- * @brief Returns the name of a CLOCKS value, as v4 spelled it: "low", "p0" or "none".
+ * @brief Returns the name of a CLOCKS value: "low", "p0" or "none".
  *
  * @details Gives the name args_parse_clocks() takes back. It is needed so that messages, JSON
- * lines and the records spell CLOCKS as v4 did. It is used whenever a CLOCKS value is shown,
+ * lines and the records spell CLOCKS alike. It is used whenever a CLOCKS value is shown,
  * written into a record, or compared with one read from a record.
  *
  * @param[in] clocks  A CLOCKS value.
@@ -139,12 +139,12 @@ enum clocks {
 /**
  * @brief Tells whether @p text is a full PCI address in lowercase, such as 0000:03:00.0.
  *
- * @details Checks @p text position by position against v4's BDF_RE,
- * `^[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7]$`. It is needed because an address becomes part of
- * a path under /sys, so only text in the exact form of a device's folder name may get that far;
- * v4 used the same pattern to walk the PCI path in sysfs. It is used whenever an address comes
- * from outside the code: the ADDRESS after --gpu, a folder name in /sys/bus/pci/devices or in a
- * device's path, and the GPU named in a record.
+ * @details Checks @p text position by position against
+ * `^[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7]$`, the form of a device's folder name in sysfs. It
+ * is needed because an address becomes part of a path under /sys, so only text in the exact form
+ * of a device's folder name may get that far. It is used whenever an address comes from outside
+ * the code: the ADDRESS after --gpu, a folder name in /sys/bus/pci/devices or in a device's path,
+ * and the GPU named in a record.
  *
  * @param[in] text  NUL-terminated text to check.
  *
@@ -235,7 +235,7 @@ enum args_error {
  *
  *   GEN       1, 2, 3 or 4
  *   CLOCKS    low or none
- *   ADDRESS   a full PCI address in lowercase, such as 0000:03:00.0 (v4's pattern)
+ *   ADDRESS   a full PCI address in lowercase, such as 0000:03:00.0
  * @endverbatim
  *
  * @param[in]  argc  Number of arguments, the program's name included.

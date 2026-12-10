@@ -6,9 +6,9 @@
  * string literals, in groups by the command or the part of the program that shows them. The code
  * prints a text as a literal format string, so the compiler checks every placeholder against the
  * values printed with it (-Wformat); and the texts are compiled in because a program that runs as
- * root takes no instructions from files (S2). In one place, they can also be read and kept in
- * v4's words as a whole. It is used wherever egpuctl prints something: on the terminal, in the
- * journal and in JSON lines.
+ * root takes no instructions from files (S2). In one place, they can also be read and changed as
+ * a whole, so that egpuctl speaks with one voice. It is used wherever egpuctl prints something: on
+ * the terminal, in the journal and in JSON lines.
  *
  * @par Conventions
  * No text ends with a line break: the code that prints it adds one. In a text of several lines,
@@ -151,11 +151,9 @@
     "leaves alone what is already in place.\n" \
     "\n" \
     "--restore removes those blocks again: both files in /etc/modprobe.d and the\n" \
-    "kernel parameters, then it rebuilds the GRUB menu. If egpu-linklock v3 or v4\n" \
-    "left its boot service behind, it removes that too, but it leaves their copy in\n" \
-    "/usr/local/sbin for you to delete. Reboot afterwards. Without the link lock,\n" \
-    "the NVIDIA driver loads at boot as before, and rendering on the eGPU will reset\n" \
-    "the laptop again. egpuctl itself comes with its package:\n" \
+    "kernel parameters, then it rebuilds the GRUB menu. Reboot afterwards. Without\n" \
+    "the link lock, the NVIDIA driver loads at boot as before, and rendering on the\n" \
+    "eGPU will reset the laptop again. egpuctl itself comes with its package:\n" \
     "'sudo pacman -R egpuctl' removes it.\n" \
     "\n" \
     "--plan prepare and --plan restore show what --prepare or --restore would\n" \
@@ -192,7 +190,7 @@
 /**
  * @name Environment
  * main.c empties the environment before anything else (S2). glibc's clearenv() never fails, but
- * should it, egpuctl stops; v4 had no such step.
+ * should it, egpuctl stops.
  */
 /** @{ */
 #define TXT_ENVIRONMENT_NOT_CLEARED "Could not clear the environment, so egpuctl stops here."
@@ -226,8 +224,7 @@
 
 /**
  * @name Preflight checks
- * The checks before a command reads or changes the hardware, as v4's preflight() made them
- * (host.c).
+ * The checks before a command reads or changes the hardware (host.c).
  */
 /** @{ */
 #define TXT_PREFLIGHT_NOT_ROOT "Please run with sudo."
@@ -237,7 +234,7 @@
 /**
  * @name Run lock
  * One link --lock, link --unlock, clock --lock, clock --unlock, system --prepare or system
- * --restore at a time (runlock.c, H7); v4 had no such lock.
+ * --restore at a time (runlock.c, H7).
  */
 /** @{ */
 #define TXT_RUNLOCK_BUSY "Another egpuctl link --lock, link --unlock, clock --lock, clock --unlock, system --prepare or system --restore is running. Try again once it has finished."
@@ -247,7 +244,7 @@
 
 /**
  * @name Laptop: supergfxd
- * v4's warn_conflicts(): three warnings, one per line, when supergfxd is enabled (host.c).
+ * Three warnings, one per line, when supergfxd is enabled or running (host.c).
  */
 /** @{ */
 #define TXT_HOST_SUPERGFXD_1 "supergfxd (ASUS GPU switching) is enabled. It treats the eGPU as a built-in laptop GPU:"
@@ -257,8 +254,8 @@
 
 /**
  * @name Laptop: whether the block works
- * Whether the block for apps works, as "modprobe --show-depends" tells it (host.c). v4 only
- * looked whether the block file has its line.
+ * Whether the block for apps works, as "modprobe --show-depends" tells it (host.c): modprobe can
+ * skip the block file's line even where the file has it.
  */
 /** @{ */
 #define TXT_HOST_BLOCK_WORKS "The block works: modprobe would load none of nvidia, nvidia_modeset, nvidia_drm and nvidia_uvm (modprobe --show-depends)"
@@ -268,7 +265,7 @@
  * After TXT_HOST_BLOCK_SKIPPED, where prepare would change the block file or the softdep file.
  * `%s`: the block file; `%s`: the softdep file.
  */
-#define TXT_HOST_BLOCK_FIX "'sudo egpuctl system --prepare', then a reboot, should fix it: it writes %s as v4 did, and %s, without which modprobe skips the install line of a module with a softdep"
+#define TXT_HOST_BLOCK_FIX "'sudo egpuctl system --prepare', then a reboot, should fix it: it writes %s, and %s, without which modprobe skips the install line of a module with a softdep"
 /**
  * After TXT_HOST_BLOCK_SKIPPED, where both files are as prepare writes them. `%s`: the module
  * asked for.
@@ -292,7 +289,7 @@
 
 /**
  * @name Finding the eGPU
- * v4's discover(): the GPU, and the PCI path from it up to the root port (egpu.c).
+ * The GPU, and the PCI path from it up to the root port (egpu.c).
  */
 /** @{ */
 /** `%s`: the PCI path from the GPU up to the root port, as egpu_join() writes it. */
@@ -312,7 +309,7 @@
 
 /**
  * @name PCI registers: link speeds
- * A link speed, as v4's gen_name() names it (pcie.c).
+ * A link speed, as pcie_speed_text() names it (pcie.c).
  */
 /** @{ */
 #define TXT_PCIE_SPEED_GEN1 "2.5GT/s (Gen1)"
@@ -320,13 +317,13 @@
 #define TXT_PCIE_SPEED_GEN3 "8GT/s (Gen3)"
 #define TXT_PCIE_SPEED_GEN4 "16GT/s (Gen4)"
 #define TXT_PCIE_SPEED_GEN5 "32GT/s (Gen5)"
-/** `%u`: a speed v4 has no name for. */
+/** `%u`: a speed none of the above names. */
 #define TXT_PCIE_SPEED_UNKNOWN "unknown (%u)"
 /** @} */
 
 /**
  * @name PCI registers: port types
- * A Device/Port Type, as v4's type_name() names it (pcie.c).
+ * A Device/Port Type, as pcie_type_text() names it (pcie.c).
  */
 /** @{ */
 #define TXT_PCIE_TYPE_ENDPOINT "endpoint"
@@ -334,13 +331,13 @@
 #define TXT_PCIE_TYPE_ROOT_PORT "root port"
 #define TXT_PCIE_TYPE_UPSTREAM "switch upstream port"
 #define TXT_PCIE_TYPE_DOWNSTREAM "switch downstream port"
-/** `%u`: a type v4 has no name for. */
+/** `%u`: a type none of the above names. */
 #define TXT_PCIE_TYPE_OTHER "port type %u"
 /** @} */
 
 /**
  * @name PCI registers: Link Status
- * The link's speed and width in Link Status, as v4's link_line() shows them (pcie.c).
+ * The link's speed and width in Link Status, as pcie_link_text() shows them (pcie.c).
  */
 /** @{ */
 /** `%s`: the speed; `%u`: the width. */
@@ -350,7 +347,7 @@
 
 /**
  * @name PCI registers: Link Control 2
- * The target speed and autonomous speed changes, as v4's lnkctl2_line() shows them (pcie.c).
+ * The target speed and autonomous speed changes, as pcie_lnkctl2_text() shows them (pcie.c).
  */
 /** @{ */
 /** `%s`: the target speed; `%s`: TXT_PCIE_AUTONOMOUS_ON or TXT_PCIE_AUTONOMOUS_OFF. */
@@ -362,7 +359,7 @@
 
 /**
  * @name PCI registers: ASPM
- * ASPM Control in Link Control, as v4's aspm_line() shows it (pcie.c).
+ * ASPM Control in Link Control, as pcie_aspm_text() shows it (pcie.c).
  */
 /** @{ */
 #define TXT_PCIE_ASPM_OFF "ASPM off"
@@ -374,7 +371,7 @@
 
 /**
  * @name PCI registers: L1 substates
- * The enable bits of L1 PM Substates Control 1, as v4's l1ss_line() shows them (pcie.c).
+ * The enable bits of L1 PM Substates Control 1, as pcie_l1ss_text() shows them (pcie.c).
  */
 /** @{ */
 #define TXT_PCIE_L1SS_OFF "L1 substates off"
@@ -395,8 +392,7 @@
 
 /**
  * @name The eGPU's link
- * v4's show_state(): the link, and the registers of the port above the GPU and of the GPU
- * (link.c).
+ * The link, and the registers of the port above the GPU and of the GPU (link.c).
  */
 /** @{ */
 /**
@@ -405,7 +401,7 @@
  */
 #define TXT_LINK_NOW "GPU link now: %s   (GPU max %s, port max %s)"
 /**
- * `%s`: the device; then in v4's words, `%s`: its Link Control 2; `%s`: ASPM; `%s`: L1
+ * `%s`: the device; then in pcie.c's words, `%s`: its Link Control 2; `%s`: ASPM; `%s`: L1
  * substates.
  */
 #define TXT_LINK_DEVICE "%s: %s; %s; %s"
@@ -414,7 +410,7 @@
 /**
  * @name Lock record
  * What the last run in this boot did, and whether its lock still applies (record.c). status
- * shows it where v4 showed its "Automatic setup".
+ * shows it first.
  */
 /** @{ */
 /** `%s`: the run's last message; `%lld`: when it ran, in seconds after boot. */
@@ -426,7 +422,7 @@
 #define TXT_RECORD_UNREADABLE "The lock record %s can't be read"
 #define TXT_RECORD_APPLIES "The lock still applies: the same GPU, and Link Control 2 still holds it"
 #define TXT_RECORD_GPU_CHANGED "The lock is lost: the GPU went away or came back since. Don't use the eGPU; reboot."
-/** `%s`: the device; `%s`: what its Link Control 2 holds now, in v4's words. */
+/** `%s`: the device; `%s`: what its Link Control 2 holds now, in pcie.c's words. */
 #define TXT_RECORD_LNKCTL2_CHANGED "The lock is lost: Link Control 2 of %s no longer holds it (%s). Don't use the eGPU; reboot."
 /**
  * A warning, as the run's own result stands. `%s`: the record's file; `%s`: why, in the C
@@ -456,7 +452,7 @@
 
 /**
  * @name Status
- * What status shows, in v4's order (status.c).
+ * What status shows, in the order it shows it (status.c).
  */
 /** @{ */
 #define TXT_STATUS_STEP_LOCK "Link lock"
@@ -485,7 +481,7 @@
 /**
  * @name Files in /etc and /boot
  * Reading, writing and removing the files of system --prepare and --restore (files.c). Before a
- * failure, a warning gives its reason, as v4's tools printed theirs before its message.
+ * failure, a warning gives its reason.
  */
 /** @{ */
 /** `%s`: the file; `%s`: the reason, in the C library's words. */
@@ -502,8 +498,7 @@
 
 /**
  * @name GRUB
- * The GRUB file and menu, as v4's apply_blocks(), remove_blocks() and update_grub_cfg() changed
- * them (grub.c).
+ * The GRUB file and menu, as system --prepare and --restore change them (grub.c).
  */
 /** @{ */
 /** `%s`: the GRUB file, /etc/default/grub. */
@@ -514,8 +509,8 @@
 #define TXT_GRUB_EDIT_FAILED "Editing %s failed"
 #define TXT_GRUB_MENU_UP_TO_DATE "GRUB menu already up to date"
 /**
- * `%s`: the program, update-grub or grub-mkconfig. Unlike with v4, the program's lines come only
- * once it has finished.
+ * `%s`: the program, update-grub or grub-mkconfig. Its lines come only once it has finished, so
+ * this text first says what takes the time.
  */
 #define TXT_GRUB_UPDATING "Updating the GRUB menu with %s"
 /** `%s`: the program. */
@@ -532,7 +527,7 @@
 /**
  * @name Dry runs
  * The plans of every command (--plan): every step's title ends in TXT_DRY_RUN_STEP, and the
- * result is TXT_DRY_RUN_DONE, on the terminal after v4's "== ".
+ * result is TXT_DRY_RUN_DONE, on the terminal after "== ".
  */
 /** @{ */
 #define TXT_DRY_RUN_STEP " (dry run)"
@@ -542,8 +537,8 @@
 
 /**
  * @name system --prepare
- * v4's cmd_prepare() and apply_blocks() (blocks.c). The plan, --plan prepare, says "Would ..."
- * where prepare changes something.
+ * What prepare says (blocks.c). The plan, --plan prepare, says "Would ..." where prepare changes
+ * something.
  */
 /** @{ */
 #define TXT_PREPARE_STEP "Blocking automatic loading of the NVIDIA driver"
@@ -551,7 +546,7 @@
 /** `%s`: TXT_PREPARE_BLOCK or TXT_PREPARE_SOFTDEP; `%s`: its file. */
 #define TXT_PREPARE_IN_PLACE "%s: already in place (%s)"
 #define TXT_PREPARE_BLOCK "Block for apps / nvidia-modprobe"
-/** The block v4 didn't have. */
+/** The softdep file, without which modprobe skips the block file's line for such a module. */
 #define TXT_PREPARE_SOFTDEP "Block for modules with a softdep"
 /** `%s`: the block file, or the softdep file. */
 #define TXT_PREPARE_BLOCK_CREATED "Created %s"
@@ -571,7 +566,7 @@
 #define TXT_PREPARE_BACKUP_FAILED "Could not back up %s"
 /** The result line's text. */
 #define TXT_PREPARE_DONE "Done. Reboot now."
-/** v4's closing text on the terminal, without its last line, which pointed to its install. */
+/** The closing text on the terminal. */
 #define TXT_PREPARE_CLOSING \
     "== " TXT_PREPARE_DONE " After the reboot the eGPU stays unused until you run:\n" \
     "       sudo egpuctl link --lock 4"
@@ -579,22 +574,16 @@
 
 /**
  * @name system --restore
- * v4's cmd_uninstall() and remove_blocks() (blocks.c). The plan, --plan restore, says
- * "Would ..." where restore changes something.
+ * What restore says (blocks.c). The plan, --plan restore, says "Would ..." where restore changes
+ * something.
  */
 /** @{ */
-#define TXT_RESTORE_STEP_SETUP "Removing the automatic setup"
-#define TXT_RESTORE_STEP_SETUP_DRY TXT_RESTORE_STEP_SETUP TXT_DRY_RUN_STEP
 #define TXT_RESTORE_STEP_BLOCKS "Removing the driver-autoload blocks"
 #define TXT_RESTORE_STEP_BLOCKS_DRY TXT_RESTORE_STEP_BLOCKS TXT_DRY_RUN_STEP
 /** `%s`: the file. */
 #define TXT_RESTORE_REMOVED "Removed %s"
 /** `%s`: the file. */
 #define TXT_RESTORE_WOULD_REMOVE "Would remove %s"
-/** `%s`: the copy of itself that egpu-linklock v3 or v4 installed, which v4 removed. */
-#define TXT_RESTORE_COPY_KEPT "Kept %s, which egpu-linklock installed: delete it by hand once you no longer need it"
-/** `%s`: the same. */
-#define TXT_RESTORE_COPY_WOULD_KEEP "Would keep %s, which egpu-linklock installed: delete it by hand once you no longer need it"
 /** `%s`: the block file. */
 #define TXT_RESTORE_BLOCK_ABSENT "%s is not there; nothing to remove"
 /** `%s`: the kernel parameters. */
@@ -605,7 +594,7 @@
 #define TXT_RESTORE_PARAMS_ABSENT "The boot parameters are not in %s; nothing to remove"
 /** The result line's text. */
 #define TXT_RESTORE_DONE "Done. Reboot to return to the normal setup."
-/** v4's closing text on the terminal. */
+/** The closing text on the terminal. */
 #define TXT_RESTORE_CLOSING \
     "== " TXT_RESTORE_DONE " Note: without the link lock, the NVIDIA\n" \
     "   driver loads at boot as before, and rendering on the eGPU will reset the laptop again."
@@ -613,9 +602,7 @@
 
 /**
  * @name link --lock: steps
- * The titles of v4's cmd_run(): its checks, then five steps (run.c). Where v4 named its own
- * commands, the texts of link --lock name egpuctl's: system --prepare for v4's install, link
- * --lock for its run, and egpuctl's journal tag for v4's.
+ * The titles of link --lock: its checks, then five steps (run.c).
  */
 /** @{ */
 #define TXT_RUN_STEP_CHECKS "Checks"
@@ -631,8 +618,9 @@
 
 /**
  * @name link --lock: the driver loaded already
- * v4's explain_loaded(): one failure for each block that is missing, then one for both in place.
- * In each, `%s` is TXT_RUN_LOADED_AT, or "" if the kernel log doesn't say when the driver loaded.
+ * Why the driver could load: one failure for each block that is missing, then one for both in
+ * place. In each, `%s` is TXT_RUN_LOADED_AT, or "" if the kernel log doesn't say when the driver
+ * loaded.
  */
 /** @{ */
 #define TXT_RUN_LOADED_NO_BLOCK \
@@ -652,7 +640,7 @@
     "        journalctl -b -o short-monotonic | grep -m8 -iE 'nvidia|NVRM|egpuctl'"
 /**
  * Both blocks in place, but modprobe gets past the one for apps, which the warnings before it
- * say; v4 didn't check that.
+ * say.
  */
 #define TXT_RUN_LOADED_SKIPPED \
     "The NVIDIA driver is already loaded%s, so the link can't be changed safely.\n" \
@@ -664,14 +652,14 @@
 
 /**
  * @name link --lock: checks
- * The checks before the steps, as v4's cmd_run() made them (run.c).
+ * The checks before the steps (run.c).
  */
 /** @{ */
 /** `%s`: the driver, as the GPU's driver link names it. */
 #define TXT_RUN_GPU_BOUND "The GPU is already bound to the '%s' driver. Run 'sudo egpuctl system --prepare', reboot, then try again."
 /** `%s`: the port above the GPU. */
 #define TXT_RUN_PORT_UNREADABLE "Cannot read the PCIe capability of %s"
-/** `%s`: the port; `%s`: its Device/Port Type, in v4's words. */
+/** `%s`: the port; `%s`: its Device/Port Type, as pcie_type_text() names it. */
 #define TXT_RUN_NOT_SWITCH_PORT "%s above the GPU is a %s, not an eGPU switch port. Stopping."
 #define TXT_RUN_CLX_ON "USB4 low-power states (CLx) are still enabled; 'sudo egpuctl system --prepare' + reboot turns them off"
 #define TXT_RUN_NOT_BLOCKED "Driver autoload is not fully blocked; run 'sudo egpuctl system --prepare' and reboot"
@@ -683,9 +671,9 @@
 
 /**
  * @name link --lock: the target changed (H1)
- * Before each step that writes, and before the retrain, the target is checked again; v4 didn't,
- * and egpuctl stops with the code gpu-changed. `%s`: the GPU; for TXT_RUN_PORT_MOVED, `%s`: the
- * port, then the GPU.
+ * Before each step that writes, and before the retrain, the target is checked again, and egpuctl
+ * stops with the code gpu-changed. `%s`: the GPU; for TXT_RUN_PORT_MOVED, `%s`: the port, then the
+ * GPU.
  */
 /** @{ */
 /** Ends each of the texts after it. */
@@ -708,12 +696,12 @@
 
 /**
  * @name link --lock: step 2
- * Each link once ASPM and L1 substates are off, as v4's report_link() showed it (run.c).
+ * Each link once ASPM and L1 substates are off (run.c).
  */
 /** @{ */
 /**
- * `%s`: the port; `%s`: the device below it; then in v4's words, `%s`: the port's ASPM; `%s`: the
- * device's; `%s`: the device's L1 substates.
+ * `%s`: the port; `%s`: the device below it; then in pcie.c's words, `%s`: the port's ASPM; `%s`:
+ * the device's; `%s`: the device's L1 substates.
  */
 #define TXT_RUN_LINK "link %s -> %s: port %s, device %s, %s"
 /** @} */
@@ -740,8 +728,8 @@
 /**
  * @name link --lock: Ctrl+C held (R3)
  * Ctrl+C or a termination signal arrived during the lock, or while the driver loaded, and was held
- * until that step was checked; v4 had no such hold, and egpuctl stops with the code interrupted.
- * `%s`: the signal, such as "SIGINT".
+ * until that step was checked; then egpuctl stops with the code interrupted. `%s`: the signal,
+ * such as "SIGINT".
  */
 /** @{ */
 #define TXT_RUN_INTERRUPTED "Stopped by %s, held until the lock was done: the link is locked, but the driver was NOT loaded."
@@ -771,9 +759,9 @@
 /**
  * @name link --lock: the target changed after the load (H1)
  * Once the driver is loaded, before step 4's writes: the lock is lost then, so these say to
- * reboot, with the code gpu-lost-after-load, and a GPU that doesn't answer gets v4's
- * TXT_RUN_GPU_LOST_AFTER_LOAD; v4 didn't check. `%s`: the GPU; for TXT_RUN_PORT_CHANGED_LOADED,
- * `%s`: the port, then the GPU.
+ * reboot, with the code gpu-lost-after-load, and a GPU that doesn't answer gets
+ * TXT_RUN_GPU_LOST_AFTER_LOAD. `%s`: the GPU; for TXT_RUN_PORT_CHANGED_LOADED, `%s`: the port,
+ * then the GPU.
  */
 /** @{ */
 /** Ends each of the texts after it. */
@@ -784,7 +772,7 @@
 
 /**
  * @name link --lock: step 5
- * v4's set_clocks() for CLOCKS none, which link --lock does (run.c).
+ * Persistence mode on, and the clocks and the power left at the driver's defaults (run.c).
  */
 /** @{ */
 #define TXT_RUN_SMI_MISSING "nvidia-smi not found; clocks untouched"
@@ -794,7 +782,7 @@
 
 /**
  * @name link --lock: the end
- * The last message of a run that succeeded, and v4's closing text (run.c).
+ * The last message of a run that succeeded, and the closing text (run.c).
  */
 /** @{ */
 /**
@@ -803,8 +791,8 @@
  */
 #define TXT_RUN_DONE "Setup finished: Gen%u lock, clocks=%s"
 /**
- * v4's closing text, when stdout is a terminal. Where v4 said "this script", egpuctl names
- * itself; its journal tag is egpuctl's. `%s`: the speed of the lock.
+ * The closing text, when stdout is a terminal: how to use the eGPU, and where to look should the
+ * laptop reset. `%s`: the speed of the lock.
  */
 #define TXT_RUN_READY \
     "== Ready. The eGPU link is locked at %s and the NVIDIA driver is loaded.\n" \
@@ -816,9 +804,8 @@
 
 /**
  * @name link: registers that can't be written (H3)
- * A register that can't be read isn't written (H3), and a warning says why, as v4's wr() warned
- * before it went on or stopped. So does a write that fails, which v4's setpci never noticed
- * (run.c).
+ * A register that can't be read isn't written (H3), and a warning says why before the run goes on
+ * or stops. So does a write that fails, which libpci reports (run.c).
  */
 /** @{ */
 /**

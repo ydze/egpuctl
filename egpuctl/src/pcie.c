@@ -4,7 +4,7 @@
  *
  * @details Implements pcie.h with libpci, opened on the first access with its sysfs method alone,
  * so that it never falls back to I/O ports or /dev/mem, past the kernel. A table gives each
- * register's place, offset, width and v4's name; each access finds the register's capability
+ * register's place, offset, width and setpci's name; each access finds the register's capability
  * afresh and checks that the register lies in its part of the configuration space. libpci's
  * errors stop egpuctl, and its warnings are dropped, as the reads and writes report every failure
  * themselves. Keeping every register access in this one file is needed so that a review finds
@@ -42,13 +42,13 @@ enum place {
     IN_L1_PM_SUBSTATES,
 };
 
-/** @brief Where a register lies, how wide it is, and v4's name for it. */
+/** @brief Where a register lies, how wide it is, and its name in setpci's notation. */
 struct reg_info {
     /** The part of the configuration space it lies in. */
     enum place place;
     /** Its offset from the start of that part. */
     unsigned offset;
-    /** Its width in bytes: 2 or 4, v4's .w and .l. */
+    /** Its width in bytes: 2 or 4, setpci's .w and .l. */
     unsigned width;
     /** Its name in setpci's notation, shown as it is, like the command names; not a text. */
     const char *name;
@@ -343,10 +343,11 @@ enum pcie_status pcie_read(const char address[static PCI_ADDRESS_SIZE], enum pci
 }
 
 /**
- * @brief Tells whether egpuctl writes @p reg: the three registers v4 writes, and nothing else.
+ * @brief Tells whether egpuctl writes @p reg: the three registers the lock writes, and nothing
+ * else.
  *
  * @details Allows Link Control, Link Control 2 and L1 PM Substates Control 1. It is needed so
- * that a mistake elsewhere can't make egpuctl write a register v4 never wrote. It is used at the
+ * that a mistake elsewhere can't make egpuctl write any other register. It is used at the
  * start of pcie_write().
  *
  * @param[in] reg  The register.
@@ -379,7 +380,7 @@ enum pcie_status pcie_write(const char address[static PCI_ADDRESS_SIZE], enum pc
     }
     if (status == PCIE_OK) {
         // libpci opens the config file for writing for this, then closes it with the device.
-        // It reports a write the kernel refused, which setpci, and so v4, never noticed. Bits of
+        // It reports a write the kernel refused, which setpci never notices. Bits of
         // VALUE and MASK past the register's width don't count, so WRITTEN is what it holds.
         const uint32_t all_ones = width == 2 ? UINT16_MAX : UINT32_MAX;
         const uint32_t result = pcie_masked(old, value, mask) & all_ones;
@@ -411,7 +412,7 @@ unsigned pcie_field(uint32_t value, uint32_t mask)
 /**
  * @brief Writes a printf-style text into a buffer of PCIE_TEXT_SIZE.
  *
- * @details Formats the text, which always fits. The numbers in v4's words come from fields of 6
+ * @details Formats the text, which always fits. The numbers in the words come from fields of 6
  * bits at most, so the longest is "target 2.5GT/s (Gen1), autonomous speed changes OFF", 51
  * characters, and test_pcie puts every value of every field into words. The longest write is
  * "ECAP_L1PM+08.l=ffffffff:ffffffff", 32. It is needed so that every text is built the same way,
@@ -462,7 +463,7 @@ void pcie_write_text(char text[static PCIE_TEXT_SIZE], enum pcie_reg reg, uint32
     put(text, "%s=%0*x:%0*x", registers[reg].name, digits(reg), value, digits(reg), mask);
 }
 
-// ---- v4's words for register values.
+// ---- Words for register values.
 
 void pcie_speed_text(char text[static PCIE_TEXT_SIZE], unsigned speed)
 {
@@ -548,7 +549,7 @@ void pcie_l1ss_text(char text[static PCIE_TEXT_SIZE], uint32_t control_1)
     }
 }
 
-// ---- A device's registers, read and put in v4's words.
+// ---- A device's registers, read and put in words.
 
 bool pcie_port_type(const char address[static PCI_ADDRESS_SIZE], unsigned *type)
 {
@@ -610,7 +611,8 @@ void pcie_l1ss_words(char text[static PCIE_TEXT_SIZE], enum pcie_status status, 
     if (status == PCIE_OK) {
         pcie_l1ss_text(text, control_1);
     } else {
-        // v4's words for "no such capability" too.
+        // A device that doesn't answer gets the same words: either way there is no capability
+        // to read, and no L1 substate is on that egpuctl could see.
         put(text, "%s", TXT_PCIE_L1SS_NONE);
     }
 }

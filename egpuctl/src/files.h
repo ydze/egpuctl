@@ -3,8 +3,8 @@
  * @brief The files system --prepare and --restore change in /etc and /boot: read whole, searched,
  * written whole and removed (S6).
  *
- * @details Every file read here can be written only by root, and is read for what it holds, as v4
- * read it: a link at the end of a path is followed, as v4's `[[ -f ]]`, grep and sed follow one,
+ * @details Every file read here can be written only by root, and is read for what it holds, as
+ * modprobe and update-grub read it: a link at the end of a path is followed, as they follow one,
  * and only a regular file counts. A file is written whole: a temporary file next to it
  * (NAME.egpuctl-XXXXXX), its data synced, then renamed over the old one, and the folder synced. A
  * reader sees the old file or the new one, never a part of it, and a crash leaves the old one, at
@@ -75,7 +75,7 @@ struct files_data {
 enum files_status {
     /** Read whole. */
     FILES_OK,
-    /** Not there, or not a regular file: v4's `[[ -f ]]` is false. */
+    /** Not there, or not a regular file. */
     FILES_MISSING,
     /** Longer than FILES_SIZE. */
     FILES_TOO_LONG,
@@ -84,10 +84,11 @@ enum files_status {
 };
 
 /**
- * @brief Tells whether a regular file is at @p path, maybe behind a link: v4's `[[ -f PATH ]]`.
+ * @brief Tells whether a regular file is at @p path, maybe behind a link.
  *
- * @details It is needed wherever v4 tested for a file before it acted on it. It is used by system
- * --restore for each file it may remove, and before a file is read whole or searched.
+ * @details It is needed because only a regular file is read, searched or removed: a folder or a
+ * device in its place is left alone. It is used by system --restore for each file it may remove,
+ * and before a file is read whole or searched.
  *
  * @param[in] path  The path.
  *
@@ -114,8 +115,7 @@ enum files_status {
 [[nodiscard]] enum files_status files_read(const char *path, struct files_data *file);
 
 /**
- * @brief Tells whether the file at @p path holds @p text anywhere, however long the file is: v4's
- * `grep -qF -- TEXT PATH`.
+ * @brief Tells whether the file at @p path holds @p text anywhere, however long the file is.
  *
  * @details Reads the file a chunk at a time, so no file is too long, and finds the text even where
  * it goes on from one chunk to the next. It is needed because the GRUB menu is too long to read

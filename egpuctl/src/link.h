@@ -1,11 +1,11 @@
 /**
  * @file link.h
- * @brief The eGPU's link as v4 shows and checks it: v4's show_state() and check_alive().
+ * @brief The eGPU's link, shown and checked: its state, and whether the GPU answers.
  *
- * @details Reads the registers v4's show_state() showed, once, so the lines shown and status's
- * JSON come from the same values; shows them in v4's words; tells whether the GPU answers on the
- * bus, and whether Link Control 2 holds a lock on both ends of the link. It is needed so that
- * the user sees the link as v4 showed it, and so that nothing wakes a GPU whose link isn't locked.
+ * @details Reads the registers that describe the link, once, so the lines shown and status's JSON
+ * come from the same values; shows them in pcie.c's words; tells whether the GPU answers on the
+ * bus, and whether Link Control 2 holds a lock on both ends of the link. It is needed so that the
+ * user sees what the lock changes, and so that nothing wakes a GPU whose link isn't locked.
  * It is used by status, and by link --lock and link --unlock before and after they change the
  * link.
  *
@@ -32,7 +32,7 @@ struct link_register {
     uint32_t value;
 };
 
-/** @brief The registers of one device that v4's show_state() read. */
+/** @brief The registers of one end of the link that link_show() shows. */
 struct link_device {
     /** Link Capabilities: Max Link Speed. */
     struct link_register capabilities;
@@ -44,13 +44,13 @@ struct link_device {
     struct link_register l1ss;
 };
 
-/** @brief What v4's show_state() showed. */
+/** @brief What link_show() shows: the link, and the registers of both its ends. */
 struct link_state {
     /** The GPU's Link Status: the link's speed and width. */
     struct link_register status;
-    /** The port above the GPU [DSP]. */
+    /** The port above the GPU. */
     struct link_device port;
-    /** The GPU [GPU]. */
+    /** The GPU. */
     struct link_device gpu;
 };
 
@@ -58,7 +58,7 @@ struct link_state {
  * @brief Reads the registers of the eGPU's link that link_show() shows.
  *
  * @details Reads the GPU's Link Status, then for the port and the GPU, Link Control 2, Link
- * Control, L1 PM Substates Control 1 and Link Capabilities, in v4's order. A register that can't
+ * Control, L1 PM Substates Control 1 and Link Capabilities, in that order. A register that can't
  * be read keeps its status, and 0. It is needed so that what is shown and what is put in JSON are
  * the same values. It is used by status, by link --lock and link --unlock before they show the
  * link, and by clock to check the lock.
@@ -69,12 +69,12 @@ struct link_state {
 void link_read(const struct egpu *egpu, struct link_state *state);
 
 /**
- * @brief Shows the link as v4's show_state() did.
+ * @brief Shows the link: its speed and width, and what each end holds.
  *
  * @details First the link's speed and width, with the highest speed of the GPU and of the port;
- * then for the port and the GPU, Link Control 2, ASPM and L1 substates, in v4's words. It is
- * needed so that the user sees the link as v4 showed it. It is used by status, and by link
- * --lock and link --unlock.
+ * then for the port and the GPU, Link Control 2, ASPM and L1 substates, in pcie.c's words. It is
+ * needed so that the user sees every setting the lock changes, before and after. It is used by
+ * status, and by link --lock and link --unlock.
  *
  * @param[in] egpu   The eGPU and the port above it.
  * @param[in] state  The registers, as link_read() read them.
@@ -82,7 +82,7 @@ void link_read(const struct egpu *egpu, struct link_state *state);
 void link_show(const struct egpu *egpu, const struct link_state *state);
 
 /**
- * @brief Tells whether the GPU answers on the bus, as v4's check_alive() did.
+ * @brief Tells whether the GPU answers on the bus.
  *
  * @details The GPU must answer config reads with NVIDIA's vendor ID, and the port above it report
  * an active link (Data Link Layer Link Active), if it can report one. It is needed because a GPU

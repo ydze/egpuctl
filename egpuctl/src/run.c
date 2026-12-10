@@ -1,17 +1,17 @@
 /**
  * @file run.c
- * @brief Implementation of run.h: link --lock, v4's run, in v4's order and with v4's lines, and
- * link --unlock, which shares the lock's checks.
+ * @brief Implementation of run.h: link --lock, its checks and its five steps, and link --unlock,
+ * which shares the lock's checks.
  *
- * @details Implements run.h. link --lock runs v4's checks, then its five steps, with what egpuctl
- * adds: the run lock before anything else (H7); the target checked again before each step's
+ * @details Implements run.h. link --lock runs its checks, then its five steps, with these around
+ * them: the run lock before anything else (H7); the target checked again before each step's
  * writes, before the retrain and before step 4's writes (H1); Ctrl+C and termination signals held
  * from the lock's first write until the driver is checked (R3); the journal synced before the
- * retrain too (R4); and the lock record of how the run ended. Every register write goes through
- * one function, which writes only the bits under its mask (H2), never writes a register it can't
- * read (H3), and in a dry run shows the write instead, starting from what the run's earlier
- * writes would have left (H6). link --unlock comes last, and uses the lock's checks, writes and
- * record. It runs for link --lock, link --unlock and their dry runs.
+ * retrain, before the driver loads and at the end (R4); and the lock record of how the run ended.
+ * Every register write goes through one function, which writes only the bits under its mask (H2),
+ * never writes a register it can't read (H3), and in a dry run shows the write instead, starting
+ * from what the run's earlier writes would have left (H6). link --unlock comes last, and uses the
+ * lock's checks, writes and record. It runs for link --lock, link --unlock and their dry runs.
  *
  * @see run.h
  *
@@ -52,7 +52,7 @@ static constexpr unsigned STEPS = 5;
 /**
  * @name Paths
  * The folders of the PCI devices and of the loaded modules in sysfs, and thunderbolt's CLx
- * parameter, which v4 read.
+ * parameter, which says whether USB4's low-power states are on.
  */
 /** @{ */
 static constexpr char DEVICES[] = "/sys/bus/pci/devices";
@@ -60,11 +60,11 @@ static constexpr char MODULES_FOLDER[] = "/sys/module";
 static constexpr char THUNDERBOLT_CLX[] = "/sys/module/thunderbolt/parameters/clx";
 /** @} */
 
-/** @brief What v4's grep looked for in the kernel log: the NVIDIA driver's first message. */
+/** @brief What the kernel log is searched for: the NVIDIA driver's first message. */
 static constexpr char DRIVER_LOADING[] = "NVRM: loading NVIDIA";
 
 /**
- * @name v4's udevadm settle
+ * @name udevadm settle
  * Its arguments, --timeout=10 before the checks and --timeout=30 once the driver is loaded, and
  * egpuctl's time limit of each in seconds. udevadm gives up at its own timeout; egpuctl's limits
  * leave it time to start and to end (R1).
@@ -78,8 +78,8 @@ static constexpr unsigned SETTLE_AFTER_LOAD_LIMIT = 35;
 
 /**
  * @name A device's power files in sysfs
- * The file that keeps a device out of runtime suspend, what does it, and what v4's echo wrote
- * there; and the file that tells the device's power state, and the state of a device at work.
+ * The file that keeps a device out of runtime suspend, what does it, and the line written there;
+ * and the file that tells the device's power state, and the state of a device at work.
  */
 /** @{ */
 static constexpr char POWER_CONTROL[] = "power/control";
@@ -90,10 +90,10 @@ static constexpr char FULL_POWER[] = "D0";
 /** @} */
 
 /**
- * @name v4's waits
- * v4's wait_training(): Link Training polled every 0.1 s, 40 times at most, so about 4 s (R1).
- * Then its sleeps after the retrain, and its sleep 2 once udev has settled after the driver's
- * load. All but the number of polls in milliseconds.
+ * @name The waits (H4)
+ * wait_training(): Link Training polled every 0.1 s, 40 times at most, so about 4 s (R1). Then
+ * the waits after the retrain, and the wait once udev has settled after the driver's load. All
+ * but the number of polls in milliseconds.
  */
 /** @{ */
 static constexpr unsigned TRAINING_POLLS = 40;
@@ -104,7 +104,7 @@ static constexpr long AFTER_SETTLE = 2000;
 /** @} */
 
 /**
- * @brief What step 4 passes to modprobe for each module, in v4's load order (NV_MODULES).
+ * @brief What step 4 passes to modprobe for each module, each after the modules it depends on.
  *
  * @details The first has runtime D3 off. --ignore-install, as the block file makes every other
  * load fail. The module's name comes second.
@@ -214,8 +214,7 @@ static struct planned planned_gpu;
 }
 
 /**
- * @brief Lets udev finish what is under way: v4's `udevadm settle --timeout=N >/dev/null 2>&1 ||
- * true`.
+ * @brief Lets udev finish what is under way: udevadm settle, its output discarded.
  *
  * @details How it ends doesn't matter; without udevadm, nothing happens. It is needed so that a
  * box plugged in just now has finished appearing, and the driver's devices have appeared once it
@@ -234,11 +233,11 @@ static void settle(const char *const args[], unsigned limit)
 }
 
 /**
- * @brief Waits @p milliseconds, as v4's sleep did.
+ * @brief Waits @p milliseconds.
  *
  * @details Waits on the monotonic clock, which a change of the system time doesn't move, and a
- * signal that interrupts it doesn't cut it short. It is needed for v4's waits around the retrain
- * and after the driver's load. It is used in steps 3 and 4.
+ * signal that interrupts it doesn't cut it short. It is needed for the waits around the retrain
+ * and after the driver's load (H4). It is used in steps 3 and 4.
  *
  * @param[in] milliseconds  How long to wait.
  */
@@ -320,7 +319,7 @@ static void record_run(enum result_code code, const char *text)
 // ---- The checks.
 
 /**
- * @brief Stops the run, as the driver is loaded already: v4's explain_loaded().
+ * @brief Stops the run, as the driver is loaded already, and explains why it loaded.
  *
  * @details The link can't be changed safely once the driver is loaded. The message says which
  * block is missing, and when the driver loaded, from the kernel log; with both blocks in place,
@@ -348,12 +347,11 @@ static void record_run(enum result_code code, const char *text)
 }
 
 /**
- * @brief Stops the run if the GPU is bound to a driver, whichever: v4's `[[ -L $(dev_path
- * "$GPU")/driver ]]`.
+ * @brief Stops the run if the GPU is bound to a driver, whichever: if its driver link is there.
  *
- * @details v4 named the driver by where the link leads, readlink -f and basename; it is "" if
- * that can't be read, as in v4. It is needed because a driver at work on the GPU could change the
- * link's speed. It is used in the checks of link --lock and link --unlock.
+ * @details The driver is named by the last part of where the link leads; it is "" if that can't be
+ * read, as the link alone says the GPU is bound. It is needed because a driver at work on the GPU
+ * could change the link's speed. It is used in the checks of link --lock and link --unlock.
  *
  * @warning Stops the run if the GPU is bound.
  */
@@ -376,11 +374,11 @@ static void check_unbound(void)
 
 /**
  * @brief Stops the run unless the port above the GPU is a switch downstream port, or --force was
- * given, as v4 did.
+ * given.
  *
- * @details It is needed because v4 locked only a link below a switch downstream port, as in the
- * eGPU's box. It is used in the checks, and again each time the target is checked before the
- * driver's load.
+ * @details It is needed because the eGPU sits below its box's switch: a GPU below another kind of
+ * port, such as a root port, is most likely not an eGPU. It is used in the checks, and again each
+ * time the target is checked before the driver's load.
  *
  * @warning Stops the run if the port's type can't be read, or it isn't a switch downstream port
  * and --force wasn't given.
@@ -399,8 +397,8 @@ static void check_port(void)
 }
 
 /**
- * @brief v4's checks, in its order, after its preflight and udevadm settle: everything before the
- * first write.
+ * @brief The checks, after the preflight check and udevadm settle: everything before the first
+ * write.
  *
  * @details Checks that the driver isn't loaded, finds the eGPU and keeps its sysfs inode for H1,
  * checks that the GPU is unbound and the port a switch's, warns where thunderbolt.clx is on or the
@@ -430,7 +428,7 @@ static void check(const struct args *args)
     check_unbound();
     check_port();
 
-    // v4: [[ $clx == Y ]], from cat, which gives "" if the parameter can't be read.
+    // Only a Y warns: without the parameter, thunderbolt isn't loaded, so it can't use CLx.
     bool clx = false;
     if (sysfs_read_yes_no(THUNDERBOLT_CLX, &clx) == SYSFS_OK && clx) {
         output_warn(TXT_RUN_CLX_ON);
@@ -439,7 +437,7 @@ static void check(const struct args *args)
         output_warn(TXT_RUN_NOT_BLOCKED);
     } else {
         // Whether modprobe runs it. Its warnings say what is wrong; the driver isn't loaded yet,
-        // so the run goes on, as after v4's warning above.
+        // so the run goes on, as after the warning above.
         (void)host_check_block();
     }
 
@@ -449,8 +447,7 @@ static void check(const struct args *args)
     egpu_join(list, run.egpu.path, run.egpu.path_length);
     output_info(TXT_EGPU_PATH, list);
 
-    // v4: (( gen <= $(max_gen "$DSP") && gen <= $(max_gen "$GPU") )), both read first. A speed
-    // that can't be read is 0, which no GEN is at or below.
+    // Both ends must run at GEN. A speed that can't be read is 0, which no GEN is at or below.
     const unsigned port_max = pcie_max_speed(run.egpu.port);
     const unsigned gpu_max = pcie_max_speed(run.egpu.gpu);
     if (run.gen > port_max || run.gen > gpu_max) {
@@ -516,7 +513,7 @@ static void check_target(enum moment moment)
 }
 
 /**
- * @brief Shows the link as it is now: v4's show_state().
+ * @brief Shows the link as it is now.
  *
  * @details It is used before the run's changes, at the end of steps 3 and 4, and before and after
  * link --unlock's writes.
@@ -529,7 +526,7 @@ static void show_state(void)
 }
 
 /**
- * @brief Shows v4's "Before": the link before anything is written.
+ * @brief Shows the step "Before": the link before anything is written.
  *
  * @details It is used by run_command(), after the checks.
  */
@@ -590,14 +587,14 @@ static void show_before(void)
 }
 
 /**
- * @brief Writes a register: v4's `wr DEVICE REG=VALUE:MASK`, and keeps what it left.
+ * @brief Writes a register, as setpci's `DEVICE REG=VALUE:MASK` would, and keeps what it left.
  *
  * @details A write changes only the bits in @p mask (H2), at the register's width. It reads the
  * register first, as setpci does; one that can't be read isn't written (H3), and a warning says
- * why, as it does for a write that fails. The writes themselves are silent, as v4's were. A dry
- * run shows each one instead of making it, with what the register holds and what the write would
- * leave there (H6). It is needed so that every write of link --lock and link --unlock is made, or
- * shown, the same way. It is used for each register write.
+ * why, as it does for a write that fails. The writes themselves are silent: the steps show the
+ * link once they are done. A dry run shows each one instead of making it, with what the register
+ * holds and what the write would leave there (H6). It is needed so that every write of link --lock
+ * and link --unlock is made, or shown, the same way. It is used for each register write.
  *
  * @param[in]  address  The device's PCI address.
  * @param[in]  reg      The register.
@@ -662,11 +659,11 @@ static void show_before(void)
 /**
  * @brief Writes "on" to one device's power/control, so it stays out of runtime suspend.
  *
- * @details Only if the file is there and egpuctl may write it, as v4's `[[ -w ]]`. A write that
- * fails is a warning, as in v4. A dry run shows the write instead, from what the file holds or
- * what the dry run would have written there. It is needed so that no device on the path is
- * suspended while the link is locked, as v4 kept them. It is used for each device on the path and
- * each function of the GPU.
+ * @details Only if the file is there and egpuctl may write it; otherwise the device is passed over
+ * without a word. A write that fails is a warning, as the lock can still be made. A dry run shows
+ * the write instead, from what the file holds or what the dry run would have written there. It is
+ * needed so that no device on the path is suspended while the link is locked. It is used for each
+ * device on the path and each function of the GPU.
  *
  * @param[in] address  The device's PCI address.
  */
@@ -677,7 +674,7 @@ static void keep_device_awake(const char address[static PCI_ADDRESS_SIZE])
         return;
     }
     if (!run.dry_run) {
-        // v4: echo on > "$pc" 2>/dev/null || warn ...
+        // "on" and a line break, as echo writes it; the kernel takes it with or without one.
         if (!sysfs_write(path, AWAKE_LINE)) {
             output_warn(TXT_RUN_AWAKE_FAILED, address);
         }
@@ -704,9 +701,9 @@ static void keep_device_awake(const char address[static PCI_ADDRESS_SIZE])
 /**
  * @brief Warns for each device on the path that isn't in D0, the state of a device at work.
  *
- * @details A device without a power_state is passed over, as v4's `[[ -r ]]`. It is needed so that
- * the user sees a device the writes didn't wake. It is used once the path is kept awake, outside
- * a dry run.
+ * @details A device without a power_state, which older kernels don't have, is passed over. It is
+ * needed so that the user sees a device the writes didn't wake. It is used once the path is kept
+ * awake, outside a dry run.
  */
 static void check_full_power(void)
 {
@@ -728,11 +725,11 @@ static void check_full_power(void)
 }
 
 /**
- * @brief Keeps every device on the path awake, then every function of the GPU: v4's keep_awake().
+ * @brief Keeps every device on the path awake, then every function of the GPU.
  *
- * @details The GPU itself comes again among its functions, as in v4. Then each device on the path
- * must be in D0; what it is in depends on these writes, so a dry run can't tell. It is used in
- * step 1, and again in step 4 once the driver is loaded.
+ * @details The GPU is in both lists, so it comes twice; the second "on" changes nothing. Then each
+ * device on the path must be in D0; what it is in depends on these writes, so a dry run can't
+ * tell. It is used in step 1, and again in step 4 once the driver is loaded.
  */
 static void keep_path_awake(void)
 {
@@ -748,7 +745,7 @@ static void keep_path_awake(void)
 }
 
 /**
- * @brief v4's step 1: the path kept awake, once the target is checked again (H1).
+ * @brief Step 1: the path kept awake, once the target is checked again (H1).
  *
  * @details It is used by run_command(), first of the steps.
  */
@@ -762,12 +759,12 @@ static void keep_awake(void)
 // ---- Step 2: ASPM and L1 substates off.
 
 /**
- * @brief Turns ASPM and L1 substates off on one link: v4's aspm_off_link().
+ * @brief Turns ASPM and L1 substates off on one link.
  *
  * @details ASPM goes off on every function of the device below the port first, then on the port,
  * the order the PCIe specification asks for; then the enable bits of L1 PM Substates in the same
- * order, on those that have the capability. A write that fails here only warns, as in v4. It is
- * needed so that the links stay out of their low-power states, as v4 kept them. It is given to
+ * order, on those that have the capability. A write that fails here only warns, as the lock can
+ * still be made. It is needed so that the links stay out of their low-power states. It is given to
  * each_link() in step 2, and again in step 4 where the driver turned ASPM on.
  *
  * @param[in] port    The port above the link.
@@ -784,7 +781,7 @@ static void aspm_off_link(const char port[static PCI_ADDRESS_SIZE], const char d
     }
     for (size_t i = 0; i <= count; i++) {
         uint32_t control = 0;
-        // v4: if rd "$f" ECAP_L1PM+04.l >/dev/null; then wr ...
+        // Only where it reads: a function without the capability has no L1 substates to turn off.
         if (read_register(functions[i], PCIE_REG_L1SS_CONTROL_1, &control) == PCIE_OK) {
             (void)write_register(functions[i], PCIE_REG_L1SS_CONTROL_1, 0, PCIE_L1_PM_SUBSTATES_ENABLES);
         }
@@ -792,7 +789,7 @@ static void aspm_off_link(const char port[static PCI_ADDRESS_SIZE], const char d
 }
 
 /**
- * @brief Shows one link once ASPM and L1 substates are off: v4's report_link().
+ * @brief Shows one link once ASPM and L1 substates are off.
  *
  * @details It is given to each_link() at the end of step 2, outside a dry run.
  *
@@ -811,7 +808,7 @@ static void report_link(const char port[static PCI_ADDRESS_SIZE], const char dev
 }
 
 /**
- * @brief Runs @p action for every real link on the path: v4's each_link().
+ * @brief Runs @p action for every real link on the path.
  *
  * @details A real link is one below a root port or a switch downstream port; @p action gets that
  * port and the device below it. Between a switch's upstream port and its downstream ports, the
@@ -830,8 +827,8 @@ static void each_link(void (*action)(const char port[static PCI_ADDRESS_SIZE], c
 }
 
 /**
- * @brief v4's step 2: ASPM and L1 substates off on every real link of the path, then each link as
- * it is now.
+ * @brief Step 2: ASPM and L1 substates off on every real link of the path, then each link as it is
+ * now.
  *
  * @details In a dry run the links are as before, so it shows only the writes. It is used by
  * run_command(), after step 1.
@@ -849,7 +846,7 @@ static void aspm_off(void)
 // ---- Step 3: the lock.
 
 /**
- * @brief Waits for the link to finish training: v4's wait_training().
+ * @brief Waits for the link to finish training.
  *
  * @details Polls the port's Link Training bit every 0.1 s until it is clear, 40 times at most
  * (R1). It is needed because a retrain is to start, and the lock to be checked, only once the link
@@ -916,7 +913,7 @@ static void stop_if_held(bool loaded)
  *
  * @details The lock record keeps what they wrote. It is used in step 3.
  *
- * @warning A write that fails stops the run, as in v4.
+ * @warning A write that fails stops the run, so the driver doesn't load without the lock.
  */
 static void write_lock(void)
 {
@@ -935,7 +932,8 @@ static void write_lock(void)
  * @details The link trains anew, at the speed Link Control 2 now sets. It is used in step 3,
  * after the lock is written.
  *
- * @warning A write that fails stops the run, as in v4.
+ * @warning A write that fails stops the run, so the driver doesn't load on a link that may not be
+ * at the lock's speed.
  */
 static void retrain(void)
 {
@@ -946,12 +944,12 @@ static void retrain(void)
 }
 
 /**
- * @brief v4's checks after the retrain: the GPU must answer (check_alive()), and the link must be
- * at GEN or below, as the lock asks.
+ * @brief The checks after the retrain: the GPU must answer, and the link must be at GEN or below,
+ * as the lock asks.
  *
  * @details A link below GEN is a warning. It is used at the end of step 3.
  *
- * @param[in] speed  GEN's name in v4's words, such as "16GT/s (Gen4)".
+ * @param[in] speed  GEN in words, as pcie_speed_text() gives it, such as "16GT/s (Gen4)".
  *
  * @warning Stops the run if the GPU doesn't answer, or the link is above GEN: the lock didn't
  * take.
@@ -973,7 +971,7 @@ static void check_lock(const char speed[static PCIE_TEXT_SIZE])
 }
 
 /**
- * @brief v4's step 3: the lock written, the link retrained, and the GPU checked.
+ * @brief Step 3: the lock written, the link retrained, and the GPU checked.
  *
  * @details Link Control 2 on the port, then on the GPU; once the link has finished training,
  * Retrain Link on the port; then the GPU must answer, at GEN or below. Ctrl+C and termination
@@ -1013,12 +1011,12 @@ static void lock_link(void)
 // ---- Step 4: the driver.
 
 /**
- * @brief Loads one module: v4's load_mod(), `modprobe --ignore-install NAME [PARAMETER]`.
+ * @brief Loads one module: `modprobe --ignore-install NAME [PARAMETER]`.
  *
  * @details modprobe's stdout and stderr are kept. The module is loaded when its folder is in
- * /sys/module, as v4 judged it, and modprobe ended by itself, within its time limit (R1).
- * Otherwise what modprobe printed, if anything, is a warning, as v4 gave it: all of it, in one. It
- * is used in step 4, for each module.
+ * /sys/module, which the kernel makes for a module it has loaded, and modprobe ended by itself,
+ * within its time limit (R1). Otherwise what modprobe printed, if anything, is a warning: all of
+ * it, in one, as modprobe printed it. It is used in step 4, for each module.
  *
  * @param[in] args  modprobe's arguments, one row of MODULES.
  *
@@ -1045,11 +1043,12 @@ static void lock_link(void)
 }
 
 /**
- * @brief Writes the lock again where the driver changed it, as v4 did.
+ * @brief Writes the lock again where the driver changed it.
  *
  * @details Link Control 2 of the port and of the GPU must still hold the lock; where the driver
- * changed it, the lock is written again. A write that fails only warns, as in v4. The lock record
- * keeps what it wrote. It is used in step 4, once the driver is loaded.
+ * changed it, the lock is written again. A write that fails only warns: the driver is loaded
+ * already, so stopping would take nothing back. The lock record keeps what it wrote. It is used in
+ * step 4, once the driver is loaded.
  */
 static void restore_lock(void)
 {
@@ -1083,7 +1082,7 @@ static void restore_lock(void)
 }
 
 /**
- * @brief Turns ASPM and L1 substates off again where the driver turned ASPM on, as v4 did.
+ * @brief Turns ASPM and L1 substates off again where the driver turned ASPM on.
  *
  * @details Where ASPM is on again on the port or the GPU, they go off again on every real link of
  * the path, as in step 2. It is used in step 4, once the driver is loaded.
@@ -1102,7 +1101,7 @@ static void aspm_off_again(void)
 }
 
 /**
- * @brief v4's checks once the driver is loaded: the GPU must still answer, and a link above GEN is
+ * @brief The checks once the driver is loaded: the GPU must still answer, and a link above GEN is
  * a warning; then the link as it is now.
  *
  * @details It is used at the end of step 4.
@@ -1124,14 +1123,14 @@ static void check_driver(void)
 }
 
 /**
- * @brief v4's step 4: the driver loaded, and what it undid put back.
+ * @brief Step 4: the driver loaded, and what it undid put back.
  *
- * @details Loads the modules, in v4's order, the first with runtime D3 off; once udev has settled
- * and 2 s more, keeps the path awake again, restores the lock and turns ASPM off again where the
- * driver changed them, and checks the GPU. The journal is synced first (R4), and the signals are
- * still held (R3): one that came stops the run once the driver is checked; after that, they act
- * as they did before the lock. Before its writes, the target is checked again (H1). A dry run
- * shows the programs it would run. It is used by run_command(), after step 3.
+ * @details Loads the modules, in MODULES's order, the first with runtime D3 off; once udev has
+ * settled and 2 s more, keeps the path awake again, restores the lock and turns ASPM off again
+ * where the driver changed them, and checks the GPU. The journal is synced first (R4), and the
+ * signals are still held (R3): one that came stops the run once the driver is checked; after that,
+ * they act as they did before the lock. Before its writes, the target is checked again (H1). A dry
+ * run shows the programs it would run. It is used by run_command(), after step 3.
  *
  * @warning Stops the run if the nvidia module doesn't load.
  */
@@ -1173,12 +1172,11 @@ static void load_driver(void)
 // ---- Step 5: the clocks.
 
 /**
- * @brief v4's set_clocks() for CLOCKS none, step 5: persistence mode on, the clocks and the power
- * left at the driver's defaults.
+ * @brief Step 5: persistence mode on, the clocks and the power left at the driver's defaults.
  *
- * @details v4's low and p0 are gone with run's CLOCKS; clock sets the clocks instead. Without
- * nvidia-smi, or where it fails, a warning. A dry run shows the program it would run. It is used
- * by run_command(), after step 4.
+ * @details The clocks are egpuctl clock's to set, once the link is locked. Without nvidia-smi, or
+ * where it fails, a warning. A dry run shows the program it would run. It is used by
+ * run_command(), after step 4.
  */
 static void set_clocks(void)
 {
@@ -1192,7 +1190,7 @@ static void set_clocks(void)
         output_info(TXT_RUN_WOULD_KEEP_CLOCKS);
         return;
     }
-    // v4: nvidia-smi -pm 1 >/dev/null 2>&1. Static, as it is 64 KB.
+    // Its output discarded, as the warning says what matters. Static, as it is 64 KB.
     static struct program_result result;
     if (!program_run(PROGRAM_NVIDIA_SMI, PERSISTENCE, PROGRAM_DISCARD, SMI_LIMIT, &result)) {
         output_warn(TXT_RUN_PERSISTENCE_FAILED);
@@ -1203,10 +1201,10 @@ static void set_clocks(void)
 // ---- The end.
 
 /**
- * @brief Ends the run: v4's "Setup finished", then the journal synced, with the lock record
- * between them.
+ * @brief Ends the run: "Setup finished", then the journal synced, with the lock record between
+ * them.
  *
- * @details On a terminal, v4's closing text follows; with --json, the result line. It is used
+ * @details On a terminal, the closing text follows; with --json, the result line. It is used
  * last in run_command(), once every step succeeded.
  */
 static void finish(void)
@@ -1220,7 +1218,7 @@ static void finish(void)
     record_run(RESULT_DONE, done);
     output_sync();
     pcie_close();
-    // v4: [[ -t 1 ]], so its text shows only to a person.
+    // Only on a terminal: the text is for a person, not for the tray or a log.
     if (isatty(STDOUT_FILENO) == 1) {
         char speed[PCIE_TEXT_SIZE];
         pcie_speed_text(speed, run.gen);
@@ -1239,7 +1237,7 @@ void run_command(const struct args *args)
     if (!run.dry_run) {
         runlock_take();
     }
-    // v4: udevadm settle --timeout=10, so that a box plugged in just now has finished appearing.
+    // So that a box plugged in just now has finished appearing.
     settle(SETTLE, SETTLE_LIMIT);
     check(args);
     show_before();

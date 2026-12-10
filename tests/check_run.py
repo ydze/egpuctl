@@ -2305,7 +2305,7 @@ print("== whether the block works, as modprobe --show-depends tells it: a warnin
 SKIPPED = "The block doesn't work: 'modprobe nvidia' would load nvidia, as modprobe --show-depends shows"
 
 # The warning after it, which says how to fix the block.
-FIX = "'sudo egpuctl system --prepare', then a reboot, should fix it: it writes /etc/modprobe.d/egpu-linklock.conf as v4 did, and /etc/modprobe.d/egpuctl-softdep.conf, without which modprobe skips the install line of a module with a softdep"
+FIX = "'sudo egpuctl system --prepare', then a reboot, should fix it: it writes /etc/modprobe.d/egpu-linklock.conf, and /etc/modprobe.d/egpuctl-softdep.conf, without which modprobe skips the install line of a module with a softdep"
 
 # The warning when the check fails.
 UNCHECKED = "Could not check the block: 'modprobe --show-depends nvidia' exited with 1"

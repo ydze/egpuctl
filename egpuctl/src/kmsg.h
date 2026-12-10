@@ -3,18 +3,10 @@
  * @brief The kernel log, read from /dev/kmsg as dmesg reads it.
  *
  * @details Finds the first record in the kernel log whose message holds a text, and tells when it
- * was logged, in whole seconds since boot. v4 learned when the NVIDIA driver had loaded from the
- * pipeline below, the whole seconds of the first line with that text; egpuctl reads the log
- * itself. It is needed so that, when link --lock finds the driver already loaded, its message can
- * say when it loaded, as v4's did, without running dmesg, grep and sed. It is used for that
- * message alone.
- *
- * @par v4's pipeline
- * v4 ran the pipeline below, then sed took the whole seconds from the time in brackets at the
- * start of the line it found:
- * @verbatim
- *   dmesg | grep -m1 -E 'NVRM: loading NVIDIA' | sed -nE ...
- * @endverbatim
+ * was logged, in whole seconds since boot, as dmesg shows the time in brackets. It is needed so
+ * that, when link --lock finds the driver already loaded, its message can say when the driver
+ * loaded, from its first message in the log, without running dmesg, grep and sed. It is used for
+ * that message alone.
  *
  * @par The records
  * /dev/kmsg gives the log one record per read(). A record is a line such as:
@@ -132,8 +124,8 @@ void kmsg_scan_end(struct kmsg_scan *scan);
  * @brief Finds the first record in /dev/kmsg whose message holds @p text, and when it was logged.
  *
  * @details Reads the log from its start, as dmesg does, without waiting for more at its end. It is
- * needed so that link --lock can say when the driver loaded, as v4 did. It is used when link
- * --lock finds the driver already loaded.
+ * needed so that link --lock can say when the driver loaded, which tells whether it loaded at
+ * boot or later. It is used when link --lock finds the driver already loaded.
  *
  * @param[in]  text     The text to look for, NUL-terminated.
  * @param[out] seconds  Receives when the record was logged, in whole seconds since boot, as dmesg
