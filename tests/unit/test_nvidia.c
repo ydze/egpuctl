@@ -1,18 +1,18 @@
 /**
  * @file test_nvidia.c
- * @brief Unit test of nvidia.c: what v4's nvidia-smi query printed, the values' names in the
+ * @brief Unit test of nvidia.c: what status's nvidia-smi query printed, the values' names in the
  * JSON, and the driver's list of supported clocks.
  *
- * @details Gives nvidia_parse() what nvidia-smi prints for v4's query, as program_run() keeps it
- * (its last line breaks removed): this laptop's values, values nvidia-smi can't read, the longest
- * value kept and one more, and every way the output can fail to be one GPU's values; checks the
- * names the JSON gives the values; then gives nvidia_lowest_clocks() a list as long as this
- * laptop's, lists with the lowest pair anywhere, numbers at their limits, lists cut short or
- * empty, and lines it can't read, by where the first one starts. It is needed because status
- * shows these values, and clock --lock low locks the GPU at the pair it picks from the list: a
- * pair read wrong would lock clocks the driver doesn't offer. It runs as CTest's test nvidia; the
- * check status runs the query on fake systems, the check clock the list, and fuzz_nvidia fuzzes
- * both readers.
+ * @details Gives nvidia_parse() what nvidia-smi prints for status's query, as program_run() keeps
+ * it (its last line breaks removed): this laptop's values, values nvidia-smi can't read, the
+ * longest value kept and one more, and every way the output can fail to be one GPU's values;
+ * checks the names the JSON gives the values; then gives nvidia_lowest_clocks() a list as long as
+ * this laptop's, lists with the lowest pair anywhere, numbers at their limits, lists cut short or
+ * empty, and lines it can't read, by where the first one starts. It is needed because status shows
+ * these values, and clock --lock low locks the GPU at the pair it picks from the list: a pair read
+ * wrong would lock clocks the driver doesn't offer. It runs as CTest's test nvidia; the check
+ * status runs the query on fake systems, the check clock the list, and fuzz_nvidia fuzzes both
+ * readers.
  *
  * @see nvidia.h
  *
@@ -27,7 +27,7 @@
 #include "check.h"
 #include "nvidia.h"
 
-/** @brief The header nvidia-smi prints for v4's query. */
+/** @brief The header nvidia-smi prints for status's query. */
 #define HEADER "pcie.link.gen.current, pcie.link.width.current, pstate, clocks.current.graphics [MHz], clocks.current.memory [MHz], power.draw [W]"
 
 /** @brief The values nvidia_parse() gives. */
@@ -149,7 +149,7 @@ static void make_long_list(void)
 }
 
 /**
- * @brief Runs the test: v4's query, the names in the JSON, then the list of clocks.
+ * @brief Runs the test: status's query, the names in the JSON, then the list of clocks.
  *
  * @details Makes every check in turn and ends with check_summary(). It is needed as the test's
  * program. It runs as CTest's test nvidia.

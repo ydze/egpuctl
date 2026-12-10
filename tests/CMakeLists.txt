@@ -36,8 +36,8 @@ foreach(name IN ITEMS egpu output pcie program sysfs)
     target_link_libraries(${name}_driver PRIVATE egpuctl_core egpuctl_build_flags)
 endforeach()
 
-# v4's messages: output_driver prints every kind, and check_output.py compares the terminal, the
-# JSON lines and the journal.
+# The messages in helper.md's Output format: output_driver prints every kind, and check_output.py
+# compares the terminal, the JSON lines and the journal.
 add_test(NAME output COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_output.py $<TARGET_FILE:output_driver>)
 
 # egpuctl as the user and the tray see it: help, version, errors, JSON. The general help is checked
@@ -47,18 +47,18 @@ add_test(NAME cli COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}
 # sysfs.c reading this laptop's fake system through the real paths.
 add_test(NAME fakesys COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_fakesys.py $<TARGET_FILE:sysfs_driver>)
 
-# Finding the eGPU (egpu.c) on fake systems, as v4's discover().
+# Finding the eGPU (egpu.c) on fake systems: the GPU, its functions and the PCI path above it.
 add_test(NAME discover COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_discover.py $<TARGET_FILE:egpu_driver>)
 
-# PCI registers through pcie.c and libpci on fake systems, and v4's words for them.
+# PCI registers through pcie.c and libpci on fake systems, and pcie.c's words for them.
 add_test(NAME registers COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_registers.py $<TARGET_FILE:pcie_driver>)
 
 # Other programs through program.c: their paths, what they start with (S4), their output, and
 # time limits, a stuck program too (R1).
 add_test(NAME programs COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_programs.py $<TARGET_FILE:program_driver>)
 
-# egpuctl status on fake systems, as v4's cmd_status(), with its lock record and clock record,
-# and its JSON.
+# egpuctl status on fake systems, with its lock record and clock record, the block's check, and
+# its JSON.
 add_test(NAME status COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_status.py $<TARGET_FILE:egpuctl>)
 
 # egpuctl clock --lock and --unlock on fake systems: the checks before nvidia-smi, the driver's

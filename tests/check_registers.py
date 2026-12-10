@@ -1,16 +1,16 @@
 """Checks reading and writing PCI registers through pcie.c and libpci, on fake systems.
 
-Each fake device has a config file, its configuration space (fakesys.py). pcie_driver reads
-every register egpuctl uses from it, through libpci and the real /sys paths, and puts them into
-v4's words; this checks both, line by line, then masked writes, as setpci makes them. It is
-needed because every decision egpuctl makes about the link rests on these registers, and every
-change it makes is one of these writes, made as root on the user's hardware (H2, H3). It runs as
-CTest's test registers, in every build.
+Each fake device has a config file, its configuration space (fakesys.py). pcie_driver reads every
+register egpuctl uses from it, through libpci and the real /sys paths, and puts them into pcie.c's
+words; this checks both, line by line, then masked writes, as setpci makes them. It is needed
+because every decision egpuctl makes about the link rests on these registers, and every change it
+makes is one of these writes, made as root on the user's hardware (H2, H3). It runs as CTest's test
+registers, in every build.
 
-On this laptop the words must give exactly the lines v4 logged on the user's machine. Then every
-word v4 has, and configuration spaces that are short, missing, all ones, or have capabilities
-that loop or point where no capability can be. libpci must print nothing, log nothing, run no
-program and keep no file open.
+On this laptop the words, put into egpuctl's lines, must give exactly what the user's machine
+logged on Nov 22. Then every word pcie.c has, and configuration spaces that are short, missing, all
+ones, or have capabilities that loop or point where no capability can be. libpci must print
+nothing, log nothing, run no program and keep no file open.
 
 Then writes, as setpci's masked writes: each config file afterwards is compared byte for byte
 with what the writes must leave in it. Only the bits in a write's mask change, at its register's
@@ -54,7 +54,7 @@ REGISTERS = (
 # The words pcie_driver puts them into, in its order.
 WORDS = ("type", "max", "current", "link", "lnkctl2", "aspm", "l1ss")
 
-# v4's words for a device whose registers can't be read ("type" is pcie_driver's own).
+# The words for a device whose registers can't be read ("type" is pcie_driver's own).
 NO_WORDS = dict(type="unreadable", max="unknown (0)", current="unknown (0)", link="unreadable", lnkctl2="LnkCtl2 unreadable", aspm="ASPM ?", l1ss="no L1 substates")
 
 # What pcie_driver prints for every register of a device it can't read.
@@ -127,7 +127,7 @@ def scenario(name, build, devices, prefix=()):
     Args:
         name: the check, as one line.
         build: a function that builds the fake system on the FakeSystem it is given.
-        devices: tuples (address, register values as values() gives them, v4's words).
+        devices: tuples (address, register values as values() gives them, pcie.c's words).
         prefix: a command to run pcie_driver through, as read_only() gives it.
 
     Returns:
@@ -160,20 +160,21 @@ def scenario(name, build, devices, prefix=()):
 
 # ---- this laptop
 
-# The words v4 logged on the user's machine for the port above this laptop's eGPU (fakesys.laptop).
+# The words the user's machine logged on Nov 22 for the port above this laptop's eGPU
+# (fakesys.laptop).
 PORT_WORDS = dict(type="switch downstream port", max="16GT/s (Gen4)", current="16GT/s (Gen4)", link="16GT/s (Gen4) x4", lnkctl2="target 16GT/s (Gen4), autonomous speed changes on", aspm="ASPM off", l1ss="no L1 substates")
 
-# The words v4 logged for this laptop's eGPU.
+# The words it logged for this laptop's eGPU.
 GPU_WORDS = dict(type="endpoint", max="32GT/s (Gen5)", current="16GT/s (Gen4)", link="16GT/s (Gen4) x4", lnkctl2="target 32GT/s (Gen5), autonomous speed changes on", aspm="ASPM off", l1ss="no L1 substates")
 
 # The link to the box, a USB4 tunnel: assumed, apart from ASPM and L1 substates.
 TUNNEL_WORDS = dict(max="2.5GT/s (Gen1)", current="2.5GT/s (Gen1)", link="2.5GT/s (Gen1) x1", lnkctl2="target 2.5GT/s (Gen1), autonomous speed changes on", aspm="ASPM off", l1ss="no L1 substates")
 
-# v4's words for Link Control 2 once the link is locked at Gen4.
+# The words for Link Control 2 once the link is locked at Gen4.
 LOCKED = "target 16GT/s (Gen4), autonomous speed changes OFF"
 
-# What v4 logged (journalctl -t egpu-linklock on the user's machine, Nov 22) before the lock.
-V4_BEFORE = [
+# What the user's machine logged on Nov 22 before the lock (docs/laptop.md).
+LOGGED_BEFORE = [
     "GPU link now: 16GT/s (Gen4) x4   (GPU max 32GT/s (Gen5), port max 16GT/s (Gen4))",
     "0000:02:00.0: target 16GT/s (Gen4), autonomous speed changes on; ASPM off; no L1 substates",
     "0000:03:00.0: target 32GT/s (Gen5), autonomous speed changes on; ASPM off; no L1 substates",
@@ -181,24 +182,24 @@ V4_BEFORE = [
     "link 0000:00:01.1 -> 0000:01:00.0: port ASPM off, device ASPM off, no L1 substates",
 ]
 
-# What v4 logged after the lock.
-V4_AFTER = [
+# What it logged after the lock.
+LOGGED_AFTER = [
     "GPU link now: 16GT/s (Gen4) x4   (GPU max 32GT/s (Gen5), port max 16GT/s (Gen4))",
     "0000:02:00.0: target 16GT/s (Gen4), autonomous speed changes OFF; ASPM off; no L1 substates",
     "0000:03:00.0: target 16GT/s (Gen4), autonomous speed changes OFF; ASPM off; no L1 substates",
 ]
 
 
-def v4_lines(name, words, want):
-    """Puts pcie_driver's words into v4's lines of show_state() and report_link(), and checks them.
+def check_lines(name, words, want):
+    """Puts pcie_driver's words into the lines of show_state() and report_link(), and checks them.
 
-    It is needed to show that the words, put together as v4 puts them, give exactly what v4
-    logged on the user's machine. It is used before and after the lock.
+    It is needed to show that the words, put together as run.c puts them, give exactly what the
+    user's machine logged on Nov 22. It is used before and after the lock.
 
     Args:
         name: the check, as one line.
         words: the words pcie_driver printed, as scenario() gives them.
-        want: the lines v4 logged.
+        want: the lines the user's machine logged.
     """
     def w(address, what):
         """Gives a word pcie_driver printed for a device, or "(none)" if it printed none.
@@ -220,16 +221,16 @@ def v4_lines(name, words, want):
         *(f"link {p} -> {c}: port {w(p, 'aspm')}, device {w(c, 'aspm')}, {w(c, 'l1ss')}" for p, c in ((PORT, GPU), (ROOT_PORT, SWITCH))),
     ][:len(want)]
     if got == want:
-        ok(f"{name}: in v4's lines, exactly what v4 logged on the user's machine")
+        ok(f"{name}: in egpuctl's lines, exactly what the user's machine logged")
     else:
-        fail(f"{name}: v4's lines", "\n".join(f"got  {g}\nwant {w_}" for g, w_ in zip(got, want) if g != w_))
+        fail(f"{name}: egpuctl's lines", "\n".join(f"got  {g}\nwant {w_}" for g, w_ in zip(got, want) if g != w_))
 
 
-print("== this laptop: the eGPU path, as v4 logged it on the user's machine")
+print("== this laptop: the eGPU path, as the user's machine logged it on Nov 22")
 # The link inside the box, to its own controller, which is not the eGPU's.
 INSIDE = dict(max_speed=4, max_width=16, speed=4, width=16, target=4)
 
-# This laptop's devices ready to lock: (address, register values, v4's words).
+# This laptop's devices ready to lock: (address, register values, pcie.c's words).
 READY_TO_LOCK = [
     (ROOT_PORT, values(0x1022, Pcie(TYPE_ROOT_PORT, dll_reporting=True, dll_active=True, **fakesys.TUNNEL)), dict(TUNNEL_WORDS, type="root port")),
     (SWITCH, values(INTEL, Pcie(TYPE_UPSTREAM, **fakesys.TUNNEL)), dict(TUNNEL_WORDS, type="switch upstream port")),
@@ -242,7 +243,7 @@ READY_TO_LOCK = [
 
 # The words pcie_driver printed for this laptop, by (address, word).
 words = scenario("ready to lock", fakesys.laptop, READY_TO_LOCK)
-v4_lines("ready to lock", words, V4_BEFORE)
+check_lines("ready to lock", words, LOGGED_BEFORE)
 
 # This laptop's port and GPU locked, the driver loaded.
 LOCKED_DEVICES = [
@@ -252,7 +253,7 @@ LOCKED_DEVICES = [
 ]
 # The words pcie_driver printed for this laptop locked.
 words = scenario("locked, the driver loaded", lambda s: fakesys.laptop(s, driver=True, locked=True), LOCKED_DEVICES)
-v4_lines("locked", words, V4_AFTER)
+check_lines("locked", words, LOGGED_AFTER)
 
 # This laptop without the box: the root port alone, the port and the GPU gone.
 NO_BOX = [
@@ -263,7 +264,7 @@ NO_BOX = [
 scenario("no box", lambda s: fakesys.laptop(s, box=False), NO_BOX)
 
 
-# ---- every word v4 has
+# ---- every word pcie.c has
 
 # An endpoint with everything on: ASPM L0s and L1, every L1 substate, autonomous changes off.
 ALL_ON = Pcie(TYPE_ENDPOINT, max_speed=5, max_width=16, speed=3, width=16, target=3, autonomous=False, aspm=3, l1ss=0xf)
@@ -272,15 +273,15 @@ ALL_ON = Pcie(TYPE_ENDPOINT, max_speed=5, max_width=16, speed=3, width=16, targe
 SOME_ON = Pcie(TYPE_LEGACY_ENDPOINT, max_speed=2, max_width=2, speed=2, width=2, target=2, aspm=1, l1ss=0x5)
 
 # A device with values no PCI Express device has: a port type, speeds and a target that are
-# unknown. L1 substates supported but off: v4 read the Capabilities register (0x1f) and would
-# have said "L1 substates ON (0xf)"; Control 1 says they are off.
+# unknown. L1 substates supported but off: the Capabilities register says 0x1f, all supported,
+# and Control 1, which pcie.c reads, that they are off.
 ODD = Pcie(9, max_speed=6, max_width=32, speed=0, width=0, target=15, aspm=2, l1ss=0, l1ss_supported=0x1f)
 
 
 def every_word(system):
     """Builds a fake system of three devices, ALL_ON, SOME_ON and ODD, on the host bridge.
 
-    It is needed so that every word v4 has is printed once. It is used for one check.
+    It is needed so that every word pcie.c has is printed once. It is used for one check.
 
     Args:
         system: the FakeSystem to build on.
@@ -290,8 +291,8 @@ def every_word(system):
     system.add_device("0000:12:00.0", None, INTEL, 0x5678, BRIDGE, pcie=ODD)
 
 
-print("== every word v4 has")
-# The three devices' registers and v4's words for them.
+print("== every word pcie.c has")
+# The three devices' registers and pcie.c's words for them.
 EVERY_WORD = [
     ("0000:10:00.0", values(NVIDIA, ALL_ON), dict(type="endpoint", max="32GT/s (Gen5)", current="8GT/s (Gen3)", link="8GT/s (Gen3) x16", lnkctl2="target 8GT/s (Gen3), autonomous speed changes OFF", aspm="ASPM L0s+L1", l1ss="L1 substates ON (0xf)")),
     ("0000:11:00.0", values(INTEL, SOME_ON), dict(type="legacy endpoint", max="5GT/s (Gen2)", current="5GT/s (Gen2)", link="5GT/s (Gen2) x2", lnkctl2="target 5GT/s (Gen2), autonomous speed changes on", aspm="ASPM L0s", l1ss="L1 substates ON (0x5)")),
@@ -305,7 +306,7 @@ scenario("ASPM, L1 substates, speeds and types", every_word, EVERY_WORD)
 # A plain PCI Express endpoint, with every L1 substate on.
 PLAIN = Pcie(TYPE_ENDPOINT, max_speed=4, max_width=4, speed=4, width=4, target=4, l1ss=0xf)
 
-# v4's words for PLAIN.
+# pcie.c's words for PLAIN.
 PLAIN_WORDS = dict(type="endpoint", max="16GT/s (Gen4)", current="16GT/s (Gen4)", link="16GT/s (Gen4) x4", lnkctl2="target 16GT/s (Gen4), autonomous speed changes on", aspm="ASPM off", l1ss="L1 substates ON (0xf)")
 
 
@@ -331,7 +332,7 @@ def add_plain(system, address, **layout):
 def without(system):
     """Builds a fake system of devices whose configuration space lacks some or all registers.
 
-    It is needed to show that each register missing gives v4's word for it, and nothing else
+    It is needed to show that each register missing gives pcie.c's word for it, and nothing else
     goes wrong. It is used for the reads, and again for the writes that aren't made.
 
     Args:
@@ -440,12 +441,12 @@ scenario("broken lists", broken, BROKEN)
 def write_scenario(name, build, writes, prefix=()):
     """Builds a fake system, has pcie_driver make masked writes, and checks every config file after.
 
-    pcie_driver must print what it did with each write, with the value a write "written" left,
-    then "files +0", with nothing on stderr, in the journal or run; and every config file must be
-    as the writes must leave it: a register "written" changed in its mask's bits, as setpci's
-    write VALUE:MASK changes it, and nothing else anywhere. It is needed because a write that
-    changed a bit outside its mask, or another register, would change the user's hardware in a
-    way v4 never did (H2). It is used for each set of writes.
+    pcie_driver must print what it did with each write, with the value a write "written" left, then
+    "files +0", with nothing on stderr, in the journal or run; and every config file must be as the
+    writes must leave it: a register "written" changed in its mask's bits, as setpci's write
+    VALUE:MASK changes it, and nothing else anywhere. It is needed because a write that changed a
+    bit outside its mask, or another register, would change the user's hardware in a way the lock
+    never means to (H2). It is used for each set of writes.
 
     Args:
         name: the check, as one line.
@@ -490,14 +491,15 @@ def write_scenario(name, build, writes, prefix=()):
 
 
 print("== writes: only the bits in the mask change, at the register's width (H2)")
-# An endpoint with ASPM and L1 PM Substates on, for v4's writes that turn them off.
+# An endpoint with ASPM and L1 PM Substates on, for the lock's writes that turn them off.
 L1SS_ON = Pcie(TYPE_ENDPOINT, max_speed=4, max_width=4, speed=4, width=4, target=4, aspm=3, l1ss=0x4000000f)
 
 
 def with_l1ss(system):
     """Builds this laptop, with an L1SS_ON device on the host bridge.
 
-    It is needed so that every write v4 makes has a register to go to. It is used for one check.
+    It is needed so that every write the lock makes has a register to go to. It is used for one
+    check.
 
     Args:
         system: the FakeSystem to build on.
@@ -506,8 +508,8 @@ def with_l1ss(system):
     system.add_device("0000:40:00.0", None, NVIDIA, 0x2d04, VGA, pcie=L1SS_ON)
 
 
-# v4's writes: (address, register, value, mask, what pcie_driver must say of it).
-V4_WRITES = [
+# The lock's writes: (address, register, value, mask, what pcie_driver must say of it).
+LOCK_WRITES = [
     # The lock: 0004 -> 0024.
     (PORT, "CAP_EXP+30.w", 0x0024, 0x002f, "written"),
     # 0005 -> 0024.
@@ -522,7 +524,7 @@ V4_WRITES = [
     (GPU_AUDIO, "CAP_EXP+10.w", 0xffff, 0x0003, "written"),
     (GPU_AUDIO, "CAP_EXP+30.w", 0xffd0, 0x002f, "written"),
 ]
-write_scenario("v4's writes on this laptop and on a device with L1 PM Substates", with_l1ss, V4_WRITES)
+write_scenario("the lock's writes on this laptop and on a device with L1 PM Substates", with_l1ss, LOCK_WRITES)
 
 print("== writes that aren't made: a register that can't be read (H3), or that egpuctl never writes")
 # Writes to registers that can't be read, that aren't there, or that egpuctl never writes.
@@ -539,7 +541,7 @@ NOT_WRITTEN = [
     ("0000:20:00.0", "CAP_EXP+10.w", 0x0000, 0x0003, "absent"),
     # No L1 PM Substates.
     (PORT, "ECAP_L1PM+08.l", 0x00000000, 0x0000000f, "absent"),
-    # Registers v4 never writes, so egpuctl can't: Link Status has bits a write clears.
+    # Registers the lock never writes, so egpuctl can't: Link Status has bits a write clears.
     (PORT, "CAP_EXP+12.w", 0xffff, 0xffff, "failed"),
     (PORT, "VENDOR_ID.w", 0x0000, 0xffff, "failed"),
     (PORT, "CAP_EXP+02.w", 0x0000, 0x00f0, "failed"),

@@ -1,12 +1,12 @@
 """Checks egpuctl's command line as the user and the tray see it: help, version and its errors.
 
-It runs egpuctl with help and version, with unknown commands (v4's and egpuctl's old names
-among them), and with command lines of link, clock and system that it refuses before doing
-anything, and checks exactly what each prints on the terminal and as JSON, what goes to the
-journal, and the programs it calls: a failure syncs the journal, as v4's flush_logs() does. It
-is needed because the command line is what the user types and what the tray runs, and an error
-must stop egpuctl before it reads or changes anything (S3); and because egpuctl must not be
-killed when nobody reads its output (R2). It runs as CTest's test cli, in every build.
+It runs egpuctl with help and version, with unknown commands (the old command names among them),
+and with command lines of link, clock and system that it refuses before doing anything, and checks
+exactly what each prints on the terminal and as JSON, what goes to the journal, and the programs it
+calls: a failure syncs the journal, so that its messages reach the disk. It is needed because the
+command line is what the user types and what the tray runs, and an error must stop egpuctl before
+it reads or changes anything (S3); and because egpuctl must not be killed when nobody reads its
+output (R2). It runs as CTest's test cli, in every build.
 
 Every run goes through the fake journal and the fake programs. unit/test_args.c covers the whole
 grammar; check_status.py tests status itself, check_blocks.py system, check_run.py link, and
@@ -142,13 +142,13 @@ print("== version")
 check("version", [egpuctl, "version"], 0, b"egpuctl 1.0.0-dev (interface 1)\n", calls=[])
 check("version --json", [egpuctl, "version", "--json"], 0, result(True, "done", "egpuctl 1.0.0-dev (interface 1)", version="1.0.0-dev", interface=1), calls=[])
 
-print("== unknown commands: the overview on stderr, nothing in the journal (as in v4)")
+print("== unknown commands: the overview on stderr, nothing in the journal, as no command ran")
 check("unknown command", [egpuctl, "frobnicate"], 1, err=overview, calls=[])
 check("empty command", [egpuctl, ""], 1, err=overview, calls=[])
 check("--json before the command", [egpuctl, "--json", "version"], 1, err=overview, calls=[])
 check("--plan before the command", [egpuctl, "--plan", "lock", "4"], 1, err=overview, calls=[])
-# v4's commands, and the ones egpuctl had before its command line of Dec 3, which the user may
-# still type: each is an unknown command, which runs nothing.
+# The old command names, which the user typed before the command line of Dec 3 and may still
+# type: each is an unknown command, which runs nothing.
 for args in (
     ["run", "4", "none"],
     ["run", "4", "none", "--dry-run"],

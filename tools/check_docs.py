@@ -3,12 +3,13 @@
 
 It reads C sources and headers, Python scripts and bash scripts, and reports every place that
 breaks the rules of docs/conventions.md: a file, function, class, type, constant, macro, field,
-enumerator or setting without its comment, a comment without the parts the rules ask for, a
-comment at the end of a line of code or over 100 columns, a character outside ASCII, and a line
-of code wrapped. It is needed because the rules cover hundreds of items across every source, and
-a rule kept only by care is soon broken: a finding here is one a review would otherwise have to
-catch by eye. It runs as the first of the checks of ./tools/check.sh, so a step is done only when
-the rules hold; it can also be run on its own, on the folders or files given.
+enumerator or setting without its comment, a comment without the parts the rules ask for, a comment
+at the end of a line of code or over 100 columns, a character outside ASCII, a name of the script
+egpuctl replaced, and a line of code wrapped. It is needed because the rules cover hundreds of
+items across every source, and a rule kept only by care is soon broken: a finding here is one a
+review would otherwise have to catch by eye. It runs as the first of the checks of
+./tools/check.sh, so a step is done only when the rules hold; it can also be run on its own, on the
+folders or files given.
 
 What the rules ask of each language is in conventions.md: Doxygen blocks in C, Google-style
 docstrings in Python, a comment above each function in bash. This tool checks that each comment
@@ -70,6 +71,14 @@ BASH_OPERATORS = ("&&", "||", "|")
 
 # The characters after which a '#' in bash code starts a comment, as it then starts a word.
 BASH_WORD_BREAKS = " \t\n;&|()"
+
+# The version of the script egpuctl replaced, as a word or a part of a name, in either case. Its
+# digit is in brackets so that this file doesn't name it too.
+OLD_VERSION = re.compile(r"(?<![a-z0-9])v[4](?![0-9])", re.IGNORECASE)
+
+# The name of the script egpuctl replaced, apart from the block file's name, egpu-linklock.conf,
+# which the laptop's file has. An l is in brackets so that this file doesn't name it too.
+OLD_NAME = re.compile(r"egpu-link[l]ock(?!\.conf)")
 
 
 def blank(out, start, end, filler):
@@ -628,6 +637,27 @@ class Source:
             if any(ord(c) > 127 for c in line):
                 self.report(number, "a character outside ASCII")
 
+    def check_old_names(self, comments):
+        """Reports every place that names the script egpuctl replaced.
+
+        Its version is refused on every line, in code, texts and comments alike; its name only in
+        comments, the block file's name apart. A text may hold the name: the block file's text
+        does, as prepare writes it byte for byte as the laptop's file has it. It is needed
+        because egpuctl is the base, and a comment that gives that script as the reason hides the
+        real one, as a name after it says nothing of the code (the user's request, Dec 8). It
+        is used by each language's checks, with the comments they found.
+
+        Args:
+            comments: each comment, a Python docstring among them, as a tuple (line, text): the
+                number of the line it starts on, counted from 1, and its text.
+        """
+        for number, line in enumerate(self.lines, 1):
+            for match in OLD_VERSION.finditer(line):
+                self.report(number, f"'{match.group()}' names the script egpuctl replaced: give the real reason, or a name of the code's own")
+        for first, text in comments:
+            for match in OLD_NAME.finditer(text):
+                self.report(first + text.count("\n", 0, match.start()), f"'{match.group()}' names the script egpuctl replaced: give the real reason; only the block file's name may stay")
+
     def check_comment_width(self, numbers):
         """Reports each of the lines given that is over COMMENT_COLUMNS wide.
 
@@ -717,12 +747,13 @@ class CSource(Source):
     def check_rules(self):
         """Runs the C checks on the file.
 
-        The file block first, then the comments' layout and the blocks' parts, the member
-        groups, the lines of code, and last each file-scope item's comment. It is needed so that
-        the checks run in an order where each has what it needs: the items' check needs the
-        groups. It runs once, from check().
+        The file block first, then the names of the replaced script, the comments' layout and
+        the blocks' parts, the member groups, the lines of code, and last each file-scope item's
+        comment. It is needed so that the checks run in an order where each has what it needs:
+        the items' check needs the groups. It runs once, from check().
         """
         self.check_file_block()
+        self.check_old_names([(self.line_of(start), text) for start, _, text in self.comments])
         self.check_comment_layout()
         self.check_blocks()
         self.check_groups()
@@ -1300,11 +1331,33 @@ class PythonSource(Source):
         for token in self.tokens:
             if token.type == tokenize.COMMENT and not self.lines[token.start[0] - 1][:token.start[1]].strip():
                 self.comment_lines.add(token.start[0])
+        self.check_old_names(self.comment_texts())
         self.check_module_docstring()
         self.check_definitions()
         self.check_module_names()
         self.check_comments()
         self.check_wrapped_lines()
+
+    def comment_texts(self):
+        """Returns the script's comments and docstrings, each with the line it starts on.
+
+        A docstring is a comment by the rules (conventions.md, The tools and the tests), though
+        Python takes it for a string; its text is taken from the script's lines, quotes and all,
+        so a line found in it is the line in the file. It is needed so that the check of the
+        replaced script's name reads what the comments say, and not the texts. It is used once,
+        from check_rules().
+
+        Returns:
+            A list of tuples (line, text): the number of the line the comment or docstring starts
+            on, counted from 1, and its text.
+        """
+        found = [(token.start[0], token.string) for token in self.tokens if token.type == tokenize.COMMENT]
+        for node in ast.walk(self.tree):
+            if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)) and node.body:
+                first = node.body[0]
+                if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant) and isinstance(first.value.value, str):
+                    found.append((first.lineno, "\n".join(self.lines[first.lineno - 1:first.end_lineno])))
+        return found
 
     def check_module_docstring(self):
         """Checks that the script starts with its docstring, and that it has every part.
@@ -1556,6 +1609,7 @@ class BashSource(Source):
         runs once, from check().
         """
         self.check_first_comment()
+        self.check_old_names([(self.line_of(start), self.text[start:end]) for start, end in self.comments])
         self.check_comments()
         self.check_wrapped_lines()
         self.check_functions()

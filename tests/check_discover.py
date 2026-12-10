@@ -1,12 +1,12 @@
-"""Checks finding the eGPU (egpu.c) on fake systems, as v4's discover() does.
+"""Checks finding the eGPU (egpu.c) on fake systems: the GPU, its port, its functions, its path.
 
 It builds fake systems: this laptop with and without the box, other devices in the way, several
-GPUs, other ways to connect a GPU, and odd sysfs entries. On each, egpu_driver prints what it
-found (the GPU, the port above it, its functions and the PCI path), or stops with v4's message,
-which is checked on the terminal, as JSON and in the journal, with the journal's sync. It is
-needed because every command starts by finding the eGPU, and a wrong device found would have the
-link of another one locked; v4 is the source of truth for what counts and for its messages. It
-runs as CTest's test discover, in every build.
+GPUs, other ways to connect a GPU, and odd sysfs entries. On each, egpu_driver prints what it found
+(the GPU, the port above it, its functions and the PCI path), or stops with egpu_fail()'s message,
+which is checked on the terminal, as JSON and in the journal, with the journal's sync. It is needed
+because every command starts by finding the eGPU, and a wrong device found would have the link of
+another one locked; egpu.h says what counts, and egpu_fail() gives the messages. It runs as CTest's
+test discover, in every build.
 
 Usage: check_discover.py EGPU_DRIVER
 
@@ -37,12 +37,12 @@ LAPTOP = [GPU, PORT, SWITCH, ROOT_PORT]
 # PCI classes: a 3D controller, and a serial bus (UCSI).
 THREE_D, SERIAL = 0x030200, 0x0c8000
 
-# v4's failure when no NVIDIA GPU is on the bus: (result code, message).
+# The failure when no NVIDIA GPU is on the bus: (result code, message).
 NO_GPU = ("no-gpu", "No NVIDIA GPU on the PCI bus. Is the box on, plugged in and authorized? (boltctl list)")
 
 
 def several(*gpus, more=False):
-    """Gives v4's failure when several NVIDIA GPUs are on the bus, and --gpu isn't given.
+    """Gives the failure when several NVIDIA GPUs are on the bus, and --gpu isn't given.
 
     It is needed because the failure lists the GPUs found, which each check gives. It is used for
     the checks with several GPUs.
@@ -59,7 +59,7 @@ def several(*gpus, more=False):
 
 
 def not_found(address):
-    """Gives v4's failure when --gpu names an address that isn't on the bus.
+    """Gives the failure when --gpu names an address that isn't on the bus.
 
     It is needed because the failure names the address. It is used for every check of a --gpu
     that isn't there.
@@ -104,8 +104,8 @@ def scenario(name, build, address=None, out=None, fails=None):
     """Runs egpu_driver on a fake system, and checks what it prints, or how it fails.
 
     A run that finds the GPU must print what it found, and call no program; one that fails must
-    print v4's message on the terminal, then as JSON, and leave it in the journal, with the
-    journal's sync. It is needed so that every case is checked alike, in both modes. It is used
+    print egpu_fail()'s message on the terminal, then as JSON, and leave it in the journal, with
+    the journal's sync. It is needed so that every case is checked alike, in both modes. It is used
     for every case.
 
     Args:
@@ -113,7 +113,7 @@ def scenario(name, build, address=None, out=None, fails=None):
         build: a function that builds the fake system on the FakeSystem it is given.
         address: the address for --gpu, or None for none.
         out: what egpu_driver must print when it finds the GPU, as found() gives it.
-        fails: the failure it must stop with, a tuple (result code, v4's message), or None.
+        fails: the failure it must stop with, a tuple (result code, message), or None.
     """
     with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
         system = fakesys.FakeSystem(os.path.join(folder, "root"))
@@ -158,8 +158,8 @@ def crowded(system, box=True):
 
     They are an NVIDIA display controller, an NVIDIA USB controller, an AMD VGA controller, a
     vendor in capitals, a device without a class, a link that leads nowhere and a domain above
-    ffff. It is needed to show that only NVIDIA's VGA and 3D controllers count, as in v4, and
-    that a broken entry stops nothing. It is used with and without the box.
+    ffff. It is needed to show that only NVIDIA's VGA and 3D controllers count, a GPU's classes,
+    and that a broken entry stops nothing. It is used with and without the box.
 
     Args:
         system: the FakeSystem to build on.
@@ -176,8 +176,8 @@ def crowded(system, box=True):
     system.add_device("0000:00:06.0", None, NVIDIA, 0x2d04, VGA)
     os.remove(os.path.join(bus_link(system, "0000:00:06.0"), "class"))
     os.symlink("../../../devices/pci0000:00/0000:00:07.0", bus_link(system, "0000:00:07.0"))
-    # A domain above ffff doesn't fit v4's address pattern. v4 counted the GPU anyway, then
-    # stopped at it as "not found"; egpuctl doesn't count it.
+    # A domain above ffff isn't a PCI address as args_is_pci_address() reads one, so the search
+    # passes over it, as over any name that isn't an address.
     system.add_device("10000:01:00.0", None, NVIDIA, 0x2d04, VGA)
 
 
@@ -189,7 +189,7 @@ scenario("no box among them", lambda s: crowded(s, box=False), fails=NO_GPU)
 def two_gpus(system):
     """Builds this laptop with a second GPU, a 3D controller, below another port of the switch.
 
-    It is needed for v4's failure with several GPUs, and for --gpu picking either. It is used for
+    It is needed for the failure with several GPUs, and for --gpu picking either. It is used for
     four cases.
 
     Args:
@@ -219,7 +219,7 @@ scenario("two GPUs, --gpu the other", two_gpus, "0000:04:00.0", out=found("0000:
 scenario("two GPUs, --gpu neither", two_gpus, "0000:05:00.0", fails=not_found("0000:05:00.0"))
 scenario("17 GPUs: the first 16 by address are listed", seventeen_gpus, fails=several(*[f"0000:{bus:02x}:00.0" for bus in range(0x10, 0x20)], more=True))
 
-print("== --gpu takes any device on the bus, as v4's EGPU_GPU did")
+print("== --gpu takes any device on the bus, so the user can name a GPU the search wouldn't count")
 scenario("--gpu the GPU's audio function", fakesys.laptop, GPU_AUDIO, out=found(GPU_AUDIO, PORT, [GPU, GPU_AUDIO], [GPU_AUDIO, PORT, SWITCH, ROOT_PORT]))
 
 
@@ -290,7 +290,7 @@ def below_root_port(system):
 def on_host_bridge(system):
     """Builds a GPU right on the host bridge, with no PCI device above it.
 
-    It is needed for v4's failure when there is no port above the GPU to lock. It is used for one
+    It is needed for the failure when there is no port above the GPU to lock. It is used for one
     case.
 
     Args:

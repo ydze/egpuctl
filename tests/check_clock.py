@@ -11,7 +11,7 @@ The fake nvidia-smi answers --query-supported-clocks with the laptop's own list,
 printed it on Dec 3 (fakesystem/supported-clocks.csv), or as a scenario says; it answers -lmc,
 -lgc, -rmc and -rgc as a scenario says.
 
-The scenarios: v4's preflight; each check before nvidia-smi runs, which leave everything as it
+The scenarios: the preflight; each check before nvidia-smi runs, which leave everything as it
 was; low on the laptop's list, on lists in another order, and on lists egpuctl can't read, which
 change nothing; none and --unlock; nvidia-smi refusing a clock, which the record keeps; Ctrl+C
 and termination signals held from the first change to the end (R3); the run lock (H7), which a
@@ -47,7 +47,7 @@ egpuctl = sys.argv[1]
 # Where the fakes have the Link Status register.
 LINK_STATUS = EXP_AT + 0x12
 
-# The programs egpuctl runs when it fails, as v4's flush_logs(), and before each change.
+# The programs egpuctl runs to get the journal onto the disk: when it fails, and before each change.
 SYNC = [("journalctl", ["--sync"]), ("sync", [])]
 
 # The clock record's path.
@@ -554,7 +554,7 @@ NONE = NONE_BEGIN + [info(ALL_DONE), info("Memory clock back at the driver's def
 # The programs clock --unlock calls on the laptop.
 NONE_CALLS = [*SYNC, RESET_MEMORY, RESET_GRAPHICS, *SYNC]
 
-print("== v4's preflight: root, then kernel lockdown, before anything")
+print("== the preflight: root, then kernel lockdown, before anything")
 scenario("not root", laptop(), ("--lock", "low"), [], fails=("not-root", "Please run with sudo."), locks=False, prefix=("/usr/bin/unshare", "--map-user=1000", "--map-group=1000"))
 scenario("lockdown", then(laptop(), lambda s: s.set_lockdown("integrity")), ("--unlock",), [], fails=("lockdown", "Kernel lockdown is on (usually because of Secure Boot), which blocks PCI register writes."), locks=False)
 
@@ -750,7 +750,7 @@ else:
     fail("Ctrl+C before the first change", f"got {got!r:.600}, files as expected: {untouched}")
 
 print("== the checks: nvidia-smi only where status would run it; a failure changes nothing")
-# v4's failure when no NVIDIA GPU is on the bus.
+# The failure when no NVIDIA GPU is on the bus.
 NO_GPU = ("no-gpu", "No NVIDIA GPU on the PCI bus. Is the box on, plugged in and authorized? (boltctl list)")
 
 

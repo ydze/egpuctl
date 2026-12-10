@@ -1,23 +1,23 @@
 /**
  * @file fuzz_grub.c
  * @brief Fuzz target of grub.c: its reading and editing of /etc/default/grub, each against a
- * naive version of v4's own command, and the search of GRUB's menu.
+ * naive version of a grep, sed or awk command, and the search of GRUB's menu.
  *
  * @details The input's bytes are the file, any bytes, NUL bytes and a last line without a line
  * break too. grub_has_params() is checked against grep -qF -- "$PARAMS", the parameters anywhere;
- * grub_has_cmdline() against grep -qE "^GRUB_CMDLINE_LINUX_DEFAULT=[\"']", v4's expression
- * through regex.h, line by line; grub_add_params() against sed -E
- * "s/^(GRUB_CMDLINE_LINUX_DEFAULT=[\"'])/\1$PARAMS /", the same expression with the parameters
- * and a space where its match ends; and grub_remove_params() against v4's awk, i = index($0, p
- * " "), or where that is 0, index($0, p), the parameters cut out there, and print, which ends
- * every line with a line break. Each edit goes into buffers of their own size: one with room,
- * one just big enough, one a byte short. Restore after prepare must give the file back, with a
- * line break at its end, when the file didn't hold the parameters before. Then files_contains(),
- * v4's grep -qF over /boot/grub/grub.cfg, searches the input as a file in a scratch folder in
- * /tmp: it reads FILES_CHUNK bytes at a time, so the parameters must be found wherever they are,
- * and so must each piece of the input that straddles the end of a chunk. It is needed because
- * system --prepare and --restore edit GRUB's settings as root, and a file no test thought of must
- * neither overrun a buffer nor be edited other than as v4 would (C2, C5). It runs in the test
+ * grub_has_cmdline() against grep -qE "^GRUB_CMDLINE_LINUX_DEFAULT=[\"']", the expression through
+ * regex.h, line by line; grub_add_params() against sed -E
+ * "s/^(GRUB_CMDLINE_LINUX_DEFAULT=[\"'])/\1$PARAMS /", the same expression with the parameters and
+ * a space where its match ends; and grub_remove_params() against an awk program,
+ * i = index($0, p " "), or where that is 0, index($0, p), the parameters cut out there, and print,
+ * which ends every line with a line break. Each edit goes into buffers of their own size: one with
+ * room, one just big enough, one a byte short. Restore after prepare must give the file back, with
+ * a line break at its end, when the file didn't hold the parameters before. Then files_contains(),
+ * as grep -qF over /boot/grub/grub.cfg, searches the input as a file in a scratch folder in /tmp:
+ * it reads FILES_CHUNK bytes at a time, so the parameters must be found wherever they are, and so
+ * must each piece of the input that straddles the end of a chunk. It is needed because system
+ * --prepare and --restore edit GRUB's settings as root, and a file no test thought of must neither
+ * overrun a buffer nor be edited other than as sed and awk would (C2, C5). It runs in the test
  * fuzz and in tools/fuzz.sh, as fuzz.h says.
  *
  * @see grub.h
@@ -40,7 +40,7 @@ static constexpr size_t PARAMS_LENGTH = sizeof GRUB_PARAMS - 1;
 /** @brief The parameters and a space: awk's p " ". */
 static char params_space[sizeof GRUB_PARAMS + 1];
 
-/** @brief v4's expression, ^(GRUB_CMDLINE_LINUX_DEFAULT=["']). */
+/** @brief The expression, ^(GRUB_CMDLINE_LINUX_DEFAULT=["']), as grep and sed take it. */
 static regex_t cmdline;
 
 /** @brief The scratch folder, which mkdtemp() names. */
@@ -101,8 +101,8 @@ int LLVMFuzzerInitialize(int *, char ***)
 /**
  * @brief Returns where @p length bytes at @p text first hold @p word, of @p word_length bytes.
  *
- * @details A search of its own, place by place, not memmem(). It is needed for v4's grep -F and
- * awk's index(). It is used by the naive versions and for each input.
+ * @details A search of its own, place by place, not memmem(). It is needed for grep -F and awk's
+ * index(). It is used by the naive versions and for each input.
  *
  * @param[in] text         The bytes.
  * @param[in] length       How many.
@@ -143,10 +143,10 @@ int LLVMFuzzerInitialize(int *, char ***)
 }
 
 /**
- * @brief Applies v4's expression to a line, through regex.h.
+ * @brief Applies the expression to a line, through regex.h.
  *
  * @details A NUL byte ends the text regex.h sees, but in the bytes the expression matches there
- * is none, so the result is the same. It is needed for v4's grep -E and sed. It is used by
+ * is none, so the result is the same. It is needed for grep -E and sed. It is used by
  * naive_add() and for each input.
  *
  * @param[in] line    The line.
@@ -199,7 +199,8 @@ static void append(struct out *out, const char *bytes, size_t length)
 }
 
 /**
- * @brief v4's sed, line by line: the parameters and a space where the expression's match ends.
+ * @brief The sed command, line by line: the parameters and a space where the expression's match
+ * ends.
  *
  * @details sed leaves a last line without a line break so. It is needed as the naive version
  * grub_add_params() is checked against. It is used for each input.
@@ -230,7 +231,8 @@ static void naive_add(const char *text, size_t length, struct out *out)
 }
 
 /**
- * @brief v4's awk, line by line: the parameters and a space cut out, or else the parameters.
+ * @brief The awk program, line by line: the parameters and a space cut out, or else the
+ * parameters.
  *
  * @details print ends every line with a line break. It is needed as the naive version
  * grub_remove_params() is checked against. It is used for each input.

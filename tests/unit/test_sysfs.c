@@ -283,8 +283,8 @@ int main(void)
     CHECK(sysfs_link_name(at("vendor"), name, sizeof name) == SYSFS_UNREADABLE);
     CHECK(sysfs_link_name(at("missing"), name, sizeof name) == SYSFS_MISSING);
 
-    // Writing, as v4's echo on > power/control: the value replaces what was there, whole, so the
-    // file holds "on\n" alone, without the "o\n" left of "auto\n".
+    // Writing, as the lock writes on to power/control: the value replaces what was there, whole,
+    // so the file holds "on\n" alone, without the "o\n" left of "auto\n".
     MAKE("control", "auto\n");
     CHECK(sysfs_write(at("control"), "on\n"));
     READ("control", 4, SYSFS_OK, "on");
@@ -348,7 +348,7 @@ int main(void)
     CHECK(!sysfs_parse_yes_no("", &yes) && !sysfs_parse_yes_no("YN", &yes));
     CHECK(!sysfs_parse_yes_no("Y ", &yes));
 
-    // Lockdown, as v4 tests it
+    // Lockdown: only the modes integrity and confidentiality block the writes, in brackets
     CHECK(!sysfs_lockdown_blocks_writes("[none] integrity confidentiality"));
     CHECK(sysfs_lockdown_blocks_writes("none [integrity] confidentiality"));
     CHECK(sysfs_lockdown_blocks_writes("none integrity [confidentiality]"));

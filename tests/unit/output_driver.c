@@ -9,8 +9,8 @@
  * (output_on_fail()), which gives a warning of its own before it; unhooked sets one and takes it
  * away again; hook-late sets one, then ends as late does, so the hook must not run. It is needed
  * so that the check can compare what output.c prints on the terminal, as JSON lines and in the
- * journal with v4's messages, byte for byte. It runs only from check_output.py, on a fake system
- * whose journal the check reads, as CTest's test output.
+ * journal with the messages as helper.md's Output format has them, byte for byte. It runs only
+ * from check_output.py, on a fake system whose journal the check reads, as CTest's test output.
  *
  * @par Usage
  * @verbatim

@@ -4,7 +4,7 @@
  *
  * @details Runs egpu_find() as link and status do, with --gpu's address if one is given, and
  * prints the GPU, its port, its functions and its PCI path, one line each. When it finds no eGPU
- * it stops as egpuctl does, with v4's message through egpu_fail(): on the terminal, or as the
+ * it stops as egpuctl does, with its message through egpu_fail(): on the terminal, or as the
  * result line with json. It is needed so that the check can see what egpu.c finds on fake
  * systems, and what it says when it finds nothing, without a whole command around it. It runs
  * only from check_discover.py, on fake systems, as CTest's test discover.
@@ -38,7 +38,7 @@
 static struct egpu egpu;
 
 /**
- * @brief Finds the eGPU and prints it, or stops with v4's message.
+ * @brief Finds the eGPU and prints it, or stops with egpu_fail()'s message.
  *
  * @details Sets up the output for the terminal or for JSON lines, takes the address, if one is
  * given, as egpuctl takes --gpu's, and runs egpu_find(). It is needed as the driver's program. It

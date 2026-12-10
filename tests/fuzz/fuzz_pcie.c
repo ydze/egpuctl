@@ -8,16 +8,16 @@
  * egpuctl reads must read as a model written here says: libpci's capability lists followed as
  * pciutils 3.15 follows them (lib/caps.c), then pcie.c's rules from pcie.h. A register in a
  * capability that lies where none can be, or runs past the end of its part, or that reads as all
- * ones, can't be read (H3); one whose capability isn't there is
- * absent while the device answers. v4's words for each must be those for the model's value. Then
- * come the three registers egpuctl writes, and one it never writes, each with a value and a mask
- * from the input: afterwards the config file must hold exactly what setpci's masked write leaves
- * there, at the register's width (H2), or be as it was where the register can't be read (H3), or
- * is one egpuctl never writes. It is needed because link writes these registers as root, and a
- * device that answers in a way no test thought of must never get a write egpuctl didn't mean
- * (H2, H3, C5). It runs only on a fake system, in the test's namespace, where fake_device.py
- * starts it, and refuses to start anywhere else: nothing it writes, a config file or a register
- * through pcie_write(), may ever reach a real device.
+ * ones, can't be read (H3); one whose capability isn't there is absent while the device answers.
+ * pcie.c's words for each must be those for the model's value. Then come the three registers
+ * egpuctl writes, and one it never writes, each with a value and a mask from the input: afterwards
+ * the config file must hold exactly what setpci's masked write leaves there, at the register's
+ * width (H2), or be as it was where the register can't be read (H3), or is one egpuctl never
+ * writes. It is needed because link writes these registers as root, and a device that answers in a
+ * way no test thought of must never get a write egpuctl didn't mean (H2, H3, C5). It runs only on
+ * a fake system, in the test's namespace, where fake_device.py starts it, and refuses to start
+ * anywhere else: nothing it writes, a config file or a register through pcie_write(), may ever
+ * reach a real device.
  *
  * @see pcie.h
  *
@@ -336,7 +336,7 @@ static void check_config(void)
 // ---- the checks
 
 /**
- * @brief Checks every register's read against the model, and v4's words for each.
+ * @brief Checks every register's read against the model, and pcie.c's words for each.
  *
  * @details pcie_read() must give the model's result and value; the port type and the speeds are
  * taken from the model's values; and the words link and status show must be those for the
@@ -353,7 +353,7 @@ static void check_reads(void)
         FUZZ_CHECK(pcie_read(ADDRESS, regs[r].reg, &got) == model_read(r, &pos, &want) && got == want);
     }
 
-    // What pcie.c reads and puts in v4's words, from the model's values
+    // What pcie.c reads and puts in words, from the model's values
     unsigned pos = 0;
     uint32_t value = 0;
     uint32_t read = 0;

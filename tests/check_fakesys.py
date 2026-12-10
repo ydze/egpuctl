@@ -1,7 +1,7 @@
 """Checks sysfs.c reading this laptop's fake system through the real paths, as egpuctl will.
 
 It builds the fake laptop in a few states, runs sysfs_driver on it, and checks every kind of
-value v4 reads: PCI ids and classes (also through the /sys/bus/pci/devices links), the power
+value egpuctl reads: PCI ids and classes (also through the /sys/bus/pci/devices links), the power
 state and runtime power management, driver links, loaded modules, thunderbolt's clx, kernel
 lockdown and the kernel command line. It also checks the fake modprobe's --show-depends against
 what the laptop's modprobe printed. It is needed because every other check runs egpuctl on the
@@ -149,7 +149,7 @@ EMPTY = [
 scenario("empty", lambda s: None, EMPTY)
 
 # The fake modprobe's --show-depends (kmod.py) is checked against what the laptop's modprobe
-# printed on Nov 28, 2026, with v4's block file and the NVIDIA driver 620: before the softdep
+# printed on Nov 28, 2026, with the block file and the NVIDIA driver 620: before the softdep
 # file, and after it. Those lines were pasted from a terminal, which kept the space at the end of
 # some and not of others; kmod's print_action() ends each insmod and install line with one after
 # the options (module_options_concat()), and a builtin line without, so each line is compared

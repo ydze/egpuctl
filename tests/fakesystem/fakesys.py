@@ -7,19 +7,18 @@ that is tested reads, writes and runs what is at the real paths, so the tests pu
 and nothing real is read, written or run. Every test that runs egpuctl builds its systems with
 it, and so do the fuzz targets' seeds and fuzz_pcie.
 
-    system = FakeSystem(folder)       # a system with no PCI devices, prepared as v4 left it
+    system = FakeSystem(folder)       # no PCI devices, as the laptop was before egpuctl
     laptop(system, driver=False)      # this laptop with the eGPU connected
 
 Each PCI device has a config file, its configuration space, which egpuctl reads through libpci
 (config_space(), register_at()). Each program in /usr/bin that egpuctl runs has a fake, which
-records its calls (calls()) and does what its test says (add_program()). /run holds the lock
-record and the clock record; /etc/modprobe.d holds v4's block file, and where a test puts them,
-the softdep file and the driver 620's softdeps, which the fake modprobe's --show-depends reads
-(kmod.py). The other folders prepare and restore change are there too: /etc/default with the
-GRUB file, and /boot with the GRUB menu, which the fake update-grub and grub-mkconfig rebuild;
-snapshot() tells what is in them. /dev/kmsg is the kernel log (set_kernel_log()). hold_run_lock()
-takes egpuctl's run lock, as another egpuctl would hold it, and simulate() has hardware.py play
-the hardware's part in a run.
+records its calls (calls()) and does what its test says (add_program()). /run holds the lock record
+and the clock record; /etc/modprobe.d holds the block file, and where a test puts them, the softdep
+file and the driver 620's softdeps, which the fake modprobe's --show-depends reads (kmod.py). The
+other folders prepare and restore change are there too: /etc/default with the GRUB file, and /boot
+with the GRUB menu, which the fake update-grub and grub-mkconfig rebuild; snapshot() tells what is
+in them. /dev/kmsg is the kernel log (set_kernel_log()). hold_run_lock() takes egpuctl's run lock,
+as another egpuctl would hold it, and simulate() has hardware.py play the hardware's part in a run.
 
 Author: Claude Code (Anthropic)
 Reviewer: Yuriy Dzera
@@ -50,21 +49,21 @@ STUCK_PY = os.path.join(HERE, "stuck.py")
 # The programs egpuctl runs (program.c), each faked at its path in /usr/bin.
 PROGRAMS = ("journalctl", "sync", "modprobe", "udevadm", "nvidia-smi", "systemctl", "update-grub", "grub-mkconfig")
 
-# v4's PARAMS: what prepare puts on the kernel's command line.
+# The parameters prepare puts on the kernel's command line (GRUB_PARAMS in grub.h).
 PARAMS = "modprobe.blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm thunderbolt.clx=0"
 
-# The kernel's command line, /proc/cmdline, as this laptop boots with v4's parameters.
+# The kernel's command line, /proc/cmdline, as this laptop boots with the parameters.
 CMDLINE = f"BOOT_IMAGE=/boot/vmlinuz-7.2-x86_64 root=UUID=00000000-0000-0000-0000-000000000000 rw {PARAMS} quiet splash"
 
 # The folders prepare and restore change, from the fake system's root; run.sh mounts each over the
 # real one, and snapshot() tells what is in them.
 CHANGED = ("etc/default", "etc/modprobe.d", "boot")
 
-# The name of v4's block file, in /etc/modprobe.d.
+# The block file's name, in /etc/modprobe.d.
 BLOCK_FILE = "egpu-linklock.conf"
 
-# v4's block file, as its install and prepare wrote it: MODCONF_TEXT and a line break.
-V4_BLOCK = (
+# The block file, as prepare writes it (HOST_BLOCK_TEXT in host.h), and as the laptop has it.
+BLOCK_TEXT = (
     '# Written by egpu-linklock ("install" or "prepare"); removed by "egpu-linklock uninstall".\n'
     "# Makes every automatic attempt to load the NVIDIA driver fail (udev, and apps that load\n"
     '# it through nvidia-modprobe), so the eGPU stays untouched until "egpu-linklock run"\n'
@@ -75,8 +74,8 @@ V4_BLOCK = (
     "install nvidia_uvm /bin/false\n"
 )
 
-# The name of the softdep file, in /etc/modprobe.d, which makes v4's install lines apply when a
-# module has a softdep.
+# The name of the softdep file, in /etc/modprobe.d, which makes the block file's install lines
+# apply when a module has a softdep.
 SOFTDEP_FILE = "egpuctl-softdep.conf"
 
 # The softdep file, as prepare writes it (HOST_SOFTDEP_TEXT in host.h), and as the user put it in
@@ -124,7 +123,7 @@ JOURNAL_SOCKET = os.path.join("systemd", "journal", "dev-log")
 # and the message, then the record's dictionary, lines that start with a space. The real one
 # gives one record per read(); the fake is a regular file, which a read() may split anywhere.
 
-# The NVIDIA driver's first message, which v4's grep looked for.
+# The NVIDIA driver's first message, which link and status look for in the kernel log.
 NVRM = "NVRM: loading NVIDIA UNIX Open Kernel Module for x86_64  610.57.04  Release Build  (builduser@manjaro)  Sat Oct 24 10:00:00 UTC 2026"
 
 # When the driver loads in laptop(), in seconds after boot.
@@ -135,9 +134,9 @@ def kernel_log(*records):
     """Makes a kernel log, as /dev/kmsg gives it.
 
     Each record is a line with its number, from 0, and its time, at priority 6 (info), then its
-    dictionary lines, each with a space before it. It is needed so that the tests can give
-    egpuctl and v4 the kernel log they read the driver's load time from. It is used for every
-    fake system's log, and by the tests that need another one.
+    dictionary lines, each with a space before it. It is needed so that the tests can give egpuctl
+    the kernel log it reads the driver's load time from. It is used for every fake system's log,
+    and by the tests that need another one.
 
     Args:
         *records: each a tuple (seconds after boot, message), or with a third member, a list
@@ -163,12 +162,12 @@ BOOT_LOG = (
 
 
 def grub_file(params=True):
-    """Makes /etc/default/grub as Manjaro writes it, in part, with or without v4's parameters.
+    """Makes /etc/default/grub as Manjaro writes it, in part, with or without the parameters.
 
-    The parameters go where v4's prepare put them: at the start of GRUB_CMDLINE_LINUX_DEFAULT,
-    in line 6, which this laptop has in single quotes. It is needed so that prepare and restore
-    edit a GRUB file like the laptop's. It is used for every fake system, and by the tests of
-    prepare and restore.
+    The parameters go where prepare puts them: at the start of GRUB_CMDLINE_LINUX_DEFAULT, in line
+    6, which this laptop has in single quotes. It is needed so that prepare and restore edit a GRUB
+    file like the laptop's. It is used for every fake system, and by the tests of prepare and
+    restore.
 
     Args:
         params: whether the parameters are there.
@@ -340,7 +339,8 @@ class Pcie:
         dll_active: Link Status: Data Link Layer Link Active.
         training: Link Status: Link Training.
         l1ss: L1 PM Substates Control 1, or None without that capability.
-        l1ss_supported: L1 PM Substates Capabilities, which v4 read instead.
+        l1ss_supported: L1 PM Substates Capabilities, read-only, which egpuctl must not take for
+            Control 1.
     """
     type: int
     max_speed: int
@@ -438,10 +438,10 @@ class Config:
 def config_space(vendor, device, class_, pcie=None, exp_at=EXP_AT, l1pm_at=L1PM_AT):
     """Makes a device's configuration space: the header, and a PCI Express device's capabilities.
 
-    A PCI Express device has power management, MSI and PCI Express capabilities, then AER and,
-    if it has one, L1 PM Substates, each pointing to the next. It is needed so that egpuctl and
-    v4 read a device's registers as libpci and setpci find them. It is used for each device
-    added, and by the tests that lay out a configuration space of their own.
+    A PCI Express device has power management, MSI and PCI Express capabilities, then AER and, if
+    it has one, L1 PM Substates, each pointing to the next. It is needed so that egpuctl reads a
+    device's registers as libpci finds them. It is used for each device added, and by the tests
+    that lay out a configuration space of their own.
 
     Args:
         vendor: its vendor ID.
@@ -692,13 +692,12 @@ def unlock_record(**changes):
 
 
 class FakeSystem:
-    """A fake system in a folder, as v4 left this laptop, without PCI devices.
+    """A fake system in a folder, as the laptop was before egpuctl, without PCI devices.
 
-    It starts with the kernel's command line, lockdown off, the start of the laptop's kernel
-    log, v4's block file, the GRUB file and its menu, the folders prepare and restore change,
-    and a fake for each program egpuctl runs. A test then adds what it needs, devices
-    (add_device(), laptop()), files, records and the fakes' scripts, and runs a program on it
-    through run.sh.
+    It starts with the kernel's command line, lockdown off, the start of the laptop's kernel log,
+    the block file, the GRUB file and its menu, the folders prepare and restore change, and a fake
+    for each program egpuctl runs. A test then adds what it needs, devices (add_device(),
+    laptop()), files, records and the fakes' scripts, and runs a program on it through run.sh.
 
     Attributes:
         root: the fake system's root, an absolute path.
@@ -735,7 +734,7 @@ class FakeSystem:
         write(os.path.join(self.run, JOURNAL_SOCKET), "")
         for changed in CHANGED:
             os.makedirs(os.path.join(self.root, changed), exist_ok=True)
-        self.set_block_file(V4_BLOCK)
+        self.set_block_file(BLOCK_TEXT)
         self.set_file("/etc/default/grub", grub_file())
         self.set_file("/boot/grub/grub.cfg", menu(grub_file()), 0o600)
         os.makedirs(os.path.join(self.root, "calls"))
@@ -888,9 +887,9 @@ class FakeSystem:
         """Gives the fake systemctl its answers for is-enabled and is-active.
 
         Each succeeds for the units given, and fails for any other, as for a unit that isn't
-        installed; any other command fails. It is needed for the warning about supergfxd,
-        which v4 and egpuctl give. It is used as the fake system is built, and by the tests of
-        that warning.
+        installed; any other command fails. It is needed for the warning about supergfxd, which
+        status and link give. It is used as the fake system is built, and by the tests of that
+        warning.
 
         Args:
             enabled: the units is-enabled finds enabled.
@@ -1248,7 +1247,7 @@ AMD, INTEL, NVIDIA = 0x1022, 0x8086, 0x10de
 # its audio function 03:00.1.
 GPU, GPU_AUDIO, PORT, SWITCH, ROOT_PORT = ("0000:03:00.0", "0000:03:00.1", "0000:02:00.0", "0000:01:00.0", "0000:00:01.1")
 
-# Its links, as v4 logged them on the user's machine (journalctl -t egpu-linklock, Nov 22):
+# Its links, as the user's machine logged them on Nov 22:
 #   GPU link now: 16GT/s (Gen4) x4   (GPU max 32GT/s (Gen5), port max 16GT/s (Gen4))
 #   0000:02:00.0: target 16GT/s (Gen4), autonomous speed changes on; ASPM off; no L1 substates
 #   0000:03:00.0: target 32GT/s (Gen5), autonomous speed changes on; ASPM off; no L1 substates
@@ -1276,7 +1275,7 @@ def laptop(system, box=True, driver=False, clx=False, locked=False):
         driver: whether the NVIDIA driver is loaded and bound to the GPU, and the kernel log
             says when it loaded.
         clx: thunderbolt's clx parameter (USB4 low-power states).
-        locked: whether the GPU link is locked at Gen4, as v4 leaves it.
+        locked: whether the GPU link is locked at Gen4, as the lock leaves it.
 
     Returns:
         The system.

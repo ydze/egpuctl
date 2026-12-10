@@ -1,10 +1,11 @@
 """Checks the messages output.c prints, on the terminal, as JSON lines and in the journal.
 
 output_driver prints every kind of message once, in text mode and in JSON mode, and ends in each
-of its seven ways; its stdout, stderr and journal are compared with v4's messages byte for byte,
-and the programs it called with the journal's sync after a failure, as v4's flush_logs() does. It
-is needed because every message egpuctl gives goes through output.c, and must read as v4's on
-the terminal and in the journal, and as the interface says in JSON (R5). It runs as CTest's test
+of its seven ways; its stdout, stderr and journal are compared byte for byte with the messages
+as helper.md's Output format has them, and the programs it called with the journal's sync after
+a failure, which gets the messages onto the disk. It is needed because every message egpuctl
+gives goes through output.c, and must read as the Output format says on the terminal and in the
+journal, and as the interface says in JSON (R5). It runs as CTest's test
 output, in every build.
 
 Once the result is out, more messages, even a failure, go to the journal only. A failure's hook
@@ -33,7 +34,7 @@ driver = sys.argv[1]
 # A message longer than output.c's 2048-byte buffer is cut and marked.
 cut = "x" * (2048 - len(" [message cut]") - 1) + " [message cut]"
 
-# What output_driver prints on stdout in text mode, before it ends: v4's step and info lines.
+# What output_driver prints on stdout in text mode, before it ends: step and info lines.
 text_out = (
     "\n"
     "== Checks\n"
@@ -45,7 +46,7 @@ text_out = (
     f"  {cut}\n"
 ).encode()
 
-# What output_driver prints on stderr in text mode, before it ends: v4's warnings, one with a
+# What output_driver prints on stderr in text mode, before it ends: two warnings, one with a
 # control code and UTF-8 in it.
 text_err = (
     b"  [!] USB4 low-power states (CLx) are still enabled; 'sudo egpuctl prepare' + reboot turns them off\n"

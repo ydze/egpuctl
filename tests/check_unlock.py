@@ -10,7 +10,7 @@ the unlock writes the link's registers as root, where a write at the wrong momen
 laptop, so it must refuse whenever the driver could be at work, write both ends or neither, and
 change nothing when a check fails. It runs as CTest's test unlock, in every build.
 
-The scenarios: v4's preflight; the checks, which change nothing: a driver at work on the GPU, the
+The scenarios: the preflight; the checks, which change nothing: a driver at work on the GPU, the
 eGPU, the port, the Max Link Speeds; the unlock on this laptop, locked, unlocked and with its link
 below full speed, over a lock's record; its plan; writes that fail, both ends or neither; the
 target checked again after the sync (H1); Ctrl+C and termination signals held from the first
@@ -46,7 +46,8 @@ egpuctl = sys.argv[1]
 # This laptop's PCI path, from the GPU up.
 LAPTOP = [GPU, PORT, SWITCH, ROOT_PORT]
 
-# The programs egpuctl runs when it fails, as v4's flush_logs(), and before and after the writes.
+# The programs egpuctl runs to get the journal onto the disk: when it fails, and before and after
+# the writes.
 SYNC = [("journalctl", ["--sync"]), ("sync", [])]
 
 # The lock record's path, which the unlock's record replaces.
@@ -86,7 +87,7 @@ STAYS_LOCKED = "so the link stays locked: unlocked, it could change speed, which
 # The failure when the driver is loaded.
 DRIVER_LOADED = ("driver-already-loaded", f"The NVIDIA driver is loaded, {STAYS_LOCKED}")
 
-# v4's failure when no NVIDIA GPU is on the bus.
+# The failure when no NVIDIA GPU is on the bus.
 NO_GPU = ("no-gpu", "No NVIDIA GPU on the PCI bus. Is the box on, plugged in and authorized? (boltctl list)")
 
 # The failure while another egpuctl holds the run lock.
@@ -172,8 +173,8 @@ def speed_stays(now, can):
     check of the link at Gen3. It is used once.
 
     Args:
-        now: the link's speed, in v4's words.
-        can: the speed both ends can do, in v4's words.
+        now: the link's speed, in pcie.c's words.
+        can: the speed both ends can do, in pcie.c's words.
 
     Returns:
         The line's text.
@@ -335,7 +336,7 @@ def expected(events, json_mode, fails, done):
     return "".join(out).encode(), "".join(err).encode(), journal
 
 
-# ---- the fake devices' registers, and v4's words for them
+# ---- the fake devices' registers, and pcie.c's words for them
 
 def register(system, device, name):
     """Gives what a register of a fake device holds in its config file now.
@@ -378,9 +379,9 @@ def unlocked_value(system, device):
 
 
 def speed(gen):
-    """Gives a link speed in v4's words, as its gen_name() does.
+    """Gives a link speed in words, as pcie_speed_text() does.
 
-    It is needed for the lines of v4's show_state(). It is used for every speed they show.
+    It is needed for the lines of show_state(). It is used for every speed they show.
 
     Args:
         gen: the speed's number, 1 for 2.5GT/s and so on.
@@ -398,7 +399,7 @@ def speed(gen):
 
 
 def state_lines(system, path=LAPTOP, lnkctl2=None):
-    """Gives v4's show_state() of a fake system as it is, but for Link Control 2 where given.
+    """Gives show_state()'s lines for a fake system as it is, but for Link Control 2 where given.
 
     It is needed for the lines the unlock shows before it writes, and after. It is used by
     before() and unlocking().
@@ -417,7 +418,7 @@ def state_lines(system, path=LAPTOP, lnkctl2=None):
     status = register(system, gpu, LINK_STATUS)
 
     def max_speed(device):
-        """Gives a device's Max Link Speed in v4's words.
+        """Gives a device's Max Link Speed in words.
 
         It is needed for the first line, which shows both ends'. It is used for the GPU and the
         port.
@@ -426,7 +427,7 @@ def state_lines(system, path=LAPTOP, lnkctl2=None):
             device: the device's address.
 
         Returns:
-            The speed, in v4's words.
+            The speed, in pcie.c's words.
         """
         return speed(register(system, device, LINK_CAPABILITIES) & 0xf)
 
@@ -461,7 +462,7 @@ def checks(path=LAPTOP, functions=(GPU, GPU_AUDIO), dry=False):
 
 
 def before(system, path=LAPTOP, dry=False):
-    """Gives the step Before: v4's show_state() of the fake system as it is.
+    """Gives the step Before: show_state()'s lines for the fake system as it is.
 
     It is needed by every run that gets past the checks. It is used for the unlocks and the
     plans.
@@ -516,9 +517,9 @@ def unlock_plan(system, path=LAPTOP):
 def laptop(locked=True, **changes):
     """Gives a builder of this laptop, by default locked as link --lock leaves it.
 
-    That is before the driver loads, or rather, as v4 does: link --unlock is for a link locked
-    in a boot where the driver didn't load after it. It is needed as the system the unlock runs
-    on. It is used for nearly every scenario.
+    That is before the driver loads: link --unlock is for a link locked in a boot where the driver
+    didn't load after it, as the unlock refuses while the driver could be at work. It is needed as
+    the system the unlock runs on. It is used for nearly every scenario.
 
     Args:
         locked: whether the link is locked.
@@ -851,7 +852,7 @@ def unlock(system, path=LAPTOP, functions=(GPU, GPU_AUDIO), end=()):
 # The programs an unlock calls: the journal's sync before the writes, and at the end (R4).
 UNLOCK_CALLS = [*SYNC, *SYNC]
 
-print("== v4's preflight: root, then kernel lockdown, before anything")
+print("== the preflight: root, then kernel lockdown, before anything")
 scenario("not root", laptop(), [], fails=("not-root", "Please run with sudo."), locks=False, prefix=AS_USER)
 scenario("lockdown", then(laptop(), lambda s: s.set_lockdown("integrity")), [], fails=("lockdown", "Kernel lockdown is on (usually because of Secure Boot), which blocks PCI register writes."), locks=False)
 
@@ -922,7 +923,7 @@ def desktop(system):
     system.add_device(DESKTOP_FUNCTIONS[1], ROOT_PORT, NVIDIA, 0x22eb, AUDIO, driver="snd_hda_intel", pcie=Pcie(TYPE_ENDPOINT, **link))
 
 
-# v4's failure when the port above the GPU is a root port.
+# The failure when the port above the GPU is a root port.
 NOT_SWITCH = ("not-switch-port", f"{ROOT_PORT} above the GPU is a root port, not an eGPU switch port. Stopping.")
 scenario("a root port above the GPU", desktop, [step("Checks")], fails=NOT_SWITCH)
 scenario("--plan unlock, a root port above the GPU", desktop, [step("Checks" + DRY)], fails=NOT_SWITCH, plan=True)

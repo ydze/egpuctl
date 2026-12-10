@@ -35,7 +35,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "fakesystem"))
 import fakesys
 from fakesys import GPU, GPU_AUDIO, PORT, ROOT_PORT, SWITCH
 
-# The header line nvidia-smi printed on the laptop for v4's query (docs/laptop.md, Nov 22).
+# The header line nvidia-smi printed on the laptop for status's query (docs/laptop.md, Nov 22).
 SMI_HEADER = "pcie.link.gen.current, pcie.link.width.current, pstate, clocks.current.graphics [MHz], clocks.current.memory [MHz], power.draw [W]"
 
 # The line of values it printed with it.
@@ -253,18 +253,18 @@ def json_lines():
 def smi_outputs():
     """Returns fuzz_nvidia's seeds: what nvidia-smi printed for status's query and clock's list.
 
-    v4's query on the laptop, locked and idle, with values it doesn't support, and without a GPU;
-    then the laptop's list of supported clocks as clock asks for it, as program.c keeps it, its
-    lowest pairs, one pair, with its header, with Windows line breaks, with leading zeros and the
-    highest clocks, values it doesn't support, and lists longer than the 65535 bytes egpuctl
-    keeps of a program's output and just within them. It is needed so that fuzz_nvidia starts
-    from what both readers take, and from the limit of what is kept. It is used by seeds().
+    status's query on the laptop, locked and idle, with values it doesn't support, and without a
+    GPU; then the laptop's list of supported clocks as clock asks for it, as program.c keeps it,
+    its lowest pairs, one pair, with its header, with Windows line breaks, with leading zeros and
+    the highest clocks, values it doesn't support, and lists longer than the 65535 bytes egpuctl
+    keeps of a program's output and just within them. It is needed so that fuzz_nvidia starts from
+    what both readers take, and from the limit of what is kept. It is used by seeds().
 
     Returns:
         A list of (what it is, bytes).
     """
     found = [
-        ("v4's query", f"{SMI_HEADER}\n{SMI_VALUES}"),
+        ("status's query", f"{SMI_HEADER}\n{SMI_VALUES}"),
         ("locked and idle", f"{SMI_HEADER}\n4, 4, P8, 210 MHz, 405 MHz, 9.87 W"),
         ("not supported", f"{SMI_HEADER}\n[Not Supported], [N/A], P0, 0 MHz, 0 MHz, [N/A]"),
         ("no GPU", "No devices were found"),
@@ -321,7 +321,7 @@ def show_depends(scratch):
 def host_files(scratch):
     """Returns fuzz_host's seeds: the kernel's command line, the block files and modprobe's output.
 
-    The laptop's command line; v4's block file as it is, without its line break, with more lines
+    The laptop's command line; the block file as it is, without its line break, with more lines
     and with NUL bytes; another block; the softdep file with and without its line break; what
     modprobe --show-depends prints on the laptop; and an install line that loads nvidia and a
     builtin one. It is needed so that fuzz_host starts from what each of host.c's tests reads. It
@@ -335,10 +335,10 @@ def host_files(scratch):
     """
     found = [
         ("the kernel's command line", fakesys.CMDLINE + "\n"),
-        ("v4's block file", fakesys.V4_BLOCK),
-        ("v4's block file, its line break removed", fakesys.V4_BLOCK.rstrip("\n")),
-        ("v4's block file with more lines", fakesys.V4_BLOCK + "\n\n\n"),
-        ("v4's block file with NUL bytes", "\0" + fakesys.V4_BLOCK.replace("nvidia_drm", "nvidia\0_drm")),
+        ("the block file", fakesys.BLOCK_TEXT),
+        ("the block file, its line break removed", fakesys.BLOCK_TEXT.rstrip("\n")),
+        ("the block file with more lines", fakesys.BLOCK_TEXT + "\n\n\n"),
+        ("the block file with NUL bytes", "\0" + fakesys.BLOCK_TEXT.replace("nvidia_drm", "nvidia\0_drm")),
         ("another block", "install nvidia /bin/true\n# install nvidia /bin/false\n"),
         ("the softdep file", fakesys.SOFTDEP),
         ("the softdep file, its line break removed", fakesys.SOFTDEP.rstrip("\n")),
@@ -352,11 +352,11 @@ def host_files(scratch):
 def grub_files():
     """Returns fuzz_grub's seeds: /etc/default/grub as egpuctl finds it, and GRUB's menu.
 
-    The file as v4 left it and fresh, in double quotes, with Windows line breaks, without its last
-    line break, with the parameters twice; the menu; and a file over several of the chunks the
-    menu's search reads, in lines of digits that don't repeat, so that what straddles the end of a
-    chunk is found there or nowhere. It is needed so that fuzz_grub starts from what each edit and
-    the search take. It is used by seeds().
+    The file as the laptop has it and fresh, in double quotes, with Windows line breaks, without
+    its last line break, with the parameters twice; the menu; and a file over several of the chunks
+    the menu's search reads, in lines of digits that don't repeat, so that what straddles the end
+    of a chunk is found there or nowhere. It is needed so that fuzz_grub starts from what each edit
+    and the search take. It is used by seeds().
 
     Returns:
         A list of (what it is, bytes).
@@ -364,7 +364,7 @@ def grub_files():
     grub = fakesys.grub_file()
     fresh = fakesys.grub_file(params=False)
     found = [
-        ("as v4 left it", grub),
+        ("as the laptop has it", grub),
         ("fresh", fresh),
         ("in double quotes", fresh.replace("DEFAULT='quiet splash udev.log_priority=3'", 'DEFAULT="quiet splash udev.log_priority=3"')),
         ("Windows line breaks", fresh.replace("\n", "\r\n")),

@@ -10,7 +10,7 @@ S1: every file and folder in it is root's, and nothing is writable by anyone els
 setgid: /usr/bin/egpuctl and the folders 0755, the documents 0644. It holds exactly the program,
 README.md and CHANGELOG.md in /usr/share/doc/egpuctl and the license in
 /usr/share/licenses/egpuctl, beside makepkg's own .BUILDINFO, .MTREE and .PKGINFO: no test and
-nothing of reference/.
+none of the design files in docs/.
 
 What pacman learns from it (.PKGINFO): its name, version, architecture, license and
 dependencies; no file to keep as a configuration file (backup), as it has none, and no install

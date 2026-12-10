@@ -78,7 +78,8 @@ LAPTOP = [GPU, PORT, SWITCH, ROOT_PORT]
 # The GPU's functions on this laptop.
 LAPTOP_FUNCTIONS = [GPU, GPU_AUDIO]
 
-# The settle v4 runs before the checks.
+# The settle before the checks, so that udev has finished with the box's devices before egpuctl
+# looks at them.
 SETTLE = ("udevadm", ["settle", "--timeout=10"])
 
 # Runs egpuctl as a user other than root, inside the test's namespace.
@@ -322,7 +323,7 @@ SHOW = [("modprobe", ["--show-depends", module]) for module in MODULES]
 def block_calls(system):
     """Gives the calls of the block's check on a fake system.
 
-    The check runs where the block file has its line, as v4's modconf_active() looks for it
+    The check runs where the block file has its line, as host_block_file_active() looks for it
     (grep '^install nvidia /bin/false'); the fake modprobe's --show-depends then tells that the
     block works for each module, as kmod.py does by default. It is needed for the calls of every
     run that gets that far. It is used by checks_calls() and model_run().
@@ -346,7 +347,7 @@ def block_calls(system):
 def checks_calls(system):
     """Gives the programs link --lock's checks run on a fake system.
 
-    v4's udevadm settle comes first, where it is installed, then the block's check. It is needed
+    udevadm settle comes first, where it is installed, then the block's check. It is needed
     as scenario()'s calls by default. It is used for every scenario that passes the checks.
 
     Args:
@@ -373,7 +374,7 @@ DRY = " (dry run)"
 # A plan's last line, and the text of its result.
 DRY_DONE = "Dry run: nothing was changed."
 
-# The failure for several GPUs, which names --gpu where v4 named EGPU_GPU.
+# The failure for several GPUs, which names --gpu.
 SEVERAL = (
     "several-gpus",
     "Several NVIDIA GPUs found (0000:03:00.0 0000:0a:00.0). Choose one: sudo egpuctl ... --gpu <address>",
@@ -468,7 +469,7 @@ def check_lock(speed_name):
     It is needed for every plan that gets that far. It is used by plan().
 
     Args:
-        speed_name: the speed locked, as v4 names it.
+        speed_name: the speed locked, as speed() names it.
 
     Returns:
         The text.
@@ -494,7 +495,7 @@ def would_write(device, write, now, then):
 
 
 def finished(gen):
-    """Gives v4's last message, which is also the text of the result line and of the record.
+    """Gives the run's last message, which is also the text of the result line and of the record.
 
     It is needed for every run that succeeds. It is used by model_run(), real_run() and the
     checks of the record.
@@ -620,10 +621,10 @@ def expected(events, json_mode, fails, done=None):
     return "".join(out).encode(), "".join(err).encode(), journal
 
 
-# ---- v4's words for registers
+# ---- pcie.c's words for registers
 
 def speed(gen):
-    """Gives a generation's speed in v4's words: its gen_name().
+    """Gives a generation's speed in words, as pcie_speed_text() does.
 
     It is needed for the lines that show a link's speed. It is used throughout.
 
@@ -643,7 +644,7 @@ def speed(gen):
 
 
 def lnkctl2_words(value):
-    """Gives what Link Control 2 holds in v4's words: its lnkctl2_line().
+    """Gives what Link Control 2 holds in words, as pcie_lnkctl2_words() does.
 
     It is needed for the lines that show a device's state. It is used by state_lines().
 
@@ -659,7 +660,7 @@ def lnkctl2_words(value):
 
 
 def aspm_words(value):
-    """Gives what Link Control holds of ASPM in v4's words: its aspm_line().
+    """Gives what Link Control holds of ASPM in words, as pcie_aspm_words() does.
 
     It is needed for the lines that show a device's state or a link. It is used by
     state_lines() and model_run().
@@ -674,7 +675,7 @@ def aspm_words(value):
 
 
 def l1ss_words(value):
-    """Gives what L1 PM Substates Control 1 holds in v4's words: its l1ss_line().
+    """Gives what L1 PM Substates Control 1 holds in words, as pcie_l1ss_words() does.
 
     It is needed for the lines that show a device's state or a link. It is used by
     state_lines() and model_run().
@@ -690,7 +691,7 @@ def l1ss_words(value):
     return "L1 substates off" if value & 0xf == 0 else f"L1 substates ON (0x{value & 0xf:x})"
 
 
-# ---- the fake devices' registers, and v4's rules over them
+# ---- the fake devices' registers, and the lock's rules over them
 
 class Registers:
     """The fake devices' registers as the run finds them, with its writes so far.
@@ -727,7 +728,7 @@ class Registers:
     def read(self, device, name):
         """Gives what a register of a device holds now.
 
-        It is needed for every register v4's rules look at. It is used throughout.
+        It is needed for every register the lock's rules look at. It is used throughout.
 
         Args:
             device: the device's address.
@@ -773,10 +774,10 @@ class Registers:
         self.unreadable |= {(device, name) for name in lost}
 
     def write(self, device, notation, dry):
-        """Makes v4's wr on a device as egpuctl makes it, or in a plan shows it.
+        """Makes a masked write on a device as egpuctl makes it, or as a plan shows it.
 
         The write sets the mask's bits of the register from the value. It is needed for every
-        write of v4's steps. It is used by plan() and model_run().
+        write of the lock's steps. It is used by plan() and model_run().
 
         Args:
             device: the device's address.
@@ -807,7 +808,7 @@ class Registers:
 
 
 def state_lines(regs, path):
-    """Gives v4's show_state(): the link, then the state of the port and of the GPU.
+    """Gives show_state()'s lines: the link, then the state of the port and of the GPU.
 
     A device's state is its Link Control 2, ASPM and L1 substates. It is needed before the
     steps, and after steps 3 and 4. It is used by before() and model_run().
@@ -824,7 +825,7 @@ def state_lines(regs, path):
     link = "unreadable" if status is None else f"{speed(status & 0xf)} x{status >> 4 & 0x3f}"
 
     def max_speed(device):
-        """Gives a device's Max Link Speed in v4's words.
+        """Gives a device's Max Link Speed in words.
 
         It is needed for the link's line. It is used for the GPU and the port.
 
@@ -844,7 +845,7 @@ def state_lines(regs, path):
 
 
 def checks(path=LAPTOP, functions=LAPTOP_FUNCTIONS, dry=True, warnings=()):
-    """Gives v4's step "Checks" when they pass.
+    """Gives the step "Checks" when they pass.
 
     It is needed for every run that gets past the checks. It is used by dry_run(), real_run()
     and the scenarios that stop right after the checks.
@@ -867,7 +868,7 @@ def checks(path=LAPTOP, functions=LAPTOP_FUNCTIONS, dry=True, warnings=()):
 
 
 def before(system, path=LAPTOP, dry=True, unreadable=()):
-    """Gives v4's step "Before": its show_state().
+    """Gives the step "Before": show_state()'s lines.
 
     It is needed for every run that gets past the checks. It is used by dry_run(), real_run()
     and the scenarios that stop right after it.
@@ -885,7 +886,7 @@ def before(system, path=LAPTOP, dry=True, unreadable=()):
 
 
 def functions_of(system, address):
-    """Gives v4's funcs_of(): a device's functions on the bus, in order.
+    """Gives a device's functions on the bus, in order, as egpu_functions() finds them.
 
     It is needed for the writes to every function of the GPU. It is used by plan(),
     keep_awake_events() and model_run().
@@ -901,7 +902,7 @@ def functions_of(system, address):
 
 
 def links(system, path):
-    """Gives v4's each_link(): the real links on a path.
+    """Gives the real links on a path, as each_link() goes through them.
 
     A real link is one below a root port or a switch's downstream port. It is needed for step 2's
     writes. It is used by plan() and model_run().
@@ -938,7 +939,7 @@ def file_value(path):
     That is the file without the line break at its end, printable ASCII as it is and any other
     byte as '?', cut after 40 characters (args_show()); or "unreadable" for one of 16 bytes or
     more, or with a NUL byte (sysfs_read()). It is needed for the plan's lines of power/control,
-    and v4's warnings about power states. It is used by plan() and keep_awake_events().
+    and the warnings about power states. It is used by plan() and keep_awake_events().
 
     Args:
         path: the file's path.
@@ -983,11 +984,11 @@ def lock_write(gen):
 
 
 def plan(system, gen=4, path=LAPTOP, smi=True, udevadm=True, unreadable=(), absent=()):
-    """Gives v4's five steps on a fake system, as a dry run shows them.
+    """Gives the lock's five steps on a fake system, as a dry run shows them.
 
-    v4's writes are worked out from the fake devices' registers, with the programs v4 runs. It is
-    needed for every scenario of the dry run, and for the check of the model against this
-    laptop's plan. It is used by dry_run() and those checks.
+    The writes are worked out from the fake devices' registers, with the programs it runs. It is
+    needed for every scenario of the dry run, and for the check of the model against this laptop's
+    plan. It is used by dry_run() and those checks.
 
     Args:
         system: the FakeSystem.
@@ -1084,10 +1085,10 @@ def plan(system, gen=4, path=LAPTOP, smi=True, udevadm=True, unreadable=(), abse
 
 
 def training(regs, port):
-    """Tells whether v4's wait_training() gives up.
+    """Tells whether wait_training() gives up.
 
     It gives up when the port's Link Training bit stays set, or its Link Status can't be read.
-    It is needed for v4's warnings about the training. It is used by model_run().
+    It is needed for the warnings about the training. It is used by model_run().
 
     Args:
         regs: the Registers.
@@ -1101,7 +1102,7 @@ def training(regs, port):
 
 
 def alive(system, regs, gpu, port):
-    """Tells what v4's check_alive() finds: whether the GPU answers.
+    """Tells what link_alive() finds: whether the GPU answers.
 
     The GPU must answer with NVIDIA's vendor ID, and the port report an active link if it can
     report one. It is needed after the retrain and once the driver is loaded. It is used by
@@ -1234,11 +1235,11 @@ def smi_call(arguments):
     return ("nvidia-smi", arguments.split())
 
 
-# ---- v4's rules for the whole run
+# ---- the lock's rules for the whole run
 
 @dataclasses.dataclass
 class Outcome:
-    """What a run does, by v4's rules, as model_run() works it out.
+    """What a run does, by the lock's rules, as model_run() works it out.
 
     Attributes:
         events: its messages after "Before".
@@ -1286,7 +1287,7 @@ def record_of(system, gen, end, lnkctl2, path=LAPTOP):
 
 
 def keep_awake_events(system, path, awake):
-    """Gives v4's keep_awake() as the run makes it: its warnings.
+    """Gives keep_awake()'s warnings as the run makes them.
 
     It is needed for steps 1 and 4. It is used by model_run().
 
@@ -1315,7 +1316,7 @@ def keep_awake_events(system, path, awake):
 
 
 def model_run(system, gen=4, path=LAPTOP, unreadable=(), absent=(), read_only=(), at_sync=None, read_only_at_sync=(), changed_at_sync=None, after_lock=None, load=None, smi=Smi(), udevadm=True):
-    """Gives what link --lock does on a fake system, by v4's rules.
+    """Gives what link --lock does on a fake system, by the lock's rules.
 
     At the sync before the retrain the fake journalctl may write registers into config files,
     and put config files on read-only mounts; then H1 may find a failure, or a held signal stop
@@ -1383,7 +1384,7 @@ def model_run(system, gen=4, path=LAPTOP, unreadable=(), absent=(), read_only=()
         return made
 
     def aspm_off_links():
-        """Makes v4's each_link aspm_off_link: ASPM and L1 substates off on every real link.
+        """Makes each_link(aspm_off_link): ASPM and L1 substates off on every real link.
 
         It is needed in step 2, and again in step 4 where the driver turned ASPM on. It is used
         in both.
@@ -1514,8 +1515,8 @@ def changed_files(system, registers, awake, replaced=None, modules=()):
     """Gives what a run leaves in the fake system's files.
 
     The config files hold the registers written into them, those the fake modprobe replaced
-    starting from their new bytes; power/control of each device kept awake holds "on", as v4's
-    echo on leaves it; and each module loaded has its folder in /sys/module. It is needed to
+    starting from their new bytes; power/control of each device kept awake holds "on", as the
+    lock's write leaves it; and each module loaded has its folder in /sys/module. It is needed to
     check every file after a run. It is used by real_run() and the check of the model against
     this laptop's run.
 
@@ -2009,7 +2010,7 @@ def first_step(system, dry):
 
 
 def nothing(system, dry):
-    """Gives no events, for a run that v4's preflight stops.
+    """Gives no events, for a run that the preflight stops.
 
     It is needed as scenario()'s events for those runs. It is used for each of them.
 
@@ -2074,7 +2075,7 @@ def then(*builds):
     return build
 
 
-print("== the command line: v4's messages, before anything is read or run (S3)")
+print("== the command line: its failures, before anything is read or run (S3)")
 # link's help, which a mistake in its arguments prints before the failure.
 help_link = run([egpuctl, "link", "help"])[1]
 for args, message in (
@@ -2092,13 +2093,13 @@ for args, message in (
 ):
     check(" ".join(args), [egpuctl] + args, 1, result(False, "bad-arguments", message), journal=[f"egpuctl user.err FAIL: {message}"], calls=SYNC)
 
-print("== v4's preflight: root, then kernel lockdown; nothing runs before them, nor the lock")
+print("== the preflight: root, then kernel lockdown; nothing runs before them, nor the lock")
 scenario("not root", fakesys.laptop, nothing, fails=NOT_ROOT, calls=(), prefix=AS_USER, locks=False)
 for mode in ("integrity", "confidentiality"):
     def locked_down(system, mode=mode):
         """Builds this laptop with kernel lockdown on, in a mode.
 
-        It is needed for v4's preflight, which stops at either mode. It is used for both.
+        It is needed for the preflight, which stops at either mode. It is used for both.
 
         Args:
             system: the FakeSystem to build on.
@@ -2108,17 +2109,17 @@ for mode in ("integrity", "confidentiality"):
         system.set_lockdown(mode)
     scenario(f"lockdown {mode}", locked_down, nothing, fails=LOCKDOWN, calls=(), locks=False)
 
-print("== udevadm settle, as v4 runs it before the checks")
-scenario("udevadm missing: nothing runs, as in v4", lambda s: (fakesys.laptop(s), s.add_program("udevadm", installed=False)), dry_run(udevadm=False), modes=(True,))
-scenario("udevadm settle fails: the run goes on, as in v4", lambda s: (fakesys.laptop(s), s.add_program("udevadm", "exit 1")), dry_run(), modes=(True,))
+print("== udevadm settle before the checks, only a wait")
+scenario("udevadm missing: nothing to wait with, nothing runs", lambda s: (fakesys.laptop(s), s.add_program("udevadm", installed=False)), dry_run(udevadm=False), modes=(True,))
+scenario("udevadm settle fails: the run goes on, as the checks look at every device", lambda s: (fakesys.laptop(s), s.add_program("udevadm", "exit 1")), dry_run(), modes=(True,))
 
-print("== the driver loaded already: v4's three explanations, and when it loaded; the lock record stays as it was")
+print("== the driver loaded already: the three explanations, and when it loaded; the lock record stays as it was")
 
 
 def loaded(text, seconds=fakesys.DRIVER_LOADED_AT):
-    """Gives v4's failure for a driver loaded already, with when it loaded or without it.
+    """Gives the failure for a driver loaded already, with when it loaded or without it.
 
-    It is needed for each of v4's explanations. It is used by their scenarios.
+    It is needed for each of the explanations. It is used by their scenarios.
 
     Args:
         text: the explanation, with {when} where the time goes.
@@ -2135,7 +2136,7 @@ def loaded(text, seconds=fakesys.DRIVER_LOADED_AT):
 def driver_loaded(block=True, blacklist=True, box=True, kernel_log=None):
     """Gives a build of this laptop with the driver loaded already.
 
-    It is needed for v4's explanations, and for the driver's time in the kernel log. It is used
+    It is needed for the explanations, and for the driver's time in the kernel log. It is used
     by their scenarios.
 
     Args:
@@ -2174,7 +2175,7 @@ scenario("both blocks in place", driver_loaded(), first_step, fails=loaded(LOADE
 scenario("no block file", driver_loaded(block=False), first_step, fails=loaded(LOADED_NO_BLOCK))
 scenario("no boot blacklist", driver_loaded(blacklist=False), first_step, fails=loaded(LOADED_NO_BLACKLIST), calls=EARLY)
 scenario("neither", driver_loaded(block=False, blacklist=False), first_step, fails=loaded(LOADED_NO_BLOCK))
-scenario("no box: the driver comes first, as in v4", driver_loaded(box=False), first_step, fails=loaded(LOADED))
+scenario("no box: the driver's check comes first, in the checks' order", driver_loaded(box=False), first_step, fails=loaded(LOADED))
 scenario("a lock recorded already: the record stays as it was", then(driver_loaded(), lambda s: s.set_record(fakesys.record(inode=s.inode(GPU)))), first_step, fails=loaded(LOADED), modes=(False,))
 for name, log, seconds in (
     ("the kernel log doesn't say", BOOT, None),
@@ -2204,7 +2205,7 @@ def kernel_log_fifo(system):
 
 scenario("the driver's time: the kernel log is a FIFO", kernel_log_fifo, first_step, fails=loaded(LOADED, None), modes=(True,))
 
-print("== no eGPU, as v4's discover()")
+print("== no eGPU, as egpu_find() finds none")
 
 
 def second_gpu(system):
@@ -2230,7 +2231,7 @@ print("== the GPU bound to a driver, and the port above it")
 def bound(driver):
     """Gives a build of this laptop whose GPU is bound to a driver.
 
-    It is needed for v4's failure for a bound GPU. It is used by its scenarios.
+    It is needed for the failure for a bound GPU. It is used by its scenarios.
 
     Args:
         driver: the driver's name.
@@ -2258,7 +2259,7 @@ scenario("bound to a driver with control codes in its name", bound("bad\x1b[31mn
 def port_silent(system):
     """Builds this laptop whose port above the GPU reads as all ones.
 
-    It is needed for v4's failure for a port it can't read. It is used once.
+    It is needed for the failure for a port it can't read. It is used once.
 
     Args:
         system: the FakeSystem to build on.
@@ -2280,7 +2281,7 @@ DESKTOP = [DESKTOP_GPU, ROOT_PORT]
 def desktop(system):
     """Builds a desktop: a GPU in a slot right below a root port, with no switch above it.
 
-    It is needed for v4's failure for a port that isn't an eGPU's, and --force. It is used for
+    It is needed for the failure for a port that isn't an eGPU's, and --force. It is used for
     those scenarios.
 
     Args:
@@ -2295,7 +2296,7 @@ def desktop(system):
 scenario("a root port above the GPU", desktop, first_step, fails=("not-switch-port", NOT_SWITCH.format(port=ROOT_PORT, kind="root port")), calls=EARLY)
 scenario("a root port above the GPU, --force", desktop, dry_run(path=DESKTOP, functions=[DESKTOP_GPU, DESKTOP_AUDIO]), args=("4", "--force"), modes=(True,))
 
-print("== USB4 low-power states and the block file: v4's warnings")
+print("== USB4 low-power states and the block file: the warnings")
 scenario("CLx on", lambda s: fakesys.laptop(s, clx=True), dry_run(warnings=(CLX,)), modes=(True,))
 scenario("no block file", lambda s: (fakesys.laptop(s), s.set_block_file(None)), dry_run(warnings=(NOT_BLOCKED,)), modes=(True,))
 scenario("CLx on and no block file", lambda s: (fakesys.laptop(s, clx=True), s.set_block_file(None)), dry_run(warnings=(CLX, NOT_BLOCKED)), modes=(True,))
@@ -2361,9 +2362,9 @@ def failing_check(system):
 
 scenario("the driver 620's softdeps: the block doesn't work, a warning", then(fakesys.laptop, driver_620()), dry_run(warnings=(SKIPPED, FIX)), modes=(True,), calls=FIRST_CHECK)
 scenario("the driver 620's softdeps and the softdep file: it works, nothing said", then(fakesys.laptop, driver_620(softdep=True)), dry_run(), modes=(True,))
-scenario("CLx on, and the check fails: both warnings, in v4's order", then(lambda s: fakesys.laptop(s, clx=True), failing_check), dry_run(warnings=(CLX, UNCHECKED)), modes=(True,), calls=FIRST_CHECK)
+scenario("CLx on, and the check fails: both warnings, in the checks' order", then(lambda s: fakesys.laptop(s, clx=True), failing_check), dry_run(warnings=(CLX, UNCHECKED)), modes=(True,), calls=FIRST_CHECK)
 scenario("the driver loaded, both blocks in place, but the driver 620's softdeps: the fourth explanation", then(driver_loaded(), driver_620()), lambda s, dry: first_step(s, dry) + [warn(SKIPPED), warn(FIX)], fails=loaded(LOADED_SKIPPED), calls=FIRST_CHECK)
-scenario("the driver loaded, and the check fails: its warning, then v4's third explanation", then(driver_loaded(), failing_check), lambda s, dry: first_step(s, dry) + [warn(UNCHECKED)], fails=loaded(LOADED), calls=FIRST_CHECK, modes=(True,))
+scenario("the driver loaded, and the check fails: its warning, then the third explanation", then(driver_loaded(), failing_check), lambda s, dry: first_step(s, dry) + [warn(UNCHECKED)], fails=loaded(LOADED), calls=FIRST_CHECK, modes=(True,))
 
 print("== GEN above what the link supports")
 scenario("GEN 4 on a port of Gen3", laptop_with(**{PORT: dict(max_speed=3, speed=3)}), lambda s, dry: checks(dry=dry), fails=("gen-too-high", GEN_TOO_HIGH.format(gen=4)))
@@ -2373,7 +2374,8 @@ scenario("GEN 3 on a port of Gen3", laptop_with(**{PORT: dict(max_speed=3, speed
 def gpu_silent(system):
     """Builds this laptop whose GPU reads as all ones.
 
-    Its speed then reads as 0, as in v4. It is needed for GEN above that. It is used once.
+    Its speed then reads as 0, as any speed that can't be read. It is needed for GEN above that. It
+    is used once.
 
     Args:
         system: the FakeSystem to build on.
@@ -2382,7 +2384,7 @@ def gpu_silent(system):
     system.set_config(GPU, b"\xff" * fakesys.CONFIG_SIZE)
 
 
-scenario("the GPU reads as all ones: its speed is 0, as in v4", gpu_silent, lambda s, dry: checks(dry=dry), fails=("gen-too-high", GEN_TOO_HIGH.format(gen=1)), args=("1",))
+scenario("the GPU reads as all ones: its speed is 0, as one that can't be read", gpu_silent, lambda s, dry: checks(dry=dry), fails=("gen-too-high", GEN_TOO_HIGH.format(gen=1)), args=("1",))
 
 print("== H1: the target checked again before the first write")
 
@@ -2434,7 +2436,7 @@ def audio_silent(system):
 def audio_without_pcie(system):
     """Builds this laptop whose GPU audio function has no PCI Express capability.
 
-    It is needed for a function without the registers v4 writes. It is used for the plan and
+    It is needed for a function without the registers the lock writes. It is used for the plan and
     the run.
 
     Args:
@@ -2448,7 +2450,7 @@ def port_capability_at_end(system):
     """Builds this laptop whose port has its PCI Express capability near the end of its part.
 
     Link Control, Link Status and Link Control 2 then lie past it: they can't be read, but its
-    type and speed can. It is needed for v4's failure at the port's Link Control 2. It is used
+    type and speed can. It is needed for the failure at the port's Link Control 2. It is used
     for the plan and the run.
 
     Args:
@@ -2461,7 +2463,7 @@ def port_capability_at_end(system):
 def gpu_lnkctl2_absent_after_checks(system):
     """Builds this laptop whose GPU has only its Link Control 2 past the end of its part.
 
-    The run stops at it. It is needed for v4's failure at the GPU's Link Control 2. It is used
+    The run stops at it. It is needed for the failure at the GPU's Link Control 2. It is used
     for the plan and the run.
 
     Args:
@@ -2471,7 +2473,7 @@ def gpu_lnkctl2_absent_after_checks(system):
     system.set_config(GPU, fakesys.config_space(NVIDIA, 0x2d04, VGA, system.pcie[GPU], exp_at=0xd0).data)
 
 
-# Every register v4's rules read, by setpci's names.
+# Every register the lock's rules read, by setpci's names.
 EVERY_REGISTER = ("CAP_EXP+02.w", "CAP_EXP+0c.l", ASPM, LINK_STATUS, LNKCTL2, L1SS)
 
 # The registers that can't be read when the GPU audio function doesn't answer.
@@ -2503,7 +2505,7 @@ L1SS_ON = {
 # Link Control 2 of the port and the GPU as a lock leaves it.
 LOCKED = {PORT: dict(target=4, autonomous=False), GPU: dict(target=4, autonomous=False)}
 
-print("== link --plan lock, the dry run: each write of v4's five steps, from the registers by v4's rules")
+print("== link --plan lock, the dry run: each write of the five steps, from the registers by the lock's rules")
 # The model above, against the plan for this laptop written out by hand.
 LAPTOP_PLAN = [
     "Would write 0000:03:00.0 power/control=on: auto -> on",
@@ -2535,21 +2537,21 @@ with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
     laptop_system = fakesys.laptop(fakesys.FakeSystem(os.path.join(folder, "root")))
     modelled = [what[0] for kind, *what in plan(laptop_system)[0] if kind == "info"]
 if modelled == LAPTOP_PLAN:
-    ok(f"the model of v4's rules gives this laptop's plan, as written out: {len(modelled)} lines")
+    ok(f"the model of the lock's rules gives this laptop's plan, as written out: {len(modelled)} lines")
 else:
-    fail("the model of v4's rules for this laptop", "\n".join(f"got  {g!r}\nwant {w!r}" for g, w in zip(modelled, LAPTOP_PLAN) if g != w))
+    fail("the model of the lock's rules for this laptop", "\n".join(f"got  {g!r}\nwant {w!r}" for g, w in zip(modelled, LAPTOP_PLAN) if g != w))
 
 for gen in (4, 1, 2, 3):
     scenario(f"this laptop, GEN {gen}", fakesys.laptop, dry_run(gen=gen), args=(str(gen),), modes=(True,))
 scenario("ASPM on everywhere: the retrain starts from the port with ASPM off", laptop_with(**ASPM_ON), dry_run(), modes=(True,))
 scenario("L1 PM Substates, enabled and not", laptop_with(**L1SS_ON), dry_run(), modes=(True,))
-scenario("Link Control 2 locked already, as v4 leaves it", laptop_with(**LOCKED), dry_run(), modes=(True,))
+scenario("Link Control 2 locked already, as the lock leaves it", laptop_with(**LOCKED), dry_run(), modes=(True,))
 scenario("power/control on already, missing, and odd", power_controls, dry_run(), modes=(True,))
 scenario("nvidia-smi not installed", lambda s: (fakesys.laptop(s), s.add_program("nvidia-smi", installed=False)), dry_run(smi=False), modes=(True,))
-scenario("a GPU function that doesn't answer: a warning, as in v4, and on", audio_silent, dry_run(unreadable=AUDIO_SILENT), modes=(True,))
+scenario("a GPU function that doesn't answer: a warning, and on, as the lock needs only the GPU and the port", audio_silent, dry_run(unreadable=AUDIO_SILENT), modes=(True,))
 scenario("a GPU function without a PCI Express capability", audio_without_pcie, dry_run(absent={GPU_AUDIO}), modes=(True,))
-scenario("the port's Link Control 2 can't be read: v4's failure, after a warning", port_capability_at_end, dry_run(unreadable=PORT_CUT), fails=lambda s: plan(s, unreadable=PORT_CUT)[1], modes=(True,))
-scenario("the GPU's Link Control 2 can't be read: v4's failure, after a warning", gpu_lnkctl2_absent_after_checks, dry_run(unreadable=GPU_CUT), fails=lambda s: plan(s, unreadable=GPU_CUT)[1], modes=(True,))
+scenario("the port's Link Control 2 can't be read: the failure, after a warning", port_capability_at_end, dry_run(unreadable=PORT_CUT), fails=lambda s: plan(s, unreadable=PORT_CUT)[1], modes=(True,))
+scenario("the GPU's Link Control 2 can't be read: the failure, after a warning", gpu_lnkctl2_absent_after_checks, dry_run(unreadable=GPU_CUT), fails=lambda s: plan(s, unreadable=GPU_CUT)[1], modes=(True,))
 
 print("== link --lock: steps 1 to 3, the lock; the fake modprobe loads nothing")
 # The model above, against this laptop's run written out by hand: the lock on the port and the
@@ -2618,29 +2620,29 @@ with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
 # nvidia's load, the call at which a run stops when the fake modprobe loads nothing.
 NVIDIA_LOAD = next(call for call in LAPTOP_CALLS if call[1][:2] == [IGNORE_INSTALL, "nvidia"])
 if (stops.failure, stops.calls[-1], stops.awake) == (LOAD_FAILED, NVIDIA_LOAD, LAPTOP_AWAKE):
-    ok("the model of v4's rules: with nothing loaded, this laptop's run stops at nvidia's load")
+    ok("the model of the lock's rules: with nothing loaded, this laptop's run stops at nvidia's load")
 else:
-    fail("the model of v4's rules, nothing loaded", f"end {stops.failure}, last call {stops.calls[-1]}, power/control {stops.awake}")
+    fail("the model of the lock's rules, nothing loaded", f"end {stops.failure}, last call {stops.calls[-1]}, power/control {stops.awake}")
 
 # The modelled run's last events, those of steps 4 and 5.
 tail = whole.events[-len(LAPTOP_END):]
 if (modelled, whole.awake, whole.calls, whole.failure, whole.modules, tail, record, inode_right) == (LAPTOP_BYTES, LAPTOP_AWAKE * 2, LAPTOP_CALLS, None, MODULES, LAPTOP_END, LAPTOP_RECORD, True):
-    ok(f"the model of v4's rules gives this laptop's whole run, as written out: 3 bytes, {len(LAPTOP_AWAKE) * 2} power/control writes, {len(LAPTOP_CALLS)} programs, the lines of steps 4 and 5, and the lock record")
+    ok(f"the model of the lock's rules gives this laptop's whole run, as written out: 3 bytes, {len(LAPTOP_AWAKE) * 2} power/control writes, {len(LAPTOP_CALLS)} programs, the lines of steps 4 and 5, and the lock record")
 else:
-    fail("the model of v4's rules for this laptop's whole run", f"bytes {modelled}, power/control {whole.awake}, calls {whole.calls}, end {whole.failure}, modules {whole.modules}, last lines {tail}, record {record}, inode right {inode_right}")
+    fail("the model of the lock's rules for this laptop's whole run", f"bytes {modelled}, power/control {whole.awake}, calls {whole.calls}, end {whole.failure}, modules {whole.modules}, last lines {tail}, record {record}, inode right {inode_right}")
 
 scenario("this laptop", fakesys.laptop, **real_run())
 scenario("GEN 3: the link stays at Gen4, so the lock didn't take", fakesys.laptop, **real_run(gen=3), args=("3",))
-scenario("the link trained below GEN: v4's warning", laptop_with(**{GPU: dict(speed=3)}), **real_run())
+scenario("the link trained below GEN: a warning", laptop_with(**{GPU: dict(speed=3)}), **real_run())
 scenario("ASPM on everywhere: off, then the links say so", laptop_with(**ASPM_ON), **real_run())
 scenario("L1 PM Substates, enabled and not: the enable bits off", laptop_with(**L1SS_ON), **real_run())
-scenario("Link Control 2 locked already, as v4 leaves it", laptop_with(**LOCKED), **real_run())
+scenario("Link Control 2 locked already, as the lock leaves it", laptop_with(**LOCKED), **real_run())
 
 
 def power_control_folder(system):
     """Builds this laptop whose port's power/control is a folder.
 
-    egpuctl may write to it, but not into it. It is needed for v4's warning when a device can't
+    egpuctl may write to it, but not into it. It is needed for the warning when a device can't
     be kept awake. It is used once.
 
     Args:
@@ -2653,7 +2655,7 @@ def power_control_folder(system):
 def power_states(system):
     """Builds this laptop with power states but D0 on the path, an odd one, and none.
 
-    It is needed for v4's warnings about power states. It is used for those scenarios.
+    It is needed for the warnings about power states. It is used for those scenarios.
 
     Args:
         system: the FakeSystem to build on.
@@ -2665,24 +2667,24 @@ def power_states(system):
 
 
 scenario("power/control on already, missing, and odd", power_controls, **real_run())
-scenario("power/control a folder: v4's warning", power_control_folder, **real_run())
-scenario("power states but D0: v4's warnings", power_states, **real_run())
+scenario("power/control a folder: a warning", power_control_folder, **real_run())
+scenario("power states but D0: their warnings", power_states, **real_run())
 scenario("a root port above the GPU, --force", desktop, **real_run(path=DESKTOP, functions=[DESKTOP_GPU, DESKTOP_AUDIO]), args=("4", "--force"))
-scenario("the link keeps training: v4's two warnings, after its waits (R1)", laptop_with(**{PORT: dict(training=True)}), **real_run(), outputs=(False,), seconds=(WAITS, WAITS + 3))
+scenario("the link keeps training: its two warnings, after the waits (R1)", laptop_with(**{PORT: dict(training=True)}), **real_run(), outputs=(False,), seconds=(WAITS, WAITS + 3))
 
-print("== registers that can't be written: a warning, then on, or v4's failure in the lock")
-scenario("a GPU function that doesn't answer: a warning, as in v4, and on", audio_silent, **real_run(unreadable=AUDIO_SILENT))
+print("== registers that can't be read: a warning, then on, or a failure in the lock")
+scenario("a GPU function that doesn't answer: a warning, and on, as the lock needs only the GPU and the port", audio_silent, **real_run(unreadable=AUDIO_SILENT))
 scenario("a GPU function without a PCI Express capability", audio_without_pcie, **real_run(absent={GPU_AUDIO}))
-scenario("the port's Link Control 2 can't be read: v4's failure, after a warning", port_capability_at_end, **real_run(unreadable=PORT_CUT))
-scenario("the GPU's Link Control 2 can't be read: v4's failure, after a warning", gpu_lnkctl2_absent_after_checks, **real_run(unreadable=GPU_CUT))
+scenario("the port's Link Control 2 can't be read: the failure, after a warning", port_capability_at_end, **real_run(unreadable=PORT_CUT))
+scenario("the GPU's Link Control 2 can't be read: the failure, after a warning", gpu_lnkctl2_absent_after_checks, **real_run(unreadable=GPU_CUT))
 
-print("== writes that fail, as the kernel refuses them: a warning, then on, or v4's failure")
+print("== writes that fail, as the kernel refuses them: a warning, then on, or a failure")
 
 
 def port_read_only_at_sync(system):
     """Builds this laptop whose port's config file turns read-only at the sync before the retrain.
 
-    It is needed for v4's failure at the retrain. It is used once.
+    It is needed for the failure at the retrain. It is used once.
 
     Args:
         system: the FakeSystem to build on.
@@ -2692,11 +2694,11 @@ def port_read_only_at_sync(system):
     system.add_program("journalctl", at_sync(f'[[ -w {config} ]] && mount --bind -o ro {config} {config}\n'))
 
 
-scenario("a GPU function's writes fail: v4 goes on", fakesys.laptop, **real_run(read_only={GPU_AUDIO}), prefix=read_only(GPU_AUDIO))
-scenario("the GPU's writes fail: v4's failure at its Link Control 2", fakesys.laptop, **real_run(read_only={GPU}), prefix=read_only(GPU))
-scenario("the port's writes fail from the sync on: v4's failure at the retrain", port_read_only_at_sync, **real_run(read_only_at_sync={PORT}))
+scenario("a GPU function's writes fail: a warning, and on", fakesys.laptop, **real_run(read_only={GPU_AUDIO}), prefix=read_only(GPU_AUDIO))
+scenario("the GPU's writes fail: the failure at its Link Control 2", fakesys.laptop, **real_run(read_only={GPU}), prefix=read_only(GPU))
+scenario("the port's writes fail from the sync on: the failure at the retrain", port_read_only_at_sync, **real_run(read_only_at_sync={PORT}))
 
-print("== the lock checked after the retrain, as v4 checks it")
+print("== the lock checked after the retrain: the GPU must come back")
 
 
 def port_link_down(system):
@@ -2841,11 +2843,11 @@ with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
     got = run([*DEFAULT_SIGNALS, egpuctl, "link", "--lock", "4"], system.root)
     untouched = everything(system) == want_after
 if got == (128 + signal.SIGINT, b"", b"", [], [SETTLE]) and untouched:
-    ok("Ctrl+C before the lock, during udevadm settle: egpuctl ends at once, as in v4, and nothing is written but the run lock")
+    ok("Ctrl+C before the lock, during udevadm settle: egpuctl ends at once, as nothing has changed yet, and nothing is written but the run lock")
 else:
     fail("Ctrl+C before the lock", f"got {got}, files as expected: {untouched}")
 
-print("== step 4: the driver, as v4 loads it, and its checks once it is loaded")
+print("== step 4: the driver, loaded with modprobe --ignore-install, and its checks once it is loaded")
 # What a failed load of nvidia prints.
 NOT_INSERTED = "modprobe: ERROR: could not insert 'nvidia': No such device\n"
 
@@ -2860,7 +2862,7 @@ def driver_changes_lnkctl2(system):
     """Gives Link Control 2 of the port and the GPU as the driver might leave them.
 
     The port's has lost the lock's autonomous speed disable, but has a bit outside the lock's
-    mask; the GPU's is back at Gen5, autonomous speed changes on. It is needed for v4's
+    mask; the GPU's is back at Gen5, autonomous speed changes on. It is needed for the
     warnings, and the lock written again. It is used as a Load's at_load.
 
     Args:
@@ -2875,7 +2877,7 @@ def driver_changes_lnkctl2(system):
 def driver_turns_aspm_on(system):
     """Gives ASPM L1 on the GPU and on the root port, as the driver might turn it on.
 
-    It is needed for v4's warning, and ASPM off again on every link. It is used as a Load's
+    It is needed for the warning, and ASPM off again on every link. It is used as a Load's
     at_load.
 
     Args:
@@ -2890,7 +2892,7 @@ def driver_turns_aspm_on(system):
 def gpu_lnkctl2_cut(system):
     """Gives the GPU's config file as the driver might leave it: Link Control 2 past its part.
 
-    The rest is as it starts out. It is needed for v4's warning for a Link Control 2 it can't
+    The rest is as it starts out. It is needed for the warning for a Link Control 2 it can't
     read. It is used as a Load's replace.
 
     Args:
@@ -2905,7 +2907,7 @@ def gpu_lnkctl2_cut(system):
 def gpu_all_ones(system):
     """Gives the GPU's config file as all ones: it no longer answers.
 
-    It is needed for v4's failure once the driver is loaded. It is used as a Load's replace.
+    It is needed for the failure once the driver is loaded. It is used as a Load's replace.
 
     Args:
         system: the FakeSystem.
@@ -2919,7 +2921,7 @@ def gpu_all_ones(system):
 def gpu_link_at_gen5(system):
     """Gives the GPU's link at Gen5, as the driver might retrain it.
 
-    It is needed for v4's warning for a link above GEN. It is used as a Load's at_load.
+    It is needed for the warning for a link above GEN. It is used as a Load's at_load.
 
     Args:
         system: the FakeSystem.
@@ -2930,18 +2932,18 @@ def gpu_link_at_gen5(system):
     return {(GPU, LINK_STATUS): system.pcie[GPU].registers()[LINK_STATUS][3] & ~0xf | 5}
 
 
-scenario("this laptop: the driver loads, as v4 loads it", fakesys.laptop, **real_run(load=Load()))
-scenario("nvidia doesn't load: modprobe's message, then v4's failure", fakesys.laptop, **real_run(load=Load(fails=("nvidia",), output=NOT_INSERTED, exits=1)))
-scenario("nvidia_uvm doesn't load: modprobe's lines as one warning, then v4's, and on", fakesys.laptop, **real_run(load=Load(fails=("nvidia_uvm",), output=UVM_MISSING, exits=1)), outputs=(False,))
-scenario("modprobe fails, but the modules are there: loaded, as v4 judges it", fakesys.laptop, **real_run(load=Load(exits=1)), outputs=(False,))
-scenario("the driver changes Link Control 2, and power states but D0: v4's warnings, the lock written again", power_states, **real_run(load=Load(at_load=driver_changes_lnkctl2)), outputs=(False,))
+scenario("this laptop: the driver loads", fakesys.laptop, **real_run(load=Load()))
+scenario("nvidia doesn't load: modprobe's message, then the failure", fakesys.laptop, **real_run(load=Load(fails=("nvidia",), output=NOT_INSERTED, exits=1)))
+scenario("nvidia_uvm doesn't load: modprobe's lines as one warning, then egpuctl's, and on", fakesys.laptop, **real_run(load=Load(fails=("nvidia_uvm",), output=UVM_MISSING, exits=1)), outputs=(False,))
+scenario("modprobe fails, but the modules are there: loaded, as /sys/module tells", fakesys.laptop, **real_run(load=Load(exits=1)), outputs=(False,))
+scenario("the driver changes Link Control 2, and power states but D0: the warnings, the lock written again", power_states, **real_run(load=Load(at_load=driver_changes_lnkctl2)), outputs=(False,))
 scenario("the driver turns ASPM on again: off again on every link, L1 substates too", laptop_with(**L1SS_ON), **real_run(load=Load(at_load=driver_turns_aspm_on)), outputs=(False,))
-scenario("the GPU's Link Control 2 can't be read after the load: v4's warning, and on", fakesys.laptop, **real_run(load=Load(replace=gpu_lnkctl2_cut)), outputs=(False,))
-scenario("the link above GEN after the load: v4's warning, and on", fakesys.laptop, **real_run(load=Load(at_load=gpu_link_at_gen5)), outputs=(False,))
-scenario("the port's link goes down as the driver loads: v4's failure", fakesys.laptop, **real_run(load=Load(at_load=port_link_down)), outputs=(False,))
+scenario("the GPU's Link Control 2 can't be read after the load: a warning, and on", fakesys.laptop, **real_run(load=Load(replace=gpu_lnkctl2_cut)), outputs=(False,))
+scenario("the link above GEN after the load: a warning, and on", fakesys.laptop, **real_run(load=Load(at_load=gpu_link_at_gen5)), outputs=(False,))
+scenario("the port's link goes down as the driver loads: the failure", fakesys.laptop, **real_run(load=Load(at_load=port_link_down)), outputs=(False,))
 
 print("== H1 once the driver is loaded, before step 4's writes: the lock is lost")
-scenario("the GPU doesn't answer once the driver is loaded: v4's failure, nothing more written", fakesys.laptop, **real_run(load=Load(replace=gpu_all_ones, changed=GPU_LOST_AFTER_LOAD)), outputs=(False,))
+scenario("the GPU doesn't answer once the driver is loaded: the failure, nothing more written", fakesys.laptop, **real_run(load=Load(replace=gpu_all_ones, changed=GPU_LOST_AFTER_LOAD)), outputs=(False,))
 scenario("the GPU comes back as the driver loads", fakesys.laptop, **real_run(load=Load(script=gpu_comes_back, changed=GPU_GONE_LOADED)), outputs=(False,))
 scenario("the port turns into an upstream port as the driver loads", fakesys.laptop, **real_run(load=Load(at_load=port_upstream, changed=PORT_CHANGED_LOADED)), outputs=(False,))
 
@@ -2955,13 +2957,13 @@ with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
     recorded = os.path.lexists(record_path(system))
     loaded_all = all(os.path.isdir(os.path.join(system.sys, "module", m)) for m in MODULES)
 if (rc, calls[-1], recorded, loaded_all) == (128 + signal.SIGINT, smi_call(PERSISTENCE), False, True) and out.endswith(b"== 5/5 Clocks: none\n"):
-    ok("Ctrl+C in step 5: egpuctl ends at once, as in v4; the driver is loaded, and no lock record is written")
+    ok("Ctrl+C in step 5: egpuctl ends at once, as signals are held only through step 4; the driver is loaded, and no lock record is written")
 else:
     fail("Ctrl+C in step 5", f"exit {rc}, last call {calls[-1:]}, recorded {recorded}, modules {loaded_all}, stdout ends {out[-60:]!r}")
 
-print("== step 5: persistence mode, as v4's set_clocks() turns it on with CLOCKS none; the clocks stay at driver defaults")
-scenario("persistence mode fails: v4's warning, and on", fakesys.laptop, **real_run(load=Load(), smi=Smi(pm=1)), outputs=(False,))
-scenario("neither udevadm nor nvidia-smi installed: no settle, and v4's warning", fakesys.laptop, **real_run(load=Load(), smi=None, udevadm=False), outputs=(False,))
+print("== step 5: persistence mode, as set_clocks() turns it on; the clocks stay at driver defaults")
+scenario("persistence mode fails: a warning, and on", fakesys.laptop, **real_run(load=Load(), smi=Smi(pm=1)), outputs=(False,))
+scenario("neither udevadm nor nvidia-smi installed: no settle, and a warning", fakesys.laptop, **real_run(load=Load(), smi=None, udevadm=False), outputs=(False,))
 
 print("== H7: one egpuctl at a time changes the system, through the run lock in /run/egpuctl")
 for json_mode in (False, True):
@@ -3113,7 +3115,7 @@ if (rc, lock, again[0], kept) == (0, want_lock, 1, written) and again[2].endswit
 else:
     fail("the record as status reads it", f"exit {rc}, lock {lock}, second run {again[:3]}, record kept {kept == written}")
 
-print("== v4's closing text, when stdout is a terminal")
+print("== the closing text, when stdout is a terminal")
 
 
 def read_terminal(fd, chunks):
@@ -3156,10 +3158,10 @@ with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
         os.close(master)
     shown = b"".join(chunks)
 
-# v4's closing text for the lock at Gen4, as it follows the messages.
+# The closing text for the lock at Gen4, as it follows the messages.
 ready = ("\n" + READY.format(speed=speed(4)) + "\n").encode()
 if (rc, shown, err, journal) == (0, want_out + ready, want_err, want_journal):
-    ok("on a terminal, v4's closing text, after a blank line, and not in the journal")
+    ok("on a terminal, the closing text, after a blank line, and not in the journal")
 else:
     fail("the closing text on a terminal", f"exit {rc}, stdout ends {shown[-400:]!r}, want {ready!r}, stderr {err!r:.200}")
 

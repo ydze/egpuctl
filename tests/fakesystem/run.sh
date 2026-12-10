@@ -11,7 +11,7 @@
 # start to the end of COMMAND. It is needed because egpuctl reads, writes and runs what is at the
 # real paths, and has no test hooks (S5): in the namespace those paths are the fakes, root's user
 # ID has none of root's power, and every fake is checked in place before COMMAND runs, so nothing
-# real is read, written or run. Every test that runs egpuctl or v4 runs it through this script.
+# real is read, written or run. Every test that runs egpuctl runs it through this script.
 #
 # Usage: run.sh ROOT OUT COMMAND [ARGS...]
 #

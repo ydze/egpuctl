@@ -1,7 +1,7 @@
 /**
  * @file fuzz_host.c
  * @brief Fuzz target of host.c: its tests of the laptop's driver blocks, each against a naive
- * version of v4's test, and its reader of what modprobe --show-depends printed.
+ * version, as grep or bash would make it, and its reader of what modprobe --show-depends printed.
  *
  * @details host_cmdline_blacklists() gets the input as /proc/cmdline, against grep -F for
  * "modprobe.blacklist=nvidia" anywhere in it; host_block_text_blocks() gets it as the block
@@ -79,8 +79,8 @@ int LLVMFuzzerInitialize(int *, char ***)
 }
 
 /**
- * @brief v4's test of the boot blacklist, grep -F for "modprobe.blacklist=nvidia", by a search
- * of its own.
+ * @brief The test of the boot blacklist as grep -F for "modprobe.blacklist=nvidia" makes it, by
+ * a search of its own.
  *
  * @details It is needed as the naive version host_cmdline_blacklists() is checked against. It is
  * used for each input.
@@ -101,8 +101,8 @@ int LLVMFuzzerInitialize(int *, char ***)
 }
 
 /**
- * @brief v4's test of the block file, grep for a line that starts "install nvidia /bin/false",
- * by a search of its own.
+ * @brief The test of the block file as grep for a line that starts "install nvidia /bin/false"
+ * makes it, by a search of its own.
  *
  * @details It is needed as the naive version host_block_text_blocks() is checked against. It is
  * used for each input.
@@ -125,7 +125,7 @@ int LLVMFuzzerInitialize(int *, char ***)
 }
 
 /**
- * @brief v4's test that a file holds what prepare writes, bash's "$(<FILE)" == "$TEXT".
+ * @brief The test that a file holds what prepare writes, as bash's "$(<FILE)" == "$TEXT".
  *
  * @details Drops the file's NUL bytes and the line breaks at its end, as $(<) does, and the text's
  * line breaks at its end too, then compares. It is needed as the naive version

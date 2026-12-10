@@ -1,14 +1,14 @@
-"""Checks egpuctl status on fake systems, as v4's cmd_status() shows it, and its JSON.
+"""Checks egpuctl status on fake systems, on the terminal and with --json.
 
 It builds this laptop in many states and runs status on each, on the terminal and with --json.
-stdout, stderr, the journal and the programs called are compared byte for byte with v4's lines
-(apart from the changes under Feature parity in docs/parity.md), and with --json the result line
-and its data too. It is needed because status is what the user and the tray read to know whether
-the link is locked and safe to use, so every state must show as v4 showed it, and the JSON must
-give the tray the same facts; and status must run nothing that could wake an unlocked GPU. It
-runs as CTest's test status, in every build.
+stdout, stderr, the journal and the programs called are compared byte for byte with the lines
+status must show, written out here, and with --json the result line and its data too. It is
+needed because status is what the user and the tray read to know whether the link is locked and
+safe to use, so every state must show for what it is, and the JSON must give the tray the same
+facts; and status must run nothing that could wake an unlocked GPU. It runs as CTest's test
+status, in every build.
 
-The states: not root and kernel lockdown (v4's preflight), the lock record in every state it can
+The states: not root and kernel lockdown (the preflight), the lock record in every state it can
 be in, supergfxd, the driver autoload blocks, the driver loaded with and without the lock, a GPU
 that doesn't answer, no box, and what nvidia-smi prints. Whether the block works, as modprobe
 --show-depends tells it: the fake modprobe answers as kmod would (fakesystem/kmod.py), with the
@@ -43,14 +43,14 @@ egpuctl = sys.argv[1]
 # This laptop's PCI path, from the GPU up.
 LAPTOP = [GPU, PORT, SWITCH, ROOT_PORT]
 
-# The block file's path, v4's.
+# The block file's path.
 BLOCK = "/etc/modprobe.d/egpu-linklock.conf"
 
 # Where the fakes have Link Status and Link Control 2.
 LINK_STATUS, LINK_CONTROL_2 = EXP_AT + 0x12, EXP_AT + 0x30
 
-# The programs status runs: v4's warn_conflicts(), the check of the block, its nvidia-smi query,
-# and after a failure the journal's sync. This one asks whether supergfxd is enabled.
+# The programs status runs: systemctl for supergfxd, the check of the block, its nvidia-smi
+# query, and after a failure the journal's sync. This one asks whether supergfxd is enabled.
 IS_ENABLED = ("systemctl", ["is-enabled", "supergfxd.service"])
 
 # This one asks whether supergfxd is running.
@@ -65,10 +65,10 @@ SHOW = [("modprobe", ["--show-depends", module]) for module in MODULES]
 # The programs status runs on this laptop before nvidia-smi.
 CHECKED = (IS_ENABLED, IS_ACTIVE, *SHOW)
 
-# v4's nvidia-smi query.
+# status's nvidia-smi query.
 SMI = ("nvidia-smi", ["--query-gpu=pcie.link.gen.current,pcie.link.width.current,pstate,clocks.gr,clocks.mem,power.draw", "--format=csv"])
 
-# The programs egpuctl runs when it fails, as v4's flush_logs().
+# The programs egpuctl runs when it fails, to get the journal onto the disk.
 SYNC = [("journalctl", ["--sync"]), ("sync", [])]
 
 # The header nvidia-smi prints for the query.
@@ -80,8 +80,7 @@ SMI_VALUES = "4, 4, P8, 210 MHz, 405 MHz, 9.87 W"
 # Those values, as the result line's data gives them.
 NUMBERS = dict(link_gen="4", link_width="4", pstate="P8", graphics_clock="210 MHz", memory_clock="405 MHz", power_draw="9.87 W")
 
-# What status says when this boot has no lock record; status's lines are in v4's words where v4
-# had them.
+# What status says when this boot has no lock record.
 NO_RECORD = "In this boot: no lock recorded ('sudo egpuctl link --lock 4' locks the link and loads the driver)"
 
 # The text of the record of a lock that succeeded, as fakesys.record() writes it.
@@ -99,7 +98,7 @@ GPU_CHANGED = "The lock is lost: the GPU went away or came back since. Don't use
 # What status says of a lock record it can't read.
 UNREADABLE = "The lock record /run/egpuctl/state.json can't be read"
 
-# v4's warning about supergfxd, line by line.
+# The warning about supergfxd, line by line.
 SUPERGFXD = [
     "supergfxd (ASUS GPU switching) is enabled. It treats the eGPU as a built-in laptop GPU:",
     "it tries to load the driver, changes its power management and starts nvidia-powerd.",
@@ -112,7 +111,7 @@ NOT_LOCKED = "nvidia-smi not run: the link isn't locked, so waking the GPU could
 # What status says when it doesn't run nvidia-smi because the GPU doesn't answer.
 NOT_ANSWERING = "nvidia-smi not run: the GPU doesn't answer"
 
-# v4's failure when no NVIDIA GPU is on the bus: (result code, message).
+# The failure when no NVIDIA GPU is on the bus: (result code, message).
 NO_GPU = ("no-gpu", "No NVIDIA GPU on the PCI bus. Is the box on, plugged in and authorized? (boltctl list)")
 
 # The text of the record of a run that failed.
@@ -158,13 +157,13 @@ def unchecked(why):
     return f"Could not check the block: {why}"
 
 
-# v4's words for this laptop's Link Control 2 of the port before the lock.
+# pcie.c's words for this laptop's Link Control 2 of the port before the lock.
 PORT_TARGET = "target 16GT/s (Gen4), autonomous speed changes on"
 
-# v4's words for the GPU's before the lock.
+# pcie.c's words for the GPU's before the lock.
 GPU_TARGET = "target 32GT/s (Gen5), autonomous speed changes on"
 
-# v4's words for either after the lock.
+# pcie.c's words for either after the lock.
 LOCKED = "target 16GT/s (Gen4), autonomous speed changes OFF"
 
 
@@ -176,7 +175,7 @@ def lnkctl2_changed(device, now):
 
     Args:
         device: the device's address.
-        now: what its Link Control 2 holds now, in v4's words.
+        now: what its Link Control 2 holds now, in pcie.c's words.
 
     Returns:
         The warning's text.
@@ -234,8 +233,8 @@ def warn(text):
 def lock(*lines):
     """Gives status's first step, Link lock, with its lines.
 
-    It was v4's "Automatic setup", which became the lock record. It is needed by every run that
-    gets past the preflight. It is used for each of them.
+    It says what the lock record says of this boot's lock, and whether the lock still applies. It
+    is needed by every run that gets past the preflight. It is used for each of them.
 
     Args:
         *lines: the step's lines, as info() and warn() give them.
@@ -247,7 +246,7 @@ def lock(*lines):
 
 
 def blocks(blacklist=True, block=True, driver=False, checked=(info(WORKS),)):
-    """Gives v4's step "Driver autoload blocks", and with the block file what its check says.
+    """Gives the step "Driver autoload blocks", and with the block file what its check says.
 
     It is needed by every run that gets past the preflight. It is used for each of them.
 
@@ -270,17 +269,17 @@ def blocks(blacklist=True, block=True, driver=False, checked=(info(WORKS),)):
 
 
 def link_lines(port=PORT_TARGET, gpu=GPU_TARGET, now="16GT/s (Gen4) x4", gpu_max="32GT/s (Gen5)", gpu_aspm="ASPM off"):
-    """Gives v4's show_state() of this laptop, with the values given.
+    """Gives show_state()'s lines for this laptop, with the values given.
 
     It is needed so that each scenario says only the values that differ. It is used by
     link_state().
 
     Args:
-        port: the port's Link Control 2, in v4's words.
-        gpu: the GPU's Link Control 2, in v4's words.
+        port: the port's Link Control 2, in pcie.c's words.
+        gpu: the GPU's Link Control 2, in pcie.c's words.
         now: the link's speed and width now.
         gpu_max: the GPU's Max Link Speed.
-        gpu_aspm: the GPU's ASPM, in v4's words.
+        gpu_aspm: the GPU's ASPM, in pcie.c's words.
 
     Returns:
         The lines, as info() gives them.
@@ -293,7 +292,7 @@ def link_lines(port=PORT_TARGET, gpu=GPU_TARGET, now="16GT/s (Gen4) x4", gpu_max
 
 
 def link_state(lines=None, answers=True):
-    """Gives v4's step "eGPU link state", up to nvidia-smi.
+    """Gives the step "eGPU link state", up to nvidia-smi.
 
     It is needed by every run that finds the GPU. It is used for each of them.
 
@@ -537,13 +536,13 @@ def with_record(locked=True, driver=False, inode=0, **changes):
 
 # ---- the scenarios
 
-print("== v4's preflight: root, then kernel lockdown")
+print("== the preflight: root, then kernel lockdown")
 scenario("not root", fakesys.laptop, [], fails=("not-root", "Please run with sudo."), calls=(), prefix=("/usr/bin/unshare", "--map-user=1000", "--map-group=1000"))
 for mode in ("integrity", "confidentiality"):
     def locked_down(system, mode=mode):
         """Builds this laptop with kernel lockdown on, in a mode.
 
-        It is needed for v4's preflight, which stops at either mode. It is used for both.
+        It is needed for the preflight, which stops at either mode. It is used for both.
 
         Args:
             system: the FakeSystem to build on.
@@ -557,7 +556,8 @@ for mode in ("integrity", "confidentiality"):
 def no_lockdown_file(system):
     """Builds this laptop without the kernel's lockdown file, as a kernel without it has.
 
-    It is needed to show that status goes on, as v4 did. It is used for one scenario.
+    It is needed to show that status goes on, as such a kernel has no lockdown to refuse the
+    writes. It is used for one scenario.
 
     Args:
         system: the FakeSystem to build on.
@@ -566,9 +566,9 @@ def no_lockdown_file(system):
     os.remove(os.path.join(system.sys, "kernel", "security", "lockdown"))
 
 
-scenario("no lockdown file: as v4, nothing stops it", no_lockdown_file, READY, data())
+scenario("no lockdown file: nothing stops it", no_lockdown_file, READY, data())
 
-print("== this laptop: ready to lock, locked by v4 or egpuctl, and the driver loaded without it")
+print("== this laptop: ready to lock, locked without a record or by egpuctl, and the driver loaded without it")
 scenario("ready to lock", fakesys.laptop, READY, data())
 scenario("--gpu the eGPU", fakesys.laptop, READY, data(), args=("--gpu", GPU))
 # The run locks taken, as another egpuctl would hold them, until the scenario has run.
@@ -576,7 +576,7 @@ held = []
 scenario("while another egpuctl holds the run lock (H7): as ever, as status takes none", lambda system: (fakesys.laptop(system), held.append(system.hold_run_lock())), READY, data())
 for holder in held:
     holder.close()
-scenario("locked by v4, the driver loaded: nvidia-smi's numbers", locked_laptop, lock(info(NO_RECORD)) + blocks(driver=True) + link_state(LOCKED_LINES) + smi_lines(f"{SMI_HEADER}\n{SMI_VALUES}"), data(driver=True, ports=LOCKED_PORTS, nvidia=NUMBERS), calls=(*CHECKED, SMI))
+scenario("locked without a record, the driver loaded: nvidia-smi's numbers", locked_laptop, lock(info(NO_RECORD)) + blocks(driver=True) + link_state(LOCKED_LINES) + smi_lines(f"{SMI_HEADER}\n{SMI_VALUES}"), data(driver=True, ports=LOCKED_PORTS, nvidia=NUMBERS), calls=(*CHECKED, SMI))
 
 
 def locked_by_egpuctl(system):
@@ -627,7 +627,7 @@ print("== a GPU that doesn't answer: no nvidia-smi")
 scenario("the GPU reads as all ones", gpu_gone_silent, lock(info(NO_RECORD)) + blocks(driver=True) + link_state(link_lines(port=LOCKED, gpu="LnkCtl2 unreadable", now="unreadable", gpu_max="unknown (0)", gpu_aspm="ASPM ?"), answers=False) + [warn(NOT_ANSWERING)], data(driver=True, answers=False, link=dict(speed=None, width=None, gpu_max_speed=None, port_max_speed=4), ports=(PORT_LOCKED, dict(address=GPU, target_speed=None, autonomous=None, aspm=None, l1ss=None))))
 scenario("the port reports its link down", port_link_down, lock(info(NO_RECORD)) + blocks(driver=True) + link_state(LOCKED_LINES, answers=False) + [warn(NOT_ANSWERING)], data(driver=True, answers=False, ports=LOCKED_PORTS))
 
-print("== no box: v4's message, after the blocks")
+print("== no box: the failure, after the blocks")
 scenario("no box", lambda s: fakesys.laptop(s, box=False), lock(info(NO_RECORD)) + blocks(), fails=NO_GPU)
 scenario("no box, --gpu", lambda s: fakesys.laptop(s, box=False), lock(info(NO_RECORD)) + blocks(), fails=("gpu-not-found", f"GPU address '{GPU}' not found"), args=("--gpu", GPU))
 scenario("no box, the driver loaded", lambda s: fakesys.laptop(s, box=False, driver=True), lock(info(NO_RECORD)) + blocks(driver=True), fails=NO_GPU)
@@ -739,7 +739,7 @@ def with_unlock_record(locked=False, driver=False, box=True, inode=0):
 
 scenario("unlocked: nothing to check, the link's lines show it", with_unlock_record(), lock(info(UNLOCKED)) + blocks() + link_state(), data(lock=unlock_data()))
 scenario("unlocked, and the GPU came back since: still nothing to check", with_unlock_record(inode=1), lock(info(UNLOCKED)) + blocks() + link_state(), data(lock=unlock_data()))
-scenario("unlocked, then locked by v4: Link Control 2 shows it", with_unlock_record(locked=True), lock(info(UNLOCKED)) + blocks() + link_state(LOCKED_LINES), data(lock=unlock_data(), ports=LOCKED_PORTS))
+scenario("unlocked, then locked without a record: Link Control 2 shows it", with_unlock_record(locked=True), lock(info(UNLOCKED)) + blocks() + link_state(LOCKED_LINES), data(lock=unlock_data(), ports=LOCKED_PORTS))
 scenario("unlocked, then the driver loaded: no nvidia-smi", with_unlock_record(driver=True), lock(info(UNLOCKED)) + blocks(driver=True) + link_state() + [warn(NOT_LOCKED)], data(lock=unlock_data(), driver=True))
 scenario("unlocked, and the GPU has gone", with_unlock_record(box=False), lock(info(UNLOCKED)) + blocks(), fails=NO_GPU)
 
@@ -900,7 +900,7 @@ for name, text in (
     ("low without its clocks", fakesys.clock_record(memory=None, graphics=None)),
     ("low with one clock", fakesys.clock_record(graphics=None)),
     ("none with clocks", fakesys.clock_record(clocks="none")),
-    ("p0, v4's", fakesys.clock_record(clocks="p0", memory=None, graphics=None)),
+    ("p0, run's", fakesys.clock_record(clocks="p0", memory=None, graphics=None)),
     ("a clock of 0 MHz", fakesys.clock_record(memory=0)),
     ("a clock of a string", fakesys.clock_record(graphics="180")),
     ("ok, but its code isn't done", fakesys.clock_record(code="busy")),
@@ -940,13 +940,13 @@ def clock_record_link(system):
 
 scenario("a clock record that is a link to a good one", clock_record_link, lock(info(RECORDED), info(APPLIES), warn(CLOCK_UNREADABLE)) + LOCKED_STATUS, data(**LOCKED_DATA, clock=dict(state="unreadable")), calls=(*CHECKED, SMI))
 
-print("== supergfxd, as v4's warn_conflicts() asks systemctl")
+print("== supergfxd, as systemctl tells: enabled, or running")
 
 
 def services(enabled=(), active=(), installed=True):
     """Gives a builder of this laptop with services enabled or running, as systemctl tells them.
 
-    It is needed for v4's warning about supergfxd. It is used for each state of the services.
+    It is needed for the warning about supergfxd. It is used for each state of the services.
 
     Args:
         enabled: the services enabled.
@@ -971,14 +971,14 @@ def services(enabled=(), active=(), installed=True):
     return build
 
 
-# What status shows on this laptop ready to lock, with v4's warning about supergfxd.
+# What status shows on this laptop ready to lock, with the warning about supergfxd.
 WARNED = lock(info(NO_RECORD), *map(warn, SUPERGFXD)) + blocks() + link_state()
 scenario("supergfxd enabled", services(enabled=["supergfxd.service"]), WARNED, data(conflicts=["supergfxd"]), calls=(IS_ENABLED, *SHOW))
 scenario("supergfxd running, not enabled", services(active=["supergfxd.service"]), WARNED, data(conflicts=["supergfxd"]))
 scenario("another service enabled", services(enabled=["nvidia-powerd.service"]), READY, data())
-scenario("no systemctl: as in v4, no warning", services(installed=False), READY, data(), calls=SHOW)
+scenario("no systemctl: no systemd to run supergfxd, no warning", services(installed=False), READY, data(), calls=SHOW)
 
-print("== the driver autoload blocks, as v4's cmdline_active() and modconf_active() look")
+print("== the driver autoload blocks: the boot blacklist on the command line, and the block file")
 
 
 def cmdline(text):
@@ -1034,16 +1034,16 @@ def block_file(text):
 
 
 def block_link(system):
-    """Builds this laptop whose block file is a link to v4's block.
+    """Builds this laptop whose block file is a link to the block's text.
 
-    v4's [[ -f ]] and modprobe follow it. It is needed to show that status does too. It is used
-    for one scenario.
+    modprobe follows the link. It is needed to show that status does too. It is used for one
+    scenario.
 
     Args:
         system: the FakeSystem to build on.
     """
     fakesys.laptop(system)
-    fakesys.write(os.path.join(system.modprobe_d, "real"), fakesys.V4_BLOCK)
+    fakesys.write(os.path.join(system.modprobe_d, "real"), fakesys.BLOCK_TEXT)
     system.set_block_file(None)
     os.symlink("real", os.path.join(system.modprobe_d, fakesys.BLOCK_FILE))
 
@@ -1070,18 +1070,18 @@ WINDOWS = (warn(unchecked("'modprobe --show-depends nvidia' printed 'install /bi
 
 # The programs status runs without the block's check.
 NOT_CHECKED = (IS_ENABLED, IS_ACTIVE)
-# Each form of the block file: its builder, whether v4 counts it, what the check says, whether
-# the block works, and the programs status runs.
+# Each form of the block file: its builder, whether status counts it as in place, what the check
+# says, whether the block works, and the programs status runs.
 for name, build, active, checked, works, calls in (
     ("no block file", block_file(None), False, (), None, NOT_CHECKED),
-    ("v4's block without its first line", block_file(fakesys.V4_BLOCK.replace("install nvidia /bin/false\n", "")), False, (), None, NOT_CHECKED),
+    ("the block without its first line", block_file(fakesys.BLOCK_TEXT.replace("install nvidia /bin/false\n", "")), False, (), None, NOT_CHECKED),
     ("the line commented out", block_file("#install nvidia /bin/false\n"), False, (), None, NOT_CHECKED),
     ("the line indented", block_file(" install nvidia /bin/false\n"), False, (), None, NOT_CHECKED),
     ("the line alone, without a line break: modprobe gets past it for nvidia_modeset", block_file("install nvidia /bin/false"), True, MODESET, False, CHECKED[:4]),
     ("the line with more after it: the same", block_file("install nvidia /bin/false # mine\n"), True, MODESET, False, CHECKED[:4]),
     ("the line last, after Windows line breaks: install's line can't be judged", block_file("# mine\r\ninstall nvidia /bin/false\r\n"), True, WINDOWS, None, CHECKED[:3]),
-    ("over 64 KiB: too long to read", block_file("#" * 70000 + "\n" + fakesys.V4_BLOCK), False, (), None, NOT_CHECKED),
-    ("a link to v4's block", block_link, True, (info(WORKS),), True, CHECKED),
+    ("over 64 KiB: too long to read", block_file("#" * 70000 + "\n" + fakesys.BLOCK_TEXT), False, (), None, NOT_CHECKED),
+    ("a link to the block", block_link, True, (info(WORKS),), True, CHECKED),
     ("a folder", block_folder, False, (), None, NOT_CHECKED),
 ):
     scenario(name, build, lock(info(NO_RECORD)) + blocks(block=active, checked=checked) + link_state(), data(block=active, works=works), calls=calls)
@@ -1180,7 +1180,8 @@ for name, build, checked, works, calls in (
 scenario("the boot of Nov 28: the driver 620 loaded at boot, past the block", changed(driver_620(), driver=True), lock(info(NO_RECORD)) + blocks(driver=True, checked=NVIDIA_SKIPPED) + link_state() + [warn(NOT_LOCKED)], data(driver=True, works=False), calls=CHECKED[:3])
 
 print("== nvidia-smi: what it prints, line by line, and its values for the JSON")
-# What status shows on this laptop locked by v4, the driver loaded, before nvidia-smi's lines.
+# What status shows on this laptop locked without a record, the driver loaded, before nvidia-smi's
+# lines.
 LOCKED_EVENTS = lock(info(NO_RECORD)) + blocks(driver=True) + link_state(LOCKED_LINES)
 
 # The programs status runs there.
@@ -1203,8 +1204,8 @@ for name, script, lines, nvidia in (
 def no_smi(system):
     """Builds this laptop, locked, the driver loaded, without nvidia-smi.
 
-    It is needed to show that status then shows nothing of it, as v4 did. It is used for one
-    scenario.
+    It is needed to show that status then leaves out nvidia-smi's lines and says nothing of it,
+    as nothing is wrong with the lock. It is used for one scenario.
 
     Args:
         system: the FakeSystem to build on.
@@ -1213,7 +1214,7 @@ def no_smi(system):
     system.add_program("nvidia-smi", installed=False)
 
 
-scenario("nvidia-smi not installed: as in v4, nothing", no_smi, LOCKED_EVENTS, data(driver=True, ports=LOCKED_PORTS))
+scenario("nvidia-smi not installed: nothing said", no_smi, LOCKED_EVENTS, data(driver=True, ports=LOCKED_PORTS))
 
 print("== R2: nobody reads stdout; status still finishes, logs everything and exits with 0")
 with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:

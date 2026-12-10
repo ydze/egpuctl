@@ -156,10 +156,10 @@ int LLVMFuzzerInitialize(int *argc, char ***argv);
  * @brief Tells whether @p text is a full PCI address, checked another way than
  * args_is_pci_address().
  *
- * @details Checks the characters each place allows, then the end, against v4's pattern as args.h
- * gives it, `^[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7]$`. It is needed as the naive version
- * that args_is_pci_address() is checked against. It is used by fuzz_args, and by the targets
- * that check an address a parser gave back.
+ * @details Checks the characters each place allows, then the end, against the pattern args.h
+ * gives, `^[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7]$`. It is needed as the naive version that
+ * args_is_pci_address() is checked against. It is used by fuzz_args, and by the targets that check
+ * an address a parser gave back.
  *
  * @param[in] text  NUL-terminated text to check.
  *

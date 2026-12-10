@@ -1,16 +1,18 @@
 /**
  * @file test_grub.c
- * @brief Unit test of grub.c's text functions: v4's grep, sed and awk on the GRUB file.
+ * @brief Unit test of grub.c's text functions on the GRUB file, against grep, sed and awk.
  *
- * @details Gives grub.c the lines of a GRUB file as sed and awk read them, v4's two greps, its
- * sed that adds the kernel parameters and its awk that removes them, on Manjaro's GRUB file and
- * on every odd form of the line: either quote, Windows line breaks, NUL bytes, no last line
- * break, a comment, the parameters twice; then results that just fit their buffer and a byte
- * more, and a file whose every line would get the parameters. Each result here is what v4's own
- * commands gave for the same bytes, run with LC_ALL=C. It is needed because prepare and restore
- * edit /etc/default/grub as root through this code, and a wrong edit can stop the laptop from
- * booting; a result cut to fit its buffer must be an error (C2). It runs as CTest's test grub;
- * the check blocks runs v4's own sed and awk on the fake GRUB files of its scenarios too.
+ * @details Gives grub.c the lines of a GRUB file as sed and awk read them, the searches for the
+ * parameters and the line as grep -qF and grep -qE make them, the kernel parameters added as the
+ * sed command in check_blocks.py adds them and removed as its awk program removes them, on
+ * Manjaro's GRUB file and on every odd form of the line: either quote, Windows line breaks, NUL
+ * bytes, no last line break, a comment, the parameters twice; then results that just fit their
+ * buffer and a byte more, and a file whose every line would get the parameters. Each result here
+ * is what those commands gave for the same bytes, run with LC_ALL=C. It is needed because prepare
+ * and restore edit /etc/default/grub as root through this code, and a wrong edit can stop the
+ * laptop from booting; a result cut to fit its buffer must be an error (C2). It runs as CTest's
+ * test grub; the check blocks runs the sed and the awk on the fake GRUB files of its scenarios
+ * too.
  *
  * @see grub.h
  *
@@ -25,10 +27,10 @@
 #include "check.h"
 #include "grub.h"
 
-/** @brief v4's kernel parameters, written out here, which GRUB_PARAMS must equal. */
+/** @brief The kernel parameters, written out here, which GRUB_PARAMS must equal. */
 #define P "modprobe.blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm thunderbolt.clx=0"
 
-/** @brief The start of the line v4's sed and awk edit. */
+/** @brief The start of the line the parameters go in. */
 #define CMDLINE "GRUB_CMDLINE_LINUX_DEFAULT="
 
 /** @brief The edited file grub_add_params() and grub_remove_params() write. */
@@ -87,19 +89,19 @@ static void check_edit(int line, bool (*edit)(const char *, size_t, char *, size
     }
 }
 
-/** @brief Checks that v4's sed turns the string literal @p text into @p want. */
+/** @brief Checks that grub_add_params() turns the string literal @p text into @p want. */
 #define ADD(text, want) check_edit(__LINE__, grub_add_params, "grub_add_params", (text), sizeof (text) - 1, (want), sizeof (want) - 1)
 
-/** @brief Checks that v4's awk turns the string literal @p text into @p want. */
+/** @brief Checks that grub_remove_params() turns the string literal @p text into @p want. */
 #define REMOVE(text, want) check_edit(__LINE__, grub_remove_params, "grub_remove_params", (text), sizeof (text) - 1, (want), sizeof (want) - 1)
 
-/** @brief v4's grep -qF for the parameters, on the string literal @p text. */
+/** @brief grub_has_params(), grep -qF for the parameters, on the string literal @p text. */
 #define HAS_PARAMS(text) grub_has_params((text), sizeof (text) - 1)
 
-/** @brief v4's grep -qE for the line, on the string literal @p text. */
+/** @brief grub_has_cmdline(), grep -qE for the line, on the string literal @p text. */
 #define HAS_CMDLINE(text) grub_has_cmdline((text), sizeof (text) - 1)
 
-/** @brief Manjaro's /etc/default/grub, in part, before v4's prepare. */
+/** @brief Manjaro's /etc/default/grub, in part, before prepare. */
 #define MANJARO_BEFORE \
     "GRUB_DEFAULT=saved\n" \
     "GRUB_TIMEOUT=5\n" \
@@ -110,7 +112,7 @@ static void check_edit(int line, bool (*edit)(const char *, size_t, char *, size
     "# Uncomment to enable booting from LUKS encrypted devices\n" \
     "#GRUB_ENABLE_CRYPTODISK=y\n"
 
-/** @brief The same, after v4's prepare. */
+/** @brief The same, after prepare. */
 #define MANJARO_AFTER \
     "GRUB_DEFAULT=saved\n" \
     "GRUB_TIMEOUT=5\n" \
@@ -122,7 +124,7 @@ static void check_edit(int line, bool (*edit)(const char *, size_t, char *, size
     "#GRUB_ENABLE_CRYPTODISK=y\n"
 
 /**
- * @brief Runs the test: lines, v4's greps, sed and awk, and results that don't fit.
+ * @brief Runs the test: lines, the searches, the edits, and results that don't fit.
  *
  * @details Makes every check in turn and ends with check_summary(). It is needed as the test's
  * program. It runs as CTest's test grub.
@@ -175,8 +177,9 @@ int main(void)
     CHECK(!HAS_CMDLINE("GRUB_CMDLINE_LINUX_DEFAULT ='quiet'"));
     CHECK(!HAS_CMDLINE("GRUB_CMDLINE_LINUX='quiet'"));
     CHECK(!HAS_CMDLINE("grub_cmdline_linux_default='quiet'"));
-    // A NUL byte doesn't end a line, as sed reads it. v4's grep took a file with one for binary
-    // and split it there; then sed changed nothing and v4 failed after its backup.
+    // A NUL byte doesn't end a line, as sed reads it. grep takes a file with one for binary and
+    // splits it there, where sed would change nothing; the search reads lines as the edit does, so
+    // prepare never finds a line it then doesn't edit.
     CHECK(!HAS_CMDLINE("x\0" CMDLINE "'quiet'"));
 
     // sed: after the opening quote of every such line; the rest as it was. No line break is

@@ -352,8 +352,8 @@ class Device:
         """Names a register in setpci's notation, such as CAP_EXP+30.w.
 
         A register in neither capability, and neither VENDOR_ID nor COMMAND, is named by its
-        offset. It is needed so that the timeline shows each write as v4 writes it, and a wider
-        write as another register (H2). It is used for each write of a config file.
+        offset. It is needed so that the timeline shows each write as setpci names its register,
+        and a wider write as another register (H2). It is used for each write of a config file.
 
         Args:
             offset: the register's offset.
@@ -834,10 +834,9 @@ class Simulator:
         """Writes a device's registers, and does what the hardware does then.
 
         The write goes to the timeline with the value before, the value written and what reads
-        back; a device whose writes the kernel refuses gives an I/O error. A write of Retrain
-        Link retrains the link, and the scenario's events on writes follow. It is needed for
-        every write of a register, v4's and egpuctl's alike. It is used for each write of a
-        config file.
+        back; a device whose writes the kernel refuses gives an I/O error. A write of Retrain Link
+        retrains the link, and the scenario's events on writes follow. It is needed for every write
+        of a register egpuctl makes. It is used for each write of a config file.
 
         Args:
             device: the device.

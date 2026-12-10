@@ -4,14 +4,14 @@
  * registers.
  *
  * @details For each address, prints each register egpuctl uses, by setpci's name, with its value
- * as setpci shows it, or why there is none; then v4's words for them. With --write, writes each
- * register, by setpci's name, with VALUE under MASK, both in hex, through pcie_write(), and prints
- * what that gave: the write in setpci's notation and the value written, or absent, unreadable or
- * failed. Its last line is how many more files it has open after pcie_close() than at its start:
- * "files +0", unless libpci leaks one per read or write. It is needed so that the check can see
- * pcie.c and libpci read and write the config files of fake devices, and compare v4's words for
- * the fake laptop with what v4 logged on the real one. It runs only from check_registers.py, on
- * fake systems, as CTest's test registers.
+ * as setpci shows it, or why there is none; then pcie.c's words for them. With --write, writes
+ * each register, by setpci's name, with VALUE under MASK, both in hex, through pcie_write(), and
+ * prints what that gave: the write in setpci's notation and the value written, or absent,
+ * unreadable or failed. Its last line is how many more files it has open after pcie_close() than
+ * at its start: "files +0", unless libpci leaks one per read or write. It is needed so that the
+ * check can see pcie.c and libpci read and write the config files of fake devices, and compare the
+ * words for the fake laptop with what the real one logged on Nov 22. It runs only from
+ * check_registers.py, on fake systems, as CTest's test registers.
  *
  * @par Usage
  * @verbatim
@@ -131,13 +131,14 @@ static void print_registers(const char address[static PCI_ADDRESS_SIZE])
 }
 
 /**
- * @brief Prints v4's words for the registers of the device at @p address.
+ * @brief Prints the words for the registers of the device at @p address.
  *
  * @details Prints the port type, the maximum and current speeds, and the link, Link Control 2,
- * ASPM and L1 substates, as v4's lines show them; Link Status and Link Control 2 are read here and
- * put in words as link and status do, the rest through pcie.c's own functions. It is needed so
- * that the check can compare these words, put into v4's lines, with what v4 logged on the user's
- * laptop. It is used for every address given without --write, after print_registers().
+ * ASPM and L1 substates, as egpuctl's lines show them; Link Status and Link Control 2 are read
+ * here and put in words as link and status do, the rest through pcie.c's own functions. It is
+ * needed so that the check can compare these words, put into egpuctl's lines, with what the user's
+ * laptop logged on Nov 22. It is used for every address given without --write, after
+ * print_registers().
  *
  * @param[in] address  The device's PCI address.
  */

@@ -31,7 +31,7 @@ RUN = os.path.join(HERE, "fakesystem", "run.sh")
 # syslog's severities, by their number: the low three bits of a message's priority.
 SEVERITY = ["emerg", "alert", "crit", "err", "warning", "notice", "info", "debug"]
 
-# The programs egpuctl runs when it fails, as v4's flush_logs(): (name, arguments).
+# The programs egpuctl runs when it fails, to get the journal onto the disk: (name, arguments).
 SYNC = [("journalctl", ["--sync"]), ("sync", [])]
 
 # What glibc's syslog() sends: "<PRI>Mmm dd hh:mm:ss TAG[PID]: TEXT".

@@ -71,6 +71,8 @@ How each kind of comment answers them:
 
 check_docs.py checks only that each block is there; review checks that the answers are in it.
 
+egpuctl is the base, so the why is its own: no comment gives the script it replaced as the reason, and no name is taken from it (the user's request, Dec 8). check_docs.py refuses that script's version, "v4", anywhere in a source, and its name, "egpu-linklock", in any comment but as the block file's name, `egpu-linklock.conf`. A text may hold the name: the block file's text, which prepare writes as the laptop has it, does.
+
 **Documentation comments**
 
 The comments in the C sources use Doxygen. `sysfs.h` and `sysfs.c` are the model. clangd shows clang's warnings on them in the editor.

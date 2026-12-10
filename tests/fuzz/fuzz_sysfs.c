@@ -104,11 +104,11 @@ int LLVMFuzzerInitialize(int *, char ***)
 }
 
 /**
- * @brief v4's test of the kernel's lockdown, by a search of its own.
+ * @brief The test of the kernel's lockdown, by a search of its own.
  *
- * @details Looks for "[integrity]" or "[confidentiality]" anywhere in the text, as v4's grep
- * does. It is needed as the naive version sysfs_lockdown_blocks_writes() is checked against. It
- * is used by check_parsers().
+ * @details Looks for "[integrity]" or "[confidentiality]" anywhere in the text, one after the
+ * other, as grep would. It is needed as the naive version sysfs_lockdown_blocks_writes() is
+ * checked against. It is used by check_parsers().
  *
  * @param[in] text  The text of /sys/kernel/security/lockdown.
  *

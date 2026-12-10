@@ -5,15 +5,15 @@
  *
  * @details Calls args_parse() with command lines and checks what it reports: the command, its
  * action and options, or the error, the argument at fault and the action given first. It covers
- * help in every form, unknown commands with v4's and egpuctl's old ones among them, version,
- * link's and clock's --lock, --unlock and --plan, status, system, each option anywhere and at
- * most once, GEN, CLOCKS and ADDRESS wrong in every way, a command line of no arguments and a
- * very long argument; then the names of CLOCKS both ways, and args_show(), which shows an
- * argument safely in a message. It is needed because the grammar keeps a command line egpuctl
- * doesn't know from reaching any action, which runs as root (S3); args_parse() is called
- * directly, so the grammar is tested without running any command. It runs as CTest's test args;
- * the check cli runs egpuctl with command lines it refuses and checks its messages, and the fuzz
- * target fuzz_args feeds args_parse() any command line.
+ * help in every form, unknown commands with the old command names among them, version, link's and
+ * clock's --lock, --unlock and --plan, status, system, each option anywhere and at most once, GEN,
+ * CLOCKS and ADDRESS wrong in every way, a command line of no arguments and a very long argument;
+ * then the names of CLOCKS both ways, and args_show(), which shows an argument safely in a
+ * message. It is needed because the grammar keeps a command line egpuctl doesn't know from
+ * reaching any action, which runs as root (S3); args_parse() is called directly, so the grammar is
+ * tested without running any command. It runs as CTest's test args; the check cli runs egpuctl
+ * with command lines it refuses and checks its messages, and the fuzz target fuzz_args feeds
+ * args_parse() any command line.
  *
  * @see args.h
  *
@@ -281,7 +281,7 @@ int main(void)
     PARSE(ARGV("help", "--json"), .error = ARGS_UNEXPECTED, .info = "help", .bad_arg = "--json");
     PARSE(ARGV("help", "--plan", "lock"), .error = ARGS_UNEXPECTED, .info = "help", .bad_arg = "--plan");
 
-    // Unknown commands, v4's and egpuctl's old ones among them
+    // Unknown commands, the old command names among them
     PARSE(ARGV("frobnicate"), .error = ARGS_UNKNOWN_COMMAND, .bad_arg = "frobnicate");
     PARSE(ARGV(""), .error = ARGS_UNKNOWN_COMMAND, .bad_arg = "");
     PARSE(ARGV("LINK", "--lock", "4"), .error = ARGS_UNKNOWN_COMMAND, .bad_arg = "LINK");
@@ -304,7 +304,7 @@ int main(void)
     PARSE(ARGV("version", "--plan", "lock"), .error = ARGS_UNEXPECTED, .info = "version", .bad_arg = "--plan");
     PARSE(ARGV("version", "1"), .error = ARGS_UNEXPECTED, .info = "version", .bad_arg = "1");
 
-    // link --lock GEN: GEN checked as v4 does
+    // link --lock GEN: GEN is one digit, 1 to 4
     PARSE(ARGV("link", "--lock", "1"), LOCK, .gen = 1);
     PARSE(ARGV("link", "--lock", "2"), LOCK, .gen = 2);
     PARSE(ARGV("link", "--lock", "3"), LOCK, .gen = 3);
@@ -403,7 +403,7 @@ int main(void)
     PARSE(ARGV("link", "--lock", "4", "--JSON"), .error = ARGS_UNEXPECTED, .info = "link", .bad_arg = "--JSON");
     PARSE(ARGV("link", "--lock", "4", "-j"), .error = ARGS_UNEXPECTED, .info = "link", .bad_arg = "-j");
 
-    // clock --lock CLOCKS and --unlock: CLOCKS is low or none, not v4's p0
+    // clock --lock CLOCKS and --unlock: CLOCKS is low or none, not run's p0
     PARSE(ARGV("clock", "--lock", "low"), CLOCK_LOCK, .clocks = CLOCKS_LOW);
     PARSE(ARGV("clock", "--lock", "none"), CLOCK_LOCK, .clocks = CLOCKS_NONE);
     PARSE(ARGV("clock", "--unlock"), CLOCK_UNLOCK);

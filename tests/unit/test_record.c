@@ -625,7 +625,7 @@ static void check_clock_record(void)
     CLOCK_PARSE(make_clock(0, "\"memory\":405"), false);
     CLOCK_PARSE(make_clock(0, "\"clocks\":\"low\""), false);
 
-    // Types and ranges: p0 is v4's, never clock's; 4294967476 is 180 + 2^32.
+    // Types and ranges: p0 is run's, never clock's; 4294967476 is 180 + 2^32.
     static const struct {
         /** The member the value replaces. */
         unsigned member;

@@ -171,7 +171,7 @@ static const struct row grammar[] = {
 }
 
 /**
- * @brief Tells whether @p arg is a GEN: one digit, 1 to 4, as v4 checks it.
+ * @brief Tells whether @p arg is a GEN: one digit, 1 to 4.
  *
  * @details It is needed by the model of link --lock. It is used by walk().
  *
@@ -238,7 +238,7 @@ static const struct row grammar[] = {
 }
 
 /**
- * @brief Reads @p arg as CLOCKS as the lock record keeps it: v4's low, p0 or none.
+ * @brief Reads @p arg as CLOCKS as the lock record keeps it: low, p0 or none.
  *
  * @details It is needed as the naive version args_parse_clocks() is checked against. It is used
  * by check_words().

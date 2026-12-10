@@ -1,19 +1,20 @@
 /**
  * @file test_host.c
- * @brief Unit test of the parts of host.c that don't read the system: v4's tests on the kernel
+ * @brief Unit test of the parts of host.c that don't read the system: its tests on the kernel
  * command line and the block file, prepare's on the softdep file, and the block's check on what
  * modprobe printed.
  *
- * @details Gives host.c's tests the texts they read: /proc/cmdline as v4's grep -F reads it; the
- * block file as v4's grep -q '^install nvidia /bin/false' reads it and as its prepare compares it,
- * through bash's $(<), which drops NUL bytes and every line break at the end; the softdep file the
- * same way, with its name, which must sort before the files of the driver's own softdeps; and
- * what modprobe --show-depends printed on the laptop on Nov 28, 2026, with every kind of line it
- * could print and some it doesn't, for the block's check. It is needed because status, the lock
- * and prepare decide from these tests whether the driver is kept from loading on its own: a test
- * that says the block holds when it doesn't would let the driver load before the lock, which
- * resets the laptop. It runs as CTest's test host; the check status reads these files on fake
- * systems, and the check blocks compares the block file's text with v4's own.
+ * @details Gives host.c's tests the texts they read: /proc/cmdline, searched as grep -F searches
+ * it; the block file, searched as grep -q '^install nvidia /bin/false' searches it, and compared
+ * as prepare compares it, as bash's $(<) reads a file, which drops NUL bytes and every line break
+ * at the end; the softdep file the same way, with its name, which must sort before the files of
+ * the driver's own softdeps; and what modprobe --show-depends printed on the laptop on Nov 28,
+ * 2026, with every kind of line it could print and some it doesn't, for the block's check. It is
+ * needed because status, the lock and prepare decide from these tests whether the driver is kept
+ * from loading on its own: a test that says the block holds when it doesn't would let the driver
+ * load before the lock, which resets the laptop. It runs as CTest's test host; the check status
+ * reads these files on fake systems, and the check blocks compares the block file prepare writes
+ * with fakesys.py's copy.
  *
  * @see host.h
  *
@@ -104,12 +105,12 @@
 #define VERDICT(output, depends, module, line) verdict_is((output), sizeof (output) - 1, (depends), (module), (line))
 
 /**
- * @brief The rest of v4's block file, after its first words, "# Written".
+ * @brief The rest of the block file, after its first words, "# Written".
  *
- * @details v4's MODCONF_TEXT without its first words, so that a test can put bytes among them.
- * fakesys.py has the same text.
+ * @details HOST_BLOCK_TEXT without its first words and its line break, written out here, so that
+ * a test can put bytes among them. fakesys.py has the same text.
  */
-#define V4_BLOCK_REST \
+#define BLOCK_REST \
     " by egpu-linklock (\"install\" or \"prepare\"); removed by \"egpu-linklock uninstall\".\n" \
     "# Makes every automatic attempt to load the NVIDIA driver fail (udev, and apps that load\n" \
     "# it through nvidia-modprobe), so the eGPU stays untouched until \"egpu-linklock run\"\n" \
@@ -119,11 +120,11 @@
     "install nvidia_drm /bin/false\n" \
     "install nvidia_uvm /bin/false"
 
-/** @brief v4's MODCONF_TEXT, whole. */
-#define V4_BLOCK_BODY "# Written" V4_BLOCK_REST
+/** @brief The block file's text, whole, without its line break. */
+#define BLOCK_BODY "# Written" BLOCK_REST
 
-/** @brief v4's block file, as its prepare wrote it: MODCONF_TEXT and printf's line break. */
-static const char v4_block[] = V4_BLOCK_BODY "\n";
+/** @brief The block file, as the laptop has it: its text and a line break. */
+static const char block_file[] = BLOCK_BODY "\n";
 
 /**
  * @brief Runs the test: the kernel command line, the block file, the softdep file, and what
@@ -137,8 +138,8 @@ static const char v4_block[] = V4_BLOCK_BODY "\n";
  */
 int main(void)
 {
-    // v4's cmdline_active(): grep -qF "modprobe.blacklist=nvidia" /proc/cmdline, so anywhere, as
-    // in nvidia_drm; a later nvidia in the list, which v4 misses too, doesn't count.
+    // The boot blacklist: "modprobe.blacklist=nvidia" anywhere, as grep -qF finds it, so in
+    // nvidia_drm too; a later nvidia in the list doesn't count, as the parameters have it first.
     CHECK(host_cmdline_blacklists("BOOT_IMAGE=/boot/vmlinuz-7.2-x86_64 rw modprobe.blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm thunderbolt.clx=0 quiet"));
     CHECK(host_cmdline_blacklists("modprobe.blacklist=nvidia"));
     CHECK(host_cmdline_blacklists("xmodprobe.blacklist=nvidiax"));
@@ -151,8 +152,8 @@ int main(void)
     CHECK(!host_cmdline_blacklists("modprobe.blacklist= nvidia"));
     CHECK(!host_cmdline_blacklists("MODPROBE.BLACKLIST=NVIDIA"));
 
-    // v4's modconf_active(): grep -q '^install nvidia /bin/false', so at the start of a line
-    CHECK(host_block_text_blocks(v4_block));
+    // The block file: grep -q '^install nvidia /bin/false', so at the start of a line
+    CHECK(host_block_text_blocks(block_file));
     CHECK(host_block_text_blocks("install nvidia /bin/false"));
     CHECK(host_block_text_blocks("install nvidia /bin/false\n"));
     CHECK(host_block_text_blocks("install nvidia /bin/false # and more"));
@@ -170,12 +171,12 @@ int main(void)
     CHECK(!host_block_text_blocks("Install nvidia /bin/false"));
     CHECK(!host_block_text_blocks("install nvidia\n/bin/false"));
 
-    // What prepare writes is v4's text, byte for byte.
-    CHECK(strcmp(HOST_BLOCK_TEXT, v4_block) == 0);
+    // What prepare writes is the block file as the laptop has it, byte for byte.
+    CHECK(strcmp(HOST_BLOCK_TEXT, block_file) == 0);
 
-    // v4's [[ "$(<"$MODCONF")" == "$MODCONF_TEXT" ]]: $(<) drops NUL bytes and removes every line
-    // break at the end, then the text must be v4's exactly: without its line break, it is; with
-    // its last character gone, it isn't.
+    // Prepare's comparison, as bash's [[ "$(<FILE)" == "$TEXT" ]] makes it: $(<) drops NUL bytes
+    // and removes every line break at the end, then the text must be the block's exactly: without
+    // its line break, it is; with its last character gone, it isn't.
     static const char missing_one[] =
         "# Written by egpu-linklock (\"install\" or \"prepare\"); removed by \"egpu-linklock uninstall\".\n"
         "# Makes every automatic attempt to load the NVIDIA driver fail (udev, and apps that load\n"
@@ -184,20 +185,20 @@ int main(void)
         "install nvidia /bin/false\n"
         "install nvidia_modeset /bin/false\n"
         "install nvidia_drm /bin/false\n";
-    CHECK(IN_PLACE(v4_block));
-    CHECK(host_block_text_in_place(v4_block, sizeof v4_block - 2));
-    CHECK(IN_PLACE(V4_BLOCK_BODY "\n\n\n"));
-    CHECK(IN_PLACE("\0# Written" V4_BLOCK_REST "\n"));
-    CHECK(IN_PLACE("# Writ\0\0ten" V4_BLOCK_REST "\n\0\n"));
+    CHECK(IN_PLACE(block_file));
+    CHECK(host_block_text_in_place(block_file, sizeof block_file - 2));
+    CHECK(IN_PLACE(BLOCK_BODY "\n\n\n"));
+    CHECK(IN_PLACE("\0# Written" BLOCK_REST "\n"));
+    CHECK(IN_PLACE("# Writ\0\0ten" BLOCK_REST "\n\0\n"));
     CHECK(!IN_PLACE(""));
     CHECK(!IN_PLACE("\n"));
     CHECK(!IN_PLACE(missing_one));
-    CHECK(!host_block_text_in_place(v4_block, sizeof v4_block - 3));
-    CHECK(!IN_PLACE(V4_BLOCK_BODY " \n"));
-    CHECK(!IN_PLACE(V4_BLOCK_BODY "\nx"));
-    CHECK(!IN_PLACE(V4_BLOCK_BODY "\r\n"));
-    CHECK(!IN_PLACE("\n" V4_BLOCK_BODY "\n"));
-    CHECK(!IN_PLACE("# written" V4_BLOCK_REST "\n"));
+    CHECK(!host_block_text_in_place(block_file, sizeof block_file - 3));
+    CHECK(!IN_PLACE(BLOCK_BODY " \n"));
+    CHECK(!IN_PLACE(BLOCK_BODY "\nx"));
+    CHECK(!IN_PLACE(BLOCK_BODY "\r\n"));
+    CHECK(!IN_PLACE("\n" BLOCK_BODY "\n"));
+    CHECK(!IN_PLACE("# written" BLOCK_REST "\n"));
 
     // The softdep file, the same way; the block file's text isn't it, nor the other way round
     CHECK(SOFTDEP_IN_PLACE(HOST_SOFTDEP_TEXT));
@@ -211,10 +212,10 @@ int main(void)
     CHECK(host_softdep_text_in_place(padded, sizeof padded));
     CHECK(!host_softdep_text_in_place(HOST_SOFTDEP_TEXT, sizeof HOST_SOFTDEP_TEXT - 3));
     CHECK(!SOFTDEP_IN_PLACE(""));
-    CHECK(!SOFTDEP_IN_PLACE(v4_block));
+    CHECK(!SOFTDEP_IN_PLACE(block_file));
     CHECK(!IN_PLACE(HOST_SOFTDEP_TEXT));
     CHECK(!SOFTDEP_IN_PLACE("softdep nvidia pre:\nsoftdep nvidia_modeset pre:\nsoftdep nvidia_drm pre:\nsoftdep nvidia_uvm pre:\n"));
-    // What it holds: an empty softdep for each of the four modules, in v4's order, at its end
+    // What it ends with: an empty softdep for each of the four modules, in the block file's order
     static const char softdeps[] =
         "\n"
         "softdep nvidia pre:\n"

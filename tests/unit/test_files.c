@@ -4,16 +4,16 @@
  * file written whole (S6), and one removed.
  *
  * @details Makes files, links, a folder and a FIFO in a scratch folder in /tmp, and runs files.c
- * on them: v4's [[ -f ]]; a file read whole, every byte, its owner, group, permissions and times,
- * up to FILES_SIZE and one byte more; a text found wherever it is, across the chunks the search
- * reads too; files written whole with the permissions given whatever the umask, a link in the way
- * replaced and never followed, times kept; failures that leave nothing behind and what was there
- * as it was; and files removed, a link itself. The test runs as the user, so the files it writes
- * have the user as owner; the check blocks writes root's files, on the fake system. It is needed
- * because prepare and restore write and remove files in /etc and /boot as root through this code,
- * and a file written in part, through a link or with the wrong owner or permissions could stop
- * the laptop from booting or let another user change what root runs (S6). It runs as CTest's test
- * files.
+ * on them: files_is_file(); a file read whole, every byte, its owner, group, permissions and
+ * times, up to FILES_SIZE and one byte more; a text found wherever it is, across the chunks the
+ * search reads too; files written whole with the permissions given whatever the umask, a link in
+ * the way replaced and never followed, times kept; failures that leave nothing behind and what was
+ * there as it was; and files removed, a link itself. The test runs as the user, so the files it
+ * writes have the user as owner; the check blocks writes root's files, on the fake system. It is
+ * needed because prepare and restore write and remove files in /etc and /boot as root through this
+ * code, and a file written in part, through a link or with the wrong owner or permissions could
+ * stop the laptop from booting or let another user change what root runs (S6). It runs as CTest's
+ * test files.
  *
  * @see files.h
  *
@@ -174,7 +174,7 @@ static void clean_up(void)
     CHECK(rmdir(folder) == 0);
 }
 
-/** @brief The text the test looks for: v4's kernel parameters, as prepare looks for them. */
+/** @brief The text the test looks for: the kernel parameters, as prepare looks for them. */
 static constexpr char NEEDLE[] = "modprobe.blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm thunderbolt.clx=0";
 
 /** @brief The length of NEEDLE, without its NUL. */
@@ -221,7 +221,7 @@ int main(void)
     // The modes below come from files.c, never from the umask.
     (void)umask(0077);
 
-    // v4's [[ -f ]]: a regular file, behind a link too
+    // files_is_file(): a regular file, behind a link too
     MAKE("file", "x");
     make_link("link", "file");
     make_link("dangling", "nowhere");
