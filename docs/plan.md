@@ -2,7 +2,7 @@
 
 Part of egpuctl's design: `docs/DESIGN.md` is the core, and lists every part.
 
-The helper came first, in 16 small steps, and step 17, which the update of Nov 28 called for; then the refactoring the user asked for on Dec 2, steps 18 to 20, the documentation of the sources they asked for on Dec 6, steps 21 to 25, and the old script's removal from the repository, which they asked for on Dec 8, steps 26 to 31. The tray's steps come next. Each step ends with something that builds and runs; one commit per step, tagged `step-NN`. What a step did, decided and tested is in its commit message (`git show step-NN`); how its parts work is in the other files, as they read now.
+The helper came first, in 16 small steps, and step 17, which the update of Nov 28 called for; then the refactoring the user asked for on Dec 2, steps 18 to 20, the documentation of the sources they asked for on Dec 6, steps 21 to 25, and the old script's removal from the repository, which they asked for on Dec 8, steps 26 to 31. The tray's steps are locked until the user gives the go-ahead. Each step ends with something that builds and runs; one commit per step, tagged `step-NN`. What a step did, decided and tested is in its commit message (`git show step-NN`); how its parts work is in the other files, as they read now.
 
 **Foundations: nothing touches the system**
 
@@ -62,7 +62,7 @@ The user asked for v4 to go from the repository, with every mention of it in the
 - [ ] **30. The terminal texts** the user wants changed, once the tests' expected texts are gathered in `tests/texts.py`.
 - [ ] **31. Prepare's files:** their new content, and the block file renamed, with no migration code: the user removes the old one by hand before `system --prepare`.
 
-**The tray** gets its own list once the helper has passed the week of cold boots. A draft order, to agree with the user then:
+**The tray** is locked: the helper passed the week of cold boots on Dec 11, but no tray step starts until the user gives the go-ahead. Then it gets its own list; a draft order, to agree with the user then:
 
 1. CMake for C++23, Qt 6, KF6 and libudev; the state logic as a plain class, with replay tests.
 2. Watching: the udev monitor, the sysfs reads at start, the state file, the settle timer.
@@ -78,8 +78,8 @@ egpuctl passes four gates on its way to daily use. A stage starts only when the 
 
 1. **Build:** the C23 helper, tests, harness and analyzers, all against fakes. Gate: the harness passes and every check is clean.
 2. **The user's machine:** `status`, the dry run, the first real run. Gate: the dry run plans exactly the lock's writes, and the first run locks at Gen 4. Passed Nov 27, with the package.
-3. **Daily use:** locking from the terminal through cold boots. Gate: a week of cold boots without a problem. Under way: by Dec 7, days without a problem; the user keeps it open for a few more days of testing.
-4. **Tray:** build it, test it on Plasma, lock from the tray. Gate: every Done-when box ticked.
+3. **Daily use:** locking from the terminal through cold boots. Gate: a week of cold boots without a problem. Passed Dec 11, in the user's judgement: from Nov 27 on, egpuctl works as intended.
+4. **Tray:** build it, test it on Plasma, lock from the tray. Gate: every Done-when box ticked. Locked until the user gives the go-ahead.
 
 **When something goes wrong**
 

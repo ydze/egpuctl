@@ -2,9 +2,8 @@
 
 Part of egpuctl's design: `docs/DESIGN.md` is the core, and lists every part.
 
-Two questions are still open; ask the user when the step that needs the answer comes up.
+One question is still open; ask the user when the step that needs the answer comes up.
 
-- [ ] The repository already has a remote, `origin` on the user's GitHub (github.com/ydze/egpuctl). Should each step be pushed there, to review it as a commit? Nothing is pushed until they say so.
 - [ ] Later: should the tray offer "lock when the box is ready"? It would still ask for the password. Skipping the password needs a polkit rule (one more system file), and then memory safety in argument handling becomes a security matter (S3, C5).
 
 **Settled**
@@ -110,6 +109,9 @@ Two questions are still open; ask the user when the step that needs the answer c
 | The docs and the harness's expected files define egpuctl's behaviour and texts; the texts and the files prepare writes may change (steps 26 to 31 in plan.md) | Dec 8 |
 | The harness compares each run with its expected file in `tests/expected/`; `--update` takes a change of texts alone, `--update-all` any change, and either writes only once every check passes | Dec 8 |
 | `system --restore` drops the old boot service's cleanup: its step, the reloads of systemd and udev, and the note about `/usr/local/sbin` (step 28), as the laptop has neither | Dec 8 |
+| Rollout's stage 3 passed, in the user's judgement: egpuctl works as intended | Dec 11 |
+| The tray is locked: none of its steps starts until the user gives the go-ahead | Dec 11 |
+| The user pushes to `origin` (github.com/ydze/egpuctl) themselves, from time to time; Claude Code pushes nothing | Dec 11 |
 | Folder names `egpuctl/` and `egpuctl-tray/` in the repository | Nov 14 |
 | Program names egpuctl and egpuctl-tray | Oct 23 |
 | Every text in texts.h, as `#define` literals the compiler checks, compiled in | Oct 23 |

@@ -1,6 +1,6 @@
 # egpuctl: Design summary for Claude Code
 
-As of 2026-12-10, after development step 29, the tests and tools without the old script. The doc online, "egpuctl: Design summary for Claude Code", has the text of 2026-11-21, before the decisions of steps 1 to 5.
+As of 2026-12-11, after development step 29, the tests and tools without the old script, and the end of rollout's stage 3. The doc online, "egpuctl: Design summary for Claude Code", has the text of 2026-11-21, before the decisions of steps 1 to 5.
 
 ## How to use this document
 
@@ -14,14 +14,15 @@ This is the full brief for building egpuctl and egpuctl-tray. You, Claude Code, 
 
 Where they disagree, ask the user which is right.
 
-**What exists already (Dec 10, 2026)**
+**What exists already (Dec 11, 2026)**
 
-- `~/Projects/egpuctl` is a git repository on branch `master`. It starts with a commit GitHub made (LICENSE and README) and has the remote `origin`, github.com/ydze/egpuctl. Steps 1 to 29 are committed and tagged `step-01` to `step-29`. Nothing has been pushed.
+- `~/Projects/egpuctl` is a git repository on branch `master`. It starts with a commit GitHub made (LICENSE and README) and has the remote `origin`, github.com/ydze/egpuctl. Steps 1 to 29 are committed and tagged `step-01` to `step-29`. The user pushes to it themselves, from time to time; Claude Code pushes nothing.
 - The helper is whole: every command of the command line under "The command line". The harness checks it in 38 scenarios, with a simulator in the hardware's place, against expected files that hold what each run does (`tests/expected/`); every parser and the register reader have fuzz targets; `./tools/package.sh` builds the package and checks it, and only the user installs it (under Packaging).
 - Every source in `egpuctl/src` has its Doxygen comments, to the rules in conventions.md (step 21), and the scripts in `tools/` and `packaging/PKGBUILD` have their comments, to what those rules mean for Python and bash (step 22), as do the C tests in `tests/unit` and `tests/fuzz` (step 23), the fake system in `tests/fakesystem` with `tests/testlib.py` (step 24), and the Python tests, `tests/check_*.py` (step 25). `tools/check_docs.py` checks all of them as part of `./tools/check.sh`, and since step 29 refuses any mention of the script egpuctl replaced but the block file's name.
 - Before step 18 the commands had other names: `run GEN CLOCKS` (now `link --lock GEN`), `prepare` (`system --prepare`) and `undo` or `uninstall` (`system --restore`), each dry run through `--dry-run` (now `--plan`). laptop.md and decisions.md quote the commands as the user ran them then.
 - On the laptop (under "The user's laptop"): the package of step 20 and the doc commits after it (`1.0.0dev.r29.g0a4ae96-1`) is installed since Dec 5, in place of step 17's, so the user locks with `sudo egpuctl link --lock 4`. Its plan and its first lock, the same evening in the boot after the install, did exactly what step 17's did. Since Nov 28 the laptop runs kernel 7.4.0-rc2 and the driver 620, and the softdep file is in place, put there by hand with prepare's text.
-- Rollout's stage 3, a week of cold boots locking from the terminal, is under way: by Dec 2 the user had used egpuctl for days, "working great, no issues at all", and on Dec 7 the package of step 20 "works well", but they want a few more days of testing before the gate is passed. The refactoring they asked for on Dec 2, the new command line with `clock` and `link --unlock`, is done (steps 18 to 20). Meanwhile every source was documented (steps 21 to 25, under "Development plan"), and on Dec 8 the user asked for the old script to leave the repository, so that egpuctl's texts and prepare's files can change: steps 26 to 31, of which 26 to 29 are done. The tray's own steps come once the helper has passed the gate.
+- Rollout's stage 3, a week of cold boots locking from the terminal, passed on Dec 11: by Dec 2 the user had used egpuctl for days, "working great, no issues at all", on Dec 7 the package of step 20 "works well", and on Dec 11 they closed the gate, as egpuctl works as intended. The refactoring they asked for on Dec 2, the new command line with `clock` and `link --unlock`, is done (steps 18 to 20). Meanwhile every source was documented (steps 21 to 25, under "Development plan"), and on Dec 8 the user asked for the old script to leave the repository, so that egpuctl's texts and prepare's files can change: steps 26 to 31, of which 26 to 29 are done.
+- The tray is locked (Dec 11): the gate before it has passed, but none of its steps starts until the user gives the go-ahead (under "Rules for working on this machine").
 - The user's own `README.md`, `LICENSE` and `.editorconfig`. Claude Code drafted the README's text for their review and keeps it up to date, with their OK, as a step changes what it says; the README is theirs, so add to it only with their OK. Their Claude Code settings, `.claude/settings.local.json`, stay out of git; their global gitignore covers them.
 
 **How to work with the user**
@@ -68,6 +69,7 @@ You run on the laptop with the eGPU. A wrong register write or an early driver l
 - Touch anything that uses the NVIDIA GPU before the user has locked it: `nvidia-smi`, `nvidia-settings`, `prime-run`, CUDA, Vulkan or OpenGL programs on it. They can load the driver around the lock.
 - Edit `/etc/default/grub`, `/etc/modprobe.d/`, `/boot`, systemd units or udev rules. Run `update-grub`, `grub-mkconfig`, `systemctl` with a changing verb, `modprobe` or `udevadm control`.
 - Install or remove packages (`pacman`, `makepkg -s` or `-i`, AUR helpers, `pip`, `npm -g`), egpuctl's own package included, or push to a remote.
+- Start the tray, which is locked (Dec 11): none of its steps, and no code, build file, test or package file for it, until the user gives the go-ahead. tray.md changes only when they ask. With the go-ahead, agree the tray's step list with them first (plan.md, under "The tray"), and take this lock out of the docs and CLAUDE.md with their OK.
 - Start a tray build that can reach the real helper. Test builds point at a fake helper in the build folder (T2).
 
 **Safe to do on your own:** build; run `./tools/check.sh`, the tests and the fuzzers (`./tools/fuzz.sh`; `fuzz_pcie`, which writes a config file for each input, runs only on the fake system and refuses to start anywhere else); run the harness, which runs egpuctl on the fake system inside `unshare --map-root-user --mount` (see Testing and verification), with `--update` or `--update-all` too, which change only `tests/expected/`; build and check the package with `./tools/package.sh`, which runs makepkg without `-s`, `-r` or `-i`, so it installs nothing, and keeps everything in `build/package`; run `egpuctl help`, `egpuctl COMMAND help` and `egpuctl version`. Read-only looks at the real system without root are fine too: `lspci`, reading files under `/sys` or `/proc`, `ls -l` on installed files, your own `journalctl` output.

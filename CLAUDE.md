@@ -21,6 +21,8 @@ and `docs/conventions.md` before writing code. The docs and the harness's expect
 - Never run `nvidia-smi`, `prime-run` or anything else that uses the NVIDIA GPU before the user has
   locked it.
 - Install nothing, and push nothing, without asking.
+- egpuctl-tray is locked: start none of its steps, and write none of its code, build files or
+  tests, until the user gives the go-ahead.
 
 ## Working with the user
 

@@ -93,7 +93,7 @@ Most of the tray, its state logic included, can be tested without a desktop. The
 5. A week of normal use with cold boots, locking from the terminal first, then from the tray.
 6. One replug with the driver not loaded: the tray must wait for the box to settle, and the GPU's sysfs inode number must change.
 
-Items 1 to 4 were done with the package on Nov 27, the first real run followed by an evening of games (under "The user's laptop"). Item 5, the week of cold boots, is under way. Never replug while the driver is loaded.
+Items 1 to 4 were done with the package on Nov 27, the first real run followed by an evening of games (under "The user's laptop"). Item 5's week of cold boots, locking from the terminal, passed on Dec 11 (rollout's stage 3); locking from the tray waits for the tray. Never replug while the driver is loaded.
 
 **Done when**
 
