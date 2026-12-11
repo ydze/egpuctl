@@ -33,6 +33,8 @@ import tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 # testlib is in tests/, which the line above puts on the path.
 from testlib import check, fail, finish, ok, result, run
+# texts too: the texts egpuctl shows, as the tests expect them.
+import texts
 # testlib puts tests/fakesystem, where fakesys is, on the path.
 import fakesys
 from fakesys import EXP_AT, GPU, PORT, ROOT_PORT, SWITCH
@@ -81,38 +83,34 @@ SMI_VALUES = "4, 4, P8, 210 MHz, 405 MHz, 9.87 W"
 NUMBERS = dict(link_gen="4", link_width="4", pstate="P8", graphics_clock="210 MHz", memory_clock="405 MHz", power_draw="9.87 W")
 
 # What status says when this boot has no lock record.
-NO_RECORD = "In this boot: no lock recorded ('sudo egpuctl link --lock 4' locks the link and loads the driver)"
+NO_RECORD = texts.RECORD_NONE
 
 # The text of the record of a lock that succeeded, as fakesys.record() writes it.
 DONE_TEXT = "Setup finished: Gen4 lock, clocks=none"
 
 # What status says of that record.
-RECORDED = f"In this boot: {DONE_TEXT} (754 s after boot)"
+RECORDED = texts.RECORD_DONE.format(text=DONE_TEXT, uptime=754)
 
 # What status says when the lock still applies.
-APPLIES = "The lock still applies: the same GPU, and Link Control 2 still holds it"
+APPLIES = texts.RECORD_APPLIES
 
 # What status says when the GPU changed since the lock.
-GPU_CHANGED = "The lock is lost: the GPU went away or came back since. Don't use the eGPU; reboot."
+GPU_CHANGED = texts.RECORD_GPU_CHANGED
 
 # What status says of a lock record it can't read.
-UNREADABLE = "The lock record /run/egpuctl/state.json can't be read"
+UNREADABLE = texts.RECORD_UNREADABLE.format(file="/run/egpuctl/state.json")
 
 # The warning about supergfxd, line by line.
-SUPERGFXD = [
-    "supergfxd (ASUS GPU switching) is enabled. It treats the eGPU as a built-in laptop GPU:",
-    "it tries to load the driver, changes its power management and starts nvidia-powerd.",
-    "Turn it off with:  sudo systemctl disable --now supergfxd",
-]
+SUPERGFXD = [texts.HOST_SUPERGFXD_1, texts.HOST_SUPERGFXD_2, texts.HOST_SUPERGFXD_3]
 
 # What status says when it doesn't run nvidia-smi because the link isn't locked.
-NOT_LOCKED = "nvidia-smi not run: the link isn't locked, so waking the GPU could reset the laptop"
+NOT_LOCKED = texts.STATUS_SMI_SKIPPED.format(why=texts.STATUS_SMI_NOT_LOCKED)
 
 # What status says when it doesn't run nvidia-smi because the GPU doesn't answer.
-NOT_ANSWERING = "nvidia-smi not run: the GPU doesn't answer"
+NOT_ANSWERING = texts.STATUS_SMI_SKIPPED.format(why=texts.STATUS_SMI_NOT_ANSWERING)
 
 # The failure when no NVIDIA GPU is on the bus: (result code, message).
-NO_GPU = ("no-gpu", "No NVIDIA GPU on the PCI bus. Is the box on, plugged in and authorized? (boltctl list)")
+NO_GPU = ("no-gpu", texts.EGPU_NO_GPU)
 
 # The text of the record of a run that failed.
 FAILED_TEXT = "The GPU did not come back after retraining. The driver was NOT loaded. Reboot (box connected) before trying again."
@@ -121,10 +119,10 @@ FAILED_TEXT = "The GPU did not come back after retraining. The driver was NOT lo
 SOFTDEP_FILE = "/etc/modprobe.d/egpuctl-softdep.conf"
 
 # What status says when the block works.
-WORKS = "The block works: modprobe would load none of nvidia, nvidia_modeset, nvidia_drm and nvidia_uvm (modprobe --show-depends)"
+WORKS = texts.HOST_BLOCK_WORKS
 
 # What status says to fix a block that doesn't work.
-FIX = f"'sudo egpuctl system --prepare', then a reboot, should fix it: it writes {BLOCK}, and {SOFTDEP_FILE}, without which modprobe skips the install line of a module with a softdep"
+FIX = texts.HOST_BLOCK_FIX.format(block=BLOCK, softdep=SOFTDEP_FILE)
 
 
 def skipped(asked, loaded):
@@ -140,31 +138,17 @@ def skipped(asked, loaded):
     Returns:
         The warning's text.
     """
-    return f"The block doesn't work: 'modprobe {asked}' would load {loaded}, as modprobe --show-depends shows"
-
-
-def unchecked(why):
-    """Gives the warning when the block's check can't tell whether the block works.
-
-    It is needed for the block's check. It is used for every case where it can't tell.
-
-    Args:
-        why: the reason.
-
-    Returns:
-        The warning's text.
-    """
-    return f"Could not check the block: {why}"
+    return texts.HOST_BLOCK_SKIPPED.format(module=asked, loaded=loaded)
 
 
 # pcie.c's words for this laptop's Link Control 2 of the port before the lock.
-PORT_TARGET = "target 16GT/s (Gen4), autonomous speed changes on"
+PORT_TARGET = texts.PCIE_LNKCTL2.format(target=texts.PCIE_SPEED_GEN4, autonomous=texts.PCIE_AUTONOMOUS_ON)
 
 # pcie.c's words for the GPU's before the lock.
-GPU_TARGET = "target 32GT/s (Gen5), autonomous speed changes on"
+GPU_TARGET = texts.PCIE_LNKCTL2.format(target=texts.PCIE_SPEED_GEN5, autonomous=texts.PCIE_AUTONOMOUS_ON)
 
 # pcie.c's words for either after the lock.
-LOCKED = "target 16GT/s (Gen4), autonomous speed changes OFF"
+LOCKED = texts.PCIE_LNKCTL2.format(target=texts.PCIE_SPEED_GEN4, autonomous=texts.PCIE_AUTONOMOUS_OFF)
 
 
 def lnkctl2_changed(device, now):
@@ -180,7 +164,7 @@ def lnkctl2_changed(device, now):
     Returns:
         The warning's text.
     """
-    return f"The lock is lost: Link Control 2 of {device} no longer holds it ({now}). Don't use the eGPU; reboot."
+    return texts.RECORD_LNKCTL2_CHANGED.format(device=device, lnkctl2=now)
 
 
 # ---- status's messages, as (kind, text), and what output.c makes of them
@@ -242,7 +226,7 @@ def lock(*lines):
     Returns:
         The messages.
     """
-    return [step("Link lock"), *lines]
+    return [step(texts.STATUS_STEP_LOCK), *lines]
 
 
 def blocks(blacklist=True, block=True, driver=False, checked=(info(WORKS),)):
@@ -260,15 +244,15 @@ def blocks(blacklist=True, block=True, driver=False, checked=(info(WORKS),)):
         The messages.
     """
     return [
-        step("Driver autoload blocks"),
-        info("Boot blacklist: active in this boot" if blacklist else "Boot blacklist: not active in this boot"),
-        info(f"Block for apps / nvidia-modprobe: in place ({BLOCK})" if block else "Block for apps / nvidia-modprobe: not in place"),
+        step(texts.STATUS_STEP_BLOCKS),
+        info(texts.STATUS_BLACKLIST_ACTIVE if blacklist else texts.STATUS_BLACKLIST_INACTIVE),
+        info(texts.STATUS_BLOCK_IN_PLACE.format(file=BLOCK) if block else texts.STATUS_BLOCK_MISSING),
         *(checked if block else ()),
-        info("NVIDIA driver: loaded" if driver else "NVIDIA driver: not loaded"),
+        info(texts.STATUS_DRIVER_LOADED if driver else texts.STATUS_DRIVER_NOT_LOADED),
     ]
 
 
-def link_lines(port=PORT_TARGET, gpu=GPU_TARGET, now="16GT/s (Gen4) x4", gpu_max="32GT/s (Gen5)", gpu_aspm="ASPM off"):
+def link_lines(port=PORT_TARGET, gpu=GPU_TARGET, now=texts.PCIE_LINK.format(speed=texts.PCIE_SPEED_GEN4, width=4), gpu_max=texts.PCIE_SPEED_GEN5, gpu_aspm=texts.PCIE_ASPM_OFF):
     """Gives show_state()'s lines for this laptop, with the values given.
 
     It is needed so that each scenario says only the values that differ. It is used by
@@ -285,9 +269,9 @@ def link_lines(port=PORT_TARGET, gpu=GPU_TARGET, now="16GT/s (Gen4) x4", gpu_max
         The lines, as info() gives them.
     """
     return [
-        info(f"GPU link now: {now}   (GPU max {gpu_max}, port max 16GT/s (Gen4))"),
-        info(f"{PORT}: {port}; ASPM off; no L1 substates"),
-        info(f"{GPU}: {gpu}; {gpu_aspm}; no L1 substates"),
+        info(texts.LINK_NOW.format(link=now, gpu_max=gpu_max, port_max=texts.PCIE_SPEED_GEN4)),
+        info(texts.LINK_DEVICE.format(device=PORT, lnkctl2=port, aspm=texts.PCIE_ASPM_OFF, l1ss=texts.PCIE_L1SS_NONE)),
+        info(texts.LINK_DEVICE.format(device=GPU, lnkctl2=gpu, aspm=gpu_aspm, l1ss=texts.PCIE_L1SS_NONE)),
     ]
 
 
@@ -305,10 +289,10 @@ def link_state(lines=None, answers=True):
         The messages.
     """
     return [
-        step("eGPU link state"),
-        info(f"Path from GPU to the laptop: {' '.join(LAPTOP)}"),
+        step(texts.STATUS_STEP_LINK),
+        info(texts.EGPU_PATH.format(path=" ".join(LAPTOP))),
         *(lines or link_lines()),
-        info("GPU answers on the bus") if answers else warn("GPU does NOT answer on the bus"),
+        info(texts.STATUS_ANSWERS) if answers else warn(texts.STATUS_NOT_ANSWERING),
     ]
 
 
@@ -429,8 +413,8 @@ def expected(events, json_mode, fails, data_):
     out, err, journal = [], [], []
     for kind, text in events:
         if kind == "step":
-            out.append(line("step", n=0, total=0, title=text) if json_mode else f"\n== {text}\n")
-            journal.append(f"egpuctl user.notice == {text}")
+            out.append(line("step", n=0, total=0, title=text) if json_mode else f"\n{texts.OUTPUT_BULLET}{text}\n")
+            journal.append(f"egpuctl user.notice {texts.OUTPUT_BULLET}{text}")
         elif kind == "info":
             out.append(line("info", text=text) if json_mode else f"  {text}\n")
             journal.append(f"egpuctl user.notice {text}")
@@ -445,7 +429,7 @@ def expected(events, json_mode, fails, data_):
             err.append(f"\n[X] {text}\n")
         journal.append(f"egpuctl user.err FAIL: {text}")
     elif json_mode:
-        out.append(result(True, "done", f"Status of the eGPU at {GPU}", **data_).decode())
+        out.append(result(True, "done", texts.STATUS_DONE.format(gpu=GPU), **data_).decode())
     return "".join(out).encode(), "".join(err).encode(), journal
 
 
@@ -537,7 +521,7 @@ def with_record(locked=True, driver=False, inode=0, **changes):
 # ---- the scenarios
 
 print("== the preflight: root, then kernel lockdown")
-scenario("not root", fakesys.laptop, [], fails=("not-root", "Please run with sudo."), calls=(), prefix=("/usr/bin/unshare", "--map-user=1000", "--map-group=1000"))
+scenario("not root", fakesys.laptop, [], fails=("not-root", texts.PREFLIGHT_NOT_ROOT), calls=(), prefix=("/usr/bin/unshare", "--map-user=1000", "--map-group=1000"))
 for mode in ("integrity", "confidentiality"):
     def locked_down(system, mode=mode):
         """Builds this laptop with kernel lockdown on, in a mode.
@@ -550,7 +534,7 @@ for mode in ("integrity", "confidentiality"):
         """
         fakesys.laptop(system)
         system.set_lockdown(mode)
-    scenario(f"lockdown {mode}", locked_down, [], calls=(), fails=("lockdown", "Kernel lockdown is on (usually because of Secure Boot), which blocks PCI register writes."))
+    scenario(f"lockdown {mode}", locked_down, [], calls=(), fails=("lockdown", texts.PREFLIGHT_LOCKDOWN))
 
 
 def no_lockdown_file(system):
@@ -624,18 +608,18 @@ def port_link_down(system):
 
 
 print("== a GPU that doesn't answer: no nvidia-smi")
-scenario("the GPU reads as all ones", gpu_gone_silent, lock(info(NO_RECORD)) + blocks(driver=True) + link_state(link_lines(port=LOCKED, gpu="LnkCtl2 unreadable", now="unreadable", gpu_max="unknown (0)", gpu_aspm="ASPM ?"), answers=False) + [warn(NOT_ANSWERING)], data(driver=True, answers=False, link=dict(speed=None, width=None, gpu_max_speed=None, port_max_speed=4), ports=(PORT_LOCKED, dict(address=GPU, target_speed=None, autonomous=None, aspm=None, l1ss=None))))
+scenario("the GPU reads as all ones", gpu_gone_silent, lock(info(NO_RECORD)) + blocks(driver=True) + link_state(link_lines(port=LOCKED, gpu=texts.PCIE_LNKCTL2_UNREADABLE, now=texts.PCIE_LINK_UNREADABLE, gpu_max=texts.PCIE_SPEED_UNKNOWN.format(value=0), gpu_aspm=texts.PCIE_ASPM_UNREADABLE), answers=False) + [warn(NOT_ANSWERING)], data(driver=True, answers=False, link=dict(speed=None, width=None, gpu_max_speed=None, port_max_speed=4), ports=(PORT_LOCKED, dict(address=GPU, target_speed=None, autonomous=None, aspm=None, l1ss=None))))
 scenario("the port reports its link down", port_link_down, lock(info(NO_RECORD)) + blocks(driver=True) + link_state(LOCKED_LINES, answers=False) + [warn(NOT_ANSWERING)], data(driver=True, answers=False, ports=LOCKED_PORTS))
 
 print("== no box: the failure, after the blocks")
 scenario("no box", lambda s: fakesys.laptop(s, box=False), lock(info(NO_RECORD)) + blocks(), fails=NO_GPU)
-scenario("no box, --gpu", lambda s: fakesys.laptop(s, box=False), lock(info(NO_RECORD)) + blocks(), fails=("gpu-not-found", f"GPU address '{GPU}' not found"), args=("--gpu", GPU))
+scenario("no box, --gpu", lambda s: fakesys.laptop(s, box=False), lock(info(NO_RECORD)) + blocks(), fails=("gpu-not-found", texts.EGPU_NOT_FOUND.format(address=GPU)), args=("--gpu", GPU))
 scenario("no box, the driver loaded", lambda s: fakesys.laptop(s, box=False, driver=True), lock(info(NO_RECORD)) + blocks(driver=True), fails=NO_GPU)
 
 print("== the lock record: what the last run in this boot did, and whether it still applies")
 scenario("it applies", with_record(), lock(info(RECORDED), info(APPLIES)) + blocks() + link_state(LOCKED_LINES), data(lock=lock_data("applies"), ports=LOCKED_PORTS))
 scenario("a member it doesn't know is passed over", with_record(later=1), lock(info(RECORDED), info(APPLIES)) + blocks() + link_state(LOCKED_LINES), data(lock=lock_data("applies"), ports=LOCKED_PORTS))
-scenario("the run failed", with_record(locked=False, ok=False, code="gpu-lost-after-retrain", text=FAILED_TEXT), lock(warn(f"In this boot, the last run FAILED (754 s after boot): {FAILED_TEXT}")) + blocks() + link_state(), data(lock=lock_data("failed", ok=False, code="gpu-lost-after-retrain", text=FAILED_TEXT)))
+scenario("the run failed", with_record(locked=False, ok=False, code="gpu-lost-after-retrain", text=FAILED_TEXT), lock(warn(texts.RECORD_FAILED.format(uptime=754, text=FAILED_TEXT))) + blocks() + link_state(), data(lock=lock_data("failed", ok=False, code="gpu-lost-after-retrain", text=FAILED_TEXT)))
 
 
 def failed_early(system):
@@ -651,8 +635,8 @@ def failed_early(system):
     system.set_record(fakesys.record(ok=False, code="no-gpu", text=NO_GPU[1], gpu=None, inode=None, port=None, port_lnkctl2=None, gpu_lnkctl2=None))
 
 
-scenario("the run failed before it found the GPU", failed_early, lock(warn(f"In this boot, the last run FAILED (754 s after boot): {NO_GPU[1]}")) + blocks() + link_state(), data(lock=lock_data("failed", ok=False, code="no-gpu", text=NO_GPU[1], gpu=None)))
-scenario("control codes in its text reach nobody", with_record(locked=False, ok=False, code="lock-not-taken", text="a\x1b[31mb\tc\x7f\nd"), lock(warn("In this boot, the last run FAILED (754 s after boot): a?[31mb?c?\nd")) + blocks() + link_state(), data(lock=lock_data("failed", ok=False, code="lock-not-taken", text="a?[31mb?c?\nd")))
+scenario("the run failed before it found the GPU", failed_early, lock(warn(texts.RECORD_FAILED.format(uptime=754, text=NO_GPU[1]))) + blocks() + link_state(), data(lock=lock_data("failed", ok=False, code="no-gpu", text=NO_GPU[1], gpu=None)))
+scenario("control codes in its text reach nobody", with_record(locked=False, ok=False, code="lock-not-taken", text="a\x1b[31mb\tc\x7f\nd"), lock(warn(texts.RECORD_FAILED.format(uptime=754, text="a?[31mb?c?\nd"))) + blocks() + link_state(), data(lock=lock_data("failed", ok=False, code="lock-not-taken", text="a?[31mb?c?\nd")))
 scenario("the GPU came back since: a new sysfs inode", with_record(inode=1), lock(info(RECORDED), warn(GPU_CHANGED)) + blocks() + link_state(LOCKED_LINES), data(lock=lock_data("lost"), ports=LOCKED_PORTS))
 
 
@@ -687,13 +671,13 @@ def gpu_reset(system, value=0x0005):
 
 
 scenario("the GPU's Link Control 2 was reset", gpu_reset, lock(info(RECORDED), warn(lnkctl2_changed(GPU, GPU_TARGET))) + blocks() + link_state(link_lines(port=LOCKED)), data(lock=lock_data("lost"), ports=(PORT_LOCKED, GPU_OPEN)))
-scenario("the GPU's Link Control 2 reads as all ones", lambda s: gpu_reset(s, 0xffff), lock(info(RECORDED), warn(lnkctl2_changed(GPU, "LnkCtl2 unreadable"))) + blocks() + link_state(link_lines(port=LOCKED, gpu="LnkCtl2 unreadable")), data(lock=lock_data("lost"), ports=(PORT_LOCKED, dict(GPU_OPEN, target_speed=None, autonomous=None))))
+scenario("the GPU's Link Control 2 reads as all ones", lambda s: gpu_reset(s, 0xffff), lock(info(RECORDED), warn(lnkctl2_changed(GPU, texts.PCIE_LNKCTL2_UNREADABLE))) + blocks() + link_state(link_lines(port=LOCKED, gpu=texts.PCIE_LNKCTL2_UNREADABLE)), data(lock=lock_data("lost"), ports=(PORT_LOCKED, dict(GPU_OPEN, target_speed=None, autonomous=None))))
 scenario("the port's Link Control 2 doesn't hold the lock", with_record(locked=False), lock(info(RECORDED), warn(lnkctl2_changed(PORT, PORT_TARGET))) + blocks() + link_state(), data(lock=lock_data("lost")))
 scenario("a lock's record with its action", with_record(action="lock"), lock(info(RECORDED), info(APPLIES)) + blocks() + link_state(LOCKED_LINES), data(lock=lock_data("applies"), ports=LOCKED_PORTS))
 
 print("== the unlock's record: the last link command unlocked the link")
 # What status says of the unlock's record, as fakesys.unlock_record() writes it.
-UNLOCKED = f"In this boot: {fakesys.UNLOCKED_TEXT} (1903 s after boot)"
+UNLOCKED = texts.RECORD_DONE.format(text=fakesys.UNLOCKED_TEXT, uptime=1903)
 
 
 def unlock_data(**changes):
@@ -823,10 +807,10 @@ LOW_TEXT = "Clocks locked low: memory 405 MHz, graphics 180 MHz"
 NONE_TEXT = "Clocks back at the driver's defaults"
 
 # What status says of a clock record it can't read.
-CLOCK_UNREADABLE = "The clock record /run/egpuctl/clocks.json can't be read"
+CLOCK_UNREADABLE = texts.CLOCK_RECORD_UNREADABLE.format(file="/run/egpuctl/clocks.json")
 
 # What status says when the GPU changed since the clock command.
-CLOCK_GPU_CHANGED = "Those clocks no longer apply: the GPU went away or came back since"
+CLOCK_GPU_CHANGED = texts.CLOCK_RECORD_GPU_CHANGED
 
 
 def clock_data(state, **changes):
@@ -881,12 +865,12 @@ LOCKED_DATA = dict(lock=lock_data("applies"), driver=True, ports=LOCKED_PORTS, n
 CLOCK_FAILED = "Could not lock the clocks low (memory 405 MHz, graphics 180 MHz); both are back at the driver's defaults"
 # Each clock record status can read: its builder, what status says of it, and its member clock.
 for name, build, lines, clock in (
-    ("low applies", with_clock_record(), [info(f"In this boot: {LOW_TEXT} (1618 s after boot)")], clock_data("applies")),
-    ("none applies", with_clock_record(clocks="none", memory=None, graphics=None, text=NONE_TEXT), [info(f"In this boot: {NONE_TEXT} (1618 s after boot)")], clock_data("applies", clocks="none", memory=None, graphics=None, text=NONE_TEXT)),
-    ("the last clock command failed", with_clock_record(ok=False, code="clocks-not-set", text=CLOCK_FAILED), [warn(f"In this boot, the last clock command FAILED (1618 s after boot): {CLOCK_FAILED}")], clock_data("failed", ok=False, code="clocks-not-set", text=CLOCK_FAILED)),
-    ("the GPU came back since: a new sysfs inode", with_clock_record(inode=1), [info(f"In this boot: {LOW_TEXT} (1618 s after boot)"), warn(CLOCK_GPU_CHANGED)], clock_data("lost")),
-    ("a member it doesn't know is passed over", with_clock_record(later=1), [info(f"In this boot: {LOW_TEXT} (1618 s after boot)")], clock_data("applies")),
-    ("control codes in its text reach nobody", with_clock_record(ok=False, code="clocks-not-set", text="a\x1b[31mb\x7f\nc"), [warn("In this boot, the last clock command FAILED (1618 s after boot): a?[31mb?\nc")], clock_data("failed", ok=False, code="clocks-not-set", text="a?[31mb?\nc")),
+    ("low applies", with_clock_record(), [info(texts.RECORD_DONE.format(text=LOW_TEXT, uptime=1618))], clock_data("applies")),
+    ("none applies", with_clock_record(clocks="none", memory=None, graphics=None, text=NONE_TEXT), [info(texts.RECORD_DONE.format(text=NONE_TEXT, uptime=1618))], clock_data("applies", clocks="none", memory=None, graphics=None, text=NONE_TEXT)),
+    ("the last clock command failed", with_clock_record(ok=False, code="clocks-not-set", text=CLOCK_FAILED), [warn(texts.CLOCK_RECORD_FAILED.format(uptime=1618, text=CLOCK_FAILED))], clock_data("failed", ok=False, code="clocks-not-set", text=CLOCK_FAILED)),
+    ("the GPU came back since: a new sysfs inode", with_clock_record(inode=1), [info(texts.RECORD_DONE.format(text=LOW_TEXT, uptime=1618)), warn(CLOCK_GPU_CHANGED)], clock_data("lost")),
+    ("a member it doesn't know is passed over", with_clock_record(later=1), [info(texts.RECORD_DONE.format(text=LOW_TEXT, uptime=1618))], clock_data("applies")),
+    ("control codes in its text reach nobody", with_clock_record(ok=False, code="clocks-not-set", text="a\x1b[31mb\x7f\nc"), [warn(texts.CLOCK_RECORD_FAILED.format(uptime=1618, text="a?[31mb?\nc"))], clock_data("failed", ok=False, code="clocks-not-set", text="a?[31mb?\nc")),
 ):
     scenario(f"clock record: {name}", build, lock(info(RECORDED), info(APPLIES), *lines) + LOCKED_STATUS, data(**LOCKED_DATA, clock=clock), calls=(*CHECKED, SMI))
 # A good clock record, which the records below change.
@@ -1066,7 +1050,7 @@ def block_folder(system):
 MODESET = (warn(skipped("nvidia_modeset", "nvidia_modeset")), warn(FIX))
 
 # What it says of a block file with Windows line breaks.
-WINDOWS = (warn(unchecked("'modprobe --show-depends nvidia' printed 'install /bin/false? ', which egpuctl can't judge")),)
+WINDOWS = (warn(texts.HOST_UNCHECKED_LINE.format(module="nvidia", line="install /bin/false? ")),)
 
 # The programs status runs without the block's check.
 NOT_CHECKED = (IS_ENABLED, IS_ACTIVE)
@@ -1165,14 +1149,14 @@ for name, build, checked, works, calls in (
     ("nvidia-utils.conf's post softdep alone does it", changed(driver_620(module=False)), NVIDIA_SKIPPED, False, CHECKED[:3]),
     ("nvidia.ko's own alone does it", changed(driver_620(utils=False)), NVIDIA_SKIPPED, False, CHECKED[:3]),
     ("the driver 620 and the softdep file: it works", changed(driver_620(), softdep_file), (info(WORKS),), True, CHECKED),
-    ("both of system --prepare's files, but a softdep in a file read first", changed(driver_620(), softdep_file, lambda s: s.set_file("/etc/modprobe.d/00-mine.conf", "softdep nvidia pre: ctr\n")), (warn(skipped("nvidia", "nvidia")), warn("Both files of system --prepare are in place, so something else gets past the block: see what 'modprobe --show-depends nvidia' prints")), False, CHECKED[:3]),
-    ("an install line for nvidia read first, which loads it: can't be judged", changed(lambda s: s.set_file("/etc/modprobe.d/00-load.conf", "install nvidia /sbin/modprobe --ignore-install nvidia\n")), (warn(unchecked("'modprobe --show-depends nvidia' printed 'install /sbin/modprobe --ignore-install ...', which egpuctl can't judge")),), None, CHECKED[:3]),
-    ("modprobe not installed", changed(lambda s: s.add_program("modprobe", installed=False)), (warn(unchecked("modprobe isn't installed")),), None, NOT_CHECKED),
-    ("modprobe fails", changed(show_depends("echo oops >&2\nexit 1\n")), (warn(unchecked("'modprobe --show-depends nvidia' exited with 1")),), None, CHECKED[:3]),
-    ("a signal ends it", changed(show_depends("kill -KILL $$\n")), (warn(unchecked("'modprobe --show-depends nvidia' didn't finish")),), None, CHECKED[:3]),
-    ("it prints nothing", changed(show_depends("")), (warn(unchecked("'modprobe --show-depends nvidia' printed no install line")),), None, CHECKED[:3]),
-    ("it prints a line kmod doesn't", changed(show_depends("echo 'modprobe: WARNING: \x1b[31mx'\necho 'install /bin/false '\n")), (warn(unchecked("'modprobe --show-depends nvidia' printed 'modprobe: WARNING: ?[31mx', which egpuctl can't judge")),), None, CHECKED[:3]),
-    ("it prints more than egpuctl reads, 64 KiB", changed(show_depends("head -c 70000 /dev/zero | tr '\\0' x\n")), (warn(unchecked("'modprobe --show-depends nvidia' printed more than egpuctl reads")),), None, CHECKED[:3]),
+    ("both of system --prepare's files, but a softdep in a file read first", changed(driver_620(), softdep_file, lambda s: s.set_file("/etc/modprobe.d/00-mine.conf", "softdep nvidia pre: ctr\n")), (warn(skipped("nvidia", "nvidia")), warn(texts.HOST_BLOCK_FIX_OTHER.format(module="nvidia"))), False, CHECKED[:3]),
+    ("an install line for nvidia read first, which loads it: can't be judged", changed(lambda s: s.set_file("/etc/modprobe.d/00-load.conf", "install nvidia /sbin/modprobe --ignore-install nvidia\n")), (warn(texts.HOST_UNCHECKED_LINE.format(module="nvidia", line="install /sbin/modprobe --ignore-install ...")),), None, CHECKED[:3]),
+    ("modprobe not installed", changed(lambda s: s.add_program("modprobe", installed=False)), (warn(texts.HOST_UNCHECKED_NO_MODPROBE),), None, NOT_CHECKED),
+    ("modprobe fails", changed(show_depends("echo oops >&2\nexit 1\n")), (warn(texts.HOST_UNCHECKED_EXIT.format(module="nvidia", code=1)),), None, CHECKED[:3]),
+    ("a signal ends it", changed(show_depends("kill -KILL $$\n")), (warn(texts.HOST_UNCHECKED_ENDED.format(module="nvidia")),), None, CHECKED[:3]),
+    ("it prints nothing", changed(show_depends("")), (warn(texts.HOST_UNCHECKED_NO_INSTALL.format(module="nvidia")),), None, CHECKED[:3]),
+    ("it prints a line kmod doesn't", changed(show_depends("echo 'modprobe: WARNING: \x1b[31mx'\necho 'install /bin/false '\n")), (warn(texts.HOST_UNCHECKED_LINE.format(module="nvidia", line="modprobe: WARNING: ?[31mx")),), None, CHECKED[:3]),
+    ("it prints more than egpuctl reads, 64 KiB", changed(show_depends("head -c 70000 /dev/zero | tr '\\0' x\n")), (warn(texts.HOST_UNCHECKED_CUT.format(module="nvidia")),), None, CHECKED[:3]),
     ("its stderr isn't read", changed(show_depends("echo 'modprobe: WARNING: x' >&2\necho 'install /bin/false '\n")), (info(WORKS),), True, CHECKED),
 ):
     scenario(name, build, lock(info(NO_RECORD)) + blocks(checked=checked) + link_state(), data(works=works), calls=calls)

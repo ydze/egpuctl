@@ -24,6 +24,8 @@ import tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 # testlib is in tests/, which the line above puts on the path.
 from testlib import SYNC, check, finish, result
+# texts too: the texts egpuctl shows, as the tests expect them.
+import texts
 # testlib puts tests/fakesystem, where fakesys is, on the path.
 import fakesys
 from fakesys import AMD, AUDIO, BRIDGE, DISPLAY, GPU, GPU_AUDIO, INTEL, NVIDIA, PORT, ROOT_PORT, SWITCH, USB, VGA
@@ -38,7 +40,7 @@ LAPTOP = [GPU, PORT, SWITCH, ROOT_PORT]
 THREE_D, SERIAL = 0x030200, 0x0c8000
 
 # The failure when no NVIDIA GPU is on the bus: (result code, message).
-NO_GPU = ("no-gpu", "No NVIDIA GPU on the PCI bus. Is the box on, plugged in and authorized? (boltctl list)")
+NO_GPU = ("no-gpu", texts.EGPU_NO_GPU)
 
 
 def several(*gpus, more=False):
@@ -54,8 +56,7 @@ def several(*gpus, more=False):
     Returns:
         A tuple (result code, message).
     """
-    listed = " ".join(gpus) + (" ..." if more else "")
-    return ("several-gpus", f"Several NVIDIA GPUs found ({listed}). Choose one: sudo egpuctl ... --gpu <address>")
+    return ("several-gpus", texts.EGPU_SEVERAL_GPUS.format(gpus=" ".join(gpus), more=texts.EGPU_MORE_GPUS if more else ""))
 
 
 def not_found(address):
@@ -70,7 +71,7 @@ def not_found(address):
     Returns:
         A tuple (result code, message).
     """
-    return ("gpu-not-found", f"GPU address '{address}' not found")
+    return ("gpu-not-found", texts.EGPU_NOT_FOUND.format(address=address))
 
 
 def found(gpu, port, functions, path):
@@ -302,7 +303,7 @@ def on_host_bridge(system):
 print("== other ways to connect a GPU")
 scenario("the box behind another USB4 device", daisy_chain, out=found("0000:05:00.0", "0000:04:00.0", ["0000:05:00.0", "0000:05:00.1"], ["0000:05:00.0", "0000:04:00.0", "0000:03:00.0", "0000:02:00.0", "0000:01:00.0", ROOT_PORT]))
 scenario("a GPU right below the root port", below_root_port, out=found("0000:01:00.0", ROOT_PORT, ["0000:01:00.0"], ["0000:01:00.0", ROOT_PORT]))
-scenario("a GPU on the host bridge", on_host_bridge, fails=("no-port-above-gpu", "Could not find the PCIe port above 0000:00:02.0"))
+scenario("a GPU on the host bridge", on_host_bridge, fails=("no-port-above-gpu", texts.EGPU_NO_PORT.format(gpu="0000:00:02.0")))
 
 
 def gpu_link_dangles(system):
@@ -337,6 +338,6 @@ def gpu_link_misleads(system):
 print("== odd entries for the GPU in /sys/bus/pci/devices")
 scenario("its link leads nowhere", gpu_link_dangles, fails=NO_GPU)
 scenario("its link leads nowhere, --gpu", gpu_link_dangles, GPU, fails=not_found(GPU))
-scenario("its link leads to another device, --gpu", gpu_link_misleads, GPU, fails=("no-gpu-path", f"Cannot resolve the sysfs path of {GPU}"))
+scenario("its link leads to another device, --gpu", gpu_link_misleads, GPU, fails=("no-gpu-path", texts.EGPU_NO_PATH.format(gpu=GPU)))
 
 finish()

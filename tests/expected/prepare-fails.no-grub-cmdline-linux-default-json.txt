@@ -3,7 +3,7 @@ exit: 1
 result: false no-grub-cmdline No GRUB_CMDLINE_LINUX_DEFAULT line in /etc/default/grub
 steps: 0
 timeline:
-  info    == Blocking automatic loading of the NVIDIA driver
+  info    • Blocking automatic loading of the NVIDIA driver
   info    Created /etc/modprobe.d/egpu-linklock.conf
   info    Created /etc/modprobe.d/egpuctl-softdep.conf
   fail    No GRUB_CMDLINE_LINUX_DEFAULT line in /etc/default/grub

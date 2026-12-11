@@ -130,14 +130,14 @@ Finally it records the result in the state file and syncs the journal. When stdo
 - A file egpuctl makes, the block file or the softdep file, is root's and readable by all (0644); an edited file keeps the old one's owner, group and permissions.
 - A file is removed with `unlink()`, which removes a link itself.
 
-**Output format**: a step is a blank line and `== Title`; a message is `  text`; a warning is `  [!] text` on stderr; a failure is a blank line and `[X] text` on stderr. In the journal the same texts read `== Title`, `text`, `WARN: text` (warning level) and `FAIL: text` (error level).
+**Output format** (the rules are under Texts in conventions.md): a step is a blank line and `• Title`, a bullet, U+2022, and a space; a message is `  text`; a warning is `  [!] text` on stderr; a failure is a blank line and `[X] text` on stderr. In the journal the same texts read `• Title`, `text`, `WARN: text` (warning level) and `FAIL: text` (error level).
 
 How `output.c` does it:
 
-- A numbered step prints as `== 1/5 Title`; a step without a number as `== Title`.
+- A numbered step prints as `• 1/5 Title`; a step without a number as `• Title`. The bullet, `TXT_OUTPUT_BULLET`, is two columns wide, so the messages under a step, indented by two, line up with its title.
 - The journal gets tag `egpuctl`, facility user, with the PID. Steps and messages go at notice, logger's default level.
 - stdout is line-buffered and SIGPIPE is ignored, so a run finishes even when its reader is gone (R2). Write errors on stdout and stderr are ignored on purpose, since the journal keeps the record.
 - A message is formatted into a 2048-byte buffer. A longer one is cut and ends with " [message cut]", so a cut is never silent (C2).
 - A failure prints, logs, syncs the journal, `journalctl --sync` then `sync`, and exits with 1.
 - Once the result is out, the result line or the failure on the terminal, any later message goes to the journal only, so the result line stays the last line. A warning from the journal's sync after a failure lands there.
-- The closing texts, prepare's and restore's "== Done. …" and the lock's "Ready", go through `output_closing()`: on the terminal, after a blank line, before the result; never in the journal, and nothing with `--json`.
+- The closing texts, prepare's and restore's "• Done. …" and the lock's "• Ready. …", go through `output_closing()`: on the terminal, after a blank line, before the result; never in the journal, and nothing with `--json`.

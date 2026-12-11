@@ -60,6 +60,7 @@ One CMake project builds both programs; the user's folder names, `egpuctl/` and 
                            expected/; check_fuzz.py runs the fuzz targets, replayed or with
                            libFuzzer; check_package.py the package file, which
                            tools/package.sh runs
+    texts.py               every text of texts.h the checks compare, as they expect it
     expected/              the harness's expected files, one per check
     fakesystem/            the fake system the tests run on: run.sh, fakesys.py, listener.py,
                            program.sh (every fake program), stuck.py (one stuck in the kernel),
@@ -114,7 +115,7 @@ The helper builds to `build/<preset>/egpuctl/egpuctl`. During development the us
 
 **.clangd** points the editor at `build/dev`: `CompileFlags:` with `CompilationDatabase: build/dev`. VS Code's clangd extension reads it.
 
-**texts.h** (C6, S2) holds every text egpuctl shows, written to the rules under Texts in conventions.md. `TXT_VERSION` is `"egpuctl %s (interface %d)"`. The general help reads:
+**texts.h** (C6, S2) holds every text egpuctl shows, written to the rules under Texts in conventions.md. `TXT_VERSION` is `"egpuctl %s (interface %d)"`. The tests hold their own copy of the texts they compare, in `tests/texts.py` (testing.md): a text changes in both, and the `cli` test checks the help below against that copy. The general help reads:
 
 ```
 egpuctl - keeps the NVIDIA eGPU stable on this AMD laptop by locking its PCIe link

@@ -1,7 +1,7 @@
 command: egpuctl system --prepare
 exit: 1
 timeline:
-  info    == Blocking automatic loading of the NVIDIA driver
+  info    • Blocking automatic loading of the NVIDIA driver
   info    Created /etc/modprobe.d/egpu-linklock.conf
   info    Created /etc/modprobe.d/egpuctl-softdep.conf
   fail    No GRUB_CMDLINE_LINUX_DEFAULT line in /etc/default/grub

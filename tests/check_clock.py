@@ -37,6 +37,8 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 # testlib is in tests/, which the line above puts on the path.
 from testlib import check, fail, finish, ok, result, run
+# texts too: the texts egpuctl shows, as the tests expect them.
+import texts
 # testlib puts tests/fakesystem, where fakesys is, on the path.
 import fakesys
 from fakesys import EXP_AT, GPU, PORT
@@ -52,9 +54,6 @@ SYNC = [("journalctl", ["--sync"]), ("sync", [])]
 
 # The clock record's path.
 RECORD_FILE = "/run/egpuctl/clocks.json"
-
-# A plan's last line.
-DRY_DONE = "Dry run: nothing was changed."
 
 
 def smi(*args):
@@ -98,28 +97,31 @@ SET_GRAPHICS = f'GPU clocks set to "(gpuClkMin 180, gpuClkMax 180)" for GPU 0000
 ALL_DONE = "All done."
 
 # The title of clock's first step.
-CHECKS = "Checks"
+CHECKS = texts.CLOCK_STEP_CHECKS
+
+# The title of the step of clock --lock low.
+LOW_STEP = texts.CLOCK_STEP.format(clocks="low")
+
+# The title of the step of clock --unlock and --lock none.
+NONE_STEP = texts.CLOCK_STEP.format(clocks="none")
 
 # What clock says when its checks pass.
-GPU_OK = f"GPU {GPU}: the driver is loaded, and the link is locked"
+GPU_OK = texts.CLOCK_GPU.format(gpu=GPU)
 
 # What clock says of the lowest clocks on the laptop's list.
-LOWEST = "The lowest clocks the driver lists: memory 405 MHz, and graphics 180 MHz with it"
+LOWEST = texts.CLOCK_LOWEST.format(memory=405, graphics=180)
 
 # The result of clock --lock low.
-LOW_DONE = "Clocks locked low: memory 405 MHz, graphics 180 MHz"
+LOW_DONE = texts.CLOCK_DONE_LOW.format(memory=405, graphics=180)
 
 # The result of clock --unlock and --lock none.
-NONE_DONE = "Clocks back at the driver's defaults"
-
-# The end of a failure that changed nothing.
-UNTOUCHED = "; clocks untouched"
+NONE_DONE = texts.CLOCK_DONE_NONE
 
 # The failure when the link isn't locked.
-NOT_LOCKED = f"The link of the GPU {GPU} isn't locked, so waking the GPU could reset the laptop; clocks untouched."
+NOT_LOCKED = texts.CLOCK_NOT_LOCKED.format(gpu=GPU)
 
 # The failure while another egpuctl holds the run lock: (result code, message).
-BUSY = ("busy", "Another egpuctl link --lock, link --unlock, clock --lock, clock --unlock, system --prepare or system --restore is running. Try again once it has finished.")
+BUSY = ("busy", texts.RUNLOCK_BUSY)
 
 
 # ---- the messages, as (kind, text), and what output.c makes of them
@@ -204,8 +206,8 @@ def expected(events, json_mode, fails, done):
     out, err, journal = [], [], []
     for kind, text in events:
         if kind == "step":
-            out.append(line("step", n=0, total=0, title=text) if json_mode else f"\n== {text}\n")
-            journal.append(f"egpuctl user.notice == {text}")
+            out.append(line("step", n=0, total=0, title=text) if json_mode else f"\n{texts.OUTPUT_BULLET}{text}\n")
+            journal.append(f"egpuctl user.notice {texts.OUTPUT_BULLET}{text}")
         elif kind == "info":
             out.append(line("info", text=text) if json_mode else f"  {text}\n")
             journal.append(f"egpuctl user.notice {text}")
@@ -223,9 +225,9 @@ def expected(events, json_mode, fails, done):
         if json_mode:
             out.append(result(True, "done", done).decode())
     elif json_mode:
-        out.append(result(True, "done", DRY_DONE).decode())
+        out.append(result(True, "done", texts.DRY_RUN_DONE).decode())
     else:
-        out.append(f"\n== {DRY_DONE}\n")
+        out.append(f"\n{texts.DRY_RUN_CLOSING}\n")
     return "".join(out).encode(), "".join(err).encode(), journal
 
 
@@ -530,14 +532,14 @@ def low_lines(memory=(SET_MEMORY, ALL_DONE), graphics=(SET_GRAPHICS, ALL_DONE)):
     """
     return [
         *map(info, memory),
-        info("Memory clock locked at 405 MHz"),
+        info(texts.CLOCK_MEMORY_LOCKED.format(memory=405)),
         *map(info, graphics),
-        info("Graphics clock locked at 180 MHz"),
+        info(texts.CLOCK_GRAPHICS_LOCKED.format(graphics=180)),
     ]
 
 
 # What clock --lock low shows before it changes anything.
-LOW_BEGIN = [step(CHECKS), info(GPU_OK), step("Clocks: low"), info(LOWEST)]
+LOW_BEGIN = [step(CHECKS), info(GPU_OK), step(LOW_STEP), info(LOWEST)]
 
 # What clock --lock low shows on the laptop.
 LOW = LOW_BEGIN + low_lines() + [info(LOW_DONE)]
@@ -546,17 +548,17 @@ LOW = LOW_BEGIN + low_lines() + [info(LOW_DONE)]
 LOW_CALLS = [QUERY, *SYNC, LOCK_MEMORY, LOCK_GRAPHICS, *SYNC]
 
 # What clock --unlock shows before it changes anything.
-NONE_BEGIN = [step(CHECKS), info(GPU_OK), step("Clocks: none")]
+NONE_BEGIN = [step(CHECKS), info(GPU_OK), step(NONE_STEP)]
 
 # What clock --unlock shows on the laptop.
-NONE = NONE_BEGIN + [info(ALL_DONE), info("Memory clock back at the driver's defaults"), info(ALL_DONE), info("Graphics clock back at the driver's defaults"), info(NONE_DONE)]
+NONE = NONE_BEGIN + [info(ALL_DONE), info(texts.CLOCK_MEMORY_RESET), info(ALL_DONE), info(texts.CLOCK_GRAPHICS_RESET), info(NONE_DONE)]
 
 # The programs clock --unlock calls on the laptop.
 NONE_CALLS = [*SYNC, RESET_MEMORY, RESET_GRAPHICS, *SYNC]
 
 print("== the preflight: root, then kernel lockdown, before anything")
-scenario("not root", laptop(), ("--lock", "low"), [], fails=("not-root", "Please run with sudo."), locks=False, prefix=("/usr/bin/unshare", "--map-user=1000", "--map-group=1000"))
-scenario("lockdown", then(laptop(), lambda s: s.set_lockdown("integrity")), ("--unlock",), [], fails=("lockdown", "Kernel lockdown is on (usually because of Secure Boot), which blocks PCI register writes."), locks=False)
+scenario("not root", laptop(), ("--lock", "low"), [], fails=("not-root", texts.PREFLIGHT_NOT_ROOT), locks=False, prefix=("/usr/bin/unshare", "--map-user=1000", "--map-group=1000"))
+scenario("lockdown", then(laptop(), lambda s: s.set_lockdown("integrity")), ("--unlock",), [], fails=("lockdown", texts.PREFLIGHT_LOCKDOWN), locks=False)
 
 print("== low on this laptop: its driver's list, then the memory clock and the graphics clock")
 scenario("--lock low", laptop(), ("--lock", "low"), LOW, LOW_CALLS, done=LOW_DONE, record=recorded)
@@ -601,13 +603,13 @@ NO_DEVICES = "No devices were found"
 # Lists egpuctl can't read: the fake's answer, its exit code, what clock shows of it, and the
 # failure's text.
 for name, clocks, query, shown, why in (
-    ("nvidia-smi fails", printing(NO_DEVICES + "\n"), 6, [info(NO_DEVICES)], "Could not read the clocks the driver supports (nvidia-smi --query-supported-clocks)"),
-    ("an empty list", "", 0, [], "The driver lists no clocks it supports"),
-    ("a list with units", printing("memory [MHz], graphics [MHz]\n14001 MHz, 3090 MHz\n405 MHz, 180 MHz\n"), 0, [], "The list of the clocks the driver supports has a line egpuctl can't read, 'memory [MHz], graphics [MHz]'"),
-    ("a bad line after good ones", printing(f"405, 180\n{LONG_LINE}\n"), 0, [], f"The list of the clocks the driver supports has a line egpuctl can't read, '{args_show(LONG_LINE)}'"),
-    ("a list longer than egpuctl reads, 64 KiB", "for i in $(seq 7300); do echo '405, 180'; done", 0, [], "The list of the clocks the driver supports is longer than egpuctl reads"),
+    ("nvidia-smi fails", printing(NO_DEVICES + "\n"), 6, [info(NO_DEVICES)], texts.CLOCK_LIST_FAILED),
+    ("an empty list", "", 0, [], texts.CLOCK_LIST_EMPTY),
+    ("a list with units", printing("memory [MHz], graphics [MHz]\n14001 MHz, 3090 MHz\n405 MHz, 180 MHz\n"), 0, [], texts.CLOCK_LIST_BAD_LINE.format(line="memory [MHz], graphics [MHz]")),
+    ("a bad line after good ones", printing(f"405, 180\n{LONG_LINE}\n"), 0, [], texts.CLOCK_LIST_BAD_LINE.format(line=args_show(LONG_LINE))),
+    ("a list longer than egpuctl reads, 64 KiB", "for i in $(seq 7300); do echo '405, 180'; done", 0, [], texts.CLOCK_LIST_CUT),
 ):
-    scenario(f"--lock low: {name}", laptop(clocks=clocks, query=query), ("--lock", "low"), [step(CHECKS), info(GPU_OK), step("Clocks: low"), *shown], [QUERY], fails=("clocks-unreadable", why + UNTOUCHED))
+    scenario(f"--lock low: {name}", laptop(clocks=clocks, query=query), ("--lock", "low"), [step(CHECKS), info(GPU_OK), step(LOW_STEP), *shown], [QUERY], fails=("clocks-unreadable", why))
 
 print("== nvidia-smi refuses a clock: both clocks or neither, so both go back to the defaults")
 # What nvidia-smi prints when it refuses to lock the memory clock.
@@ -617,35 +619,32 @@ REFUSED = (
     ALL_DONE,
 )
 
-# The end of a warning that a clock couldn't be locked.
-PUTTING_BACK = "; putting both clocks back to the driver's defaults"
-
 # The warning when the memory clock couldn't be locked.
-MEMORY_FAILED = warn("Could not lock the memory clock at 405 MHz" + PUTTING_BACK)
+MEMORY_FAILED = warn(texts.CLOCK_MEMORY_FAILED.format(memory=405))
 
 # The warning when the graphics clock couldn't be locked.
-GRAPHICS_FAILED = warn("Could not lock the graphics clock at 180 MHz" + PUTTING_BACK)
+GRAPHICS_FAILED = warn(texts.CLOCK_GRAPHICS_FAILED.format(graphics=180))
 
 # What clock shows when the memory clock is back at the driver's defaults.
-MEMORY_BACK = [info(ALL_DONE), info("Memory clock back at the driver's defaults")]
+MEMORY_BACK = [info(ALL_DONE), info(texts.CLOCK_MEMORY_RESET)]
 
 # What clock shows when the graphics clock is back at the driver's defaults.
-GRAPHICS_BACK = [info(ALL_DONE), info("Graphics clock back at the driver's defaults")]
+GRAPHICS_BACK = [info(ALL_DONE), info(texts.CLOCK_GRAPHICS_RESET)]
 
 # The warning when the memory clock couldn't be put back.
-MEMORY_NOT_BACK = warn("Could not put the memory clock back to the driver's defaults")
+MEMORY_NOT_BACK = warn(texts.CLOCK_MEMORY_RESET_FAILED)
 
 # The warning when the graphics clock couldn't be put back.
-GRAPHICS_NOT_BACK = warn("Could not put the graphics clock back to the driver's defaults")
+GRAPHICS_NOT_BACK = warn(texts.CLOCK_GRAPHICS_RESET_FAILED)
 
 # The failure when a clock couldn't be locked, and both are back.
-UNDONE = ("clocks-not-set", "Could not lock the clocks low (memory 405 MHz, graphics 180 MHz); both are back at the driver's defaults")
+UNDONE = ("clocks-not-set", texts.CLOCK_LOCK_UNDONE.format(memory=405, graphics=180))
 
 # The failure when a clock couldn't be locked, nor both put back.
-NOT_UNDONE = ("clocks-not-set", "Could not lock the clocks low (memory 405 MHz, graphics 180 MHz), nor put both back to the driver's defaults: 'sudo egpuctl clock --unlock' tries again")
+NOT_UNDONE = ("clocks-not-set", texts.CLOCK_LOCK_NOT_UNDONE.format(memory=405, graphics=180))
 
 # What clock shows when it has locked the memory clock.
-MEMORY_LOCKED = [info(SET_MEMORY), info(ALL_DONE), info("Memory clock locked at 405 MHz")]
+MEMORY_LOCKED = [info(SET_MEMORY), info(ALL_DONE), info(texts.CLOCK_MEMORY_LOCKED.format(memory=405))]
 
 
 def failed_low(fails):
@@ -690,12 +689,12 @@ scenario("--unlock", laptop(), ("--unlock",), NONE, NONE_CALLS, done=NONE_DONE, 
 scenario("--lock none", laptop(), ("--lock", "none"), NONE, NONE_CALLS, done=NONE_DONE, record=none_record)
 scenario("--unlock over a record of low", then(laptop(), lambda s: s.set_clock_record(fakesys.clock_record())), ("--unlock",), NONE, NONE_CALLS, done=NONE_DONE, record=none_record)
 # The failure when a clock couldn't be put back.
-RESET_FAILED = ("clocks-not-set", "Could not put both clocks back to the driver's defaults")
+RESET_FAILED = ("clocks-not-set", texts.CLOCK_RESET_FAILED)
 
 # What nvidia-smi prints when it refuses to reset the memory clock.
 NOT_SUPPORTED = "Resetting memory locked clocks is not supported"
-scenario("--unlock: -rmc fails, -rgc still runs", laptop(rmc=printing(NOT_SUPPORTED + "\n") + "; exit 3"), ("--unlock",), NONE_BEGIN + [info(NOT_SUPPORTED), warn("Could not put the memory clock back to the driver's defaults"), info(ALL_DONE), info("Graphics clock back at the driver's defaults")], [*SYNC, RESET_MEMORY, RESET_GRAPHICS], fails=RESET_FAILED, record=lambda s: recorded(s, clocks="none", ok_=False, code=RESET_FAILED[0], text=RESET_FAILED[1]))
-scenario("--unlock: -rgc fails", laptop(rgc="exit 1"), ("--unlock",), NONE_BEGIN + [info(ALL_DONE), info("Memory clock back at the driver's defaults"), warn("Could not put the graphics clock back to the driver's defaults")], [*SYNC, RESET_MEMORY, RESET_GRAPHICS], fails=RESET_FAILED, record=lambda s: recorded(s, clocks="none", ok_=False, code=RESET_FAILED[0], text=RESET_FAILED[1]))
+scenario("--unlock: -rmc fails, -rgc still runs", laptop(rmc=printing(NOT_SUPPORTED + "\n") + "; exit 3"), ("--unlock",), NONE_BEGIN + [info(NOT_SUPPORTED), warn(texts.CLOCK_MEMORY_RESET_FAILED), info(ALL_DONE), info(texts.CLOCK_GRAPHICS_RESET)], [*SYNC, RESET_MEMORY, RESET_GRAPHICS], fails=RESET_FAILED, record=lambda s: recorded(s, clocks="none", ok_=False, code=RESET_FAILED[0], text=RESET_FAILED[1]))
+scenario("--unlock: -rgc fails", laptop(rgc="exit 1"), ("--unlock",), NONE_BEGIN + [info(ALL_DONE), info(texts.CLOCK_MEMORY_RESET), warn(texts.CLOCK_GRAPHICS_RESET_FAILED)], [*SYNC, RESET_MEMORY, RESET_GRAPHICS], fails=RESET_FAILED, record=lambda s: recorded(s, clocks="none", ok_=False, code=RESET_FAILED[0], text=RESET_FAILED[1]))
 
 print("== R3: Ctrl+C and termination signals held from the first change to the end")
 # Runs egpuctl with the signals R3 holds as they are by default, however the tests were started,
@@ -704,12 +703,6 @@ DEFAULT_SIGNALS = ("/usr/bin/env", "--default-signal=INT,TERM,HUP,QUIT")
 
 # Runs egpuctl with SIGHUP ignored, as nohup does it.
 NOHUP = DEFAULT_SIGNALS + ("/usr/bin/bash", "-c", 'trap "" HUP; exec "$@"', "nohup")
-
-# The warning after a lock low during which a signal came, with the signal's name to fill in.
-HELD_LOW = "{} came while egpuctl set the clocks; held until both were locked"
-
-# The warning after an unlock during which a signal came.
-HELD_NONE = "{} came while egpuctl set the clocks; held until both were back at the driver's defaults"
 
 # The fake's answer to -lmc when it succeeds.
 MEMORY_SET = printing(f"{SET_MEMORY}\n{ALL_DONE}\n")
@@ -731,11 +724,11 @@ def sending(name, script):
     return f"kill -{name} $PPID; {script}"
 
 
-scenario("--lock low: Ctrl+C during -lmc, held: -lgc runs, then a warning", laptop(lmc=sending("INT", MEMORY_SET)), ("--lock", "low"), LOW_BEGIN + low_lines() + [warn(HELD_LOW.format("SIGINT")), info(LOW_DONE)], LOW_CALLS, done=LOW_DONE, record=recorded, prefix=DEFAULT_SIGNALS)
-scenario("--lock low: SIGTERM during -lgc, held: the same", laptop(lgc=sending("TERM", printing(f"{SET_GRAPHICS}\n{ALL_DONE}\n"))), ("--lock", "low"), LOW_BEGIN + low_lines() + [warn(HELD_LOW.format("SIGTERM")), info(LOW_DONE)], LOW_CALLS, done=LOW_DONE, record=recorded, prefix=DEFAULT_SIGNALS)
+scenario("--lock low: Ctrl+C during -lmc, held: -lgc runs, then a warning", laptop(lmc=sending("INT", MEMORY_SET)), ("--lock", "low"), LOW_BEGIN + low_lines() + [warn(texts.CLOCK_HELD_LOW.format(signal="SIGINT")), info(LOW_DONE)], LOW_CALLS, done=LOW_DONE, record=recorded, prefix=DEFAULT_SIGNALS)
+scenario("--lock low: SIGTERM during -lgc, held: the same", laptop(lgc=sending("TERM", printing(f"{SET_GRAPHICS}\n{ALL_DONE}\n"))), ("--lock", "low"), LOW_BEGIN + low_lines() + [warn(texts.CLOCK_HELD_LOW.format(signal="SIGTERM")), info(LOW_DONE)], LOW_CALLS, done=LOW_DONE, record=recorded, prefix=DEFAULT_SIGNALS)
 scenario("--lock low: SIGHUP during -lmc, ignored as under nohup: nothing said", laptop(lmc=sending("HUP", MEMORY_SET)), ("--lock", "low"), LOW, LOW_CALLS, done=LOW_DONE, record=recorded, prefix=NOHUP)
 scenario("--lock low: Ctrl+C during -lmc, then -lgc fails: both go back, the signal dropped", laptop(lmc=sending("INT", MEMORY_SET), lgc="exit 2"), ("--lock", "low"), LOW_BEGIN + [*MEMORY_LOCKED, GRAPHICS_FAILED, *MEMORY_BACK, *GRAPHICS_BACK], [QUERY, *SYNC, LOCK_MEMORY, LOCK_GRAPHICS, RESET_MEMORY, RESET_GRAPHICS], fails=UNDONE, record=failed_low(UNDONE), prefix=DEFAULT_SIGNALS)
-scenario("--unlock: Ctrl+C during -rmc, held: -rgc runs, then a warning", laptop(rmc=sending("INT", printing(f"{ALL_DONE}\n"))), ("--unlock",), NONE[:-1] + [warn(HELD_NONE.format("SIGINT")), info(NONE_DONE)], NONE_CALLS, done=NONE_DONE, record=none_record, prefix=DEFAULT_SIGNALS)
+scenario("--unlock: Ctrl+C during -rmc, held: -rgc runs, then a warning", laptop(rmc=sending("INT", printing(f"{ALL_DONE}\n"))), ("--unlock",), NONE[:-1] + [warn(texts.CLOCK_HELD_NONE.format(signal="SIGINT")), info(NONE_DONE)], NONE_CALLS, done=NONE_DONE, record=none_record, prefix=DEFAULT_SIGNALS)
 
 with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
     system = fakesys.FakeSystem(os.path.join(folder, "root"))
@@ -751,7 +744,7 @@ else:
 
 print("== the checks: nvidia-smi only where status would run it; a failure changes nothing")
 # The failure when no NVIDIA GPU is on the bus.
-NO_GPU = ("no-gpu", "No NVIDIA GPU on the PCI bus. Is the box on, plugged in and authorized? (boltctl list)")
+NO_GPU = ("no-gpu", texts.EGPU_NO_GPU)
 
 
 def no_smi(system):
@@ -791,45 +784,45 @@ def port_link_down(system):
 
 # Each check that stops clock, with the system that fails it and the failure.
 for name, build, fails in (
-    ("the driver isn't loaded", laptop(driver=False), ("driver-not-loaded", "The NVIDIA driver isn't loaded, so there are no clocks to set: 'sudo egpuctl link --lock 4' locks the link and loads it.")),
-    ("nvidia-smi isn't installed", then(laptop(), no_smi), ("no-nvidia-smi", "nvidia-smi not found; clocks untouched")),
+    ("the driver isn't loaded", laptop(driver=False), ("driver-not-loaded", texts.CLOCK_NO_DRIVER)),
+    ("nvidia-smi isn't installed", then(laptop(), no_smi), ("no-nvidia-smi", texts.CLOCK_NO_SMI)),
     ("no box", then(lambda s: fakesys.laptop(s, box=False, driver=True), lambda s: s.add_program("nvidia-smi", fake_smi())), NO_GPU),
-    ("the GPU reads as all ones", then(laptop(), gpu_silent), ("gpu-not-answering", f"The GPU {GPU} doesn't answer on the bus; clocks untouched.")),
-    ("the port reports its link down", then(laptop(), port_link_down), ("gpu-not-answering", f"The GPU {GPU} doesn't answer on the bus; clocks untouched.")),
+    ("the GPU reads as all ones", then(laptop(), gpu_silent), ("gpu-not-answering", texts.CLOCK_NOT_ANSWERING.format(gpu=GPU))),
+    ("the port reports its link down", then(laptop(), port_link_down), ("gpu-not-answering", texts.CLOCK_NOT_ANSWERING.format(gpu=GPU))),
     ("the link isn't locked", laptop(locked=False), ("link-not-locked", NOT_LOCKED)),
 ):
     for action in (("--lock", "low"), ("--unlock",), ("--plan", "lock", "low")):
-        scenario(f"{name}: {' '.join(action)}", build, action, [step(CHECKS + (" (dry run)" if action[0] == "--plan" else ""))], fails=fails)
-scenario("--gpu an address not on the bus", laptop(), ("--lock", "low"), [step(CHECKS)], fails=("gpu-not-found", "GPU address '0000:04:00.0' not found"), args=("--gpu", "0000:04:00.0"))
+        scenario(f"{name}: {' '.join(action)}", build, action, [step(CHECKS + (texts.DRY_RUN_STEP if action[0] == "--plan" else ""))], fails=fails)
+scenario("--gpu an address not on the bus", laptop(), ("--lock", "low"), [step(CHECKS)], fails=("gpu-not-found", texts.EGPU_NOT_FOUND.format(address="0000:04:00.0")), args=("--gpu", "0000:04:00.0"))
 
 print("== the plans: every check, the driver's list, the calls they would make; no change")
 # What a plan shows of the clock record it would write.
-WOULD_RECORD = info(f"Would record the clocks in {RECORD_FILE}")
+WOULD_RECORD = info(texts.CLOCK_WOULD_RECORD.format(file=RECORD_FILE))
 
 # What clock --plan lock low shows on the laptop.
 PLAN_LOW = [
-    step(CHECKS + " (dry run)"),
+    step(CHECKS + texts.DRY_RUN_STEP),
     info(GPU_OK),
-    step("Clocks: low (dry run)"),
+    step(LOW_STEP + texts.DRY_RUN_STEP),
     info(LOWEST),
-    info(f"Would run nvidia-smi -i {GPU} -lmc 405,405"),
-    info(f"Would run nvidia-smi -i {GPU} -lgc 180,180"),
-    info("Would put both clocks back to the driver's defaults (-rmc, -rgc) if either can't be locked"),
+    info(texts.PROGRAM_WOULD_RUN.format(command=f"nvidia-smi -i {GPU} -lmc 405,405")),
+    info(texts.PROGRAM_WOULD_RUN.format(command=f"nvidia-smi -i {GPU} -lgc 180,180")),
+    info(texts.CLOCK_WOULD_UNDO),
     WOULD_RECORD,
 ]
 scenario("--plan lock low", laptop(), ("--plan", "lock", "low"), PLAN_LOW, [QUERY])
 # What clock --plan unlock and --plan lock none show on the laptop.
 PLAN_NONE = [
-    step(CHECKS + " (dry run)"),
+    step(CHECKS + texts.DRY_RUN_STEP),
     info(GPU_OK),
-    step("Clocks: none (dry run)"),
-    info(f"Would run nvidia-smi -i {GPU} -rmc"),
-    info(f"Would run nvidia-smi -i {GPU} -rgc"),
+    step(NONE_STEP + texts.DRY_RUN_STEP),
+    info(texts.PROGRAM_WOULD_RUN.format(command=f"nvidia-smi -i {GPU} -rmc")),
+    info(texts.PROGRAM_WOULD_RUN.format(command=f"nvidia-smi -i {GPU} -rgc")),
     WOULD_RECORD,
 ]
 scenario("--plan unlock", laptop(), ("--plan", "unlock"), PLAN_NONE)
 scenario("--plan lock none", laptop(), ("--plan", "lock", "none"), PLAN_NONE)
-scenario("--plan lock low: a list egpuctl can't read", laptop(clocks=""), ("--plan", "lock", "low"), [step(CHECKS + " (dry run)"), info(GPU_OK), step("Clocks: low (dry run)")], [QUERY], fails=("clocks-unreadable", "The driver lists no clocks it supports" + UNTOUCHED))
+scenario("--plan lock low: a list egpuctl can't read", laptop(clocks=""), ("--plan", "lock", "low"), [step(CHECKS + texts.DRY_RUN_STEP), info(GPU_OK), step(LOW_STEP + texts.DRY_RUN_STEP)], [QUERY], fails=("clocks-unreadable", texts.CLOCK_LIST_EMPTY))
 
 print("== the run lock (H7): taken before anything; a plan takes none")
 # The run locks taken, as another egpuctl would hold them, until the checks of the run lock end.
@@ -868,7 +861,7 @@ def record_folder(system):
     os.makedirs(system.path(RECORD_FILE))
 
 
-scenario("--unlock, the record's path a folder", then(laptop(), record_folder), ("--unlock",), NONE[:-1] + [info(NONE_DONE), warn(f"Could not write the clock record {RECORD_FILE}: Is a directory")], NONE_CALLS, done=NONE_DONE)
+scenario("--unlock, the record's path a folder", then(laptop(), record_folder), ("--unlock",), NONE[:-1] + [info(NONE_DONE), warn(texts.CLOCK_RECORD_WRITE_FAILED.format(file=RECORD_FILE, reason="Is a directory"))], NONE_CALLS, done=NONE_DONE)
 
 print(f"  ({scenarios} runs)")
 finish()

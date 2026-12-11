@@ -10,16 +10,16 @@
  * at its end.
  *
  * @par On the terminal
- * The four kinds of message:
+ * The four kinds of message, where BULLET is TXT_OUTPUT_BULLET, a bullet and a space:
  * @verbatim
- *   step      a blank line, then "== 1/5 Title" or "== Title"   stdout
- *   info      "  text"                                          stdout
- *   warning   "  [!] text"                                      stderr
- *   failure   a blank line, then "[X] text"                     stderr
+ *   step      a blank line, then BULLET "1/5 Title" or BULLET "Title"   stdout
+ *   info      "  text"                                                  stdout
+ *   warning   "  [!] text"                                              stderr
+ *   failure   a blank line, then "[X] text"                             stderr
  * @endverbatim
  *
  * @par In the journal
- * With the tag egpuctl and the facility user, they read "== Title" and "text" at notice,
+ * With the tag egpuctl and the facility user, they read BULLET "Title" and "text" at notice,
  * "WARN: text" at warning and "FAIL: text" at err.
  *
  * @par With --json
@@ -174,7 +174,7 @@ constexpr size_t OUTPUT_MESSAGE_SIZE = 2048;
 void output_init(bool json);
 
 /**
- * @brief Gives a step's title: "== 1/5 Title" on the terminal, a step line with --json.
+ * @brief Gives a step's title: the bullet and "1/5 Title" on the terminal, a step line with --json.
  *
  * @details Formats the title and prints it on stdout after a blank line, or as a step line, and
  * writes it into the journal at notice. Steps are needed so that whoever follows a run, on the
@@ -293,7 +293,7 @@ void output_sync(void);
 void output_done_end(void);
 
 /**
- * @brief Prints a closing text, such as prepare's "== Done. Reboot now. ...".
+ * @brief Prints a closing text, such as prepare's bullet and "Done. Reboot now. ...".
  *
  * @details Prints the text on stdout after a blank line, for the person at the terminal alone:
  * never into the journal, and nothing with --json or once the result is out. It is needed to tell

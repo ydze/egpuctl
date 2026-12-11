@@ -1,10 +1,10 @@
 command: egpuctl system --prepare
 exit: 0
 closing:
-  == Done. Reboot now. After the reboot the eGPU stays unused until you run:
-         sudo egpuctl link --lock 4
+  • Done. Reboot now. After the reboot the eGPU stays unused until you run:
+      sudo egpuctl link --lock 4
 timeline:
-  info    == Blocking automatic loading of the NVIDIA driver
+  info    • Blocking automatic loading of the NVIDIA driver
   info    Created /etc/modprobe.d/egpu-linklock.conf
   info    Created /etc/modprobe.d/egpuctl-softdep.conf
   info    Added to the kernel command line: modprobe.blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm thunderbolt.clx=0

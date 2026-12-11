@@ -9,7 +9,7 @@ Most of the rules are checked, as part of `./tools/check.sh`: by the compiler an
 **Files**
 
 - Indent with spaces, four per level, or two in JSON and Markdown. Lines end with LF and have no trailing spaces, and every file ends with a line break (the user's `.editorconfig`).
-- Code, comments and texts are plain ASCII.
+- Code, comments and texts are plain ASCII. The one exception is the bullet egpuctl prints, U+2022 (`TXT_OUTPUT_BULLET`), which the sources write as `\u2022`, so they stay plain ASCII too.
 - Headers declare and `.c` files define. Anything used in one file only is `static`.
 - A header's include guard is named after the file: `EGPUCTL_SYSFS_H` for `sysfs.h`.
 - A `.c` file includes its own header first. Then come the C library's and the system's headers, then other libraries' (`<pci/pci.h>`), then egpuctl's own. Each group is sorted, with a blank line between groups.
@@ -39,9 +39,12 @@ Most of the rules are checked, as part of `./tools/check.sh`: by the compiler an
 - Every text egpuctl shows is a `#define` string literal in `texts.h`, used by its name; the code never spells out a message itself. Because each text is a literal, `-Wformat` checks every placeholder against the values printed with it. The texts are compiled in, never read from a file at run time: a program running as root takes no instructions from files (S2).
 - Names: `TXT_HELP…` for help texts and `TXT_…` for the rest. They are grouped by command or by part of the program, and each group is a member group (under Documentation comments).
 - No text ends with a line break; the code that prints it adds one.
+- How the terminal shows a text (the user's rules, Dec 11): a step's title and a closing text start at column 1 with the bullet and a space, `• `; a message under a step is indented by two, so it lines up with the title; a warning is `  [!] ` and a failure `[X] `, at column 1. In the journal a warning starts with `WARN: ` and a failure with `FAIL: `. output.c adds each of these; a text holds the bullet only at the start of a closing text, which output.c prints as it is.
+- Each line of a text starts at column 1, or is indented by two per level: a text's further lines by two, a command or an item under them by four. No line is indented to line up with a word of the line above it; in a help text, an option's description goes on the line below the option, indented by two more.
 - The command, action and option names the program matches (`link`, `--lock`, …) aren't texts; they stay in the code.
 - Nor is a file's content that prepare compares byte for byte. The block file's text (`HOST_BLOCK_TEXT` in `host.h`), the softdep file's (`HOST_SOFTDEP_TEXT`) and the kernel parameters (`GRUB_PARAMS` in `grub.h`) stay with the code that writes them.
 - A help text is at most 80 columns wide; the `cli` test checks each command's help.
+- A text changes in two places: in `texts.h`, and in `tests/texts.py`, the tests' copy, under its name without `TXT_`, with a `str.format()` field named for what it holds where texts.h has a conversion. Then `check_harness.py --update` takes the expected files (testing.md).
 
 **Lines**
 

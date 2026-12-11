@@ -7,10 +7,10 @@ because every decision egpuctl makes about the link rests on these registers, an
 makes is one of these writes, made as root on the user's hardware (H2, H3). It runs as CTest's test
 registers, in every build.
 
-On this laptop the words, put into egpuctl's lines, must give exactly what the user's machine
-logged on Nov 22. Then every word pcie.c has, and configuration spaces that are short, missing, all
-ones, or have capabilities that loop or point where no capability can be. libpci must print
-nothing, log nothing, run no program and keep no file open.
+On this laptop the words, put into egpuctl's lines, must give what the user's machine logged on
+Nov 22, in texts.py's words. Then every word pcie.c has, and configuration spaces that are short,
+missing, all ones, or have capabilities that loop or point where no capability can be. libpci
+must print nothing, log nothing, run no program and keep no file open.
 
 Then writes, as setpci's masked writes: each config file afterwards is compared byte for byte
 with what the writes must leave in it. Only the bits in a write's mask change, at its register's
@@ -33,6 +33,8 @@ import tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 # testlib is in tests/, which the line above puts on the path.
 from testlib import fail, finish, ok, run
+# texts too: the texts egpuctl shows, as the tests expect them.
+import texts
 # testlib puts tests/fakesystem, where fakesys is, on the path.
 import fakesys
 from fakesys import AER_AT, BRIDGE, CAP_EXP, CAPABILITY_LIST, EXP_AT, EXT_CAP_L1PM, GPU, GPU_AUDIO, INTEL, NVIDIA, PM_AT, PORT, ROOT_PORT, SWITCH, TYPE_DOWNSTREAM, TYPE_ENDPOINT, TYPE_LEGACY_ENDPOINT, TYPE_ROOT_PORT, TYPE_UPSTREAM, VGA, Pcie
@@ -54,8 +56,65 @@ REGISTERS = (
 # The words pcie_driver puts them into, in its order.
 WORDS = ("type", "max", "current", "link", "lnkctl2", "aspm", "l1ss")
 
+# pcie.c's words for each speed, by generation.
+SPEEDS = {
+    1: texts.PCIE_SPEED_GEN1,
+    2: texts.PCIE_SPEED_GEN2,
+    3: texts.PCIE_SPEED_GEN3,
+    4: texts.PCIE_SPEED_GEN4,
+    5: texts.PCIE_SPEED_GEN5,
+}
+
+
+def speed(gen):
+    """Gives a speed in pcie.c's words.
+
+    It is needed so that a check gives a speed as its number, as the registers hold it. It is used
+    for every speed a check expects.
+
+    Args:
+        gen: the speed's number, 1 to 5 for Gen1 to Gen5, or another for one pcie.c doesn't name.
+
+    Returns:
+        The words.
+    """
+    return SPEEDS.get(gen, texts.PCIE_SPEED_UNKNOWN.format(value=gen))
+
+
+def link(gen, width):
+    """Gives a link's speed and width in pcie.c's words, as Link Status holds them.
+
+    It is needed so that a check gives a link as its numbers. It is used for every link a check
+    expects.
+
+    Args:
+        gen: the speed's number.
+        width: the width.
+
+    Returns:
+        The words.
+    """
+    return texts.PCIE_LINK.format(speed=speed(gen), width=width)
+
+
+def lnkctl2(gen, autonomous=True):
+    """Gives Link Control 2 in pcie.c's words: its target speed, and autonomous speed changes.
+
+    It is needed so that a check gives Link Control 2 as what it holds. It is used for every
+    Link Control 2 a check expects.
+
+    Args:
+        gen: the target speed's number.
+        autonomous: whether autonomous speed changes are allowed, as the lock disallows them.
+
+    Returns:
+        The words.
+    """
+    return texts.PCIE_LNKCTL2.format(target=speed(gen), autonomous=texts.PCIE_AUTONOMOUS_ON if autonomous else texts.PCIE_AUTONOMOUS_OFF)
+
+
 # The words for a device whose registers can't be read ("type" is pcie_driver's own).
-NO_WORDS = dict(type="unreadable", max="unknown (0)", current="unknown (0)", link="unreadable", lnkctl2="LnkCtl2 unreadable", aspm="ASPM ?", l1ss="no L1 substates")
+NO_WORDS = dict(type="unreadable", max=speed(0), current=speed(0), link=texts.PCIE_LINK_UNREADABLE, lnkctl2=texts.PCIE_LNKCTL2_UNREADABLE, aspm=texts.PCIE_ASPM_UNREADABLE, l1ss=texts.PCIE_L1SS_NONE)
 
 # What pcie_driver prints for every register of a device it can't read.
 UNREADABLE = {name: "unreadable" for name in REGISTERS}
@@ -162,39 +221,41 @@ def scenario(name, build, devices, prefix=()):
 
 # The words the user's machine logged on Nov 22 for the port above this laptop's eGPU
 # (fakesys.laptop).
-PORT_WORDS = dict(type="switch downstream port", max="16GT/s (Gen4)", current="16GT/s (Gen4)", link="16GT/s (Gen4) x4", lnkctl2="target 16GT/s (Gen4), autonomous speed changes on", aspm="ASPM off", l1ss="no L1 substates")
+PORT_WORDS = dict(type=texts.PCIE_TYPE_DOWNSTREAM, max=speed(4), current=speed(4), link=link(4, 4), lnkctl2=lnkctl2(4), aspm=texts.PCIE_ASPM_OFF, l1ss=texts.PCIE_L1SS_NONE)
 
 # The words it logged for this laptop's eGPU.
-GPU_WORDS = dict(type="endpoint", max="32GT/s (Gen5)", current="16GT/s (Gen4)", link="16GT/s (Gen4) x4", lnkctl2="target 32GT/s (Gen5), autonomous speed changes on", aspm="ASPM off", l1ss="no L1 substates")
+GPU_WORDS = dict(type=texts.PCIE_TYPE_ENDPOINT, max=speed(5), current=speed(4), link=link(4, 4), lnkctl2=lnkctl2(5), aspm=texts.PCIE_ASPM_OFF, l1ss=texts.PCIE_L1SS_NONE)
 
 # The link to the box, a USB4 tunnel: assumed, apart from ASPM and L1 substates.
-TUNNEL_WORDS = dict(max="2.5GT/s (Gen1)", current="2.5GT/s (Gen1)", link="2.5GT/s (Gen1) x1", lnkctl2="target 2.5GT/s (Gen1), autonomous speed changes on", aspm="ASPM off", l1ss="no L1 substates")
+TUNNEL_WORDS = dict(max=speed(1), current=speed(1), link=link(1, 1), lnkctl2=lnkctl2(1), aspm=texts.PCIE_ASPM_OFF, l1ss=texts.PCIE_L1SS_NONE)
 
 # The words for Link Control 2 once the link is locked at Gen4.
-LOCKED = "target 16GT/s (Gen4), autonomous speed changes OFF"
+LOCKED = lnkctl2(4, autonomous=False)
 
-# What the user's machine logged on Nov 22 before the lock (docs/laptop.md).
+# What the user's machine logged on Nov 22 before the lock (docs/laptop.md), in texts.py's words:
+# the link at Gen4 x4, the GPU's top speed Gen5 and the port's Gen4, each target at its top speed
+# with autonomous speed changes on, and ASPM off and no L1 substates on both links.
 LOGGED_BEFORE = [
-    "GPU link now: 16GT/s (Gen4) x4   (GPU max 32GT/s (Gen5), port max 16GT/s (Gen4))",
-    "0000:02:00.0: target 16GT/s (Gen4), autonomous speed changes on; ASPM off; no L1 substates",
-    "0000:03:00.0: target 32GT/s (Gen5), autonomous speed changes on; ASPM off; no L1 substates",
-    "link 0000:02:00.0 -> 0000:03:00.0: port ASPM off, device ASPM off, no L1 substates",
-    "link 0000:00:01.1 -> 0000:01:00.0: port ASPM off, device ASPM off, no L1 substates",
+    texts.LINK_NOW.format(link=link(4, 4), gpu_max=speed(5), port_max=speed(4)),
+    texts.LINK_DEVICE.format(device=PORT, lnkctl2=lnkctl2(4), aspm=texts.PCIE_ASPM_OFF, l1ss=texts.PCIE_L1SS_NONE),
+    texts.LINK_DEVICE.format(device=GPU, lnkctl2=lnkctl2(5), aspm=texts.PCIE_ASPM_OFF, l1ss=texts.PCIE_L1SS_NONE),
+    texts.RUN_LINK.format(port=PORT, device=GPU, port_aspm=texts.PCIE_ASPM_OFF, device_aspm=texts.PCIE_ASPM_OFF, device_l1ss=texts.PCIE_L1SS_NONE),
+    texts.RUN_LINK.format(port=ROOT_PORT, device=SWITCH, port_aspm=texts.PCIE_ASPM_OFF, device_aspm=texts.PCIE_ASPM_OFF, device_l1ss=texts.PCIE_L1SS_NONE),
 ]
 
-# What it logged after the lock.
+# What it logged after the lock: both targets at Gen4, with autonomous speed changes off.
 LOGGED_AFTER = [
-    "GPU link now: 16GT/s (Gen4) x4   (GPU max 32GT/s (Gen5), port max 16GT/s (Gen4))",
-    "0000:02:00.0: target 16GT/s (Gen4), autonomous speed changes OFF; ASPM off; no L1 substates",
-    "0000:03:00.0: target 16GT/s (Gen4), autonomous speed changes OFF; ASPM off; no L1 substates",
+    texts.LINK_NOW.format(link=link(4, 4), gpu_max=speed(5), port_max=speed(4)),
+    texts.LINK_DEVICE.format(device=PORT, lnkctl2=LOCKED, aspm=texts.PCIE_ASPM_OFF, l1ss=texts.PCIE_L1SS_NONE),
+    texts.LINK_DEVICE.format(device=GPU, lnkctl2=LOCKED, aspm=texts.PCIE_ASPM_OFF, l1ss=texts.PCIE_L1SS_NONE),
 ]
 
 
 def check_lines(name, words, want):
     """Puts pcie_driver's words into the lines of show_state() and report_link(), and checks them.
 
-    It is needed to show that the words, put together as run.c puts them, give exactly what the
-    user's machine logged on Nov 22. It is used before and after the lock.
+    It is needed to show that the words, put together as run.c puts them, give what the user's
+    machine logged on Nov 22. It is used before and after the lock.
 
     Args:
         name: the check, as one line.
@@ -216,12 +277,12 @@ def check_lines(name, words, want):
         """
         return words.get((address, what), "(none)")
     got = [
-        f"GPU link now: {w(GPU, 'link')}   (GPU max {w(GPU, 'max')}, port max {w(PORT, 'max')})",
-        *(f"{d}: {w(d, 'lnkctl2')}; {w(d, 'aspm')}; {w(d, 'l1ss')}" for d in (PORT, GPU)),
-        *(f"link {p} -> {c}: port {w(p, 'aspm')}, device {w(c, 'aspm')}, {w(c, 'l1ss')}" for p, c in ((PORT, GPU), (ROOT_PORT, SWITCH))),
+        texts.LINK_NOW.format(link=w(GPU, "link"), gpu_max=w(GPU, "max"), port_max=w(PORT, "max")),
+        *(texts.LINK_DEVICE.format(device=d, lnkctl2=w(d, "lnkctl2"), aspm=w(d, "aspm"), l1ss=w(d, "l1ss")) for d in (PORT, GPU)),
+        *(texts.RUN_LINK.format(port=p, device=c, port_aspm=w(p, "aspm"), device_aspm=w(c, "aspm"), device_l1ss=w(c, "l1ss")) for p, c in ((PORT, GPU), (ROOT_PORT, SWITCH))),
     ][:len(want)]
     if got == want:
-        ok(f"{name}: in egpuctl's lines, exactly what the user's machine logged")
+        ok(f"{name}: in egpuctl's lines, what the user's machine logged")
     else:
         fail(f"{name}: egpuctl's lines", "\n".join(f"got  {g}\nwant {w_}" for g, w_ in zip(got, want) if g != w_))
 
@@ -232,13 +293,13 @@ INSIDE = dict(max_speed=4, max_width=16, speed=4, width=16, target=4)
 
 # This laptop's devices ready to lock: (address, register values, pcie.c's words).
 READY_TO_LOCK = [
-    (ROOT_PORT, values(0x1022, Pcie(TYPE_ROOT_PORT, dll_reporting=True, dll_active=True, **fakesys.TUNNEL)), dict(TUNNEL_WORDS, type="root port")),
-    (SWITCH, values(INTEL, Pcie(TYPE_UPSTREAM, **fakesys.TUNNEL)), dict(TUNNEL_WORDS, type="switch upstream port")),
+    (ROOT_PORT, values(0x1022, Pcie(TYPE_ROOT_PORT, dll_reporting=True, dll_active=True, **fakesys.TUNNEL)), dict(TUNNEL_WORDS, type=texts.PCIE_TYPE_ROOT_PORT)),
+    (SWITCH, values(INTEL, Pcie(TYPE_UPSTREAM, **fakesys.TUNNEL)), dict(TUNNEL_WORDS, type=texts.PCIE_TYPE_UPSTREAM)),
     (PORT, values(INTEL, Pcie(TYPE_DOWNSTREAM, max_speed=4, max_width=4, speed=4, width=4, target=4, dll_reporting=True, dll_active=True)), PORT_WORDS),
     (GPU, values(NVIDIA, Pcie(TYPE_ENDPOINT, target=5, **fakesys.GPU_LINK)), GPU_WORDS),
     (GPU_AUDIO, values(NVIDIA, Pcie(TYPE_ENDPOINT, target=5, **fakesys.GPU_LINK)), GPU_WORDS),
-    ("0000:02:01.0", values(INTEL, Pcie(TYPE_DOWNSTREAM, max_speed=4, max_width=4, speed=1, width=0, target=4, dll_reporting=True)), dict(PORT_WORDS, current="2.5GT/s (Gen1)", link="2.5GT/s (Gen1) x0")),
-    ("0000:63:00.0", values(0x1002, Pcie(TYPE_ENDPOINT, **INSIDE)), dict(PORT_WORDS, type="endpoint", link="16GT/s (Gen4) x16")),
+    ("0000:02:01.0", values(INTEL, Pcie(TYPE_DOWNSTREAM, max_speed=4, max_width=4, speed=1, width=0, target=4, dll_reporting=True)), dict(PORT_WORDS, current=speed(1), link=link(1, 0))),
+    ("0000:63:00.0", values(0x1002, Pcie(TYPE_ENDPOINT, **INSIDE)), dict(PORT_WORDS, type=texts.PCIE_TYPE_ENDPOINT, link=link(4, 16))),
 ]
 
 # The words pcie_driver printed for this laptop, by (address, word).
@@ -257,7 +318,7 @@ check_lines("locked", words, LOGGED_AFTER)
 
 # This laptop without the box: the root port alone, the port and the GPU gone.
 NO_BOX = [
-    (ROOT_PORT, values(0x1022, Pcie(TYPE_ROOT_PORT, dll_reporting=True, **fakesys.TUNNEL)), dict(TUNNEL_WORDS, type="root port")),
+    (ROOT_PORT, values(0x1022, Pcie(TYPE_ROOT_PORT, dll_reporting=True, **fakesys.TUNNEL)), dict(TUNNEL_WORDS, type=texts.PCIE_TYPE_ROOT_PORT)),
     (GPU, UNREADABLE, NO_WORDS),
     (PORT, UNREADABLE, NO_WORDS),
 ]
@@ -294,9 +355,9 @@ def every_word(system):
 print("== every word pcie.c has")
 # The three devices' registers and pcie.c's words for them.
 EVERY_WORD = [
-    ("0000:10:00.0", values(NVIDIA, ALL_ON), dict(type="endpoint", max="32GT/s (Gen5)", current="8GT/s (Gen3)", link="8GT/s (Gen3) x16", lnkctl2="target 8GT/s (Gen3), autonomous speed changes OFF", aspm="ASPM L0s+L1", l1ss="L1 substates ON (0xf)")),
-    ("0000:11:00.0", values(INTEL, SOME_ON), dict(type="legacy endpoint", max="5GT/s (Gen2)", current="5GT/s (Gen2)", link="5GT/s (Gen2) x2", lnkctl2="target 5GT/s (Gen2), autonomous speed changes on", aspm="ASPM L0s", l1ss="L1 substates ON (0x5)")),
-    ("0000:12:00.0", values(INTEL, ODD), dict(type="port type 9", max="unknown (6)", current="unknown (0)", link="unknown (0) x0", lnkctl2="target unknown (15), autonomous speed changes on", aspm="ASPM L1", l1ss="L1 substates off")),
+    ("0000:10:00.0", values(NVIDIA, ALL_ON), dict(type=texts.PCIE_TYPE_ENDPOINT, max=speed(5), current=speed(3), link=link(3, 16), lnkctl2=lnkctl2(3, autonomous=False), aspm=texts.PCIE_ASPM_L0S_L1, l1ss=texts.PCIE_L1SS_ON.format(bits=0xf))),
+    ("0000:11:00.0", values(INTEL, SOME_ON), dict(type=texts.PCIE_TYPE_LEGACY_ENDPOINT, max=speed(2), current=speed(2), link=link(2, 2), lnkctl2=lnkctl2(2), aspm=texts.PCIE_ASPM_L0S, l1ss=texts.PCIE_L1SS_ON.format(bits=0x5))),
+    ("0000:12:00.0", values(INTEL, ODD), dict(type=texts.PCIE_TYPE_OTHER.format(value=9), max=speed(6), current=speed(0), link=link(0, 0), lnkctl2=lnkctl2(15), aspm=texts.PCIE_ASPM_L1, l1ss=texts.PCIE_L1SS_OFF)),
 ]
 scenario("ASPM, L1 substates, speeds and types", every_word, EVERY_WORD)
 
@@ -307,7 +368,7 @@ scenario("ASPM, L1 substates, speeds and types", every_word, EVERY_WORD)
 PLAIN = Pcie(TYPE_ENDPOINT, max_speed=4, max_width=4, speed=4, width=4, target=4, l1ss=0xf)
 
 # pcie.c's words for PLAIN.
-PLAIN_WORDS = dict(type="endpoint", max="16GT/s (Gen4)", current="16GT/s (Gen4)", link="16GT/s (Gen4) x4", lnkctl2="target 16GT/s (Gen4), autonomous speed changes on", aspm="ASPM off", l1ss="L1 substates ON (0xf)")
+PLAIN_WORDS = dict(type=texts.PCIE_TYPE_ENDPOINT, max=speed(4), current=speed(4), link=link(4, 4), lnkctl2=lnkctl2(4), aspm=texts.PCIE_ASPM_OFF, l1ss=texts.PCIE_L1SS_ON.format(bits=0xf))
 
 
 def add_plain(system, address, **layout):
@@ -363,14 +424,14 @@ print("== configuration spaces without the registers")
 WITHOUT = [
     ("0000:20:00.0", {"VENDOR_ID.w": INTEL}, NO_WORDS),
     # Without the extended configuration space there are no extended capabilities.
-    ("0000:21:00.0", {**values(NVIDIA, PLAIN), "ECAP_L1PM+08.l": "absent"}, dict(PLAIN_WORDS, l1ss="no L1 substates")),
+    ("0000:21:00.0", {**values(NVIDIA, PLAIN), "ECAP_L1PM+08.l": "absent"}, dict(PLAIN_WORDS, l1ss=texts.PCIE_L1SS_NONE)),
     # What a user without root reads: the header alone, so no capabilities.
     ("0000:22:00.0", {"VENDOR_ID.w": NVIDIA}, NO_WORDS),
     ("0000:23:00.0", UNREADABLE, NO_WORDS),
     ("0000:24:00.0", UNREADABLE, NO_WORDS),
     # One register reads all ones, H3: no value.
-    ("0000:25:00.0", {**values(NVIDIA, PLAIN), "CAP_EXP+30.w": "unreadable"}, dict(PLAIN_WORDS, lnkctl2="LnkCtl2 unreadable")),
-    ("0000:26:00.0", {**values(NVIDIA, PLAIN), "ECAP_L1PM+08.l": "unreadable"}, dict(PLAIN_WORDS, l1ss="no L1 substates")),
+    ("0000:25:00.0", {**values(NVIDIA, PLAIN), "CAP_EXP+30.w": "unreadable"}, dict(PLAIN_WORDS, lnkctl2=texts.PCIE_LNKCTL2_UNREADABLE)),
+    ("0000:26:00.0", {**values(NVIDIA, PLAIN), "ECAP_L1PM+08.l": "unreadable"}, dict(PLAIN_WORDS, l1ss=texts.PCIE_L1SS_NONE)),
     # Nothing at that address.
     ("0000:2f:00.0", UNREADABLE, NO_WORDS),
 ]
@@ -424,13 +485,13 @@ print("== capability lists that loop, or point where no capability can be")
 BROKEN = [
     ("0000:30:00.0", NO_EXP, NO_WORDS),
     ("0000:31:00.0", values(NVIDIA, PLAIN), PLAIN_WORDS),
-    ("0000:32:00.0", {**values(NVIDIA, PLAIN), "ECAP_L1PM+08.l": "absent"}, dict(PLAIN_WORDS, l1ss="no L1 substates")),
+    ("0000:32:00.0", {**values(NVIDIA, PLAIN), "ECAP_L1PM+08.l": "absent"}, dict(PLAIN_WORDS, l1ss=texts.PCIE_L1SS_NONE)),
     ("0000:33:00.0", values(NVIDIA, PLAIN), PLAIN_WORDS),
     # Only its PCI Express capability is malformed; L1 PM Substates is where it belongs.
-    ("0000:34:00.0", {**UNREADABLE, "VENDOR_ID.w": NVIDIA, "ECAP_L1PM+08.l": 0xf}, dict(NO_WORDS, l1ss="L1 substates ON (0xf)")),
-    ("0000:35:00.0", {**values(NVIDIA, PLAIN), "CAP_EXP+30.w": "unreadable"}, dict(PLAIN_WORDS, lnkctl2="LnkCtl2 unreadable")),
-    ("0000:36:00.0", {**values(NVIDIA, PLAIN), "ECAP_L1PM+08.l": "unreadable"}, dict(PLAIN_WORDS, l1ss="no L1 substates")),
-    ("0000:37:00.0", {**values(NVIDIA, PLAIN), "ECAP_L1PM+08.l": "unreadable"}, dict(PLAIN_WORDS, l1ss="no L1 substates")),
+    ("0000:34:00.0", {**UNREADABLE, "VENDOR_ID.w": NVIDIA, "ECAP_L1PM+08.l": 0xf}, dict(NO_WORDS, l1ss=texts.PCIE_L1SS_ON.format(bits=0xf))),
+    ("0000:35:00.0", {**values(NVIDIA, PLAIN), "CAP_EXP+30.w": "unreadable"}, dict(PLAIN_WORDS, lnkctl2=texts.PCIE_LNKCTL2_UNREADABLE)),
+    ("0000:36:00.0", {**values(NVIDIA, PLAIN), "ECAP_L1PM+08.l": "unreadable"}, dict(PLAIN_WORDS, l1ss=texts.PCIE_L1SS_NONE)),
+    ("0000:37:00.0", {**values(NVIDIA, PLAIN), "ECAP_L1PM+08.l": "unreadable"}, dict(PLAIN_WORDS, l1ss=texts.PCIE_L1SS_NONE)),
     ("0000:38:00.0", values(NVIDIA, PLAIN), PLAIN_WORDS),
 ]
 scenario("broken lists", broken, BROKEN)

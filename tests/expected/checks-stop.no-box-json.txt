@@ -4,7 +4,7 @@ result: false no-gpu No NVIDIA GPU on the PCI bus. Is the box on, plugged in and
 steps: 5
 timeline:
   run     udevadm settle --timeout=10
-  info    == Checks
+  info    • Checks
   fail    No NVIDIA GPU on the PCI bus. Is the box on, plugged in and authorized? (boltctl list)
   run     journalctl --sync
   run     sync

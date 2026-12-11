@@ -2,7 +2,7 @@ command: egpuctl link --lock 4
 exit: 1
 timeline:
   run     udevadm settle --timeout=10
-  info    == Checks
+  info    • Checks
   run     modprobe --show-depends nvidia
   run     modprobe --show-depends nvidia_modeset
   run     modprobe --show-depends nvidia_drm

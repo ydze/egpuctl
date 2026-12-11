@@ -27,20 +27,22 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 # testlib is in tests/, which the line above puts on the path.
 from testlib import SYNC, check, check_json_lines, finish, result, run
+# texts too: the texts egpuctl shows, as the tests expect them.
+import texts
 
 # The test program output_driver, as CTest gives it.
 driver = sys.argv[1]
 
 # A message longer than output.c's 2048-byte buffer is cut and marked.
-cut = "x" * (2048 - len(" [message cut]") - 1) + " [message cut]"
+cut = "x" * (2048 - len(texts.OUTPUT_CUT) - 1) + texts.OUTPUT_CUT
 
 # What output_driver prints on stdout in text mode, before it ends: step and info lines.
 text_out = (
     "\n"
-    "== Checks\n"
+    f"{texts.OUTPUT_BULLET}Checks\n"
     "  GPU 0000:03:00.0 (functions: 0000:03:00.0 0000:03:00.1)\n"
     "\n"
-    "== 3/5 Locking the GPU link to 16GT/s (Gen4)\n"
+    f"{texts.OUTPUT_BULLET}3/5 Locking the GPU link to 16GT/s (Gen4)\n"
     "  two lines:\n"
     "    the second with \"quotes\" and a \\ backslash\n"
     f"  {cut}\n"
@@ -67,10 +69,10 @@ json_out = (
 
 # The same messages in the journal, in either mode, as testlib.run() gives them.
 journal = [
-    "egpuctl user.notice == Checks",
+    f"egpuctl user.notice {texts.OUTPUT_BULLET}Checks",
     "egpuctl user.notice GPU 0000:03:00.0 (functions: 0000:03:00.0 0000:03:00.1)",
     "egpuctl user.warning WARN: USB4 low-power states (CLx) are still enabled; 'sudo egpuctl prepare' + reboot turns them off",
-    "egpuctl user.notice == 3/5 Locking the GPU link to 16GT/s (Gen4)",
+    f"egpuctl user.notice {texts.OUTPUT_BULLET}3/5 Locking the GPU link to 16GT/s (Gen4)",
     "egpuctl user.notice two lines:\n    the second with \"quotes\" and a \\ backslash",
     "egpuctl user.warning WARN: a control code \x01 and UTF-8 \u00e4",
     f"egpuctl user.notice {cut}",
@@ -84,7 +86,7 @@ failed = f"egpuctl user.err FAIL: {failure}"
 
 # The messages late prints after the result, which go to the journal only.
 late = [
-    "egpuctl user.notice == 2/5 a step after the result",
+    f"egpuctl user.notice {texts.OUTPUT_BULLET}2/5 a step after the result",
     "egpuctl user.notice an info after the result",
     "egpuctl user.warning WARN: a warning after the result",
     "egpuctl user.err FAIL: a failure after the result",

@@ -62,7 +62,7 @@
     "  1. keeps every port on the eGPU path out of runtime suspend\n" \
     "  2. turns off ASPM and L1 substates on the eGPU's PCIe links\n" \
     "  3. locks the GPU link to one PCIe speed and disables autonomous speed changes\n" \
-    "     (Link Control 2), retrains it, and checks the GPU still answers\n" \
+    "    (Link Control 2), retrains it, and checks the GPU still answers\n" \
     "  4. loads the driver with runtime D3 off and re-checks that nothing was undone\n" \
     "  5. turns on persistence mode, and leaves clocks and power at driver defaults\n" \
     "If a check before step 4 fails, it stops without loading the driver. Ctrl+C\n" \
@@ -81,11 +81,15 @@
     "--lock or --unlock would make, with its old and new value, and the programs it\n" \
     "would run, but change nothing.\n" \
     "\n" \
-    "  GEN             1, 2, 3 or 4: the PCIe generation to lock the link at; the\n" \
-    "                  link runs through USB4, but its speed is PCIe's (4: 16 GT/s)\n" \
-    "  --json          print JSON lines instead of text (for egpuctl-tray)\n" \
-    "  --gpu ADDRESS   pick the GPU if there are several, such as 0000:03:00.0\n" \
-    "  --force         skip the check that the port above the GPU is a switch port"
+    "  GEN\n" \
+    "    1, 2, 3 or 4: the PCIe generation to lock the link at; the link runs through\n" \
+    "    USB4, but its speed is PCIe's (4: 16 GT/s)\n" \
+    "  --json\n" \
+    "    print JSON lines instead of text (for egpuctl-tray)\n" \
+    "  --gpu ADDRESS\n" \
+    "    pick the GPU if there are several, such as 0000:03:00.0\n" \
+    "  --force\n" \
+    "    skip the check that the port above the GPU is a switch port"
 
 #define TXT_HELP_CLOCK \
     "sudo egpuctl clock --lock CLOCKS [--json] [--gpu ADDRESS]\n" \
@@ -106,11 +110,13 @@
     "--plan lock and --plan unlock do every check, read the driver's list, and show\n" \
     "the nvidia-smi calls --lock or --unlock would make, but change nothing.\n" \
     "\n" \
-    "  CLOCKS          low: the lowest memory clock the driver lists, and the lowest\n" \
-    "                  graphics clock it lists with that one; none: the driver's\n" \
-    "                  defaults, as --unlock\n" \
-    "  --json          print JSON lines instead of text (for egpuctl-tray)\n" \
-    "  --gpu ADDRESS   pick the GPU if there are several, such as 0000:03:00.0"
+    "  CLOCKS\n" \
+    "    low: the lowest memory clock the driver lists, and the lowest graphics clock\n" \
+    "    it lists with that one; none: the driver's defaults, as --unlock\n" \
+    "  --json\n" \
+    "    print JSON lines instead of text (for egpuctl-tray)\n" \
+    "  --gpu ADDRESS\n" \
+    "    pick the GPU if there are several, such as 0000:03:00.0"
 
 #define TXT_HELP_STATUS \
     "sudo egpuctl status [--json] [--gpu ADDRESS]\n" \
@@ -128,8 +134,10 @@
     "  - whether the GPU answers on the bus\n" \
     "  - with the driver loaded: link, P-state, clocks and power from nvidia-smi\n" \
     "\n" \
-    "  --json          print one JSON object instead of text\n" \
-    "  --gpu ADDRESS   pick the GPU if there are several, such as 0000:03:00.0"
+    "  --json\n" \
+    "    print one JSON object instead of text\n" \
+    "  --gpu ADDRESS\n" \
+    "    pick the GPU if there are several, such as 0000:03:00.0"
 
 #define TXT_HELP_SYSTEM \
     "sudo egpuctl system --prepare [--json]\n" \
@@ -159,7 +167,8 @@
     "--plan prepare and --plan restore show what --prepare or --restore would\n" \
     "change, but change nothing.\n" \
     "\n" \
-    "  --json   print JSON lines instead of text"
+    "  --json\n" \
+    "    print JSON lines instead of text"
 
 #define TXT_HELP_HELP \
     "egpuctl help\n" \
@@ -174,7 +183,8 @@
     "Shows the program version and the interface version. egpuctl-tray checks the\n" \
     "interface version and runs only an egpuctl that has the one it expects.\n" \
     "\n" \
-    "  --json   print one JSON object instead of text"
+    "  --json\n" \
+    "    print one JSON object instead of text"
 
 /** @} */
 
@@ -185,6 +195,18 @@
 /** @{ */
 /** `%s`: the program version, such as "1.0.0-dev"; `%d`: the interface version. */
 #define TXT_VERSION "egpuctl %s (interface %d)"
+/** @} */
+
+/**
+ * @name Output: the bullet
+ * What starts a step's title and a closing text, on the terminal and in the journal (output.c).
+ */
+/** @{ */
+/**
+ * A bullet, U+2022, and a space: two columns, so that the messages under a title, indented by
+ * two, line up with it. The one text that isn't plain ASCII.
+ */
+#define TXT_OUTPUT_BULLET "\u2022 "
 /** @} */
 
 /**
@@ -527,12 +549,12 @@
 /**
  * @name Dry runs
  * The plans of every command (--plan): every step's title ends in TXT_DRY_RUN_STEP, and the
- * result is TXT_DRY_RUN_DONE, on the terminal after "== ".
+ * result is TXT_DRY_RUN_DONE, on the terminal after the bullet.
  */
 /** @{ */
 #define TXT_DRY_RUN_STEP " (dry run)"
 #define TXT_DRY_RUN_DONE "Dry run: nothing was changed."
-#define TXT_DRY_RUN_CLOSING "== " TXT_DRY_RUN_DONE
+#define TXT_DRY_RUN_CLOSING TXT_OUTPUT_BULLET TXT_DRY_RUN_DONE
 /** @} */
 
 /**
@@ -568,8 +590,8 @@
 #define TXT_PREPARE_DONE "Done. Reboot now."
 /** The closing text on the terminal. */
 #define TXT_PREPARE_CLOSING \
-    "== " TXT_PREPARE_DONE " After the reboot the eGPU stays unused until you run:\n" \
-    "       sudo egpuctl link --lock 4"
+    TXT_OUTPUT_BULLET TXT_PREPARE_DONE " After the reboot the eGPU stays unused until you run:\n" \
+    "    sudo egpuctl link --lock 4"
 /** @} */
 
 /**
@@ -584,7 +606,7 @@
 #define TXT_RESTORE_REMOVED "Removed %s"
 /** `%s`: the file. */
 #define TXT_RESTORE_WOULD_REMOVE "Would remove %s"
-/** `%s`: the block file. */
+/** No block file, or no softdep file; `%s`: that file. */
 #define TXT_RESTORE_BLOCK_ABSENT "%s is not there; nothing to remove"
 /** `%s`: the kernel parameters. */
 #define TXT_RESTORE_PARAMS_REMOVED "Removed from the kernel command line: %s"
@@ -596,8 +618,8 @@
 #define TXT_RESTORE_DONE "Done. Reboot to return to the normal setup."
 /** The closing text on the terminal. */
 #define TXT_RESTORE_CLOSING \
-    "== " TXT_RESTORE_DONE " Note: without the link lock, the NVIDIA\n" \
-    "   driver loads at boot as before, and rendering on the eGPU will reset the laptop again."
+    TXT_OUTPUT_BULLET TXT_RESTORE_DONE " Note: without the link lock, the NVIDIA\n" \
+    "  driver loads at boot as before, and rendering on the eGPU will reset the laptop again."
 /** @} */
 
 /**
@@ -625,27 +647,27 @@
 /** @{ */
 #define TXT_RUN_LOADED_NO_BLOCK \
     "The NVIDIA driver is already loaded%s.\n" \
-    "    The boot blacklist only stops automatic loading. Apps that use the NVIDIA libraries load\n" \
-    "    the driver through NVIDIA's helper (nvidia-modprobe), and that ignores the blacklist.\n" \
-    "    Fix: run 'sudo egpuctl system --prepare', which blocks that too, then reboot."
+    "  The boot blacklist only stops automatic loading. Apps that use the NVIDIA libraries load\n" \
+    "  the driver through NVIDIA's helper (nvidia-modprobe), and that ignores the blacklist.\n" \
+    "  Fix: run 'sudo egpuctl system --prepare', which blocks that too, then reboot."
 #define TXT_RUN_LOADED_NO_BLACKLIST \
     "The NVIDIA driver is already loaded%s.\n" \
-    "    The boot parameters are not active in this boot (they are missing from /proc/cmdline).\n" \
-    "    Check that 'update-grub' finished without errors ('sudo egpuctl system --prepare' runs it again),\n" \
-    "    then reboot."
+    "  The boot parameters are not active in this boot (they are missing from /proc/cmdline).\n" \
+    "  Check that 'update-grub' finished without errors ('sudo egpuctl system --prepare' runs it again),\n" \
+    "  then reboot."
 #define TXT_RUN_LOADED \
     "The NVIDIA driver is already loaded%s, so the link can't be changed safely.\n" \
-    "    If you already set up the eGPU in this boot, there is nothing to do: 'sudo egpuctl status'\n" \
-    "    shows the state. Otherwise send the output of:\n" \
-    "        journalctl -b -o short-monotonic | grep -m8 -iE 'nvidia|NVRM|egpuctl'"
+    "  If you already set up the eGPU in this boot, there is nothing to do: 'sudo egpuctl status'\n" \
+    "  shows the state. Otherwise send the output of:\n" \
+    "    journalctl -b -o short-monotonic | grep -m8 -iE 'nvidia|NVRM|egpuctl'"
 /**
  * Both blocks in place, but modprobe gets past the one for apps, which the warnings before it
  * say.
  */
 #define TXT_RUN_LOADED_SKIPPED \
     "The NVIDIA driver is already loaded%s, so the link can't be changed safely.\n" \
-    "    Both blocks are in place, but modprobe gets past the block for apps (see above), so\n" \
-    "    the driver may have loaded on its own. Fix the block as said above, then reboot."
+    "  Both blocks are in place, but modprobe gets past the block for apps (see above), so\n" \
+    "  the driver may have loaded on its own. Fix the block as said above, then reboot."
 /** `%lld`: when the driver loaded, in seconds after boot. */
 #define TXT_RUN_LOADED_AT " (it was loaded %lld s after boot)"
 /** @} */
@@ -795,11 +817,11 @@
  * laptop reset. `%s`: the speed of the lock.
  */
 #define TXT_RUN_READY \
-    "== Ready. The eGPU link is locked at %s and the NVIDIA driver is loaded.\n" \
-    "   Start games with prime-run (Steam launch options: prime-run %%command%%).\n" \
-    "   If the laptop ever resets, after it boots again run:\n" \
-    "       sudo journalctl -b -1 -t egpuctl   (how far egpuctl got)\n" \
-    "       sudo journalctl -b 0 -g \"reset reason\"   (why the laptop reset)"
+    TXT_OUTPUT_BULLET "Ready. The eGPU link is locked at %s and the NVIDIA driver is loaded.\n" \
+    "  Start games with prime-run (Steam launch options: prime-run %%command%%).\n" \
+    "  If the laptop ever resets, after it boots again run:\n" \
+    "    sudo journalctl -b -1 -t egpuctl   (how far egpuctl got)\n" \
+    "    sudo journalctl -b 0 -g \"reset reason\"   (why the laptop reset)"
 /** @} */
 
 /**

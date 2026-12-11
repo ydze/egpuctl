@@ -2,7 +2,7 @@ command: egpuctl link --plan lock 4
 exit: 1
 timeline:
   run     udevadm settle --timeout=10
-  info    == Checks (dry run)
+  info    • Checks (dry run)
   fail    No NVIDIA GPU on the PCI bus. Is the box on, plugged in and authorized? (boltctl list)
   run     journalctl --sync
   run     sync

@@ -290,15 +290,15 @@ void output_step(unsigned n, unsigned total, const char *format, ...)
         json_add_string(&line, "title", title);
         print_event_line(&line);
     } else if (n > 0) {
-        (void)printf("\n== %u/%u %s\n", n, total, title);
+        (void)printf("\n" TXT_OUTPUT_BULLET "%u/%u %s\n", n, total, title);
     } else {
-        (void)printf("\n== %s\n", title);
+        (void)printf("\n" TXT_OUTPUT_BULLET "%s\n", title);
     }
 
     if (n > 0) {
-        syslog(LOG_NOTICE, "== %u/%u %s", n, total, title);
+        syslog(LOG_NOTICE, TXT_OUTPUT_BULLET "%u/%u %s", n, total, title);
     } else {
-        syslog(LOG_NOTICE, "== %s", title);
+        syslog(LOG_NOTICE, TXT_OUTPUT_BULLET "%s", title);
     }
 }
 

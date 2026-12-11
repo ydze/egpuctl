@@ -36,6 +36,8 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 # testlib is in tests/, which the line above puts on the path.
 from testlib import check, fail, finish, ok, result
+# texts too: the texts egpuctl shows, as the tests expect them.
+import texts
 # testlib puts tests/fakesystem, where fakesys is, on the path.
 import fakesys
 from fakesys import AMD, AUDIO, BRIDGE, GPU, GPU_AUDIO, NVIDIA, PORT, ROOT_PORT, SWITCH, TYPE_ENDPOINT, TYPE_ROOT_PORT, VGA, Pcie
@@ -53,12 +55,6 @@ SYNC = [("journalctl", ["--sync"]), ("sync", [])]
 # The lock record's path, which the unlock's record replaces.
 RECORD_FILE = "/run/egpuctl/state.json"
 
-# What a plan's step titles end with.
-DRY = " (dry run)"
-
-# A plan's last line.
-DRY_DONE = "Dry run: nothing was changed."
-
 # Runs egpuctl as the user, not root.
 AS_USER = ("/usr/bin/unshare", "--map-user=1000", "--map-group=1000")
 
@@ -72,35 +68,23 @@ LNKCTL2, L1SS = "CAP_EXP+30.w", "ECAP_L1PM+08.l"
 # speed changes.
 LOCK_MASK = 0x002f
 
-# The title of the unlock's step.
-UNLOCK_STEP = "Unlocking the GPU link"
-
 # The result of the unlock on this laptop.
-UNLOCKED = f"Link unlocked: Link Control 2 back at the defaults on {PORT} and {GPU}"
+UNLOCKED = texts.UNLOCK_DONE.format(port=PORT, gpu=GPU)
 
 # What a plan says of the record it would write.
-WOULD_RECORD = f"Would record the unlock in {RECORD_FILE}"
-
-# The end of a failure that keeps the link locked because something could be at work on the GPU.
-STAYS_LOCKED = "so the link stays locked: unlocked, it could change speed, which resets the laptop. Reboot to unlock it."
+WOULD_RECORD = texts.UNLOCK_WOULD_RECORD.format(file=RECORD_FILE)
 
 # The failure when the driver is loaded.
-DRIVER_LOADED = ("driver-already-loaded", f"The NVIDIA driver is loaded, {STAYS_LOCKED}")
+DRIVER_LOADED = ("driver-already-loaded", texts.UNLOCK_DRIVER_LOADED)
 
 # The failure when no NVIDIA GPU is on the bus.
-NO_GPU = ("no-gpu", "No NVIDIA GPU on the PCI bus. Is the box on, plugged in and authorized? (boltctl list)")
+NO_GPU = ("no-gpu", texts.EGPU_NO_GPU)
 
 # The failure while another egpuctl holds the run lock.
-BUSY = ("busy", "Another egpuctl link --lock, link --unlock, clock --lock, clock --unlock, system --prepare or system --restore is running. Try again once it has finished.")
-
-# The end of the failure when the GPU changed since the checks.
-CHANGED_END = " Nothing more is written, and the driver was NOT loaded. Run it again once the box has settled."
+BUSY = ("busy", texts.RUNLOCK_BUSY)
 
 # The failure when the GPU went away or came back since the checks (H1).
-GPU_GONE = ("gpu-changed", f"The GPU {GPU} went away or came back since the checks.{CHANGED_END}")
-
-# The start of the warning when the lock record can't be written.
-RECORD_WRITE_FAILED = f"Could not write the lock record {RECORD_FILE}: "
+GPU_GONE = ("gpu-changed", texts.RUN_GPU_GONE.format(gpu=GPU))
 
 
 def bound_to(driver):
@@ -115,7 +99,7 @@ def bound_to(driver):
     Returns:
         A tuple (result code, message).
     """
-    return ("gpu-bound", f"The GPU is bound to the '{driver}' driver, {STAYS_LOCKED}")
+    return ("gpu-bound", texts.UNLOCK_GPU_BOUND.format(driver=driver))
 
 
 def no_max(device):
@@ -130,7 +114,7 @@ def no_max(device):
     Returns:
         A tuple (result code, message).
     """
-    return ("write-failed", f"Cannot read the Max Link Speed of {device}, so its default target is unknown; nothing was changed.")
+    return ("write-failed", texts.UNLOCK_NO_MAX.format(device=device))
 
 
 def unlock_failed(device):
@@ -145,11 +129,11 @@ def unlock_failed(device):
     Returns:
         A tuple (result code, message).
     """
-    return ("write-failed", f"Could not unlock the link: Link Control 2 of {device} couldn't be written; nothing was changed.")
+    return ("write-failed", texts.UNLOCK_FAILED.format(device=device))
 
 
 # The failure when the GPU's write fails, and the port is put back.
-UNDONE = ("write-failed", f"Could not unlock the link: Link Control 2 of {GPU} couldn't be written, and {PORT} is back as it was, so the link stays as it was.")
+UNDONE = ("write-failed", texts.UNLOCK_UNDONE.format(gpu=GPU, port=PORT))
 
 
 def held(name):
@@ -163,7 +147,7 @@ def held(name):
     Returns:
         The warning's text.
     """
-    return f"{name} came while egpuctl unlocked the link; held until both ends were back at the defaults"
+    return texts.UNLOCK_HELD.format(signal=name)
 
 
 def speed_stays(now, can):
@@ -179,7 +163,7 @@ def speed_stays(now, can):
     Returns:
         The line's text.
     """
-    return f"The link stays at {now} until it trains again, at a reboot or a replug; both ends can do {can}"
+    return texts.UNLOCK_SPEED_STAYS.format(speed=now, top=can)
 
 
 def unlock_write(value):
@@ -211,7 +195,7 @@ def would_write(device, write, now, then):
     Returns:
         The line's text, which ends with "(no change)" when the write changes nothing.
     """
-    return f"Would write {device} {write}: {now:04x} -> {then:04x}" + (" (no change)" if now == then else "")
+    return texts.RUN_WOULD_WRITE.format(device=device, write=write, now=f"{now:04x}", then=f"{then:04x}", change=texts.RUN_NO_CHANGE if now == then else "")
 
 
 def cannot_write(device, write):
@@ -226,7 +210,7 @@ def cannot_write(device, write):
     Returns:
         The warning's text.
     """
-    return f"Cannot write {device} {write}: the write failed"
+    return texts.RUN_CANNOT_WRITE.format(device=device, write=write, why=texts.RUN_WRITE_REFUSED)
 
 
 # ---- the messages, as (kind, text), and what output.c makes of them
@@ -311,8 +295,8 @@ def expected(events, json_mode, fails, done):
     out, err, journal = [], [], []
     for kind, text in events:
         if kind == "step":
-            out.append(line("step", n=0, total=0, title=text) if json_mode else f"\n== {text}\n")
-            journal.append(f"egpuctl user.notice == {text}")
+            out.append(line("step", n=0, total=0, title=text) if json_mode else f"\n{texts.OUTPUT_BULLET}{text}\n")
+            journal.append(f"egpuctl user.notice {texts.OUTPUT_BULLET}{text}")
         elif kind == "info":
             out.append(line("info", text=text) if json_mode else f"  {text}\n")
             journal.append(f"egpuctl user.notice {text}")
@@ -330,9 +314,9 @@ def expected(events, json_mode, fails, done):
         if json_mode:
             out.append(result(True, "done", done).decode())
     elif json_mode:
-        out.append(result(True, "done", DRY_DONE).decode())
+        out.append(result(True, "done", texts.DRY_RUN_DONE).decode())
     else:
-        out.append(f"\n== {DRY_DONE}\n")
+        out.append(f"\n{texts.DRY_RUN_CLOSING}\n")
     return "".join(out).encode(), "".join(err).encode(), journal
 
 
@@ -378,6 +362,16 @@ def unlocked_value(system, device):
     return (register(system, device, LNKCTL2) & ~LOCK_MASK) | (register(system, device, LINK_CAPABILITIES) & 0xf)
 
 
+# pcie.c's words for each speed, by generation.
+SPEEDS = {
+    1: texts.PCIE_SPEED_GEN1,
+    2: texts.PCIE_SPEED_GEN2,
+    3: texts.PCIE_SPEED_GEN3,
+    4: texts.PCIE_SPEED_GEN4,
+    5: texts.PCIE_SPEED_GEN5,
+}
+
+
 def speed(gen):
     """Gives a link speed in words, as pcie_speed_text() does.
 
@@ -389,13 +383,7 @@ def speed(gen):
     Returns:
         The words, such as "16GT/s (Gen4)", or "unknown (N)".
     """
-    return {
-        1: "2.5GT/s (Gen1)",
-        2: "5GT/s (Gen2)",
-        3: "8GT/s (Gen3)",
-        4: "16GT/s (Gen4)",
-        5: "32GT/s (Gen5)",
-    }.get(gen, f"unknown ({gen})")
+    return SPEEDS.get(gen, texts.PCIE_SPEED_UNKNOWN.format(value=gen))
 
 
 def state_lines(system, path=LAPTOP, lnkctl2=None):
@@ -431,12 +419,14 @@ def state_lines(system, path=LAPTOP, lnkctl2=None):
         """
         return speed(register(system, device, LINK_CAPABILITIES) & 0xf)
 
-    lines = [info(f"GPU link now: {speed(status & 0xf)} x{status >> 4 & 0x3f}   (GPU max {max_speed(gpu)}, port max {max_speed(port)})")]
+    link = texts.PCIE_LINK.format(speed=speed(status & 0xf), width=status >> 4 & 0x3f)
+    lines = [info(texts.LINK_NOW.format(link=link, gpu_max=max_speed(gpu), port_max=max_speed(port)))]
     for device in (port, gpu):
         value = lnkctl2.get(device, register(system, device, LNKCTL2))
-        aspm = ("ASPM off", "ASPM L0s", "ASPM L1", "ASPM L0s+L1")[register(system, device, ASPM) & 3]
-        l1ss = register(system, device, L1SS)
-        lines.append(info(f"{device}: target {speed(value & 0xf)}, autonomous speed changes {'OFF' if value & 0x20 else 'on'}; {aspm}; {'no L1 substates' if l1ss is None else 'L1 substates off'}"))
+        words = texts.PCIE_LNKCTL2.format(target=speed(value & 0xf), autonomous=texts.PCIE_AUTONOMOUS_OFF if value & 0x20 else texts.PCIE_AUTONOMOUS_ON)
+        aspm = (texts.PCIE_ASPM_OFF, texts.PCIE_ASPM_L0S, texts.PCIE_ASPM_L1, texts.PCIE_ASPM_L0S_L1)[register(system, device, ASPM) & 3]
+        l1ss = texts.PCIE_L1SS_NONE if register(system, device, L1SS) is None else texts.PCIE_L1SS_OFF
+        lines.append(info(texts.LINK_DEVICE.format(device=device, lnkctl2=words, aspm=aspm, l1ss=l1ss)))
     return lines
 
 
@@ -455,9 +445,9 @@ def checks(path=LAPTOP, functions=(GPU, GPU_AUDIO), dry=False):
         The messages.
     """
     return [
-        step("Checks" + (DRY if dry else "")),
-        info(f"GPU {path[0]} (functions: {' '.join(functions)})"),
-        info(f"Path from GPU to the laptop: {' '.join(path)}"),
+        step(texts.RUN_STEP_CHECKS + (texts.DRY_RUN_STEP if dry else "")),
+        info(texts.RUN_GPU.format(gpu=path[0], functions=" ".join(functions))),
+        info(texts.EGPU_PATH.format(path=" ".join(path))),
     ]
 
 
@@ -475,7 +465,7 @@ def before(system, path=LAPTOP, dry=False):
     Returns:
         The messages.
     """
-    return [step("Before" + (DRY if dry else "")), *state_lines(system, path)]
+    return [step(texts.RUN_STEP_BEFORE + (texts.DRY_RUN_STEP if dry else "")), *state_lines(system, path)]
 
 
 def unlocking(system, path=LAPTOP):
@@ -491,7 +481,7 @@ def unlocking(system, path=LAPTOP):
         The messages.
     """
     gpu, port = path[0], path[1]
-    return [step(UNLOCK_STEP), *state_lines(system, path, {port: unlocked_value(system, port), gpu: unlocked_value(system, gpu)})]
+    return [step(texts.UNLOCK_STEP), *state_lines(system, path, {port: unlocked_value(system, port), gpu: unlocked_value(system, gpu)})]
 
 
 def unlock_plan(system, path=LAPTOP):
@@ -506,7 +496,7 @@ def unlock_plan(system, path=LAPTOP):
     Returns:
         The messages.
     """
-    events = [step(UNLOCK_STEP + DRY)]
+    events = [step(texts.UNLOCK_STEP + texts.DRY_RUN_STEP)]
     for device in (path[1], path[0]):
         events.append(info(would_write(device, unlock_write(register(system, device, LINK_CAPABILITIES) & 0xf), register(system, device, LNKCTL2), unlocked_value(system, device))))
     return events + [info(WOULD_RECORD)]
@@ -829,7 +819,7 @@ def unlocked(path=LAPTOP):
     Returns:
         The text.
     """
-    return f"Link unlocked: Link Control 2 back at the defaults on {path[1]} and {path[0]}"
+    return texts.UNLOCK_DONE.format(port=path[1], gpu=path[0])
 
 
 def unlock(system, path=LAPTOP, functions=(GPU, GPU_AUDIO), end=()):
@@ -853,8 +843,8 @@ def unlock(system, path=LAPTOP, functions=(GPU, GPU_AUDIO), end=()):
 UNLOCK_CALLS = [*SYNC, *SYNC]
 
 print("== the preflight: root, then kernel lockdown, before anything")
-scenario("not root", laptop(), [], fails=("not-root", "Please run with sudo."), locks=False, prefix=AS_USER)
-scenario("lockdown", then(laptop(), lambda s: s.set_lockdown("integrity")), [], fails=("lockdown", "Kernel lockdown is on (usually because of Secure Boot), which blocks PCI register writes."), locks=False)
+scenario("not root", laptop(), [], fails=("not-root", texts.PREFLIGHT_NOT_ROOT), locks=False, prefix=AS_USER)
+scenario("lockdown", then(laptop(), lambda s: s.set_lockdown("integrity")), [], fails=("lockdown", texts.PREFLIGHT_LOCKDOWN), locks=False)
 
 print("== the unlock on this laptop: Link Control 2 of the port, then of the GPU, at the defaults")
 scenario("locked by link --lock: unlocked", laptop(), unlock, UNLOCK_CALLS, done=UNLOCKED, record=recorded, changes=unlocked_files)
@@ -896,7 +886,7 @@ def link_at_gen3(system):
     system.patch_config(GPU, offset, width, register(system, GPU, LINK_STATUS) & ~0xf | 3)
 
 
-scenario("the link below what both ends can do: it stays there, as nothing retrains it", then(laptop(), link_at_gen3), lambda s: unlock(s, end=[info(speed_stays("8GT/s (Gen3)", "16GT/s (Gen4)"))]), UNLOCK_CALLS, done=UNLOCKED, record=recorded, changes=unlocked_files)
+scenario("the link below what both ends can do: it stays there, as nothing retrains it", then(laptop(), link_at_gen3), lambda s: unlock(s, end=[info(speed_stays(speed(3), speed(4)))]), UNLOCK_CALLS, done=UNLOCKED, record=recorded, changes=unlocked_files)
 
 print("== its plan: every check, and the two writes; no change, no run lock, no record")
 scenario("--plan unlock", laptop(), lambda s: checks(dry=True) + before(s, dry=True) + unlock_plan(s), plan=True)
@@ -924,9 +914,9 @@ def desktop(system):
 
 
 # The failure when the port above the GPU is a root port.
-NOT_SWITCH = ("not-switch-port", f"{ROOT_PORT} above the GPU is a root port, not an eGPU switch port. Stopping.")
+NOT_SWITCH = ("not-switch-port", texts.RUN_NOT_SWITCH_PORT.format(port=ROOT_PORT, kind=texts.PCIE_TYPE_ROOT_PORT))
 scenario("a root port above the GPU", desktop, [step("Checks")], fails=NOT_SWITCH)
-scenario("--plan unlock, a root port above the GPU", desktop, [step("Checks" + DRY)], fails=NOT_SWITCH, plan=True)
+scenario("--plan unlock, a root port above the GPU", desktop, [step(texts.RUN_STEP_CHECKS + texts.DRY_RUN_STEP)], fails=NOT_SWITCH, plan=True)
 scenario("--plan unlock --force, a root port above the GPU", desktop, lambda s: (checks(DESKTOP, DESKTOP_FUNCTIONS, dry=True) + before(s, DESKTOP, dry=True) + unlock_plan(s, DESKTOP)), plan=True, args=("--force",))
 scenario("--unlock --force, a root port above the GPU", desktop, lambda s: unlock(s, DESKTOP, DESKTOP_FUNCTIONS), UNLOCK_CALLS, done=unlocked(DESKTOP), record=lambda s: recorded(s, DESKTOP), changes=lambda s: unlocked_files(s, DESKTOP), args=("--force",))
 
@@ -985,20 +975,20 @@ def max_speed_unreadable(device):
 
 
 for plan in (False, True):
-    checks_step = [step("Checks" + (DRY if plan else ""))]
+    checks_step = [step(texts.RUN_STEP_CHECKS + (texts.DRY_RUN_STEP if plan else ""))]
     word = "--plan unlock" if plan else "--unlock"
     scenario(f"{word}: the driver loaded", laptop(driver=True), checks_step, fails=DRIVER_LOADED, plan=plan)
     scenario(f"{word}: the driver loaded, not locked", laptop(locked=False, driver=True), checks_step, fails=DRIVER_LOADED, plan=plan)
     scenario(f"{word}: the GPU bound to vfio-pci", bound("vfio-pci"), checks_step, fails=bound_to("vfio-pci"), plan=plan)
     scenario(f"{word}: no box", laptop(box=False), checks_step, fails=NO_GPU, plan=plan)
-    scenario(f"{word}: --gpu an address not on the bus", laptop(), checks_step, fails=("gpu-not-found", "GPU address '0000:04:00.0' not found"), args=("--gpu", "0000:04:00.0"), plan=plan)
+    scenario(f"{word}: --gpu an address not on the bus", laptop(), checks_step, fails=("gpu-not-found", texts.EGPU_NOT_FOUND.format(address="0000:04:00.0")), args=("--gpu", "0000:04:00.0"), plan=plan)
     for device in (PORT, GPU):
         scenario(f"{word}: the Max Link Speed of {device} unreadable", then(laptop(), max_speed_unreadable(device)), checks(dry=plan), fails=no_max(device), plan=plan)
 
 print("== writes that fail: both ends or neither")
-scenario("the port's write fails: nothing changed, the record as it was", then(laptop(), lambda s: s.set_record(fakesys.record(inode=s.inode(GPU)))), lambda s: (checks() + before(s) + [step(UNLOCK_STEP), warn(cannot_write(PORT, unlock_write(4)))]), SYNC, fails=unlock_failed(PORT), prefix=read_only(PORT))
-scenario("the GPU's write fails: the port back as it was, the record as it was", then(laptop(), lambda s: s.set_record(fakesys.record(inode=s.inode(GPU)))), lambda s: (checks() + before(s) + [step(UNLOCK_STEP), warn(cannot_write(GPU, unlock_write(5))), warn(f"Could not write Link Control 2 on {GPU}; putting {PORT} back as it was")]), SYNC, fails=UNDONE, prefix=read_only(GPU))
-scenario("both writes fail", laptop(), lambda s: (checks() + before(s) + [step(UNLOCK_STEP), warn(cannot_write(PORT, unlock_write(4)))]), SYNC, fails=unlock_failed(PORT), prefix=read_only(PORT, GPU))
+scenario("the port's write fails: nothing changed, the record as it was", then(laptop(), lambda s: s.set_record(fakesys.record(inode=s.inode(GPU)))), lambda s: (checks() + before(s) + [step(texts.UNLOCK_STEP), warn(cannot_write(PORT, unlock_write(4)))]), SYNC, fails=unlock_failed(PORT), prefix=read_only(PORT))
+scenario("the GPU's write fails: the port back as it was, the record as it was", then(laptop(), lambda s: s.set_record(fakesys.record(inode=s.inode(GPU)))), lambda s: (checks() + before(s) + [step(texts.UNLOCK_STEP), warn(cannot_write(GPU, unlock_write(5))), warn(texts.UNLOCK_GPU_FAILED.format(gpu=GPU, port=PORT))]), SYNC, fails=UNDONE, prefix=read_only(GPU))
+scenario("both writes fail", laptop(), lambda s: (checks() + before(s) + [step(texts.UNLOCK_STEP), warn(cannot_write(PORT, unlock_write(4)))]), SYNC, fails=unlock_failed(PORT), prefix=read_only(PORT, GPU))
 
 print("== H1: the target checked again after the sync, right before the writes")
 
@@ -1018,7 +1008,7 @@ def gpu_back_at_sync(system):
     system.add_program("journalctl", at_sync(f"cp -a {gpu} {gpu}.new && rm -rf {gpu} && mv {gpu}.new {gpu}\n"))
 
 
-scenario("the GPU comes back at the sync: nothing written", gpu_back_at_sync, lambda s: checks() + before(s) + [step(UNLOCK_STEP)], SYNC, fails=GPU_GONE)
+scenario("the GPU comes back at the sync: nothing written", gpu_back_at_sync, lambda s: checks() + before(s) + [step(texts.UNLOCK_STEP)], SYNC, fails=GPU_GONE)
 
 print("== R3: Ctrl+C and termination signals held from the first change to the end")
 # Runs egpuctl with the signals R3 holds as they are by default, however the tests were started,
@@ -1080,7 +1070,7 @@ for holder in holders:
     holder.close()
 
 print("== a lock record that can't be written: a warning; the result stands")
-scenario("the record's path a folder", then(laptop(), lambda s: os.makedirs(s.path(RECORD_FILE))), lambda s: unlock(s)[:-1] + [info(UNLOCKED), warn(RECORD_WRITE_FAILED + "Is a directory")], UNLOCK_CALLS, done=UNLOCKED, changes=unlocked_files)
+scenario("the record's path a folder", then(laptop(), lambda s: os.makedirs(s.path(RECORD_FILE))), lambda s: unlock(s)[:-1] + [info(UNLOCKED), warn(texts.RECORD_WRITE_FAILED.format(file=RECORD_FILE, reason="Is a directory"))], UNLOCK_CALLS, done=UNLOCKED, changes=unlocked_files)
 
 print(f"  ({scenarios} runs)")
 finish()

@@ -112,6 +112,8 @@ One question is still open; ask the user when the step that needs the answer com
 | Rollout's stage 3 passed, in the user's judgement: egpuctl works as intended | Dec 11 |
 | The tray is locked: none of its steps starts until the user gives the go-ahead | Dec 11 |
 | The user pushes to `origin` (github.com/ydze/egpuctl) themselves, from time to time; Claude Code pushes nothing | Dec 11 |
+| The tests keep their own copy of every text they compare, `tests/texts.py`; a text changes there and in `texts.h` | Dec 11 |
+| How a text looks (conventions.md, Texts): `• ` for a step's title and a closing text, the one character outside ASCII, written `\u2022` in the sources; `[!]`, `[X]`, `WARN:` and `FAIL:` stay; each line at column 1 or indented by two per level; a help option's description on the line below it | Dec 11 |
 | Folder names `egpuctl/` and `egpuctl-tray/` in the repository | Nov 14 |
 | Program names egpuctl and egpuctl-tray | Oct 23 |
 | Every text in texts.h, as `#define` literals the compiler checks, compiled in | Oct 23 |

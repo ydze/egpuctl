@@ -288,10 +288,12 @@ void blocks_prepare(const struct args *args)
 // ---- restore.
 
 /**
- * @brief Removes a file, or for a dry run says it would.
+ * @brief Removes a file, or for a dry run says it would; where it isn't there, says so.
  *
- * @details Removes the file, or a link at its path, and says so. It is needed for each file
- * restore takes away. It is used by restore, for the block file and the softdep file.
+ * @details Removes the file, or a link to one at its path, and says so. Where no file is there,
+ * or a folder or a device is, it says there is nothing to remove and leaves the path alone. It is
+ * needed for each file restore takes away. It is used by restore, for the block file and the
+ * softdep file.
  *
  * @param[in] path     The file.
  * @param[in] dry_run  Whether only to say what it would do.
@@ -300,6 +302,10 @@ void blocks_prepare(const struct args *args)
  */
 static void remove_file(const char *path, bool dry_run)
 {
+    if (!files_is_file(path)) {
+        output_info(TXT_RESTORE_BLOCK_ABSENT, path);
+        return;
+    }
     if (dry_run) {
         output_info(TXT_RESTORE_WOULD_REMOVE, path);
         return;
@@ -353,16 +359,10 @@ void blocks_restore(const struct args *args)
     }
 
     output_step(0, 0, dry_run ? TXT_RESTORE_STEP_BLOCKS_DRY : TXT_RESTORE_STEP_BLOCKS);
-    if (files_is_file(HOST_BLOCK_FILE)) {
-        remove_file(HOST_BLOCK_FILE, dry_run);
-    } else {
-        output_info(TXT_RESTORE_BLOCK_ABSENT, HOST_BLOCK_FILE);
-    }
-    // Where the softdep file isn't there, nothing is said: prepare wrote the block file alone
-    // before the driver 620 called for the softdep file, so a laptop set up then has none.
-    if (files_is_file(HOST_SOFTDEP_FILE)) {
-        remove_file(HOST_SOFTDEP_FILE, dry_run);
-    }
+    remove_file(HOST_BLOCK_FILE, dry_run);
+    // Prepare wrote the block file alone before the driver 620 called for the softdep file, so a
+    // laptop set up then has none, and restore says so as of a missing block file.
+    remove_file(HOST_SOFTDEP_FILE, dry_run);
     read_grub();
     remove_params(dry_run);
     // Always, even where the GRUB file had no parameters: the menu may still hold them, or a part

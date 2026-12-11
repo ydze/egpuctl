@@ -28,6 +28,8 @@ import time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 # testlib is in tests/, which the line above puts on the path.
 from testlib import fail, finish, ok, run
+# texts too: the texts egpuctl shows, as the tests expect them.
+import texts
 # testlib puts tests/fakesystem, where fakesys is, on the path.
 import fakesys
 
@@ -306,11 +308,11 @@ scenario("2 MB: cut, and still read to the end", "update-grub", "exited 0", ok_=
 print("== how it ends")
 scenario("exit 3", "systemctl", "exited 3", script="exit 3")
 scenario("killed by a signal of its own", "systemctl", "signaled 10", script="kill -USR1 $$")
-scenario("not installed", "update-grub", "not-started 13", installed=False, calls=0, **dict(zip(("err", "journal"), warned("update-grub could not be started: Permission denied"))))
+scenario("not installed", "update-grub", "not-started 13", installed=False, calls=0, **dict(zip(("err", "journal"), warned(texts.PROGRAM_NOT_STARTED.format(program="update-grub", reason="Permission denied")))))
 scenario("8 arguments", "udevadm", "exited 0", ok_=True, args=[str(n) for n in range(8)])
-scenario("9 arguments: more than egpuctl ever passes", "udevadm", "not-started 7", calls=0, args=[str(n) for n in range(9)], **dict(zip(("err", "journal"), warned("udevadm could not be started: Argument list too long"))))
+scenario("9 arguments: more than egpuctl ever passes", "udevadm", "not-started 7", calls=0, args=[str(n) for n in range(9)], **dict(zip(("err", "journal"), warned(texts.PROGRAM_NOT_STARTED.format(program="udevadm", reason="Argument list too long")))))
 scenario("1024 bytes of arguments, with the name: just fits", "udevadm", "exited 0", ok_=True, args=["x" * (1024 - len("udevadm\0") - 1)])
-scenario("1025 bytes of arguments: too long", "udevadm", "not-started 7", calls=0, args=["x" * (1024 - len("udevadm\0"))], **dict(zip(("err", "journal"), warned("udevadm could not be started: Argument list too long"))))
+scenario("1025 bytes of arguments: too long", "udevadm", "not-started 7", calls=0, args=["x" * (1024 - len("udevadm\0"))], **dict(zip(("err", "journal"), warned(texts.PROGRAM_NOT_STARTED.format(program="udevadm", reason="Argument list too long")))))
 # The process ID of what the program left running, as its script wrote it.
 _, note = scenario("what it left running goes too, without being waited for", "modprobe", "exited 0", ok_=True, output=b"done", script="/usr/bin/sleep 30 & printf '%s' \"$!\" > \"$fake_root/note\"; printf 'done'")
 if note and gone(int(note)):
@@ -321,7 +323,7 @@ else:
 
 print("== time limits (R1)")
 # The warning of a program stopped at its time limit of 1 s.
-STOPPED = "modprobe did not finish within 1 s and was stopped"
+STOPPED = texts.PROGRAM_TIMED_OUT.format(program="modprobe", seconds=1)
 scenario("it ends at SIGTERM; its output so far is kept", "modprobe", "timed-out 0", limit=1, script="printf 'started'; /usr/bin/sleep 30", output=b"started", seconds=(1, 1 + SLACK), **dict(zip(("err", "journal"), warned(STOPPED))))
 # stdout only: bash, alive thanks to its trap, reports on stderr that sleep was terminated.
 scenario("it exits with 0 at SIGTERM: still timed out", "modprobe", "timed-out 0", limit=1, mode="stdout", script="trap 'exit 0' TERM; /usr/bin/sleep 30", seconds=(1, 1 + SLACK), **dict(zip(("err", "journal"), warned(STOPPED))))
@@ -334,7 +336,7 @@ with open("/proc/filesystems", encoding="ascii") as f:
 if not fuse:
     print("  skip  stuck in the kernel: FUSE isn't loaded, and the tests never load it")
 else:
-    recorded, _ = scenario("stuck in the kernel: left running", "modprobe", "abandoned 0", limit=1, script=STUCK, seconds=(1 + TERM_GRACE + KILL_GRACE, 1 + TERM_GRACE + KILL_GRACE + SLACK), **dict(zip(("err", "journal"), warned("modprobe did not finish within 1 s and could not be stopped: it is waiting in the kernel, so it was left running"))))
+    recorded, _ = scenario("stuck in the kernel: left running", "modprobe", "abandoned 0", limit=1, script=STUCK, seconds=(1 + TERM_GRACE + KILL_GRACE, 1 + TERM_GRACE + KILL_GRACE + SLACK), **dict(zip(("err", "journal"), warned(texts.PROGRAM_ABANDONED.format(program="modprobe", seconds=1)))))
     if recorded and gone(recorded[0].pid):
         ok("the stuck program has gone once its server let go")
     else:

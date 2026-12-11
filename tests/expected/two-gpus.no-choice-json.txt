@@ -4,7 +4,7 @@ result: false several-gpus Several NVIDIA GPUs found (0000:03:00.0 0000:0a:00.0)
 steps: 5
 timeline:
   run     udevadm settle --timeout=10
-  info    == Checks
+  info    • Checks
   fail    Several NVIDIA GPUs found (0000:03:00.0 0000:0a:00.0). Choose one: sudo egpuctl ... --gpu <address>
   run     journalctl --sync
   run     sync

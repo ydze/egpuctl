@@ -4,7 +4,7 @@ result: false gen-too-high Gen4 is above what this link supports
 steps: 5
 timeline:
   run     udevadm settle --timeout=10
-  info    == Checks
+  info    • Checks
   run     modprobe --show-depends nvidia
   run     modprobe --show-depends nvidia_modeset
   run     modprobe --show-depends nvidia_drm

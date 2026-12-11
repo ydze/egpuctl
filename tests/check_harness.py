@@ -61,6 +61,8 @@ import tty
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 # testlib is in tests/, which the line above puts on the path.
 from testlib import RUN, SEVERITY, SYSLOG, fail, finish, ok
+# texts too: the texts egpuctl shows, as the tests expect them.
+import texts
 # testlib puts tests/fakesystem, where fakesys is, on the path.
 import fakesys
 from fakesys import AMD, AUDIO, BRIDGE, GPU, GPU_AUDIO, NVIDIA, PORT, ROOT_PORT, SWITCH, TYPE_ENDPOINT, TYPE_ROOT_PORT, VGA, Pcie
@@ -363,7 +365,7 @@ def terminal(events):
     for event in messages(events):
         severity, text = event[2], text_of(event)
         if severity == "notice":
-            out.append(f"\n{text}\n" if text.startswith("== ") else f"  {text}\n")
+            out.append(f"\n{text}\n" if text.startswith(texts.OUTPUT_BULLET) else f"  {text}\n")
         elif severity == "warning":
             err.append(f"  [!] {text}\n")
         else:
@@ -406,9 +408,10 @@ def json_lines(events, total, result):
     lines = []
     for event in messages(events):
         severity, text = event[2], text_of(event)
-        if severity == "notice" and text.startswith("== "):
-            numbered = re.fullmatch(r"(\d)/\d (.*)", text[3:], re.S)
-            n, title = (int(numbered.group(1)), numbered.group(2)) if numbered else (0, text[3:])
+        if severity == "notice" and text.startswith(texts.OUTPUT_BULLET):
+            title = text[len(texts.OUTPUT_BULLET):]
+            numbered = re.fullmatch(r"(\d)/\d (.*)", title, re.S)
+            n, title = (int(numbered.group(1)), numbered.group(2)) if numbered else (0, title)
             lines.append(json_line("step", n=n, total=total, title=title))
         elif severity == "notice":
             lines.append(json_line("info", text=text))
@@ -460,8 +463,8 @@ def quoted(text):
 
     A field that holds only printable ASCII, but a space or a double quote, stays as it is; any
     other, an empty one too, is a JSON string. It is needed so that the fields of a line can
-    always be told apart, and the file holds only printable ASCII. It is used for every field
-    that isn't a text at a line's end.
+    always be told apart, and the file holds only printable ASCII and the bullet. It is used for
+    every field that isn't a text at a line's end.
 
     Args:
         text: the field.
@@ -475,9 +478,10 @@ def quoted(text):
 def is_plain(line):
     """Tells whether a line of a text can go into an expected file as it is.
 
-    It must be printable ASCII without a space at its end, so that the file has no trailing
+    It must be printable ASCII, or the bullet that starts a step's title and a closing text
+    (texts.OUTPUT_BULLET), without a space at its end, so that the file has no trailing
     whitespace. It is needed to choose between a text as it is and a JSON string. It is used by
-    text_lines() and file_lines().
+    text_lines(), block_lines() and file_lines().
 
     Args:
         line: the line, without its line break.
@@ -485,7 +489,7 @@ def is_plain(line):
     Returns:
         True if it can.
     """
-    return re.fullmatch(r"[ -~]*", line) is not None and not line.endswith(" ")
+    return re.fullmatch(r"[ -~\u2022]*", line) is not None and not line.endswith(" ")
 
 
 def text_lines(head, text, indent):
@@ -530,9 +534,9 @@ def block_lines(name, data, known):
     for what, output in known.items():
         if data == output:
             return [f"{name}: {what}"]
-    text = data.decode("ascii", errors="replace")
+    text = data.decode(errors="replace")
     parts = text.split("\n")
-    if text.encode("ascii", errors="replace") == data and all(is_plain(part) for part in parts):
+    if text.encode() == data and all(is_plain(part) for part in parts):
         return [f"{name}:"] + [f"  {part}" if part else "" for part in parts]
     return [f"{name}: {json.dumps(data.decode(errors='surrogateescape'))}"]
 
@@ -1024,7 +1028,7 @@ def read_expected(path):
         The text, or None.
     """
     try:
-        with open(path, encoding="ascii") as f:
+        with open(path, encoding="utf-8") as f:
             return f.read()
     except FileNotFoundError:
         return None
@@ -1936,8 +1940,10 @@ def _(s):
     system = s.system(laptop())
     s.launch(system, *LOCK_4)
     with open(system.path("/" + RECORD), encoding="ascii") as f:
-        uptime = json.load(f)["uptime"]
-    s.check("on the terminal", s.launch(system, "status"), volatile=[(f"({uptime} s after boot)", "(<uptime> s after boot)")])
+        record = json.load(f)
+    shown = texts.RECORD_DONE.format(text=record["text"], uptime=record["uptime"])
+    masked = texts.RECORD_DONE.format(text=record["text"], uptime="<uptime>")
+    s.check("on the terminal", s.launch(system, "status"), volatile=[(shown, masked)])
 
 
 @scenario("status-driver", "status, the driver loaded and the link not locked: no nvidia-smi")
@@ -2117,7 +2123,7 @@ def main():
             fail("none written anew or removed", "a check failed: once it passes, run the harness again")
         else:
             for path, text in sorted(pending):
-                with open(path, "w", encoding="ascii") as f:
+                with open(path, "w", encoding="utf-8") as f:
                     f.write(text)
                 ok(f"{os.path.basename(path)}: written anew")
             for name in stale:

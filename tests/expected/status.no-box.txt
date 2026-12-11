@@ -1,11 +1,11 @@
 command: egpuctl status
 exit: 1
 timeline:
-  info    == Link lock
+  info    • Link lock
   info    In this boot: no lock recorded ('sudo egpuctl link --lock 4' locks the link and loads the driver)
   run     systemctl is-enabled supergfxd.service
   run     systemctl is-active supergfxd.service
-  info    == Driver autoload blocks
+  info    • Driver autoload blocks
   info    Boot blacklist: active in this boot
   info    Block for apps / nvidia-modprobe: in place (/etc/modprobe.d/egpu-linklock.conf)
   run     modprobe --show-depends nvidia
