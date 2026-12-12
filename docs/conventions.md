@@ -74,7 +74,7 @@ How each kind of comment answers them:
 
 check_docs.py checks only that each block is there; review checks that the answers are in it.
 
-egpuctl is the base, so the why is its own: no comment gives the script it replaced as the reason, and no name is taken from it (the user's request, Dec 8). check_docs.py refuses that script's version, "v4", anywhere in a source, and its name, "egpu-linklock", in any comment but as the block file's name, `egpu-linklock.conf`. A text may hold the name: the block file's text, which prepare writes as the laptop has it, does.
+egpuctl is the base, so the why is its own: no comment gives the script it replaced as the reason, and no name is taken from it (the user's request, Dec 8). check_docs.py refuses that script's version, "v4", and its name, "egpu-linklock", anywhere in a source: in code, texts and comments alike. The files prepare writes have names and texts of egpuctl's own.
 
 **Documentation comments**
 

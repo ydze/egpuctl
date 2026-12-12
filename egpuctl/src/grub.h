@@ -45,7 +45,7 @@ constexpr char GRUB_PARAMS[] = "modprobe.blacklist=nvidia,nvidia_drm,nvidia_mode
 constexpr char GRUB_FILE[] = "/etc/default/grub";
 
 /** @brief Its backup, made before the parameters are added, so the old file can be had back. */
-constexpr char GRUB_BACKUP[] = "/etc/default/grub.egpu-backup";
+constexpr char GRUB_BACKUP[] = "/etc/default/grub.egpuctl-backup";
 
 /** @brief The GRUB menu, which update-grub builds from GRUB_FILE. */
 constexpr char GRUB_MENU[] = "/boot/grub/grub.cfg";

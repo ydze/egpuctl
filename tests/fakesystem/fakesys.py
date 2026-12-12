@@ -7,7 +7,7 @@ that is tested reads, writes and runs what is at the real paths, so the tests pu
 and nothing real is read, written or run. Every test that runs egpuctl builds its systems with
 it, and so do the fuzz targets' seeds and fuzz_pcie.
 
-    system = FakeSystem(folder)       # no PCI devices, as the laptop was before egpuctl
+    system = FakeSystem(folder)       # the block file and the parameters, no PCI devices
     laptop(system, driver=False)      # this laptop with the eGPU connected
 
 Each PCI device has a config file, its configuration space, which egpuctl reads through libpci
@@ -60,14 +60,16 @@ CMDLINE = f"BOOT_IMAGE=/boot/vmlinuz-7.2-x86_64 root=UUID=00000000-0000-0000-000
 CHANGED = ("etc/default", "etc/modprobe.d", "boot")
 
 # The block file's name, in /etc/modprobe.d.
-BLOCK_FILE = "egpu-linklock.conf"
+BLOCK_FILE = "egpuctl-block.conf"
 
-# The block file, as prepare writes it (HOST_BLOCK_TEXT in host.h), and as the laptop has it.
+# The block file, as prepare writes it (HOST_BLOCK_TEXT in host.h).
 BLOCK_TEXT = (
-    '# Written by egpu-linklock ("install" or "prepare"); removed by "egpu-linklock uninstall".\n'
-    "# Makes every automatic attempt to load the NVIDIA driver fail (udev, and apps that load\n"
-    '# it through nvidia-modprobe), so the eGPU stays untouched until "egpu-linklock run"\n'
-    '# loads the driver on purpose with "modprobe --ignore-install".\n'
+    '# Written by "egpuctl system --prepare"; removed by "egpuctl system --restore".\n'
+    "# Keeps the NVIDIA driver from loading on its own, as the eGPU's link must be\n"
+    "# locked first: a change of link speed resets the laptop. These lines make every\n"
+    "# automatic load fail (udev's, and an app's through nvidia-modprobe);\n"
+    '# "egpuctl link --lock" locks the link, then loads the driver with\n'
+    '# "modprobe --ignore-install", which skips them.\n'
     "install nvidia /bin/false\n"
     "install nvidia_modeset /bin/false\n"
     "install nvidia_drm /bin/false\n"
@@ -78,16 +80,16 @@ BLOCK_TEXT = (
 # apply when a module has a softdep.
 SOFTDEP_FILE = "egpuctl-softdep.conf"
 
-# The softdep file, as prepare writes it (HOST_SOFTDEP_TEXT in host.h), and as the user put it in
-# place by hand on Nov 28, 2026.
+# The softdep file, as prepare writes it (HOST_SOFTDEP_TEXT in host.h).
 SOFTDEP = (
-    '# Written by "egpuctl prepare"; removed by "egpuctl undo".\n'
-    "# modprobe skips a module's \"install\" line (egpu-linklock.conf) when the module has a softdep,\n"
-    "# and it uses only the first softdep line it finds for a module, reading its files sorted by\n"
-    "# name. nvidia.ko 620 brings its own softdep (modules.softdep), and\n"
-    "# nvidia-utils.conf adds another. These empty ones come first, as this file's name sorts\n"
-    '# before both, so the install lines apply again. "egpuctl run" loads the modules with\n'
-    '# "modprobe --ignore-install", which skips their softdeps either way.\n'
+    '# Written by "egpuctl system --prepare"; removed by "egpuctl system --restore".\n'
+    "# modprobe skips a module's install line (egpuctl-block.conf) when the module\n"
+    "# has a softdep, and of a module's softdep lines it takes only the first,\n"
+    "# reading its files sorted by name. nvidia.ko brings a softdep of its own\n"
+    "# (modules.softdep), and nvidia-utils.conf adds another. This file's name sorts\n"
+    "# before both, so these empty softdeps come first, and the install lines apply.\n"
+    '# "egpuctl link --lock" loads the modules with "modprobe --ignore-install",\n'
+    "# which skips their softdeps either way.\n"
     "softdep nvidia pre:\n"
     "softdep nvidia_modeset pre:\n"
     "softdep nvidia_drm pre:\n"
@@ -692,7 +694,7 @@ def unlock_record(**changes):
 
 
 class FakeSystem:
-    """A fake system in a folder, as the laptop was before egpuctl, without PCI devices.
+    """A fake system in a folder, with the block file and the parameters, without PCI devices.
 
     It starts with the kernel's command line, lockdown off, the start of the laptop's kernel log,
     the block file, the GRUB file and its menu, the folders prepare and restore change, and a fake
@@ -924,7 +926,7 @@ class FakeSystem:
         self.add_program("systemctl", script)
 
     def set_block_file(self, text):
-        """Puts the block file, /etc/modprobe.d/egpu-linklock.conf, in place, or removes it.
+        """Puts the block file, /etc/modprobe.d/egpuctl-block.conf, in place, or removes it.
 
         It is needed for the tests of the block file's forms. It is used as the fake system is
         built, and by those tests.

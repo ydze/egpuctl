@@ -13,7 +13,7 @@
  *
  * @par What prepare puts in place
  * @verbatim
- *   the block file     /etc/modprobe.d/egpu-linklock.conf, which makes every automatic attempt
+ *   the block file     /etc/modprobe.d/egpuctl-block.conf, which makes every automatic attempt
  *                      to load the NVIDIA driver fail (udev, and apps that load it through
  *                      nvidia-modprobe)
  *   the softdep file   /etc/modprobe.d/egpuctl-softdep.conf, without which modprobe skips the

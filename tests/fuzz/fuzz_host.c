@@ -7,8 +7,8 @@
  * "modprobe.blacklist=nvidia" anywhere in it; host_block_text_blocks() gets it as the block
  * file, against grep for a line that starts "install nvidia /bin/false".
  * host_block_text_in_place() and host_softdep_text_in_place() get the input's bytes as the block
- * file or the softdep file, NUL bytes too, against bash's "$(<FILE)" == "$TEXT", where $(<) drops
- * NUL bytes and the line breaks at the end. host_parse_depends() gets the input as modprobe
+ * file or the softdep file, NUL bytes too, against a comparison of each byte in turn, as cmp
+ * makes it. host_parse_depends() gets the input as modprobe
  * --show-depends printed it, without its NUL bytes as program.c keeps it, against a reader that
  * splits the lines first and reads each with regular expressions (regex.h): the verdict, the
  * module and the very line that decided it. It is needed because these tests decide what status
@@ -125,44 +125,29 @@ int LLVMFuzzerInitialize(int *, char ***)
 }
 
 /**
- * @brief The test that a file holds what prepare writes, as bash's "$(<FILE)" == "$TEXT".
+ * @brief The test that a file holds what prepare writes, as cmp makes it.
  *
- * @details Drops the file's NUL bytes and the line breaks at its end, as $(<) does, and the text's
- * line breaks at its end too, then compares. It is needed as the naive version
- * host_block_text_in_place() and host_softdep_text_in_place() are checked against. It is used for
- * each input, once for each file.
+ * @details Compares the input with the text a byte at a time, then their lengths. It is needed as
+ * the naive version host_block_text_in_place() and host_softdep_text_in_place() are checked
+ * against. It is used for each input, once for each file.
  *
  * @param[in] data  The input's bytes, as the file.
  * @param[in] size  How many.
  * @param[in] text  What prepare writes into the file.
  *
- * @retval true   The file holds the text.
+ * @retval true   The file holds the text, and nothing else.
  * @retval false  It doesn't.
  */
 [[nodiscard]] static bool naive_in_place(const uint8_t *data, size_t size, const char *text)
 {
-    // $(<FILE): the bytes without NUL bytes, then without the line breaks at their end
-    char *read = malloc(size + 1);
-    if (read == nullptr) {
-        abort();
-    }
-    size_t length = 0;
-    for (size_t i = 0; i < size; i++) {
-        if (data[i] != '\0') {
-            read[length++] = (char)data[i];
+    size_t i = 0;
+    while (i < size && text[i] != '\0') {
+        if (data[i] != (uint8_t)text[i]) {
+            return false;
         }
+        i++;
     }
-    while (length > 0 && read[length - 1] == '\n') {
-        length--;
-    }
-    // "$TEXT": the text, the same way; it ends with one line break
-    size_t wanted = strlen(text);
-    while (wanted > 0 && text[wanted - 1] == '\n') {
-        wanted--;
-    }
-    const bool same = length == wanted && memcmp(read, text, wanted) == 0;
-    free(read);
-    return same;
+    return i == size && text[i] == '\0';
 }
 
 // ---- modprobe --show-depends, read naively

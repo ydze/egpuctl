@@ -135,9 +135,10 @@ static const struct modprobe_file SOFTDEP_FILE = {
  * @brief Writes a file in /etc/modprobe.d unless it already holds its text.
  *
  * @details Leaves a regular file whose text file->in_place() takes for this one, and otherwise
- * writes the file whole, root's and 0644. A dry run says it would write it. It is needed to put
- * each file in place once, so that a second prepare changes nothing. It is used by prepare, for
- * the block file, then the softdep file.
+ * writes the file whole, root's and 0644: "Created" where no regular file was there, "Replaced"
+ * where one with another text was. A dry run says which it would do. It is needed to put each
+ * file in place once, so that a second prepare changes nothing, and to say when it overwrites a
+ * file. It is used by prepare, for the block file, then the softdep file.
  *
  * @param[in] file     The file.
  * @param[in] dry_run  Whether only to say what it would do.
@@ -146,12 +147,15 @@ static const struct modprobe_file SOFTDEP_FILE = {
  */
 static void put_file(const struct modprobe_file *file, bool dry_run)
 {
-    if (files_read(file->path, &block) == FILES_OK && file->in_place(block.data, block.length)) {
+    const enum files_status status = files_read(file->path, &block);
+    if (status == FILES_OK && file->in_place(block.data, block.length)) {
         output_info(TXT_PREPARE_IN_PLACE, file->name, file->path);
         return;
     }
+    // A regular file is there, one that may not have been prepare's, so the user is told it goes.
+    const bool replaces = status != FILES_MISSING;
     if (dry_run) {
-        output_info(TXT_PREPARE_BLOCK_WOULD_CREATE, file->path);
+        output_info(replaces ? TXT_PREPARE_BLOCK_WOULD_REPLACE : TXT_PREPARE_BLOCK_WOULD_CREATE, file->path);
         return;
     }
     const int error = files_write(file->path, file->text, file->length, &FILES_NEW);
@@ -159,7 +163,7 @@ static void put_file(const struct modprobe_file *file, bool dry_run)
         warn_error(file->path, error);
         output_fail(RESULT_FILE_WRITE_FAILED, TXT_FILES_WRITE_FAILED, file->path);
     }
-    output_info(TXT_PREPARE_BLOCK_CREATED, file->path);
+    output_info(replaces ? TXT_PREPARE_BLOCK_REPLACED : TXT_PREPARE_BLOCK_CREATED, file->path);
 }
 
 /**

@@ -176,8 +176,8 @@ A PKGBUILD in `packaging/` makes both programs one pacman package, `egpuctl`. pa
 **Outside the package**
 
 - `/run/egpuctl/`: the lock record, the clock record and the run lock, gone at every reboot.
-- `/etc/modprobe.d/egpu-linklock.conf` and the GRUB line: made by `system --prepare` (already on the system), removed by `system --restore`. The file keeps the name it had on the laptop before egpuctl, until step 31 renames it.
-- `/etc/modprobe.d/egpuctl-softdep.conf`: made by `system --prepare`, removed by `system --restore`, as the block file, for the same reasons; on the laptop the user made it by hand on Nov 28, with prepare's text.
+- `/etc/modprobe.d/egpuctl-block.conf` and the GRUB line: made by `system --prepare`, removed by `system --restore`. The GRUB file's backup, `/etc/default/grub.egpuctl-backup`, made by `system --prepare` before it adds the parameters, stays, as the user's copy of their file.
+- `/etc/modprobe.d/egpuctl-softdep.conf`: made by `system --prepare`, removed by `system --restore`, as the block file, for the same reasons; on the laptop the user first made it by hand on Nov 28.
 - The package doesn't carry the block file. pacman would refuse to install over the file already on the laptop, and prepare is needed anyway for the GRUB parameters, which no package can carry.
 - `~/.config`: the tray's settings and, if the user turns it on, its autostart entry.
 

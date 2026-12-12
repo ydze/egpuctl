@@ -30,7 +30,7 @@ One question is still open; ask the user when the step that needs the answer com
 | How `status` works (under "status"), and its JSON (under Interface); it only reads, so it takes no run lock | Nov 22 |
 | `undo` leaves the old script's copy in `/usr/local/sbin`, and says so (until step 28, which drops the note with the boot service's cleanup) | Nov 22 |
 | How prepare and undo work (under "prepare and restore"), files written whole (under "Files in /etc and /boot"), and the code `file-read-failed` | Nov 22 |
-| prepare writes the block text the laptop already had, byte for byte, so it finds that file in place | Nov 22 |
+| prepare writes the block text the laptop already had, byte for byte, so it finds that file in place (until step 31, which gives the file a name and a text of egpuctl's own) | Nov 22 |
 | S6's fixed permissions: set by egpuctl, never by the umask; root's and 0644 for a new file, the old file's own for an edited one, and its times too for the backup (under the requirements) | Nov 22 |
 | update-grub's lines become messages once it has finished, after a line that says it runs; a failure's reason comes first, as a warning before the failure | Nov 22 |
 | prepare makes no folder in /etc (kmod has /etc/modprobe.d), and edits a GRUB file of up to 64 KiB (C2) | Nov 22 |
@@ -72,7 +72,7 @@ One question is still open; ask the user when the step that needs the answer com
 | Persistence mode stays in `link --lock`, so `link --lock 4` is the old `run 4 none`; `run`'s `low` and `p0` go | Dec 2 |
 | `clock --lock low` sets the clocks only, the lowest memory clock and the lowest graphics clock the driver lists for it, without a power limit; `clock --unlock` resets both clocks; `clock --lock none` is `clock --unlock` (step 19) | Dec 2 |
 | The lock's dry run is `link --plan lock GEN`, as prepare's and restore's are `system --plan prepare` and `--plan restore` | Dec 2 |
-| The softdep file's text stays as it is, naming `prepare`, `undo` and `run`: prepare compares it byte for byte, and a new text would rewrite the file on the laptop | Dec 3 |
+| The softdep file's text stays as it is, naming `prepare`, `undo` and `run`: prepare compares it byte for byte, and a new text would rewrite the file on the laptop (until step 31, which gives it a text that names the commands of today) | Dec 3 |
 | The interface stays 1 through step 18's command line, as no tray uses it yet | Dec 3 |
 | `install`, like the other old commands, is an unknown command; `help COMMAND` gives way to `COMMAND help` | Dec 3 |
 | `nvidia_parse_number()` stays, with its tests and fuzz target, for step 19 (step 19 removed it) | Dec 3 |
@@ -114,6 +114,13 @@ One question is still open; ask the user when the step that needs the answer com
 | The user pushes to `origin` (github.com/ydze/egpuctl) themselves, from time to time; Claude Code pushes nothing | Dec 11 |
 | The tests keep their own copy of every text they compare, `tests/texts.py`; a text changes there and in `texts.h` | Dec 11 |
 | How a text looks (conventions.md, Texts): `• ` for a step's title and a closing text, the one character outside ASCII, written `\u2022` in the sources; `[!]`, `[X]`, `WARN:` and `FAIL:` stay; each line at column 1 or indented by two per level; a help option's description on the line below it | Dec 11 |
+| The block file is `/etc/modprobe.d/egpuctl-block.conf`, beside `egpuctl-softdep.conf`; the two files stay apart, not one `egpuctl.conf` | Dec 12 |
+| The texts of prepare's two files name `system --prepare`, `system --restore` and `link --lock`, each line within 80 columns | Dec 12 |
+| The GRUB file's backup is `/etc/default/grub.egpuctl-backup` | Dec 12 |
+| prepare compares each of its files with its text byte for byte, not as bash's `$(<)` read it; a file with a NUL byte or a line break more is written anew | Dec 12 |
+| prepare says "Replaced …" ("Would replace …" in a plan) where it writes over a file with another text, and "Created …" where there was none | Dec 12 |
+| No migration code: on the laptop the user runs step 31's `system --prepare`, then removes the old block file by hand, so a block is in place throughout | Dec 12 |
+| check_docs.py refuses the old script's name anywhere in a source, texts too | Dec 12 |
 | Folder names `egpuctl/` and `egpuctl-tray/` in the repository | Nov 14 |
 | Program names egpuctl and egpuctl-tray | Oct 23 |
 | Every text in texts.h, as `#define` literals the compiler checks, compiled in | Oct 23 |

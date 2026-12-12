@@ -45,7 +45,7 @@ egpuctl system ACTION [--json]
 - A wrong or missing GEN gets "GEN must be 1, 2, 3 or 4", and a wrong or missing CLOCKS "CLOCKS must be low or none". The others: "--gpu needs a full PCI address, such as 0000:03:00.0", "egpuctl status doesn't take '--force'" (for `help link` too: "egpuctl help doesn't take 'link'"), "--json is given twice", "egpuctl link needs --lock GEN, --unlock, --plan lock GEN or --plan unlock", "egpuctl clock needs --lock CLOCKS, --unlock, --plan lock CLOCKS or --plan unlock", "egpuctl system needs --prepare, --restore, --plan prepare or --plan restore", "egpuctl system takes one action at a time, not both --prepare and --restore", and "--plan needs what to plan after it: lock or unlock" for `link` and `clock`, "…: prepare or restore" for `system`. An argument shown in a message has its control codes replaced by `?` and is cut after 40 characters.
 - In this doc, "the lock", "the unlock", "prepare" and "restore" are short for `link --lock`, `link --unlock`, `system --prepare` and `system --restore`, "clock" for `clock --lock` or `clock --unlock`, and "the dry run" or "the plan" for their `--plan`; "a run" is one of them, from start to end.
 - The exit codes are named in `exit_codes.h`: `EXIT_DONE` (0) and `EXIT_FAILED` (1).
-- Every text that names a command names the new ones, the softdep file's text excepted (under "prepare and restore").
+- Every text that names a command names the new ones, the texts of the files prepare writes too (under "prepare and restore").
 
 **What `link --lock` does**
 
@@ -70,7 +70,7 @@ Finally it records the result in the state file and syncs the journal. When stdo
 **The other commands**
 
 - **status**: the lock record from the state file, and whether it still applies, then the clock record where there is one. Then come the supergfxd warning, "Driver autoload blocks" (the boot blacklist in `/proc/cmdline`, the block file, the driver) and "eGPU link state" (the path, the state lines, whether the GPU answers). When the driver is loaded and the link locked, it adds `nvidia-smi` numbers: link gen and width, P-state, clocks, power.
-- **system --prepare**: it writes `/etc/modprobe.d/egpu-linklock.conf` unless the file already has its exact text, and `/etc/modprobe.d/egpuctl-softdep.conf` the same way. It adds the parameters to `GRUB_CMDLINE_LINUX_DEFAULT` unless they're there, after a backup to `/etc/default/grub.egpu-backup`. It rebuilds the menu (`update-grub`, else `grub-mkconfig -o /boot/grub/grub.cfg`) only when `grub.cfg` lacks the parameters.
+- **system --prepare**: it writes `/etc/modprobe.d/egpuctl-block.conf` unless the file already has its exact text, byte for byte, and `/etc/modprobe.d/egpuctl-softdep.conf` the same way, and says whether it created a file or replaced one. It adds the parameters to `GRUB_CMDLINE_LINUX_DEFAULT` unless they're there, after a backup to `/etc/default/grub.egpuctl-backup`. It rebuilds the menu (`update-grub`, else `grub-mkconfig -o /boot/grub/grub.cfg`) only when `grub.cfg` lacks the parameters.
 - **system --restore**: it removes the modprobe.d file, the softdep file and the parameters from the GRUB file, rebuilds the menu, and warns that the resets come back.
 
 **How each part is built**

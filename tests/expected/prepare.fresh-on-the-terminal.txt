@@ -5,10 +5,10 @@ closing:
       sudo egpuctl link --lock 4
 timeline:
   info    • Blocking automatic loading of the NVIDIA driver
-  info    Created /etc/modprobe.d/egpu-linklock.conf
+  info    Created /etc/modprobe.d/egpuctl-block.conf
   info    Created /etc/modprobe.d/egpuctl-softdep.conf
   info    Added to the kernel command line: modprobe.blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm thunderbolt.clx=0
-  info    Backup of the old file: /etc/default/grub.egpu-backup
+  info    Backup of the old file: /etc/default/grub.egpuctl-backup
   info    Updating the GRUB menu with update-grub
   run     update-grub
   info    Generating grub configuration file ...
@@ -25,7 +25,7 @@ files changed:
       @@ -6 +6 @@
       -GRUB_CMDLINE_LINUX_DEFAULT='quiet splash udev.log_priority=3'
       +GRUB_CMDLINE_LINUX_DEFAULT='modprobe.blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm thunderbolt.clx=0 quiet splash udev.log_priority=3'
-  etc/default/grub.egpu-backup: a text file 644
+  etc/default/grub.egpuctl-backup: a text file 644
       # GRUB boot loader configuration
 
       GRUB_DEFAULT=saved
@@ -47,23 +47,26 @@ files changed:
       GRUB_DISABLE_RECOVERY=true
       GRUB_THEME="/usr/share/grub/themes/manjaro/theme.txt"
       GRUB_DISABLE_OS_PROBER=false
-  etc/modprobe.d/egpu-linklock.conf: a text file 644
-      # Written by egpu-linklock ("install" or "prepare"); removed by "egpu-linklock uninstall".
-      # Makes every automatic attempt to load the NVIDIA driver fail (udev, and apps that load
-      # it through nvidia-modprobe), so the eGPU stays untouched until "egpu-linklock run"
-      # loads the driver on purpose with "modprobe --ignore-install".
+  etc/modprobe.d/egpuctl-block.conf: a text file 644
+      # Written by "egpuctl system --prepare"; removed by "egpuctl system --restore".
+      # Keeps the NVIDIA driver from loading on its own, as the eGPU's link must be
+      # locked first: a change of link speed resets the laptop. These lines make every
+      # automatic load fail (udev's, and an app's through nvidia-modprobe);
+      # "egpuctl link --lock" locks the link, then loads the driver with
+      # "modprobe --ignore-install", which skips them.
       install nvidia /bin/false
       install nvidia_modeset /bin/false
       install nvidia_drm /bin/false
       install nvidia_uvm /bin/false
   etc/modprobe.d/egpuctl-softdep.conf: a text file 644
-      # Written by "egpuctl prepare"; removed by "egpuctl undo".
-      # modprobe skips a module's "install" line (egpu-linklock.conf) when the module has a softdep,
-      # and it uses only the first softdep line it finds for a module, reading its files sorted by
-      # name. nvidia.ko 620 brings its own softdep (modules.softdep), and
-      # nvidia-utils.conf adds another. These empty ones come first, as this file's name sorts
-      # before both, so the install lines apply again. "egpuctl run" loads the modules with
-      # "modprobe --ignore-install", which skips their softdeps either way.
+      # Written by "egpuctl system --prepare"; removed by "egpuctl system --restore".
+      # modprobe skips a module's install line (egpuctl-block.conf) when the module
+      # has a softdep, and of a module's softdep lines it takes only the first,
+      # reading its files sorted by name. nvidia.ko brings a softdep of its own
+      # (modules.softdep), and nvidia-utils.conf adds another. This file's name sorts
+      # before both, so these empty softdeps come first, and the install lines apply.
+      # "egpuctl link --lock" loads the modules with "modprobe --ignore-install",
+      # which skips their softdeps either way.
       softdep nvidia pre:
       softdep nvidia_modeset pre:
       softdep nvidia_drm pre:

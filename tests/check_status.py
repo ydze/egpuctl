@@ -46,7 +46,7 @@ egpuctl = sys.argv[1]
 LAPTOP = [GPU, PORT, SWITCH, ROOT_PORT]
 
 # The block file's path.
-BLOCK = "/etc/modprobe.d/egpu-linklock.conf"
+BLOCK = "/etc/modprobe.d/egpuctl-block.conf"
 
 # Where the fakes have Link Status and Link Control 2.
 LINK_STATUS, LINK_CONTROL_2 = EXP_AT + 0x12, EXP_AT + 0x30

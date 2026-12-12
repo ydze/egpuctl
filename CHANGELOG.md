@@ -34,7 +34,7 @@ Commands:
 
 The driver blocks:
 
-- `system --prepare` writes the block file, `/etc/modprobe.d/egpu-linklock.conf`, and
+- `system --prepare` writes the block file, `/etc/modprobe.d/egpuctl-block.conf`, and
   `/etc/modprobe.d/egpuctl-softdep.conf`, and puts two kernel parameters in `/etc/default/grub`;
   `system --restore` removes them. modprobe skips a module's `install` line when the module has a
   softdep, as the NVIDIA driver 620 has; the softdep file's empty softdeps come first, so the

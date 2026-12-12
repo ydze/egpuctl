@@ -7,7 +7,7 @@ timeline:
   run     systemctl is-active supergfxd.service
   info    • Driver autoload blocks
   info    Boot blacklist: active in this boot
-  info    Block for apps / nvidia-modprobe: in place (/etc/modprobe.d/egpu-linklock.conf)
+  info    Block for apps / nvidia-modprobe: in place (/etc/modprobe.d/egpuctl-block.conf)
   run     modprobe --show-depends nvidia
   run     modprobe --show-depends nvidia_modeset
   run     modprobe --show-depends nvidia_drm

@@ -141,14 +141,14 @@ HELP_SYSTEM = (
     "--prepare blocks automatic loading of the NVIDIA driver, so the eGPU stays\n"
     "untouched until 'egpuctl link --lock' loads the driver on purpose. Reboot\n"
     "afterwards. It sets up:\n"
-    "  - /etc/modprobe.d/egpu-linklock.conf, which makes every automatic attempt to\n"
+    "  - /etc/modprobe.d/egpuctl-block.conf, which makes every automatic attempt to\n"
     "    load the driver fail (udev, and apps that load it through nvidia-modprobe)\n"
     "  - /etc/modprobe.d/egpuctl-softdep.conf, without which modprobe skips that\n"
     "    block for a module with a softdep, as the NVIDIA driver 620 has one\n"
     "  - kernel parameters in /etc/default/grub: a boot blacklist for the driver, and\n"
     "    USB4 low-power states (CLx) off\n"
-    "Before it changes /etc/default/grub, it saves a copy as grub.egpu-backup next to\n"
-    "it. It rebuilds the GRUB menu only if the menu lacks the parameters, and it\n"
+    "Before it changes /etc/default/grub, it saves a copy as grub.egpuctl-backup next\n"
+    "to it. It rebuilds the GRUB menu only if the menu lacks the parameters, and it\n"
     "leaves alone what is already in place.\n"
     "\n"
     "--restore removes those blocks again: both files in /etc/modprobe.d and the\n"
@@ -591,6 +591,12 @@ PREPARE_BLOCK_CREATED = "Created {file}"
 
 # A plan's: a file would be written; {file}: the file.
 PREPARE_BLOCK_WOULD_CREATE = "Would create {file}"
+
+# A file with another text written over; {file}: the block file or the softdep file.
+PREPARE_BLOCK_REPLACED = "Replaced {file}"
+
+# A plan's: a file with another text would be written over; {file}: the file.
+PREPARE_BLOCK_WOULD_REPLACE = "Would replace {file}"
 
 # The GRUB file has the parameters; {file}: the GRUB file.
 PREPARE_PARAMS_IN_PLACE = "Boot parameters: already in {file}"

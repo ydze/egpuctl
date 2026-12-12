@@ -12,7 +12,7 @@ Status: in testing, and in daily use on the laptop. A tray program, egpuctl-tray
 
 ## How it works
 
-Two blocks keep the driver from loading on its own: `/etc/modprobe.d/egpu-linklock.conf`, with
+Two blocks keep the driver from loading on its own: `/etc/modprobe.d/egpuctl-block.conf`, with
 `egpuctl-softdep.conf` next to it so that modprobe honours it, and two kernel parameters in
 `/etc/default/grub`. `egpuctl system --prepare` sets them up once. modprobe skips a module's `install` line when the module has a softdep, as the
 NVIDIA driver 620 has; the softdep file's empty softdeps come first, so modprobe runs the

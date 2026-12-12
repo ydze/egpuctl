@@ -5,7 +5,7 @@ closing:
     driver loads at boot as before, and rendering on the eGPU will reset the laptop again.
 timeline:
   info    • Removing the driver-autoload blocks
-  info    Removed /etc/modprobe.d/egpu-linklock.conf
+  info    Removed /etc/modprobe.d/egpuctl-block.conf
   info    /etc/modprobe.d/egpuctl-softdep.conf is not there; nothing to remove
   info    Removed from the kernel command line: modprobe.blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm thunderbolt.clx=0
   info    Updating the GRUB menu with update-grub
@@ -24,6 +24,6 @@ files changed:
       @@ -6 +6 @@
       -GRUB_CMDLINE_LINUX_DEFAULT='modprobe.blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm thunderbolt.clx=0 quiet splash udev.log_priority=3'
       +GRUB_CMDLINE_LINUX_DEFAULT='quiet splash udev.log_priority=3'
-  etc/modprobe.d/egpu-linklock.conf: removed
+  etc/modprobe.d/egpuctl-block.conf: removed
   run/egpuctl: folder 755
   run/egpuctl/lock: a text file 600

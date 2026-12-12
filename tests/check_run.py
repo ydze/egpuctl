@@ -2112,7 +2112,7 @@ print("== whether the block works, as modprobe --show-depends tells it: a warnin
 SKIPPED = texts.HOST_BLOCK_SKIPPED.format(module="nvidia", loaded="nvidia")
 
 # The warning after it, which says how to fix the block.
-FIX = texts.HOST_BLOCK_FIX.format(block="/etc/modprobe.d/egpu-linklock.conf", softdep="/etc/modprobe.d/egpuctl-softdep.conf")
+FIX = texts.HOST_BLOCK_FIX.format(block="/etc/modprobe.d/egpuctl-block.conf", softdep="/etc/modprobe.d/egpuctl-softdep.conf")
 
 # The warning when the check fails.
 UNCHECKED = texts.HOST_UNCHECKED_EXIT.format(module="nvidia", code=1)

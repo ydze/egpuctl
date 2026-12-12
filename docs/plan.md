@@ -60,7 +60,7 @@ The user asked for v4 to go from the repository, with every mention of it in the
 - [x] **28. The helper's sources:** comments and names with the real reasons in place of v4, the texts that name v4, and restore without the old boot service's cleanup and its note about /usr/local/sbin. `step-28`, Dec 10.
 - [x] **29. The tests and tools** the same way; then `tools/check_docs.py` refuses "v4" anywhere, and "egpu-linklock" in a comment but as the block file's name. `step-29`, Dec 10.
 - [x] **30. The terminal texts:** the tests' expected texts gathered in `tests/texts.py`, each built from its text there and the values; then the user's rules for how every text looks (conventions.md, Texts): a bullet, `• `, in place of `== `, each line at column 1 or indented by two per level, and a help option's description on the line below it; and restore says when the softdep file isn't there, as it does of the block file. `step-30`, Dec 11.
-- [ ] **31. Prepare's files:** their new content, and the block file renamed, with no migration code: the user removes the old one by hand before `system --prepare`.
+- [x] **31. Prepare's files:** the block file renamed `egpuctl-block.conf`, both files with texts that name today's commands, the GRUB file's backup `grub.egpuctl-backup`; prepare compares each file byte for byte and says when it replaces one. No migration code: on the laptop the user runs the new `system --prepare`, then removes `/etc/modprobe.d/egpu-linklock.conf` by hand, so a block is in place throughout. `step-31`, Dec 12.
 
 **The tray** is locked: the helper passed the week of cold boots on Dec 11, but no tray step starts until the user gives the go-ahead. Then it gets its own list; a draft order, to agree with the user then:
 

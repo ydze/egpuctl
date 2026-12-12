@@ -28,23 +28,25 @@
 /**
  * @brief The block for apps and nvidia-modprobe, which system --prepare writes.
  *
- * @details It is the name of the block file already on the laptop, so that prepare finds the
- * block there in place.
+ * @details Its name starts with egpuctl's, as the softdep file's does, so that a look at
+ * /etc/modprobe.d tells which program wrote it, and both sort together.
  */
-constexpr char HOST_BLOCK_FILE[] = "/etc/modprobe.d/egpu-linklock.conf";
+constexpr char HOST_BLOCK_FILE[] = "/etc/modprobe.d/egpuctl-block.conf";
 
 /**
  * @brief What system --prepare writes into the block file.
  *
- * @details It is byte for byte the block file already on the laptop, its line break at the end
- * included, so that prepare finds it in place and changes nothing. It isn't in texts.h: it is what
- * the file holds, which prepare compares byte for byte, not a message.
+ * @details Comments on what the file does and why, then an install line that runs /bin/false for
+ * each of the four modules, its line break at the end included. prepare compares a file with it
+ * byte for byte. It isn't in texts.h: it is what the file holds, not a message.
  */
 constexpr char HOST_BLOCK_TEXT[] =
-    "# Written by egpu-linklock (\"install\" or \"prepare\"); removed by \"egpu-linklock uninstall\".\n"
-    "# Makes every automatic attempt to load the NVIDIA driver fail (udev, and apps that load\n"
-    "# it through nvidia-modprobe), so the eGPU stays untouched until \"egpu-linklock run\"\n"
-    "# loads the driver on purpose with \"modprobe --ignore-install\".\n"
+    "# Written by \"egpuctl system --prepare\"; removed by \"egpuctl system --restore\".\n"
+    "# Keeps the NVIDIA driver from loading on its own, as the eGPU's link must be\n"
+    "# locked first: a change of link speed resets the laptop. These lines make every\n"
+    "# automatic load fail (udev's, and an app's through nvidia-modprobe);\n"
+    "# \"egpuctl link --lock\" locks the link, then loads the driver with\n"
+    "# \"modprobe --ignore-install\", which skips them.\n"
     "install nvidia /bin/false\n"
     "install nvidia_modeset /bin/false\n"
     "install nvidia_drm /bin/false\n"
@@ -66,17 +68,19 @@ constexpr char HOST_SOFTDEP_FILE[] = "/etc/modprobe.d/egpuctl-softdep.conf";
 /**
  * @brief What system --prepare writes into the softdep file.
  *
- * @details It is byte for byte the file the user put there by hand on Nov 28, 2026, so that
- * prepare finds it in place. It isn't in texts.h, as HOST_BLOCK_TEXT isn't.
+ * @details Comments on why the file is needed, then an empty softdep for each of the four modules,
+ * its line break at the end included. prepare compares a file with it byte for byte. It isn't in
+ * texts.h, as HOST_BLOCK_TEXT isn't.
  */
 constexpr char HOST_SOFTDEP_TEXT[] =
-    "# Written by \"egpuctl prepare\"; removed by \"egpuctl undo\".\n"
-    "# modprobe skips a module's \"install\" line (egpu-linklock.conf) when the module has a softdep,\n"
-    "# and it uses only the first softdep line it finds for a module, reading its files sorted by\n"
-    "# name. nvidia.ko 620 brings its own softdep (modules.softdep), and\n"
-    "# nvidia-utils.conf adds another. These empty ones come first, as this file's name sorts\n"
-    "# before both, so the install lines apply again. \"egpuctl run\" loads the modules with\n"
-    "# \"modprobe --ignore-install\", which skips their softdeps either way.\n"
+    "# Written by \"egpuctl system --prepare\"; removed by \"egpuctl system --restore\".\n"
+    "# modprobe skips a module's install line (egpuctl-block.conf) when the module\n"
+    "# has a softdep, and of a module's softdep lines it takes only the first,\n"
+    "# reading its files sorted by name. nvidia.ko brings a softdep of its own\n"
+    "# (modules.softdep), and nvidia-utils.conf adds another. This file's name sorts\n"
+    "# before both, so these empty softdeps come first, and the install lines apply.\n"
+    "# \"egpuctl link --lock\" loads the modules with \"modprobe --ignore-install\",\n"
+    "# which skips their softdeps either way.\n"
     "softdep nvidia pre:\n"
     "softdep nvidia_modeset pre:\n"
     "softdep nvidia_drm pre:\n"
@@ -173,33 +177,31 @@ void host_preflight(void);
 [[nodiscard]] bool host_block_text_blocks(const char *text);
 
 /**
- * @brief Tells whether the block file holds what system --prepare writes, as prepare tests it.
+ * @brief Tells whether the block file holds what system --prepare writes.
  *
- * @details Compares @p text with HOST_BLOCK_TEXT once the NUL bytes are dropped and the line
- * breaks at the end removed from both, as bash's "$(<FILE)" reads a file. It is needed so that
- * prepare leaves alone a block that is already in place, one with more or fewer line breaks at
- * its end too. It is used by system --prepare, and when the block doesn't work, to say what would
- * fix it.
+ * @details Compares @p text with HOST_BLOCK_TEXT byte for byte. It is needed so that prepare
+ * leaves alone a block file that is already in place, and writes any other text anew. It is used
+ * by system --prepare, and when the block doesn't work, to say what would fix it.
  *
  * @param[in] text    The file's bytes; not NUL-terminated.
  * @param[in] length  How many there are.
  *
- * @retval true   The file holds HOST_BLOCK_TEXT, as bash compares it.
+ * @retval true   The file holds HOST_BLOCK_TEXT, and nothing else.
  * @retval false  It holds anything else.
  */
 [[nodiscard]] bool host_block_text_in_place(const char *text, size_t length);
 
 /**
- * @brief Tells whether the softdep file holds what system --prepare writes, as prepare tests it.
+ * @brief Tells whether the softdep file holds what system --prepare writes.
  *
- * @details Compares @p text with HOST_SOFTDEP_TEXT as host_block_text_in_place() compares the
- * block file. It is needed so that prepare leaves alone a softdep file that is already in place.
- * It is used by system --prepare, and when the block doesn't work, to say what would fix it.
+ * @details Compares @p text with HOST_SOFTDEP_TEXT byte for byte. It is needed so that prepare
+ * leaves alone a softdep file that is already in place. It is used by system --prepare, and when
+ * the block doesn't work, to say what would fix it.
  *
  * @param[in] text    The file's bytes; not NUL-terminated.
  * @param[in] length  How many there are.
  *
- * @retval true   The file holds HOST_SOFTDEP_TEXT, as bash would compare it.
+ * @retval true   The file holds HOST_SOFTDEP_TEXT, and nothing else.
  * @retval false  It holds anything else.
  */
 [[nodiscard]] bool host_softdep_text_in_place(const char *text, size_t length);

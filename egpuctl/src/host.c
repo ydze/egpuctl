@@ -107,43 +107,24 @@ bool host_block_text_blocks(const char *text)
 }
 
 /**
- * @brief Tells whether a file holds @p wanted as bash's "$(<FILE)" == WANTED compares them.
+ * @brief Tells whether a file holds exactly @p wanted.
  *
- * @details Compares the file's bytes with @p wanted without its last line break, after dropping
- * the NUL bytes and allowing any line breaks at the end, as bash's $(<) drops and removes them. It
- * is needed so that system --prepare leaves alone a file already in place, one with more line
- * breaks at its end or none too. It is used for the block file and the softdep file.
+ * @details Compares the file's bytes with @p wanted byte for byte: the same length, the same
+ * bytes. It is needed so that system --prepare leaves alone a file already in place, and writes
+ * a file anew when it holds anything else, even a NUL byte or a line break more. It is used for
+ * the block file and the softdep file.
  *
  * @param[in] text           The file's bytes; not NUL-terminated.
  * @param[in] length         How many there are.
- * @param[in] wanted         What the file should hold, ending with one line break.
- * @param[in] wanted_length  Its length, the line break included.
+ * @param[in] wanted         What the file should hold.
+ * @param[in] wanted_length  Its length.
  *
- * @retval true   The file holds @p wanted, as bash compares it.
+ * @retval true   The file holds @p wanted, and nothing else.
  * @retval false  It holds anything else.
- *
- * @pre @p wanted_length is at least 1.
  */
 [[nodiscard]] static bool text_in_place(const char *text, size_t length, const char *wanted, size_t wanted_length)
 {
-    const size_t without_break = wanted_length - 1;
-    size_t matched = 0;
-    for (size_t i = 0; i < length; i++) {
-        if (text[i] == '\0') {
-            // $(<) drops NUL bytes.
-            continue;
-        }
-        if (matched < without_break) {
-            if (text[i] != wanted[matched]) {
-                return false;
-            }
-            matched++;
-        } else if (text[i] != '\n') {
-            // Only line breaks may follow, which $(<) removes.
-            return false;
-        }
-    }
-    return matched == without_break;
+    return length == wanted_length && memcmp(text, wanted, length) == 0;
 }
 
 bool host_block_text_in_place(const char *text, size_t length)

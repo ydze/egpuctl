@@ -6,9 +6,9 @@
  *
  * @details Gives host.c's tests the texts they read: /proc/cmdline, searched as grep -F searches
  * it; the block file, searched as grep -q '^install nvidia /bin/false' searches it, and compared
- * as prepare compares it, as bash's $(<) reads a file, which drops NUL bytes and every line break
- * at the end; the softdep file the same way, with its name, which must sort before the files of
- * the driver's own softdeps; and what modprobe --show-depends printed on the laptop on Nov 28,
+ * with what prepare writes byte for byte, as prepare compares it; the softdep file the same way,
+ * with its name, which must sort before the files of the driver's own softdeps; and what
+ * modprobe --show-depends printed on the laptop on Nov 28,
  * 2026, with every kind of line it could print and some it doesn't, for the block's check. It is
  * needed because status, the lock and prepare decide from these tests whether the driver is kept
  * from loading on its own: a test that says the block holds when it doesn't would let the driver
@@ -111,10 +111,12 @@
  * a test can put bytes among them. fakesys.py has the same text.
  */
 #define BLOCK_REST \
-    " by egpu-linklock (\"install\" or \"prepare\"); removed by \"egpu-linklock uninstall\".\n" \
-    "# Makes every automatic attempt to load the NVIDIA driver fail (udev, and apps that load\n" \
-    "# it through nvidia-modprobe), so the eGPU stays untouched until \"egpu-linklock run\"\n" \
-    "# loads the driver on purpose with \"modprobe --ignore-install\".\n" \
+    " by \"egpuctl system --prepare\"; removed by \"egpuctl system --restore\".\n" \
+    "# Keeps the NVIDIA driver from loading on its own, as the eGPU's link must be\n" \
+    "# locked first: a change of link speed resets the laptop. These lines make every\n" \
+    "# automatic load fail (udev's, and an app's through nvidia-modprobe);\n" \
+    "# \"egpuctl link --lock\" locks the link, then loads the driver with\n" \
+    "# \"modprobe --ignore-install\", which skips them.\n" \
     "install nvidia /bin/false\n" \
     "install nvidia_modeset /bin/false\n" \
     "install nvidia_drm /bin/false\n" \
@@ -123,7 +125,7 @@
 /** @brief The block file's text, whole, without its line break. */
 #define BLOCK_BODY "# Written" BLOCK_REST
 
-/** @brief The block file, as the laptop has it: its text and a line break. */
+/** @brief The block file, as prepare writes it: its text and a line break. */
 static const char block_file[] = BLOCK_BODY "\n";
 
 /**
@@ -171,28 +173,22 @@ int main(void)
     CHECK(!host_block_text_blocks("Install nvidia /bin/false"));
     CHECK(!host_block_text_blocks("install nvidia\n/bin/false"));
 
-    // What prepare writes is the block file as the laptop has it, byte for byte.
+    // What prepare writes is the block file's text, as written out here.
     CHECK(strcmp(HOST_BLOCK_TEXT, block_file) == 0);
 
-    // Prepare's comparison, as bash's [[ "$(<FILE)" == "$TEXT" ]] makes it: $(<) drops NUL bytes
-    // and removes every line break at the end, then the text must be the block's exactly: without
-    // its line break, it is; with its last character gone, it isn't.
-    static const char missing_one[] =
-        "# Written by egpu-linklock (\"install\" or \"prepare\"); removed by \"egpu-linklock uninstall\".\n"
-        "# Makes every automatic attempt to load the NVIDIA driver fail (udev, and apps that load\n"
-        "# it through nvidia-modprobe), so the eGPU stays untouched until \"egpu-linklock run\"\n"
-        "# loads the driver on purpose with \"modprobe --ignore-install\".\n"
-        "install nvidia /bin/false\n"
-        "install nvidia_modeset /bin/false\n"
-        "install nvidia_drm /bin/false\n";
+    // Prepare's comparison: the file must hold the text byte for byte, its one line break at the
+    // end too; with a NUL byte or a line break more or less, it doesn't.
     CHECK(IN_PLACE(block_file));
-    CHECK(host_block_text_in_place(block_file, sizeof block_file - 2));
-    CHECK(IN_PLACE(BLOCK_BODY "\n\n\n"));
-    CHECK(IN_PLACE("\0# Written" BLOCK_REST "\n"));
-    CHECK(IN_PLACE("# Writ\0\0ten" BLOCK_REST "\n\0\n"));
+    CHECK(!host_block_text_in_place(block_file, sizeof block_file - 2));
+    CHECK(!IN_PLACE(BLOCK_BODY "\n\n"));
+    CHECK(!IN_PLACE("\0# Written" BLOCK_REST "\n"));
+    CHECK(!IN_PLACE("# Writ\0ten" BLOCK_REST "\n"));
+    CHECK(!IN_PLACE(BLOCK_BODY "\n\0"));
     CHECK(!IN_PLACE(""));
     CHECK(!IN_PLACE("\n"));
-    CHECK(!IN_PLACE(missing_one));
+    // Without its last line: the start of the text isn't the text.
+    const size_t last_line = sizeof "install nvidia_uvm /bin/false\n" - 1;
+    CHECK(!host_block_text_in_place(block_file, sizeof block_file - 1 - last_line));
     CHECK(!host_block_text_in_place(block_file, sizeof block_file - 3));
     CHECK(!IN_PLACE(BLOCK_BODY " \n"));
     CHECK(!IN_PLACE(BLOCK_BODY "\nx"));
@@ -202,14 +198,15 @@ int main(void)
 
     // The softdep file, the same way; the block file's text isn't it, nor the other way round
     CHECK(SOFTDEP_IN_PLACE(HOST_SOFTDEP_TEXT));
-    CHECK(host_softdep_text_in_place(HOST_SOFTDEP_TEXT, sizeof HOST_SOFTDEP_TEXT - 2));
-    // A NUL byte, the text, and two more line breaks.
-    char padded[sizeof HOST_SOFTDEP_TEXT + 2];
+    CHECK(!host_softdep_text_in_place(HOST_SOFTDEP_TEXT, sizeof HOST_SOFTDEP_TEXT - 2));
+    // A NUL byte, the text, and a line break more: the text alone is in place, with either not.
+    char padded[sizeof HOST_SOFTDEP_TEXT + 1];
     padded[0] = '\0';
     memcpy(padded + 1, HOST_SOFTDEP_TEXT, sizeof HOST_SOFTDEP_TEXT - 1);
     padded[sizeof HOST_SOFTDEP_TEXT] = '\n';
-    padded[sizeof HOST_SOFTDEP_TEXT + 1] = '\n';
-    CHECK(host_softdep_text_in_place(padded, sizeof padded));
+    CHECK(host_softdep_text_in_place(padded + 1, sizeof padded - 2));
+    CHECK(!host_softdep_text_in_place(padded, sizeof padded - 1));
+    CHECK(!host_softdep_text_in_place(padded + 1, sizeof padded - 1));
     CHECK(!host_softdep_text_in_place(HOST_SOFTDEP_TEXT, sizeof HOST_SOFTDEP_TEXT - 3));
     CHECK(!SOFTDEP_IN_PLACE(""));
     CHECK(!SOFTDEP_IN_PLACE(block_file));
