@@ -13,7 +13,7 @@ Steps 1 to 3 of `link --lock` (`docs/commands/lock.md`), as `run.c` makes them: 
 
 `keep_awake()`:
 
-1. `power/control` gets `on` on every device on the path, then on every function of the GPU, through `sysfs_write()` (`docs/helper.md`); a device whose file egpuctl may not write is passed over without a word.
+1. `power/control` gets `on` on every device on the path, then on every function of the GPU, through `sysfs_write()` (`docs/helper/parts.md`); a device whose file egpuctl may not write is passed over without a word.
 2. A write that fails gives the warning `TXT_RUN_AWAKE_FAILED`.
 3. Then each device on the path must be in D0, else the warning `TXT_RUN_NOT_D0`; a `power_state` that isn't there is passed over, and one that can't be read shows as `TXT_RUN_UNREADABLE`.
 

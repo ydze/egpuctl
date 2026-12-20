@@ -2,18 +2,6 @@
 
 egpuctl is one C23 program that locks the eGPU's link before it loads the driver, sets the GPU's clocks, and prepares the laptop's boot for both. It runs as root, does one job per call and exits. Every text it shows lives in `texts.h` (C6). Its commands are in `docs/commands/overview.md`, its command line in `docs/helper/command-line.md`.
 
-**How each part is built**
-
-| Part | In egpuctl |
-| --- | --- |
-| PCI registers | libpci, the library setpci uses: it finds the PCIe and L1 PM Substates capabilities, then reads, masks and writes the registers at their widths |
-| sysfs files (vendor, class, power, module) | Read and written directly (`sysfs.c`). A value is read whole into a fixed buffer, and one that doesn't fit is an error, never a cut value. Only regular files are read, a link at the end of a path isn't followed, and a FIFO can't make a read hang. The parsers accept exactly what the kernel writes, such as `0x10de` in lowercase hex; lockdown is `[integrity]` or `[confidentiality]` anywhere in the file. `power/control` gets `on` and a line break, only into a regular file that is there, never through a link (`sysfs_write()`) |
-| Other programs: `modprobe`, `udevadm`, `nvidia-smi`, `update-grub`, `systemctl`, `journalctl --sync`, `sync` | Run by absolute path, through posix_spawn (glibc's `pidfd_spawn`), with a fixed environment and a time limit (S4, R1), as under "Running other programs" |
-| When the driver loaded | Read from the kernel log directly, `/dev/kmsg` as dmesg reads it (`kmsg.c`) |
-| The journal | `syslog()` with the tag `egpuctl`, at the priorities under "Output format" |
-| Edits to the GRUB file and the modprobe.d file | Backup first, then the new file written whole: a temporary file, sync, then a rename (S6), in `files.c` |
-| Help text and every message | `texts.h`, compiled into the program; the code uses each text by name (C6) |
-
 **Finding the eGPU**, as `egpu.c` does it:
 
 - `egpu_find()` returns a result (C3) and fills a `struct egpu`: the GPU, the port above it, the GPU's functions and the PCI path. `egpu_fail()` stops with the message for a failure, with the code `no-gpu`, `several-gpus`, `gpu-not-found`, `no-gpu-path` or `no-port-above-gpu`.
