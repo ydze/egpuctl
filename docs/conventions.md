@@ -2,22 +2,7 @@
 
 These are the rules for writing egpuctl's code and its comments. The helper's sources in `egpuctl/src`, the scripts in `tools/`, `packaging/PKGBUILD`, the C tests in `tests/unit` and `tests/fuzz`, the fake system in `tests/fakesystem`, `tests/testlib.py` and the Python tests, `tests/check_*.py`, follow all of them (under "The tools and the tests"). The tray's own rules for C++ and Qt are in tray.md, under "How it's written".
 
-Most of the rules are checked, as part of `./tools/check.sh`: by the compiler and the analyzers (C1, C3, C5), by clang's `-Wdocumentation` on the Doxygen comments, and by `tools/check_docs.py`. testing.md lists what check_docs.py checks; review covers the rest. An ID such as C2 is a requirement in requirements.md. A new rule goes into this file in the same commit as the code it changes, and into check_docs.py too when a script can check it.
-
-**Files**
-
-- Indent with spaces, four per level, or two in JSON and Markdown. Lines end with LF and have no trailing spaces, and every file ends with a line break (the user's `.editorconfig`).
-- Code, comments and texts are plain ASCII. The one exception is the bullet egpuctl prints, U+2022 (`TXT_OUTPUT_BULLET`), which the sources write as `\u2022`, so they stay plain ASCII too.
-- Headers declare and `.c` files define. Anything used in one file only is `static`.
-- A header's include guard is named after the file: `EGPUCTL_SYSFS_H` for `sysfs.h`.
-- A `.c` file includes its own header first. Then come the C library's and the system's headers, then other libraries' (`<pci/pci.h>`), then egpuctl's own. Each group is sorted, with a blank line between groups.
-
-**Names**
-
-- Functions, variables, types and fields are lowercase with underscores (`sysfs_read()`, `enum sysfs_status`). Macros, constants and enumerators are uppercase (`SYSFS_PATH_SIZE`, `SYSFS_OK`).
-- A header's public names start with its file's name, `sysfs_` in `sysfs.h`, so a call shows where its function lives. A few don't, such as `unlock_command()` in `run.h`, the `clock_record_` names in `record.h` and `EXIT_` in `exit_codes.h`. A `static` name needs no prefix.
-- There are no typedefs: a type is written with its `struct`, `enum` or `union`.
-- Texts are named `TXT_…` (under Texts).
+Most of the rules are checked, as part of `./tools/check.sh`: by the compiler and the analyzers (C1, C3, C5), by clang's `-Wdocumentation` on the Doxygen comments, and by `tools/check_docs.py`. testing.md lists what check_docs.py checks; review covers the rest. An ID such as C2 is a requirement in requirements.md. A new rule goes into this file, or into its topic's file under `docs/conventions/`, in the same commit as the code it changes, and into check_docs.py too when a script can check it.
 
 **C**
 
@@ -35,7 +20,7 @@ Most of the rules are checked, as part of `./tools/check.sh`: by the compiler an
 **Texts** (C6, S2)
 
 - Every text egpuctl shows is a `#define` string literal in `texts.h`, used by its name; the code never spells out a message itself. Because each text is a literal, `-Wformat` checks every placeholder against the values printed with it. The texts are compiled in, never read from a file at run time: a program running as root takes no instructions from files (S2).
-- Names: `TXT_HELP…` for help texts and `TXT_…` for the rest. They are grouped by command or by part of the program, and each group is a member group (under Documentation comments).
+- Texts are grouped by command or by part of the program, and each group is a member group (under Documentation comments); their names are in `docs/conventions/names.md`.
 - No text ends with a line break; the code that prints it adds one.
 - How the terminal shows a text (the user's rules, Dec 11): a step's title and a closing text start at column 1 with the bullet and a space, `• `; a message under a step is indented by two, so it lines up with the title; a warning is `  [!] ` and a failure `[X] `, at column 1. In the journal a warning starts with `WARN: ` and a failure with `FAIL: `. output.c adds each of these; a text holds the bullet only at the start of a closing text, which output.c prints as it is.
 - Each line of a text starts at column 1, or is indented by two per level: a text's further lines by two, a command or an item under them by four. No line is indented to line up with a word of the line above it; in a help text, an option's description goes on the line below the option, indented by two more.
@@ -43,14 +28,6 @@ Most of the rules are checked, as part of `./tools/check.sh`: by the compiler an
 - Nor is a file's content that prepare compares byte for byte. The block file's text (`HOST_BLOCK_TEXT` in `host.h`), the softdep file's (`HOST_SOFTDEP_TEXT`) and the kernel parameters (`GRUB_PARAMS` in `grub.h`) stay with the code that writes them.
 - A help text is at most 80 columns wide; the `cli` test checks each command's help.
 - A text changes in two places: in `texts.h`, and in `tests/texts.py`, the tests' copy, under its name without `TXT_`, with a `str.format()` field named for what it holds where texts.h has a conversion. Then `check_harness.py --update` takes the expected files (testing.md).
-
-**Lines**
-
-- A line of code is never wrapped, however long it runs, and a line wrapped earlier is joined again. This holds for a condition, a call's arguments and a function's parameters alike.
-- A struct's initializer names its fields, one per line, with a comma after the last, as `BLOCK_FILE` in `blocks.c` does. The same goes for a compound literal and for each row of a table of structs.
-- A list of plain values, such as a program's arguments, stays on one line. A table of such lists has one list per line.
-- A text of several lines starts on the line after its name: after `#define NAME \` for a macro, after `NAME[] =` for a constant. Each source line holds one line of the text, and every line but the last ends with `\n`; in a macro, every line but the last also ends with `\`. A text of one line stays on the same line as its name.
-- Comments wrap at 100 columns and help texts at 80.
 
 **What a comment says: what, why and when**
 
@@ -125,7 +102,7 @@ The scripts in `tools/` and `packaging/PKGBUILD` follow these rules as far as th
 
 For both languages:
 
-- Files and Lines are as for C: plain ASCII, no line of code wrapped, comments wrapped at 100 columns. Python's names follow PEP 8: functions, variables and modules lowercase with underscores, classes in CapWords, constants uppercase.
+- `docs/conventions/files.md` and `docs/conventions/lines.md` hold as for C: plain ASCII, no line of code wrapped, comments wrapped at 100 columns. Python's names follow PEP 8: functions, variables and modules lowercase with underscores, classes in CapWords, constants uppercase.
 - A script's first comment does what a file block does. In Python it is the docstring; in bash it is the comment after the `#!` line. It starts with a summary of one line, then a blank line, then one paragraph that answers the three questions: what the script does, why it is needed, when it runs. Then come what someone running it needs, such as its usage, its output and its exit codes, and last `Author: Claude Code (Anthropic)` and `Reviewer: Yuriy Dzera`, each on a line of its own. `tools/check_docs.py` and `tools/check.sh` are the models.
 - A comment goes on its own line, above what it explains, never at the end of a line of code. Inside a function or a script's body, a `#` comment answers why.
 

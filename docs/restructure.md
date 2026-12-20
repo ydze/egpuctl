@@ -39,7 +39,7 @@ The step that moves a section updates every citation of it, in code and in the d
 | What | Where | Step |
 | --- | --- | --- |
 | A test reads a doc: the cli test checks the general help shown in docs/build.md against egpuctl's | tests/CMakeLists.txt:44-45, tests/check_cli.py (docstring, lines 35 and 159-164) | 46: the copy and that check go, as the text lives in texts.h alone |
-| Code cites conventions.md | check_docs.py (its docstring and 16 sections cited), .clang-tidy:31, tools/check.sh:15, tools/fuzz.sh:38 | 11-15 |
+| Code cites conventions.md | check_docs.py (its docstring and 11 sections cited), .clang-tidy:31, tools/check.sh:15, tools/fuzz.sh:38 | 11-15 |
 | Code cites helper.md's Output format | tests/CMakeLists.txt:39, tests/check_output.py:5, tests/unit/output_driver.c:12 | 30 |
 | Code cites commands.md's block's check | tests/fakesystem/kmod.py:6 | 18 |
 | Code cites interface.md | tests/fuzz/fuzz_record.c:11 | 33 |
@@ -74,7 +74,7 @@ A step names its source and the folder its text goes to; the files get their nam
 
 **C. Read at every step: conventions.md and plan.md**
 
-- [ ] 11. conventions: Files, Names, Lines → `docs/conventions/`.
+- [x] 11. conventions: Files, Names, Lines → `docs/conventions/`.
 - [ ] 12. conventions: C.
 - [ ] 13. conventions: Texts.
 - [ ] 14. conventions: what a comment says, documentation comments, comments in the build's settings files.

@@ -630,7 +630,7 @@ class Source:
     def check_characters(self):
         """Reports every line with a character outside ASCII.
 
-        Code, comments and texts are plain ASCII (conventions.md, Files), so they look the same
+        Code, comments and texts are plain ASCII (docs/conventions/files.md), so they look the same
         in every editor and terminal, and in the journal. It runs on every file.
         """
         for number, line in enumerate(self.lines, 1):
@@ -655,7 +655,7 @@ class Source:
     def check_comment_width(self, numbers):
         """Reports each of the lines given that is over COMMENT_COLUMNS wide.
 
-        Comments wrap at 100 columns (conventions.md, Lines), so they read without scrolling in
+        Comments wrap at 100 columns (docs/conventions/lines.md), so they read without scrolling in
         the editor and in a review. It is used by each language's checks on the lines its
         comments take.
 
@@ -866,7 +866,7 @@ class CSource(Source):
 
         A line break inside parentheses, a line that ends with an operator or begins with one,
         an attribute on a line of its own, a list of plain values that goes on past its line,
-        and a text split midway all show a line wrapped (conventions.md, Lines). It is needed
+        and a text split midway all show a line wrapped (docs/conventions/lines.md). It is needed
         because a line of code stays one line however long it runs, so its end is never hidden
         on the next. It runs on every C file; the texts of its macros are checked apart.
         """
@@ -954,7 +954,7 @@ class CSource(Source):
         A block, a type's body or a struct's initializer opens with a brace at the end of its
         line; a list of plain values that starts after its brace, such as a program's arguments,
         is one line of code, and one that goes on to the next line was wrapped. It is needed
-        because a list of plain values stays on one line (conventions.md, Lines). It is used by
+        because a list of plain values stays on one line (docs/conventions/lines.md). It is used by
         check_wrapped_code() on every C file.
 
         Args:
@@ -1460,7 +1460,7 @@ class PythonSource(Source):
         """Checks that each comment stands on a line of its own, and wraps at COMMENT_COLUMNS.
 
         A comment goes above what it explains, never at the end of a line of code; comments and
-        docstrings wrap at 100 columns (conventions.md, Lines). It is needed so that every
+        docstrings wrap at 100 columns (docs/conventions/lines.md). It is needed so that every
         comment reads as a whole, and the code beside it stays plain. It runs on every Python
         file.
         """
@@ -1485,7 +1485,7 @@ class PythonSource(Source):
         opening parenthesis ends its line, each line holds a string literal, and every one but
         the last ends with a line break, and its closing parenthesis starts a line. It is needed
         because a line of code stays one line however long it runs, so its end is never hidden
-        on the next (conventions.md, Lines). It runs on every Python file.
+        on the next (docs/conventions/lines.md). It runs on every Python file.
         """
         brackets = []
         last = None
@@ -1631,7 +1631,7 @@ class BashSource(Source):
         [[ ]] test over several lines show a line wrapped. An array over several lines is a
         table: its "(" ends its line, each entry is on a line of its own, and its ")" starts a
         line. It is needed because a command stays one line however long it runs, so its end is
-        never hidden on the next (conventions.md, Lines). It runs on every bash file.
+        never hidden on the next (docs/conventions/lines.md). It runs on every bash file.
         """
         for number in self.joined:
             self.report(number, "a line of code joined to the next by a backslash")
