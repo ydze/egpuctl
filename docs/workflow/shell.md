@@ -1,6 +1,6 @@
 # Running commands
 
-The user's permission rules, in `~/.claude/settings.json` and `.claude/settings.local.json`, match a command by its text, so each command is one a rule can match.
+The user's permission rules, in `~/.claude/settings.json` and `.claude/settings.local.json`, which their global gitignore keeps out of git, match a command by its text, so each command is one a rule can match.
 
 - One command per Bash call, independent ones side by side, filtered with `| grep` or `| head` where needed.
 - No shell variables, loops, `&&` chains, or redirects into /tmp.

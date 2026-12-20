@@ -6,10 +6,12 @@ How the docs are written is in `docs/conventions/docs.md`.
 `docs/restructure.md` is moving the old files into small ones, a step at a time.
 An old file stays valid for what it still holds.
 In an old file, "this doc" means the brief as a whole, and a section it names ("under State file", "under "status"") is in the file this map lists for it.
+The old files quote some commands by their old names: `run GEN CLOCKS` is now `link --lock GEN`, `prepare` is `system --prepare`, `undo` or `uninstall` is `system --restore`, and `--dry-run` is `--plan`.
 
 | File | What it holds | Read it |
 | --- | --- | --- |
-| `docs/DESIGN.md` | The core: the rules for this machine, the state of the work, the background, goals, constraints and architecture | Before any work, in full |
+| `docs/DESIGN.md` | The core: the rules for this machine, the background, goals, constraints and architecture | Before any work, in full |
+| `docs/state.md` | What exists now: the repository, the helper, its checks and package, the user's computer, the tray, the work in progress | Before any work |
 | `docs/workflow/user.md` | Working with the user: who does what, how to explain, the rollout gates, their computer, changes to the system | Before any work |
 | `docs/workflow/steps.md` | How work is split into steps, when a step is checked and done; its commit: title, tag, message, the facts it removes, staging | Before any work |
 | `docs/workflow/shell.md` | Running commands: what the permission rules match, the sandbox's placeholders, scripted rewrites | Before any work |

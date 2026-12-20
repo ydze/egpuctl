@@ -61,7 +61,6 @@ One question is still open; ask the user when the step that needs the answer com
 | `tools/package.sh` builds the package from master's last commit and checks it, installing nothing; the user installs the checked file with `sudo pacman -U` (planned before: `makepkg -sri`) | Nov 27 |
 | The package's version from `pkgver()`: the program's without its dash, then the commit, `1.0.0dev.r21.g1a2b3c4`; built with makepkg's flags alone (`CMAKE_BUILD_TYPE=None`), and `check()` runs every test | Nov 27 |
 | The first package depends on what the helper links and runs; the tray's dependencies join with the tray | Nov 27 |
-| Claude Code drafts the README for the user's review (step 16) | Nov 27 |
 | The softdep file, `/etc/modprobe.d/egpuctl-softdep.conf`: empty softdeps for the four modules, in a file whose name sorts before `modules.softdep`, with the text the user put there by hand; written by prepare, removed by undo; the block file unchanged | Nov 28 |
 | The block's check in `status` and `run`: `modprobe --show-depends` for each of the four modules, no line loading one of them, every install line `/bin/false`; status says it works, run only warns; a fourth explanation when the driver is loaded | Nov 28 |
 | No copy of nvidia-utils.conf in /etc without its softdep, and no warning when the packaged one changes, as first proposed: nvidia.ko's own softdep comes first, and the softdep file comes before both | Nov 28 |
@@ -108,7 +107,6 @@ One question is still open; ask the user when the step that needs the answer com
 | `system --restore` drops the old boot service's cleanup: its step, the reloads of systemd and udev, and the note about `/usr/local/sbin` (step 28), as the laptop has neither | Dec 8 |
 | Rollout's stage 3 passed, in the user's judgement: egpuctl works as intended | Dec 11 |
 | The tray is locked: none of its steps starts until the user gives the go-ahead | Dec 11 |
-| The user pushes to `origin` (github.com/ydze/egpuctl) themselves, from time to time; Claude Code pushes nothing | Dec 11 |
 | The tests keep their own copy of every text they compare, `tests/texts.py`; a text changes there and in `texts.h` | Dec 11 |
 | How a text looks (conventions.md, Texts): `• ` for a step's title and a closing text, the one character outside ASCII, written `\u2022` in the sources; `[!]`, `[X]`, `WARN:` and `FAIL:` stay; each line at column 1 or indented by two per level; a help option's description on the line below it | Dec 11 |
 | The block file is `/etc/modprobe.d/egpuctl-block.conf`, beside `egpuctl-softdep.conf`; the two files stay apart, not one `egpuctl.conf` | Dec 12 |

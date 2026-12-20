@@ -69,7 +69,7 @@ A step names its source and the folder its text goes to; the files get their nam
 - [x] 4. `docs/conventions/docs.md`, the writing rules; `docs/index.md`, the map.
 - [x] 5. The docs checker, `tools/check_brief.py`, run by `./tools/check.sh`: map and files agree, the size limit, no history phrases ("since step N", "until step N"), cited paths exist, no sentence in two places; the old files exempt until they go.
 - [x] 6. How to work with the user, and the workflow memories → `docs/workflow/`.
-- [ ] 7. What exists already → `docs/state.md`, current facts only.
+- [x] 7. What exists already → `docs/state.md`, current facts only.
 - [ ] 8. Background → `docs/hardware/`: the link fix, the driver block, why the lock runs by hand.
 - [ ] 9. Goals, constraints, non-goals and architecture → CLAUDE.md's what and why, `docs/architecture.md`.
 - [ ] 10. Rules for working on this machine → CLAUDE.md, rewritten lean; DESIGN.md deleted.

@@ -1,6 +1,6 @@
 # egpuctl: Design summary for Claude Code
 
-As of 2026-12-19, after development step 31, prepare's files, the last of the steps that took the old script out of the repository, and the laptop's switch to its files. The doc online, "egpuctl: Design summary for Claude Code", has the text of 2026-11-21, before the decisions of steps 1 to 5.
+The doc online, "egpuctl: Design summary for Claude Code", has the text of 2026-11-21, before the decisions of steps 1 to 5.
 
 ## How to use this document
 
@@ -13,18 +13,6 @@ This is the full brief for building egpuctl and egpuctl-tray. It replaces the pl
 3. **The tests**, which pin the behaviour: the harness's expected files in `tests/expected/` hold what each scenario's run does, its messages included, and the `run` and `blocks` tests hold what the lock and prepare must do as constants of their own.
 
 Where they disagree, ask the user which is right.
-
-**What exists already (Dec 19, 2026)**
-
-- `~/Projects/egpuctl` is a git repository on branch `master`. It starts with a commit GitHub made (LICENSE and README) and has the remote `origin`, github.com/ydze/egpuctl. Steps 1 to 31 are committed and tagged `step-01` to `step-31`. The user pushes to it themselves, from time to time; Claude Code pushes nothing.
-- The helper is whole: every command of the command line under "The command line". The harness checks it in 38 scenarios, with a simulator in the hardware's place, against expected files that hold what each run does (`tests/expected/`); every parser and the register reader have fuzz targets; `./tools/package.sh` builds the package and checks it, and only the user installs it (under Packaging).
-- Every source in `egpuctl/src` has its Doxygen comments, to the rules in conventions.md (step 21), and the scripts in `tools/` and `packaging/PKGBUILD` have their comments, to what those rules mean for Python and bash (step 22), as do the C tests in `tests/unit` and `tests/fuzz` (step 23), the fake system in `tests/fakesystem` with `tests/testlib.py` (step 24), and the Python tests, `tests/check_*.py` (step 25). `tools/check_docs.py` checks all of them as part of `./tools/check.sh`, and refuses any mention of the script egpuctl replaced.
-- Before step 18 the commands had other names: `run GEN CLOCKS` (now `link --lock GEN`), `prepare` (`system --prepare`) and `undo` or `uninstall` (`system --restore`), each dry run through `--dry-run` (now `--plan`). laptop.md and decisions.md quote the commands as the user ran them then.
-- On the laptop (under "The user's laptop"): the package of step 31 (`1.0.0dev.r48.g2f1b6cb-1`) is installed since Dec 19, in place of step 20's of Dec 5, and the user locks with `sudo egpuctl link --lock 4`. Since Dec 19 the laptop runs kernel 7.4.0-rc7, the driver 620.85.02 and kmod 34.4, with the softdeps of Nov 28, when the driver came to 620 and the softdep file was put in place by hand. On Dec 19 the package's `system --prepare` created the block file and replaced the softdep file with their new texts, and left GRUB as it was; then the user removed the old block file by hand. So /etc/modprobe.d holds egpuctl's two files alone, the block works, and in the boot after, the lock did what it always does.
-- Rollout's stage 3, a week of cold boots locking from the terminal, passed on Dec 11: by Dec 2 the user had used egpuctl for days, "working great, no issues at all", on Dec 7 the package of step 20 "works well", and on Dec 11 they closed the gate, as egpuctl works as intended. The refactoring they asked for on Dec 2, the new command line with `clock` and `link --unlock`, is done (steps 18 to 20). Meanwhile every source was documented (steps 21 to 25, under "Development plan"), and on Dec 8 the user asked for the old script to leave the repository, so that egpuctl's texts and prepare's files can change: steps 26 to 31, all done. In step 30 the tests took their texts from one copy, `tests/texts.py`, and every text took the look the user set on Dec 11 (conventions.md, Texts): a bullet for a step's title, each line at column 1 or indented by two per level. In step 31 prepare's files took names and texts of egpuctl's own: the block file is `/etc/modprobe.d/egpuctl-block.conf`, the GRUB file's backup `grub.egpuctl-backup`, and prepare compares each file byte for byte and says when it replaces one.
-- The tray is locked (Dec 11): the gate before it has passed, but none of its steps starts until the user gives the go-ahead (under "Rules for working on this machine").
-- The docs are being restructured (Dec 20), so that each session reads only what its work needs: `docs/restructure.md` has the plan and its state, and each of its steps is a `Docs NN` commit, without a tag.
-- The user's own `README.md`, `LICENSE` and `.editorconfig`. Claude Code drafted the README's text for their review and keeps it up to date, with their OK, as a step changes what it says; the README is theirs, so add to it only with their OK. Their Claude Code settings, `.claude/settings.local.json`, stay out of git; their global gitignore covers them.
 
 The original design doc is at [egpuctl: Design](https://claude.ai/artifact/5FJrusRHRbqMLtW6a2LyUb), for the user; everything in it is in this doc.
 
