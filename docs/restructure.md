@@ -103,7 +103,7 @@ A step names its source and the folder its text goes to; the files get their nam
 
 **G. Requirements: the IDs stay**
 
-- [ ] 35. S and H → `docs/requirements/`.
+- [x] 35. S and H → `docs/requirements/`.
 - [ ] 36. R, C and T; requirements.md deleted.
 
 **H. Testing**

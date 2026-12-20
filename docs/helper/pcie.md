@@ -37,4 +37,4 @@ How `pcie.c` reads and writes PCI registers, through libpci.
 
 - Its warnings are dropped: a failed read already shows as all ones, and stderr stays clean for `--json`.
 - Its errors, in practice only running out of memory, fail with the code `pci-error`.
-- `pci_alloc()` reads `XDG_CACHE_HOME`, only to name the cache file for DNS lookups of device names, and libpci uses libudev only for name lookups too; egpuctl never looks up names, so neither touches what it does (S2, `docs/requirements.md`).
+- `pci_alloc()` reads `XDG_CACHE_HOME`, only to name the cache file for DNS lookups of device names, and libpci uses libudev only for name lookups too; egpuctl never looks up names, so neither touches what it does (`docs/requirements/inputs.md`).
