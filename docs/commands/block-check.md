@@ -1,7 +1,7 @@
 # The block's check
 
 `host_check_block()` (`host.c`): modprobe itself tells whether a load would get past the block (`docs/hardware/driver-block.md`).
-`status` runs it right after the block file's line, where the file has its line; the lock runs it among its checks (`docs/commands.md`).
+`status` runs it right after the block file's line, where the file has its line; the lock runs it among its checks (`docs/commands/lock.md`).
 
 ## Asking modprobe
 

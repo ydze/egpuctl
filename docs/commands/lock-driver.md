@@ -30,7 +30,7 @@ Steps 4 and 5 of `link --lock` (`docs/commands/lock.md`), as `run.c` makes them:
 `finish()`, in this order:
 
 1. `TXT_RUN_DONE`.
-2. The lock record (`docs/commands.md`).
+2. The lock record (`docs/commands/lock-record.md`).
 3. The journal's sync (R4).
 4. When stdout is a terminal, the closing text, `TXT_RUN_READY`, through `output_closing()` (`docs/helper.md`): how to start games with prime-run, and where to look should the computer reset.
 5. With `--json`, the result line, its text `TXT_RUN_DONE`, without data.

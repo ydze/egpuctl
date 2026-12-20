@@ -25,11 +25,13 @@ The writes of the outline, on every real link; then, outside a plan, each link a
 
 `lock_link()`, in this order:
 
-1. Link Control 2 on the port, then on the GPU.
+1. Link Control 2 on the port, then on the GPU, the signals held from here (R3, `docs/commands/lock-signals.md`).
 2. `wait_training()`, 40 polls at most (R1); a link still training, or a Link Status that can't be read, gives the warning `TXT_RUN_STILL_TRAINING`.
-3. The journal's sync (R4), then the target checked again (H1).
+3. The journal's sync (R4), so that a reset in the retrain leaves the journal up to there, step 3's title and its warnings included; then the target checked again (H1).
 4. Retrain Link on the port.
 5. 0.1 s, then `wait_training()` again, else the warning `TXT_RUN_TRAINING_TIMEOUT`; then 0.3 s.
 6. `link_alive()`, else `TXT_RUN_GPU_LOST` (`gpu-lost-after-retrain`).
 7. The GPU's speed: above GEN, `TXT_RUN_LOCK_NOT_TAKEN` (`lock-not-taken`); below it, the warning `TXT_RUN_BELOW_GEN`.
 8. `show_state()`, the lines of Before; on the user's computer, those of Nov 22 (`docs/laptop.md`).
+
+The `run` test shows the sync before the retrain: there the fake journalctl copies the port's and the GPU's config files, which hold the lock on both and not yet the retrain.

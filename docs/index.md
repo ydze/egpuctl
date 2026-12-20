@@ -16,7 +16,7 @@ The brief replaces the planning conversations of Oct–Nov 2026 and the original
 
 `docs/restructure.md` is moving the old files into small ones, a step at a time.
 An old file stays valid for what it still holds.
-In an old file, "this doc" means the brief as a whole, and a section it names ("under State file", "under "link --lock"") is in the file this map lists for it.
+In an old file, "this doc" means the brief as a whole, and a section it names ("under State file", "under "link --unlock"") is in the file this map lists for it.
 The old files quote some commands by their old names: `run GEN CLOCKS` is now `link --lock GEN`, `prepare` is `system --prepare`, `undo` or `uninstall` is `system --restore`, and `--dry-run` is `--plan`.
 
 ## The files
@@ -59,7 +59,9 @@ The old files quote some commands by their old names: `run GEN CLOCKS` is now `l
 | `docs/commands/lock-recheck.md` | H1: the lock's target checked again | When changing the lock |
 | `docs/commands/lock-link.md` | The lock's steps 1 to 3: the path awake, ASPM off, the lock | When changing the lock |
 | `docs/commands/lock-driver.md` | The lock's steps 4 and 5: the driver, the clocks; its end | When changing the lock |
-| `docs/commands.md` | The lock's R3, R4 and its record; link --unlock; clock | When changing a command |
+| `docs/commands/lock-signals.md` | R3: the lock's held signals | When changing the lock |
+| `docs/commands/lock-record.md` | When the lock writes its record | When changing the lock or its record |
+| `docs/commands.md` | link --unlock; clock | When changing a command |
 | `docs/interface.md` | Interface between the programs: Calling the helper, Exit codes, JSON output and the result codes, `status --json`, State file, The clock record, Versioning | When a step changes the JSON, a result code or a record; for the tray |
 | `docs/requirements.md` | Security and correctness requirements: the IDs (S, H, R, C, T) that code, tests and reviews point at, and how each is met | When code or a test names an ID; before a review |
 | `docs/testing.md` | Testing and verification: the harness, the fake system, every test and what it covers, fuzzing, the checks on the user's computer, Done when | When a step adds or changes tests |
