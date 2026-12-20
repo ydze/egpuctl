@@ -25,7 +25,7 @@ One question is still open; ask the user when the step that needs the answer com
 | `status` runs nvidia-smi only when the GPU answers and the link is locked | Nov 22 |
 | How `status` works (`docs/commands/status.md`), and its JSON (under Interface); it only reads, so it takes no run lock | Nov 22 |
 | `undo` leaves the old script's copy in `/usr/local/sbin`, and says so (until step 28, which drops the note with the boot service's cleanup) | Nov 22 |
-| How prepare and undo work (under "prepare and restore"), files written whole (under "Files in /etc and /boot"), and the code `file-read-failed` | Nov 22 |
+| How prepare and undo work (`docs/commands/system.md`), files written whole (under "Files in /etc and /boot"), and the code `file-read-failed` | Nov 22 |
 | prepare writes the block text the laptop already had, byte for byte, so it finds that file in place (until step 31, which gives the file a name and a text of egpuctl's own) | Nov 22 |
 | S6's fixed permissions: set by egpuctl, never by the umask; root's and 0644 for a new file, the old file's own for an edited one, and its times too for the backup (under the requirements) | Nov 22 |
 | update-grub's lines become messages once it has finished, after a line that says it runs; a failure's reason comes first, as a warning before the failure | Nov 22 |

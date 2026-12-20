@@ -32,9 +32,9 @@ The old files quote some commands by their old names: `run GEN CLOCKS` is now `l
 | `docs/workflow/steps.md` | How work is split into steps, when a step is checked and done; its commit: title, tag, message, the facts it removes, staging | Before any work |
 | `docs/workflow/shell.md` | Running commands: what the permission rules match, the sandbox's placeholders, scripted rewrites | Before any work |
 | `docs/conventions/docs.md` | How CLAUDE.md and the docs are written: files, sentences, facts, history, messages, words | Before changing CLAUDE.md or a doc |
-| `docs/plan/next.md` | What comes next: the restructure, the skills, the audit; the development steps to come; when a changelog starts | At the start of every step |
-| `docs/plan/tray-steps.md` | The tray's draft step list, to agree with the user at the go-ahead | When the user gives the tray the go-ahead |
-| `docs/plan/rollout.md` | Rollout and rollback: the four gates and their state, what to do when something goes wrong | When a gate comes up, or something goes wrong on the user's computer |
+| `docs/plan/next.md` | The work to come, in order; the development steps to come | At the start of every step |
+| `docs/plan/tray-steps.md` | The tray's draft step list | At the tray's go-ahead |
+| `docs/plan/rollout.md` | The four rollout gates and their state; what to do when something goes wrong | When a gate comes up, or something goes wrong |
 | `docs/build.md` | Repository and build: Layout, the CMake files, CMakePresets.json, texts.h and the general help, Dependencies; Packaging: the PKGBUILD, `tools/package.sh`, Installed files, Outside the package | When a step adds a file, or changes the build, the package or the general help |
 | `docs/conventions/files.md` | Source files: indentation, line ends, plain ASCII and its one exception; in C, headers and the order of includes | Before writing or reviewing code |
 | `docs/conventions/names.md` | Names in C: their case, the texts', a header's prefix and the names without it, no typedefs | Before writing or reviewing code |
@@ -46,11 +46,14 @@ The old files quote some commands by their old names: `run GEN CLOCKS` is now `l
 | `docs/conventions/settings-files.md` | The comments in the build's settings files: the CMake files, the presets, `.clang-tidy`, `.clangd`, `.gitignore` | Before changing a settings file |
 | `docs/conventions/scripts.md` | Python and bash: the first comment; Python's names, docstrings, tables, texts and `-I -B`; bash's function comments and arrays; the PKGBUILD | Before writing or reviewing a script |
 | `docs/conventions/tests.md` | The tests' code: scratch folders in /tmp, the C tests' clang-tidy checks, a case as one macro call | Before writing or reviewing a test |
-| `docs/helper.md` | egpuctl, the C23 helper: Commands, The command line, what `link --lock` and the other commands do in brief, How each part is built, Finding the eGPU, PCI registers, Running other programs, The run lock, Files in /etc and /boot, Output format | For any work on the helper |
-| `docs/commands/preflight.md` | The preflight every command but help and version runs first: root, kernel lockdown | When a step changes a command, or its tests |
-| `docs/commands/status.md` | `status`: the records, conflicts, the driver blocks, the link state, nvidia-smi, the result | When a step changes `status`, or its tests |
-| `docs/commands/block-check.md` | The block's check: asking `modprobe --show-depends`, judging its output, what it says | When a step changes the block's check, `status` or the lock's checks |
-| `docs/commands.md` | Each command in detail: prepare and restore, link --lock (the plan, H1, R3, R4, the lock record), link --unlock, clock --lock and clock --unlock | When a step changes a command, or its tests |
+| `docs/helper.md` | egpuctl, the C23 helper: Commands, The command line, what `link --lock` does in brief, How each part is built, Finding the eGPU, PCI registers, Running other programs, The run lock, Files in /etc and /boot, Output format | For any work on the helper |
+| `docs/commands/preflight.md` | Root and kernel lockdown, checked first | When a step changes a command |
+| `docs/commands/status.md` | `status` | When a step changes `status` |
+| `docs/commands/block-check.md` | The block's check: `modprobe --show-depends`, its output judged | When a step changes the block's check |
+| `docs/commands/system.md` | What prepare and restore share | When a step changes prepare or restore |
+| `docs/commands/prepare.md` | `system --prepare` and its plan | When a step changes prepare or its files |
+| `docs/commands/restore.md` | `system --restore` and its plan | When a step changes restore |
+| `docs/commands.md` | Each command in detail: link --lock (the plan, H1, R3, R4, the lock record), link --unlock, clock --lock and clock --unlock | When a step changes a command, or its tests |
 | `docs/interface.md` | Interface between the programs: Calling the helper, Exit codes, JSON output and the result codes, `status --json`, State file, The clock record, Versioning | When a step changes the JSON, a result code or a record; for the tray |
 | `docs/requirements.md` | Security and correctness requirements: the IDs (S, H, R, C, T) that code, tests and reviews point at, and how each is met | When code or a test names an ID; before a review |
 | `docs/testing.md` | Testing and verification: the harness, the fake system, every test and what it covers, fuzzing, the checks on the user's computer, Done when | When a step adds or changes tests |

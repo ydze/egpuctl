@@ -1,7 +1,7 @@
 # The driver block
 
 The link must be locked before the driver loads, and the lock runs by hand after login, so nothing may load the driver at boot.
-Two blocks keep it from loading on its own, and the softdep file makes the first one work; `system --prepare` makes all three, and `system --restore` removes them (`docs/commands.md`).
+Two blocks keep it from loading on its own, and the softdep file makes the first one work; `system --prepare` makes all three, and `system --restore` removes them (`docs/commands/system.md`).
 
 - The block file, `/etc/modprobe.d/egpuctl-block.conf`: `install nvidia /bin/false`, and the same for `nvidia_modeset`, `nvidia_drm` and `nvidia_uvm`. It stops udev and nvidia-modprobe; the lock loads the modules with `modprobe --ignore-install`.
 - The kernel parameters, `modprobe.blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm thunderbolt.clx=0`, at the start of `GRUB_CMDLINE_LINUX_DEFAULT` in `/etc/default/grub`: the boot blacklist, and `thunderbolt.clx=0`, which turns off USB4 low-power states.

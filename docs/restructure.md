@@ -80,7 +80,7 @@ A step names its source and the folder its text goes to; the files get their nam
 **D. The commands: commands.md, each with helper.md's summary of it**
 
 - [x] 18. status, the block's check → `docs/commands/`.
-- [ ] 19. prepare, restore.
+- [x] 19. prepare, restore.
 - [ ] 20. link --lock: its outline, the dry run, H1.
 - [ ] 21. link --lock: the silent writes, 1/5 to 3/5.
 - [ ] 22. link --lock: 4/5, 5/5, the end.
