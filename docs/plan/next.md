@@ -5,9 +5,8 @@ A step leaves this file once it is done, as git holds its account: a development
 
 ## In order
 
-1. The docs restructure (`docs/restructure.md`).
-2. The skills.
-3. The audit: it reads every file and samples none, and also takes out the code comments that repeat the docs.
+1. The skills.
+2. The audit: it reads every file and samples none, and also takes out the code comments that repeat the docs.
 
 A changelog starts with the first release.
 

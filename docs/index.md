@@ -12,13 +12,6 @@ How the docs are written is in `docs/conventions/docs.md`.
 
 The brief replaces the planning conversations of Oct–Nov 2026 and the original design doc, [egpuctl: Design](https://claude.ai/artifact/5FJrusRHRbqMLtW6a2LyUb), which is kept for the user; Claude Code needs neither.
 
-## The old files
-
-`docs/restructure.md` is moving the old files into small ones, a step at a time.
-An old file stays valid for what it still holds.
-In an old file, "this doc" means the brief as a whole, and a section it names ("under State file") is in the file this map lists for it.
-The old files quote some commands by their old names: `run GEN CLOCKS` is now `link --lock GEN`, `prepare` is `system --prepare`, `undo` or `uninstall` is `system --restore`, and `--dry-run` is `--plan`.
-
 ## The files
 
 | File | What it holds | Read it |
@@ -85,7 +78,7 @@ The old files quote some commands by their old names: `run GEN CLOCKS` is now `l
 | `docs/interface/calling.md` | Calling the helper: the tray's calls through pkexec, the exit codes, what the tray reads without root | When a step changes an exit code; for the tray |
 | `docs/interface/json.md` | JSON output: the lines, their strings, the result codes | When a step changes the JSON lines or a result code; for the tray |
 | `docs/interface/status-json.md` | `status --json`: the members of its result line | When a step changes what `status` reports; for the tray |
-| `docs/interface/lock-record.md` | The lock record, `/run/egpuctl/state.json`, the old files' State file: the lock's, the unlock's, how it is read, when the lock applies | When a step changes the lock record; for the tray |
+| `docs/interface/lock-record.md` | The lock record, `/run/egpuctl/state.json`: the lock's, the unlock's, how it is read, when the lock applies | When a step changes the lock record; for the tray |
 | `docs/interface/clock-record.md` | The clock record, `/run/egpuctl/clocks.json`: its members, how it is read | When a step changes the clock record; for the tray |
 | `docs/interface/version.md` | The interface's number: what it covers, why it is 1, `version`, the tray's check | When a step changes the command line, the JSON, a record or an exit code |
 | `docs/requirements/security.md` | Security requirements, S1 to S8, what checks each and how it is met | When code or a test names an S ID; before a review |
@@ -119,4 +112,3 @@ The old files quote some commands by their old names: `run GEN CLOCKS` is now `l
 | `docs/tray/runs.md` | What happens while the tray runs the helper: the clock commands, one call at a time | For the tray's steps |
 | `docs/tray/menu.md` | The tray's menu, details window, Full status, settings and notifications | For the tray's steps |
 | `docs/tray/code.md` | How the tray is written: its structure, how it reads the records, the rules for its code, the helper it starts | For the tray's steps |
-| `docs/restructure.md` | The docs restructure: how a step runs, the rules it puts in place, what points into docs/, its steps and which are done | At the start of every restructure step |

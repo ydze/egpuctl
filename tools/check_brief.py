@@ -8,11 +8,6 @@ in two places. It is needed because these rules keep the brief cheap to read, cu
 of duplicates, and they slip easily when text moves between files. It runs as part of
 ./tools/check.sh, so a step can't be called done while the brief breaks one of them.
 
-The old files, which the restructure (docs/restructure.md) moves into small ones, are in OLD:
-they are checked only for the map and for the paths they cite, and a step that deletes one takes
-it out of OLD. The restructure's plan, PLAN, names files still to come, so its paths aren't
-checked.
-
 Usage: python3 -I tools/check_brief.py
 
 Prints one line per finding, FILE:LINE: TEXT, then a last line that sums up. Exits with 0 when
@@ -31,14 +26,6 @@ ROOT = Path(__file__).resolve().parent.parent
 # The map of the brief, which lists every other file under docs/, a row each: it grows with them, so
 # it has no size limit, and stays one file.
 MAP = "docs/index.md"
-
-# The plan of the restructure, whose paths name files still to come.
-PLAN = "docs/restructure.md"
-
-# The old files, exempt from the size, history and sentence rules until the restructure moves them.
-OLD = {
-    "docs/restructure.md",
-}
 
 # The largest a file of the brief may be, in bytes: above it the file is split.
 MAX_SIZE = 8192
@@ -101,19 +88,16 @@ def check_map(files):
     for path, number in listed.items():
         if path not in files:
             findings.append(f"{MAP}:{number}: lists {path}, which doesn't exist")
-    for path in sorted(OLD):
-        if path not in files:
-            findings.append(f"tools/check_brief.py:1: OLD lists {path}, which doesn't exist")
     return findings
 
 
 def check_file(path, text):
     """Returns the findings on one file: its size, the history in it, the paths it cites.
 
-    Checks the file's size, unless it is in OLD or is the map, its history words, unless it is in
-    OLD, and every path into the repository it cites, unless it is PLAN. It is needed so that
-    each file stays small enough to read whole, says only what is true now, and sends no reader
-    to a file that has moved or gone. It is used on every file of the brief.
+    Checks the file's size, unless it is the map, its history words, and every path into the
+    repository it cites. It is needed so that each file stays small enough to read whole, says
+    only what is true now, and sends no reader to a file that has moved or gone. It is used on
+    every file of the brief.
 
     Args:
         path: the file's path, relative to ROOT.
@@ -124,28 +108,27 @@ def check_file(path, text):
     """
     findings = []
     size = len(text.encode("utf-8"))
-    if path not in OLD and path != MAP and size > MAX_SIZE:
+    if path != MAP and size > MAX_SIZE:
         findings.append(f"{path}:1: {size} bytes, more than {MAX_SIZE}: split it")
     for number, line in enumerate(text.split("\n"), start=1):
-        if path not in OLD:
-            for words in HISTORY.findall(line):
-                findings.append(f"{path}:{number}: history: '{words}'")
+        for words in HISTORY.findall(line):
+            findings.append(f"{path}:{number}: history: '{words}'")
         for match in REPO_PATH.finditer(line):
             # A path ends where its sentence or its folder's slash does, and a pattern with a
             # star names files by a rule, not a file.
             cited = match.group().rstrip(".-/")
-            if path != PLAN and "*" not in cited and not (ROOT / cited).exists():
+            if "*" not in cited and not (ROOT / cited).exists():
                 findings.append(f"{path}:{number}: cites {cited}, which doesn't exist")
     return findings
 
 
 def check_sentences(texts):
-    """Returns the findings on sentences that are in two places, outside the old files.
+    """Returns the findings on sentences that are in two places.
 
-    Compares every line of the files outside OLD, as one sentence per line makes each line a
-    sentence or a table's row, once its list marker is taken off; lines shorter than
-    MIN_SENTENCE are left out. It is needed because each fact is in one place, so that a change
-    to it can't leave a stale copy behind. It is used once per run.
+    Compares every line of the brief, as one sentence per line makes each line a sentence or a
+    table's row, once its list marker is taken off; lines shorter than MIN_SENTENCE are left out.
+    It is needed because each fact is in one place, so that a change to it can't leave a stale
+    copy behind. It is used once per run.
 
     Args:
         texts: a dict of each file's path, relative to ROOT, and its text.
@@ -156,8 +139,6 @@ def check_sentences(texts):
     findings = []
     first = {}
     for path, text in texts.items():
-        if path in OLD:
-            continue
         for number, line in enumerate(text.split("\n"), start=1):
             sentence = LIST_MARKER.sub("", line.strip())
             if len(sentence) < MIN_SENTENCE or sentence.startswith("#") or sentence.startswith("| ---"):

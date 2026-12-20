@@ -8,4 +8,3 @@ What exists now, and where each part is described.
 - Its package: built and checked by `./tools/package.sh`, installed by the user alone (`docs/build/package-sh.md`).
 - The user's computer: egpuctl's package is installed and in daily use; what is on it (`docs/hardware/computer.md`).
 - egpuctl-tray: none of it is written; its steps wait for the user's go-ahead (CLAUDE.md).
-- In progress: the docs restructure (`docs/restructure.md`).

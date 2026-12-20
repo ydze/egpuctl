@@ -40,6 +40,5 @@ With the tray come `egpuctl-tray/`, the C++23 tray, and in `packaging/` `egpuctl
 - `tools/check.sh`: every check a step must pass.
 - `tools/check_docs.py`: the documentation comments and the code's layout, in C, Python and bash, against `docs/conventions/`.
 - `tools/check_brief.py`: CLAUDE.md and `docs/`, against the rules of `docs/conventions/docs.md` that a program can check.
-- `tools/docs_moved.py`: the identifiers gone from the brief since a git revision, for the docs restructure.
 - `tools/fuzz.sh`: every fuzz target with libFuzzer, for minutes.
 - `tools/package.sh`: the package built from master and checked, in `build/package`.
