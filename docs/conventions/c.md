@@ -1,7 +1,7 @@
 # C
 
 How egpuctl's C code is written, beyond its files, names and lines.
-An ID, such as C2, is a requirement in `docs/requirements.md`.
+An ID, such as C2, is a requirement, in its letter's file under `docs/requirements/`, such as `docs/requirements/code.md`.
 
 - Standard: C23, strict ISO (`-std=c2x`), without GNU extensions; glibc's own functions, such as `memmem()`, come through `_GNU_SOURCE`.
 - Warnings: errors in the dev, sanitize, analyze and fuzz builds; not in the package's build, so a newer compiler can't break the install (C1).

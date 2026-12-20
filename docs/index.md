@@ -80,7 +80,9 @@ The old files quote some commands by their old names: `run GEN CLOCKS` is now `l
 | `docs/requirements/security.md` | Security requirements, S1 to S8, what checks each and how it is met | When code or a test names an S ID; before a review |
 | `docs/requirements/inputs.md` | S2: what egpuctl reads besides its arguments, the environment, files root writes, the kernel log, programs' output, and why none of it steers it | When a step reads something new; before a review |
 | `docs/requirements/hardware.md` | Hardware safety requirements, H1 to H7, what checks each and how it is met | When code or a test names an H ID; before a review |
-| `docs/requirements.md` | The requirements R, C and T: the IDs code, tests and reviews point at, and how each is met | When code or a test names an R, C or T ID; before a review |
+| `docs/requirements/run.md` | Run requirements, R1 to R5, what checks each and how it is met | When code or a test names an R ID; before a review |
+| `docs/requirements/code.md` | Code requirements, C1 to C6, what checks each and where the code's rules for them are | When code or a test names a C ID; before a review |
+| `docs/requirements/tray.md` | Tray requirements, T1 to T3, and what checks each | When code or a test names a T ID; for the tray |
 | `docs/testing.md` | Testing and verification: the harness, the fake system, every test and what it covers, fuzzing, the checks on the user's computer, Done when | When a step adds or changes tests |
 | `docs/laptop.md` | The user's computer: what was read from it and what the user ran on it, with dates | When a test or a fake models it, or the user runs something on it |
 | `docs/decisions.md` | Open questions and settled decisions, with dates | When a question comes up |

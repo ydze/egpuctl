@@ -26,7 +26,7 @@ No udevadm settle, block's check or the lock's two warnings, which are about the
 
 `TXT_UNLOCK_STEP`, in this order:
 
-1. Ctrl+C and the termination signals held from here to the end (R3, `signals.c`).
+1. Ctrl+C and the termination signals held from here to the end (R3, `signals.c`), at the user's request, as stopping halfway is the one way to break both or neither.
 2. The journal's sync (R4), then the target checked again (H1, `docs/commands/lock-recheck.md`), with the lock's texts and `gpu-changed`.
 3. The two writes, silent as the lock's (`docs/commands/lock-link.md`), then `show_state()`.
 

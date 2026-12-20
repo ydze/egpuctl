@@ -9,7 +9,7 @@ A comment is written for someone reviewing the code without its history: the use
 It answers three questions, in this order:
 
 1. What: what the code does, as a caller or a reviewer sees it: its result, and what it changes on the system; how it does it is left to the code and, for a public function, to its `.c` file.
-2. Why: why it is needed: what would go wrong without it, or the requirement it meets, by its ID, such as C2 (`docs/requirements.md`).
+2. Why: why it is needed: what would go wrong without it, or the requirement it meets, by its ID, such as C2 (`docs/requirements/code.md`).
 3. When: the situation it is used in, such as a command or one step of a command; not the list of its callers, which changes with the code and which a search finds.
 
 The model is the `@details` of `sysfs_path()` in `egpuctl/src/sysfs.h`, with one sentence for each question.
