@@ -47,7 +47,7 @@ egpuctl system ACTION [--json]
 
 **What `link --lock` does**
 
-Checks first. It validates the arguments, requires root, stops under kernel lockdown (`[integrity]` or `[confidentiality]` in `/sys/kernel/security/lockdown`), takes the run lock (H7), then waits up to 10 s for udev to settle.
+Checks first. It validates the arguments, runs the preflight (`docs/commands/preflight.md`), takes the run lock (H7), then waits up to 10 s for udev to settle.
 
 - It stops if the driver is already loaded (`/sys/module/nvidia` exists). It explains which block is missing and when the driver loaded, from the `NVRM: loading NVIDIA` line in the kernel log.
 - It finds exactly one NVIDIA display device (vendor `0x10de`, class `0x0300xx` or `0x0302xx`), unless `--gpu` names it. Then it finds the PCI path from the GPU up to the root port: the PCI addresses in its resolved sysfs path. The port right above the GPU is the second entry.
@@ -67,7 +67,6 @@ Finally it records the result in the state file and syncs the journal. When stdo
 
 **The other commands**
 
-- **status**: the lock record from the state file, and whether it still applies, then the clock record where there is one. Then come the supergfxd warning, "Driver autoload blocks" (the boot blacklist in `/proc/cmdline`, the block file, the driver) and "eGPU link state" (the path, the state lines, whether the GPU answers). When the driver is loaded and the link locked, it adds `nvidia-smi` numbers: link gen and width, P-state, clocks, power.
 - **system --prepare**: it writes `/etc/modprobe.d/egpuctl-block.conf` unless the file already has its exact text, byte for byte, and `/etc/modprobe.d/egpuctl-softdep.conf` the same way, and says whether it created a file or replaced one. It adds the parameters to `GRUB_CMDLINE_LINUX_DEFAULT` unless they're there, after a backup to `/etc/default/grub.egpuctl-backup`. It rebuilds the menu (`update-grub`, else `grub-mkconfig -o /boot/grub/grub.cfg`) only when `grub.cfg` lacks the parameters.
 - **system --restore**: it removes the modprobe.d file, the softdep file and the parameters from the GRUB file, rebuilds the menu, and warns that the resets come back.
 

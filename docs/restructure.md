@@ -37,7 +37,6 @@ The step that moves a section updates every citation of it, in code and in the d
 | --- | --- | --- |
 | A test reads a doc: the cli test checks the general help shown in docs/build.md against egpuctl's | tests/CMakeLists.txt:44-45, tests/check_cli.py (docstring, lines 35 and 159-164) | 46: the copy and that check go, as the text lives in texts.h alone |
 | Code cites helper.md's Output format | tests/CMakeLists.txt:39, tests/check_output.py:5, tests/unit/output_driver.c:12 | 30 |
-| Code cites commands.md's block's check | tests/fakesystem/kmod.py:6 | 18 |
 | Code cites interface.md | tests/fuzz/fuzz_record.c:11 | 33 |
 | Code cites testing.md | tools/check.sh:7, tools/fuzz.sh:8 (Fuzzing) | 37, 42 |
 | Code cites build.md's Packaging and Installed files | packaging/PKGBUILD:6, 13 and 89, tools/package.sh:8 | 47-48 |
@@ -80,7 +79,7 @@ A step names its source and the folder its text goes to; the files get their nam
 
 **D. The commands: commands.md, each with helper.md's summary of it**
 
-- [ ] 18. status, the block's check → `docs/commands/`.
+- [x] 18. status, the block's check → `docs/commands/`.
 - [ ] 19. prepare, restore.
 - [ ] 20. link --lock: its outline, the dry run, H1.
 - [ ] 21. link --lock: the silent writes, 1/5 to 3/5.

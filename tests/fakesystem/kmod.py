@@ -3,10 +3,10 @@
 It works out what kmod 34 prints for MODULE on the fake system at ROOT, from the fake system's
 configuration, by kmod's own rules, and prints it; it loads nothing and changes nothing. It is
 needed because status and the lock ask modprobe whether a load would get past the driver's
-block (the block's check, commands.md), and the answer depends on every file of modprobe's
-configuration: the softdep file that prepare writes changes it, and so do the driver 620's
-softdeps. program.sh runs it for the fake modprobe's --show-depends, unless the test has a
-script of its own for it (fakesys.FakeSystem.set_show_depends()).
+block (the block's check, docs/commands/block-check.md), and the answer depends on every file
+of modprobe's configuration: the softdep file that prepare writes changes it, and so do the
+driver 620's softdeps. program.sh runs it for the fake modprobe's --show-depends, unless the
+test has a script of its own for it (fakesys.FakeSystem.set_show_depends()).
 
 kmod's rules, from its libkmod-config.c and libkmod-module.c (kmod 34.2 and 34.3, the same in
 both):

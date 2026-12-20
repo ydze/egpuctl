@@ -23,7 +23,7 @@ One question is still open; ask the user when the step that needs the answer com
 | Once the result is out, later messages go to the journal only | Nov 22 |
 | The lock record's format (under State file), fixed in step 9 so `status` reads it; `run` writes it in step 13 | Nov 22 |
 | `status` runs nvidia-smi only when the GPU answers and the link is locked | Nov 22 |
-| How `status` works (under "status"), and its JSON (under Interface); it only reads, so it takes no run lock | Nov 22 |
+| How `status` works (`docs/commands/status.md`), and its JSON (under Interface); it only reads, so it takes no run lock | Nov 22 |
 | `undo` leaves the old script's copy in `/usr/local/sbin`, and says so (until step 28, which drops the note with the boot service's cleanup) | Nov 22 |
 | How prepare and undo work (under "prepare and restore"), files written whole (under "Files in /etc and /boot"), and the code `file-read-failed` | Nov 22 |
 | prepare writes the block text the laptop already had, byte for byte, so it finds that file in place (until step 31, which gives the file a name and a text of egpuctl's own) | Nov 22 |

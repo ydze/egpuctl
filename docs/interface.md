@@ -95,7 +95,7 @@ For this laptop, locked: `"lock":{"state":"applies","ok":true,"code":"done","tex
 
 **The clock record** (`record.h`)
 
-- `/run/egpuctl/clocks.json`, next to the lock record and kept the same way: root's and readable by all, written whole by the run lock's holder, and of this boot only. `clock --lock` and `clock --unlock` write it at their end, on success or failure, once they have asked nvidia-smi to change a clock; one that stops before, in its checks or on the driver's list, changed nothing and leaves it as it was, and a plan writes none. `status` reads it after the lock record (under "status").
+- `/run/egpuctl/clocks.json`, next to the lock record and kept the same way: root's and readable by all, written whole by the run lock's holder, and of this boot only. `clock --lock` and `clock --unlock` write it at their end, on success or failure, once they have asked nvidia-smi to change a clock; one that stops before, in its checks or on the driver's list, changed nothing and leaves it as it was, and a plan writes none. `status` reads it after the lock record (`docs/commands/status.md`).
 - One JSON object on one line, members in this order:
 
 ```

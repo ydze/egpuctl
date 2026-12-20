@@ -8,7 +8,7 @@ Two blocks keep it from loading on its own, and the softdep file makes the first
 - The softdep file, `/etc/modprobe.d/egpuctl-softdep.conf`: an empty `softdep MODULE pre:` for each of the four.
 
 The boot blacklist stops only a load by an alias, as udev's; a load by name, `modprobe nvidia` as nvidia-modprobe runs it, only the install line stops.
-`status` and the lock ask modprobe itself whether a load would get past the block: the block's check (`docs/commands.md`).
+`status` and the lock ask modprobe itself whether a load would get past the block: the block's check (`docs/commands/block-check.md`).
 
 ## Why the softdep file
 

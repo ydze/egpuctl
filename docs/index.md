@@ -16,7 +16,7 @@ The brief replaces the planning conversations of Oct–Nov 2026 and the original
 
 `docs/restructure.md` is moving the old files into small ones, a step at a time.
 An old file stays valid for what it still holds.
-In an old file, "this doc" means the brief as a whole, and a section it names ("under State file", "under "status"") is in the file this map lists for it.
+In an old file, "this doc" means the brief as a whole, and a section it names ("under State file", "under "link --lock"") is in the file this map lists for it.
 The old files quote some commands by their old names: `run GEN CLOCKS` is now `link --lock GEN`, `prepare` is `system --prepare`, `undo` or `uninstall` is `system --restore`, and `--dry-run` is `--plan`.
 
 ## The files
@@ -47,7 +47,10 @@ The old files quote some commands by their old names: `run GEN CLOCKS` is now `l
 | `docs/conventions/scripts.md` | Python and bash: the first comment; Python's names, docstrings, tables, texts and `-I -B`; bash's function comments and arrays; the PKGBUILD | Before writing or reviewing a script |
 | `docs/conventions/tests.md` | The tests' code: scratch folders in /tmp, the C tests' clang-tidy checks, a case as one macro call | Before writing or reviewing a test |
 | `docs/helper.md` | egpuctl, the C23 helper: Commands, The command line, what `link --lock` and the other commands do in brief, How each part is built, Finding the eGPU, PCI registers, Running other programs, The run lock, Files in /etc and /boot, Output format | For any work on the helper |
-| `docs/commands.md` | Each command in detail: status (the block's check among it), prepare and restore, link --lock (the plan, H1, R3, R4, the lock record), link --unlock, clock --lock and clock --unlock | When a step changes a command, or its tests |
+| `docs/commands/preflight.md` | The preflight every command but help and version runs first: root, kernel lockdown | When a step changes a command, or its tests |
+| `docs/commands/status.md` | `status`: the records, conflicts, the driver blocks, the link state, nvidia-smi, the result | When a step changes `status`, or its tests |
+| `docs/commands/block-check.md` | The block's check: asking `modprobe --show-depends`, judging its output, what it says | When a step changes the block's check, `status` or the lock's checks |
+| `docs/commands.md` | Each command in detail: prepare and restore, link --lock (the plan, H1, R3, R4, the lock record), link --unlock, clock --lock and clock --unlock | When a step changes a command, or its tests |
 | `docs/interface.md` | Interface between the programs: Calling the helper, Exit codes, JSON output and the result codes, `status --json`, State file, The clock record, Versioning | When a step changes the JSON, a result code or a record; for the tray |
 | `docs/requirements.md` | Security and correctness requirements: the IDs (S, H, R, C, T) that code, tests and reviews point at, and how each is met | When code or a test names an ID; before a review |
 | `docs/testing.md` | Testing and verification: the harness, the fake system, every test and what it covers, fuzzing, the checks on the user's computer, Done when | When a step adds or changes tests |
