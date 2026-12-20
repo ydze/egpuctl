@@ -23,7 +23,7 @@ Steps 4 and 5 of `link --lock` (`docs/commands/lock.md`), as `run.c` makes them:
 
 1. Without nvidia-smi, the warning `TXT_RUN_SMI_MISSING`, and nothing more.
 2. `nvidia-smi -pm 1`, its output discarded, 60 s (R1), else the warning `TXT_RUN_PERSISTENCE_FAILED`.
-3. `TXT_RUN_DEFAULT_CLOCKS`: `clock` sets the clocks (`docs/commands.md`).
+3. `TXT_RUN_DEFAULT_CLOCKS`: `clock` sets the clocks (`docs/commands/clock.md`).
 
 ## The end
 

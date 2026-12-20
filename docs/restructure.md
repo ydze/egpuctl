@@ -86,7 +86,7 @@ A step names its source and the folder its text goes to; the files get their nam
 - [x] 22. link --lock: 4/5, 5/5, the end.
 - [x] 23. link --lock: R3, R4, the lock record.
 - [x] 24. link --unlock.
-- [ ] 25. clock --lock, clock --unlock; commands.md deleted.
+- [x] 25. clock --lock, clock --unlock; commands.md deleted.
 
 **E. The helper: the rest of helper.md**
 

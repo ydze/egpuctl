@@ -38,7 +38,6 @@ PLAN = "docs/restructure.md"
 # The old files, exempt from the size, history and sentence rules until the restructure moves them.
 OLD = {
     "docs/build.md",
-    "docs/commands.md",
     "docs/decisions.md",
     "docs/helper.md",
     "docs/interface.md",

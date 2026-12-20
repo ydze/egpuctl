@@ -62,7 +62,7 @@ The old files quote some commands by their old names: `run GEN CLOCKS` is now `l
 | `docs/commands/lock-signals.md` | R3: the lock's held signals | When changing the lock |
 | `docs/commands/lock-record.md` | When the lock writes its record | When changing the lock or its record |
 | `docs/commands/unlock.md` | `link --unlock` and its plan | When changing the unlock |
-| `docs/commands.md` | clock | When changing a command |
+| `docs/commands/clock.md` | `clock --lock` and `clock --unlock`, and their plans | When changing `clock` |
 | `docs/interface.md` | Interface between the programs: Calling the helper, Exit codes, JSON output and the result codes, `status --json`, State file, The clock record, Versioning | When a step changes the JSON, a result code or a record; for the tray |
 | `docs/requirements.md` | Security and correctness requirements: the IDs (S, H, R, C, T) that code, tests and reviews point at, and how each is met | When code or a test names an ID; before a review |
 | `docs/testing.md` | Testing and verification: the harness, the fake system, every test and what it covers, fuzzing, the checks on the user's computer, Done when | When a step adds or changes tests |
