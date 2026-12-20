@@ -4,7 +4,7 @@ What egpuctl uses for each thing it reads or changes, and the file that describe
 
 | Part | In egpuctl | Described in |
 | --- | --- | --- |
-| PCI registers | libpci, the library setpci uses (`pcie.c`) | `docs/helper.md` |
+| PCI registers | libpci, the library setpci uses (`pcie.c`) | `docs/helper/pcie.md` |
 | sysfs files: vendor, class, power, module | Read and written directly (`sysfs.c`) | Below |
 | Other programs | `program.c` (S4, R1) | `docs/helper.md` |
 | When the driver loaded | The kernel log, read from `/dev/kmsg` as dmesg reads it (`kmsg.c`) | `docs/commands/lock.md` |

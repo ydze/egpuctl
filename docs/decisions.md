@@ -15,9 +15,9 @@ One question is still open; ask the user when the step that needs the answer com
 | Write errors on stdout and stderr are ignored (R2); a message that's too long is cut and marked | Nov 21 |
 | The `egpuctl_core` library, CTest, test and workflow presets, and the analyze preset | Nov 22 |
 | No test hooks: the tests mount their fakes over the real paths, and the harness's simulator replaces a test register layer | Nov 22 |
-| How egpuctl finds the eGPU (under "Finding the eGPU") | Nov 22 |
+| How egpuctl finds the eGPU (`docs/helper/egpu.md`) | Nov 22 |
 | L1 substates through Control 1 (`ECAP_L1PM+08.l`), not the read-only Capabilities register (`+04.l`) | Nov 22 |
-| How egpuctl reads PCI registers (under "PCI registers"), and the code `pci-error` | Nov 22 |
+| How egpuctl reads PCI registers (`docs/helper/pcie.md`), and the code `pci-error` | Nov 22 |
 | `clearenv()` first thing in `main()`, in step 15, so no library reads the environment (S2) | Nov 22 |
 | How egpuctl runs other programs (under "Running other programs"), `sync` among them | Nov 22 |
 | Once the result is out, later messages go to the journal only | Nov 22 |

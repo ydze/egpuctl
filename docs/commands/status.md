@@ -38,7 +38,7 @@ Both files are read whole, up to 64 KiB, enough for any command line with a boot
 
 ## eGPU link state
 
-Then it finds the eGPU, after the blocks (`docs/helper.md`); where it can't, with no box connected say, it stops there with the lock's failure.
+Then it finds the eGPU, after the blocks (`docs/helper/egpu.md`); where it can't, with no box connected say, it stops there with the lock's failure.
 
 `TXT_STATUS_STEP_LINK`: the path, `TXT_EGPU_PATH`, then the state lines of `link_show()` (`link.c`), then `link_alive()`: `TXT_STATUS_ANSWERS`, or the warning `TXT_STATUS_NOT_ANSWERING`.
 `link_read()` reads each register `link_show()` shows once, so the lines and the JSON come from the same values; `pcie_*_words()` gives the words for a register already read.

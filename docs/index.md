@@ -46,8 +46,10 @@ The old files quote some commands by their old names: `run GEN CLOCKS` is now `l
 | `docs/conventions/settings-files.md` | The comments in the build's settings files: the CMake files, the presets, `.clang-tidy`, `.clangd`, `.gitignore` | Before changing a settings file |
 | `docs/conventions/scripts.md` | Python and bash: the first comment; Python's names, docstrings, tables, texts and `-I -B`; bash's function comments and arrays; the PKGBUILD | Before writing or reviewing a script |
 | `docs/conventions/tests.md` | The tests' code: scratch folders in /tmp, the C tests' clang-tidy checks, a case as one macro call | Before writing or reviewing a test |
-| `docs/helper.md` | egpuctl, the C23 helper: Finding the eGPU, PCI registers, Running other programs, The run lock, Files in /etc and /boot, Output format | For any work on the helper |
+| `docs/helper.md` | egpuctl, the C23 helper: Running other programs, The run lock, Files in /etc and /boot, Output format | For any work on the helper |
 | `docs/helper/parts.md` | How each part is built: what egpuctl uses for each thing it reads or changes; sysfs files | For any work on the helper |
+| `docs/helper/egpu.md` | Finding the eGPU: the search, `--gpu`, the functions and the path | When a step touches how the eGPU is found |
+| `docs/helper/pcie.md` | PCI registers: opening a device, the registers, reads, writes, words for values, libpci | When a step reads or writes a register |
 | `docs/helper/command-line.md` | The command line: its grammar, how it is read, its mistakes, the exit codes | When changing the command line or a command's options |
 | `docs/commands/overview.md` | Every command in a line, and its file | When changing a command |
 | `docs/commands/preflight.md` | Root and kernel lockdown, checked first | When changing a command |
