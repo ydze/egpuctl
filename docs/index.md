@@ -37,7 +37,8 @@ The old files quote some commands by their old names: `run GEN CLOCKS` is now `l
 | `docs/plan/rollout.md` | The four rollout gates and their state; what to do when something goes wrong | When a gate comes up, or something goes wrong |
 | `docs/build/layout.md` | The repository's folders and files, `tests/` and `tools/` among them, the build folder, and what comes with the tray | When a step adds, moves or removes a file |
 | `docs/build/sources.md` | The helper's source files in `egpuctl/src/`, a row each | When a step adds a source file, or needs to know which file does what |
-| `docs/build.md` | The build: the CMake files, CMakePresets.json, texts.h and the general help, Dependencies; Packaging: the PKGBUILD, `tools/package.sh`, Installed files, Outside the package | When a step changes the build, the package or the general help |
+| `docs/build/cmake.md` | The top `CMakeLists.txt` and `egpuctl/CMakeLists.txt`: the C standard, the options, the versions, the flags and PIE (S7), the analyzers and libFuzzer, the install rules, the helper's library and program | When a step changes a CMake file, a flag or an option |
+| `docs/build.md` | The build: CMakePresets.json, texts.h and the general help, Dependencies; Packaging: the PKGBUILD, `tools/package.sh`, Installed files, Outside the package | When a step changes the presets, the package or the general help |
 | `docs/conventions/files.md` | Source files: indentation, line ends, plain ASCII and its one exception; in C, headers and the order of includes | Before writing or reviewing code |
 | `docs/conventions/names.md` | Names in C: their case, the texts', a header's prefix and the names without it, no typedefs | Before writing or reviewing code |
 | `docs/conventions/lines.md` | Lines: no line of code wrapped, initializers and lists, texts of several lines, the comments' width | Before writing or reviewing code |
