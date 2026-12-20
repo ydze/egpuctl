@@ -26,9 +26,6 @@ A row goes once its step has written the rule; step 4's are in `docs/conventions
 
 | Rule | Goes to | Step |
 | --- | --- | --- |
-| Work is planned as many small steps, each reviewable in one sitting, so it spreads across sessions | docs/workflow/ | 6 |
-| A commit that removes facts lists each, with its reason, in its message | docs/workflow/ | 6 |
-| Work outside the development plan gets numbered commits of its own, without tags; `step-NN` tags mark development steps alone | docs/workflow/ | 6 |
 | CLAUDE.md holds what is built and why, the hard rules and the pointer to docs/index.md, nothing else | CLAUDE.md | 10 |
 | After this restructure come the skills, then the audit, which reads every file and samples none; a changelog starts with the first release | docs/plan/ | 16 |
 | The audit also takes out the code comments that repeat the docs | docs/plan/ | 16 |
@@ -71,7 +68,7 @@ A step names its source and the folder its text goes to; the files get their nam
 
 - [x] 4. `docs/conventions/docs.md`, the writing rules; `docs/index.md`, the map.
 - [x] 5. The docs checker, `tools/check_brief.py`, run by `./tools/check.sh`: map and files agree, the size limit, no history phrases ("since step N", "until step N"), cited paths exist, no sentence in two places; the old files exempt until they go.
-- [ ] 6. How to work with the user, and the workflow memories → `docs/workflow/`.
+- [x] 6. How to work with the user, and the workflow memories → `docs/workflow/`.
 - [ ] 7. What exists already → `docs/state.md`, current facts only.
 - [ ] 8. Background → `docs/hardware/`: the link fix, the driver block, why the lock runs by hand.
 - [ ] 9. Goals, constraints, non-goals and architecture → CLAUDE.md's what and why, `docs/architecture.md`.

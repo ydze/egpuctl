@@ -4,7 +4,7 @@ As of 2026-12-19, after development step 31, prepare's files, the last of the st
 
 ## How to use this document
 
-This is the full brief for building egpuctl and egpuctl-tray. You, Claude Code, write all of the code; the user reviews it, runs the steps that touch the hardware, and makes the decisions. It replaces the planning conversations of Oct–Nov 2026 and the original design doc, so you need neither.
+This is the full brief for building egpuctl and egpuctl-tray. It replaces the planning conversations of Oct–Nov 2026 and the original design doc, so you need neither.
 
 **Sources of truth**
 
@@ -25,16 +25,6 @@ Where they disagree, ask the user which is right.
 - The tray is locked (Dec 11): the gate before it has passed, but none of its steps starts until the user gives the go-ahead (under "Rules for working on this machine").
 - The docs are being restructured (Dec 20), so that each session reads only what its work needs: `docs/restructure.md` has the plan and its state, and each of its steps is a `Docs NN` commit, without a tag.
 - The user's own `README.md`, `LICENSE` and `.editorconfig`. Claude Code drafted the README's text for their review and keeps it up to date, with their OK, as a step changes what it says; the README is theirs, so add to it only with their OK. Their Claude Code settings, `.claude/settings.local.json`, stay out of git; their global gitignore covers them.
-
-**How to work with the user**
-
-- They were learning C by typing every line themselves and no longer have time for that. Write the code yourself; explain only what each step changed and how you checked it.
-- They come from C# and .NET, so a C# comparison is the quickest way to explain something new.
-- Work through the development steps in order. When a step is done and checked, show the user what changed; commit it and tag it `step-NN` (an annotated tag) once they agree.
-- A step is checked when `./tools/check.sh` passes (Testing and verification).
-- Run builds and checks as plain single commands, filtered with `| grep` or `| head` if needed: no shell variables, loops or redirects into `/tmp`, so the user's permission rules can match them.
-- Keep the system clean and close to stock: install nothing permanently and write nothing outside the project folder without asking. The package is the only way the programs reach the system.
-- Their machine: Manjaro, KDE Plasma 6 on Wayland at 200% scale, VS Code with Claude Code. Tools: GCC 16.2.1, CMake 4.4.4, Ninja 1.13.2, clangd 23.1.1.
 
 The original design doc is at [egpuctl: Design](https://claude.ai/artifact/5FJrusRHRbqMLtW6a2LyUb), for the user; everything in it is in this doc.
 

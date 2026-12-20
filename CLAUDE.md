@@ -3,8 +3,9 @@
 A C23 root helper (`egpuctl`) and a C++23/Qt 6 tray (`egpuctl-tray`) that lock the eGPU's PCIe link
 speed before the NVIDIA driver loads.
 
-Before any work, read `docs/DESIGN.md` in full. It is the core of the brief: how to work, the rules,
-the state of the work and the background. `docs/index.md` maps the other files in `docs/` and says
+Before any work, read `docs/DESIGN.md` in full, the core of the brief: the rules, the state of the
+work and the background; and `docs/workflow/`, how to work with the user. `docs/index.md` maps the
+other files in `docs/` and says
 when to read each; read the ones the work touches, `docs/plan.md` at the start of every step, and
 `docs/conventions.md` before writing code. The docs define the behaviour, `egpuctl/src/texts.h`
 holds the messages, and the harness's expected files (`tests/expected/`) pin both.
@@ -22,10 +23,3 @@ holds the messages, and the harness's expected files (`tests/expected/`) pin bot
 - Install nothing, and push nothing, without asking.
 - egpuctl-tray is locked: start none of its steps, and write none of its code, build files or
   tests, until the user gives the go-ahead.
-
-## Working with the user
-
-- The user comes from C# and reviews the code; you write it. Explain briefly what each step changed
-  and how you checked it.
-- One development step at a time ("Development plan" in docs/plan.md). Commit and tag each step
-  (`step-NN`) once the user agrees.

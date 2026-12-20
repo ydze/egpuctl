@@ -9,7 +9,10 @@ In an old file, "this doc" means the brief as a whole, and a section it names ("
 
 | File | What it holds | Read it |
 | --- | --- | --- |
-| `docs/DESIGN.md` | The core: how to work with the user, the rules for this machine, the state of the work, the background, goals, constraints and architecture | Before any work, in full |
+| `docs/DESIGN.md` | The core: the rules for this machine, the state of the work, the background, goals, constraints and architecture | Before any work, in full |
+| `docs/workflow/user.md` | Working with the user: who does what, how to explain, the rollout gates, their computer, changes to the system | Before any work |
+| `docs/workflow/steps.md` | How work is split into steps, when a step is checked and done; its commit: title, tag, message, the facts it removes, staging | Before any work |
+| `docs/workflow/shell.md` | Running commands: what the permission rules match, the sandbox's placeholders, scripted rewrites | Before any work |
 | `docs/conventions/docs.md` | How CLAUDE.md and the docs are written: files, sentences, facts, history, messages, words | Before changing CLAUDE.md or a doc |
 | `docs/plan.md` | Development plan: every step, done and to come; Rollout and rollback: the gates, and what to do when something goes wrong | At the start of every step |
 | `docs/build.md` | Repository and build: Layout, the CMake files, CMakePresets.json, texts.h and the general help, Dependencies; Packaging: the PKGBUILD, `tools/package.sh`, Installed files, Outside the package | When a step adds a file, or changes the build, the package or the general help |

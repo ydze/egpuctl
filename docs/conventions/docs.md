@@ -26,7 +26,7 @@ The docs are written for Claude Code, to be read fast and in small parts; the us
 - Each fact is in one place; anywhere else, a link to it.
 - A citation, in code or in a doc, names the file's path and no section, as a file holds one topic.
 - The docs hold the current state only.
-- A change that makes a text outdated or untrue fixes or removes it in the same commit.
+- A change that makes a text outdated or untrue fixes or removes it in the same commit, so the brief at every commit matches its code.
 - A date stays only where the date is the fact, such as the day the user ran a command on their computer.
 - A settled decision lives in its topic's file: the choice, and in a line the alternative it beat.
 - `docs/decisions.md` holds only the open questions.
@@ -34,8 +34,7 @@ The docs are written for Claude Code, to be read fast and in small parts; the us
 
 ## History
 
-- Git keeps the history, not the docs.
-- A step's commit message holds what it changed, its decisions, its tests and their counts, its deliberate faults and its fuzz runs (`git show step-17`).
+- Git keeps the history, not the docs: each commit's message holds its account (`docs/workflow/steps.md`).
 - Every tag holds the brief as it stood then; `git show step-20:docs/DESIGN.md`, the last brief in one file, has every step's full account up to step 20.
 - So a change writes what is true now, without "since step N" or "until step N".
 - A step's entry in `docs/plan.md` is a line or two.

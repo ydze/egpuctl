@@ -10,7 +10,6 @@ One question is still open; ask the user when the step that needs the answer com
 
 | Decision | Settled on |
 | --- | --- |
-| Claude Code writes all the code; the user reviews and runs the hardware steps | Nov 21 |
 | C23 with CMake's `-std=c2x`, the same mode as `-std=c23` | Nov 21 |
 | The command line: options after the command, any order, each once; `COMMAND --help`; a grammar error shows the help, then `[X]` (under "The command line") | Nov 21 |
 | `install` prints why it's gone and exits with 1 (until step 18; since then an unknown command, which exits with 1 too) | Nov 21 |
@@ -18,7 +17,6 @@ One question is still open; ask the user when the step that needs the answer com
 | Write errors on stdout and stderr are ignored (R2); a message that's too long is cut and marked | Nov 21 |
 | The `egpuctl_core` library, CTest, test and workflow presets, and the analyze preset | Nov 22 |
 | No test hooks: the tests mount their fakes over the real paths, and the harness's simulator replaces a test register layer | Nov 22 |
-| Every check runs as `./tools/check.sh`; builds and checks run as plain single commands | Nov 22 |
 | How egpuctl finds the eGPU (under "Finding the eGPU") | Nov 22 |
 | L1 substates through Control 1 (`ECAP_L1PM+08.l`), not the read-only Capabilities register (`+04.l`) | Nov 22 |
 | How egpuctl reads PCI registers (under "PCI registers"), and the code `pci-error` | Nov 22 |
