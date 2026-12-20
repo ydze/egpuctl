@@ -8,7 +8,7 @@ from tools/package.sh, after makepkg has made the package.
 
 S1: every file and folder in it is root's, and nothing is writable by anyone else, setuid or
 setgid: /usr/bin/egpuctl and the folders 0755, the documents 0644. It holds exactly the program,
-README.md and CHANGELOG.md in /usr/share/doc/egpuctl and the license in
+README.md in /usr/share/doc/egpuctl and the license in
 /usr/share/licenses/egpuctl, beside makepkg's own .BUILDINFO, .MTREE and .PKGINFO: no test and
 none of the design files in docs/.
 
@@ -62,7 +62,6 @@ CONTENTS = {
     "usr/share": (FOLDER, 0o755),
     "usr/share/doc": (FOLDER, 0o755),
     "usr/share/doc/egpuctl": (FOLDER, 0o755),
-    "usr/share/doc/egpuctl/CHANGELOG.md": (FILE, 0o644),
     "usr/share/doc/egpuctl/README.md": (FILE, 0o644),
     "usr/share/licenses": (FOLDER, 0o755),
     "usr/share/licenses/egpuctl": (FOLDER, 0o755),

@@ -103,9 +103,9 @@ target_link_options(egpuctl_build_flags INTERFACE -Wl,-z,noexecstack)
 # The helper: its library and its program (egpuctl/CMakeLists.txt).
 add_subdirectory(egpuctl)
 
-# The documents the package ships, in /usr/share/doc/egpuctl. The license goes where Arch keeps
+# The README the package ships, in /usr/share/doc/egpuctl. The license goes where Arch keeps
 # licenses, which the PKGBUILD does; the tests are never installed.
-install(FILES README.md CHANGELOG.md DESTINATION ${CMAKE_INSTALL_DOCDIR})
+install(FILES README.md DESTINATION ${CMAKE_INSTALL_DOCDIR})
 
 # CTest, which runs the tests the next folder adds.
 enable_testing()

@@ -10,10 +10,11 @@ One CMake project builds both programs; the user's folder names, `egpuctl/` and 
 ~/Projects/egpuctl/        the repository
   CLAUDE.md                points Claude Code at docs/DESIGN.md
   CMakeLists.txt  CMakePresets.json  .clangd  .clang-tidy  .editorconfig  .gitignore
-  README.md  LICENSE  CHANGELOG.md
+  README.md  LICENSE
   docs/                    this brief: DESIGN.md, the core, and the parts it lists (plan.md,
                            build.md, conventions.md, helper.md, commands.md, interface.md,
-                           requirements.md, testing.md, laptop.md, decisions.md, tray.md)
+                           requirements.md, testing.md, laptop.md, decisions.md, tray.md,
+                           restructure.md)
   egpuctl/                 the C23 helper
     CMakeLists.txt
     src/main.c             checks the arguments, then runs one command
@@ -90,7 +91,7 @@ The helper builds to `build/<preset>/egpuctl/egpuctl`. During development the us
 - `option(EGPUCTL_ANALYZE … OFF)`, for the analyze preset: `-fanalyzer` in the flags target, and clang-tidy on every source through `CMAKE_C_CLANG_TIDY`, given GCC's command line minus `-fanalyzer`. The analyzer has room to follow each function's paths, `--param=analyzer-bb-explosion-factor=50 --param=analyzer-max-enodes-per-program-point=32` (`EGPUCTL_ANALYZER_FLAGS`, which clang-tidy's command line leaves out too): at its own limits it gave up early in 8 of the 18 sources egpuctl had when the limits were set, with these in none. It costs about 20 s more, mostly in two long unit tests.
 - `option(EGPUCTL_FUZZ … OFF)`, for the fuzz preset: the fuzz targets linked with libFuzzer (`-fsanitize=fuzzer`) instead of `tests/fuzz/replay.c`, and no test `fuzz`.
 - `enable_testing()` and `add_subdirectory(tests)`.
-- `include(GNUInstallDirs)` and the install rules, for `cmake --install` with the prefix `/usr`: README.md and CHANGELOG.md to `share/doc/egpuctl` (`CMAKE_INSTALL_DOCDIR`); the program's rule is in egpuctl/CMakeLists.txt. The PKGBUILD installs the license. Nothing else has a rule, so the tests are never installed.
+- `include(GNUInstallDirs)` and the install rules, for `cmake --install` with the prefix `/usr`: README.md to `share/doc/egpuctl` (`CMAKE_INSTALL_DOCDIR`); the program's rule is in egpuctl/CMakeLists.txt. The PKGBUILD installs the license. Nothing else has a rule, so the tests are never installed.
 - When the C++ tray links the same flags target, wrap the C-only flags, such as `-Wmissing-prototypes`, in `$<$<COMPILE_LANGUAGE:C>:…>`.
 
 **egpuctl/CMakeLists.txt:** everything but `main.c` is a static library, `egpuctl_core`, so the tests link the same code the program runs. It holds the sources and headers, `src/texts.h` included, links `egpuctl_build_flags` PRIVATE, and has the PUBLIC compile definitions `_GNU_SOURCE`, `EGPUCTL_VERSION="${PROJECT_VERSION}${EGPUCTL_VERSION_SUFFIX}"` and `EGPUCTL_INTERFACE_VERSION=${EGPUCTL_INTERFACE_VERSION}`. Then `add_executable(egpuctl src/main.c)`, linked with `egpuctl_core` and `egpuctl_build_flags`. libpci comes through pkg-config (`pkg_check_modules(LIBPCI REQUIRED IMPORTED_TARGET libpci)`), linked PRIVATE to `egpuctl_core` because only `pcie.c` includes its header; CMake still passes it on to the programs, as it does a static library's libraries. `install(TARGETS egpuctl ...)` puts the program in `bin`, its mode spelled out as 0755, which is CMake's default too (S1).
@@ -166,7 +167,7 @@ A PKGBUILD in `packaging/` makes both programs one pacman package, `egpuctl`. pa
 | Path | Purpose |
 | --- | --- |
 | `/usr/bin/egpuctl` | The helper, owned by root, mode 0755 (S1) |
-| `/usr/share/doc/egpuctl/` | README.md and CHANGELOG.md |
+| `/usr/share/doc/egpuctl/` | README.md |
 | `/usr/share/licenses/egpuctl/LICENSE` | The MIT license |
 | `/usr/bin/egpuctl-tray` | The tray; it and the next three come with the tray |
 | `/usr/share/applications/egpuctl-tray.desktop` | Its entry in the app menu |
