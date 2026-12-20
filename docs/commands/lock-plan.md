@@ -22,8 +22,7 @@ Last, `TXT_RUN_WOULD_RECORD`.
 
 ## A register it can't read
 
-As in the run, a register that can't be read isn't written (H3): the warning `TXT_RUN_CANNOT_WRITE`, with `TXT_RUN_NOT_ANSWERING` (all ones, or its capability where none can be) or `TXT_RUN_NO_REGISTER` (no PCI Express capability).
-Then ASPM and L1 substates go on, and the lock and the retrain stop with `TXT_RUN_LNKCTL2_FAILED` or `TXT_RUN_RETRAIN_FAILED` (`write-failed`); the plan stops there too.
+It isn't written, with the run's warning, and the plan goes on or stops where the run would (`docs/commands/lock-link.md`).
 
 ## What it runs
 

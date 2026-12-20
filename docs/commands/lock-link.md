@@ -1,0 +1,35 @@
+# The lock's steps 1 to 3
+
+Steps 1 to 3 of `link --lock` (`docs/commands/lock.md`), as `run.c` makes them: the path kept awake, ASPM and L1 substates off, and the lock.
+
+## The writes
+
+- They are silent: what they did shows in the lines that follow them, and a plan shows each one instead (`docs/commands/lock-plan.md`).
+- A register that can't be read isn't written (H3): the warning `TXT_RUN_CANNOT_WRITE`, with `TXT_RUN_NOT_ANSWERING` (all ones, or its capability where none can be) or `TXT_RUN_NO_REGISTER` (no PCI Express capability).
+- A write that fails gives the same warning, with `TXT_RUN_WRITE_REFUSED`.
+- After either, ASPM and L1 substates go on, and the lock and the retrain stop with `TXT_RUN_LNKCTL2_FAILED` or `TXT_RUN_RETRAIN_FAILED` (`write-failed`), so the driver never loads without the lock.
+
+## 1/5, the path awake
+
+`keep_awake()`:
+
+1. `power/control` gets `on` on every device on the path, then on every function of the GPU, through `sysfs_write()` (`docs/helper.md`); a device whose file egpuctl may not write is passed over without a word.
+2. A write that fails gives the warning `TXT_RUN_AWAKE_FAILED`.
+3. Then each device on the path must be in D0, else the warning `TXT_RUN_NOT_D0`; a `power_state` that isn't there is passed over, and one that can't be read shows as `TXT_RUN_UNREADABLE`.
+
+## 2/5, ASPM and L1 substates off
+
+The writes of the outline, on every real link; then, outside a plan, each link as it is now, `report_link()`: `TXT_RUN_LINK`, with the port's ASPM, the device's, and the device's L1 substates.
+
+## 3/5, the lock
+
+`lock_link()`, in this order:
+
+1. Link Control 2 on the port, then on the GPU.
+2. `wait_training()`, 40 polls at most (R1); a link still training, or a Link Status that can't be read, gives the warning `TXT_RUN_STILL_TRAINING`.
+3. The journal's sync (R4), then the target checked again (H1).
+4. Retrain Link on the port.
+5. 0.1 s, then `wait_training()` again, else the warning `TXT_RUN_TRAINING_TIMEOUT`; then 0.3 s.
+6. `link_alive()`, else `TXT_RUN_GPU_LOST` (`gpu-lost-after-retrain`).
+7. The GPU's speed: above GEN, `TXT_RUN_LOCK_NOT_TAKEN` (`lock-not-taken`); below it, the warning `TXT_RUN_BELOW_GEN`.
+8. `show_state()`, the lines of Before; on the user's computer, those of Nov 22 (`docs/laptop.md`).

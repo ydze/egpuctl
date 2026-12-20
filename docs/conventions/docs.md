@@ -8,6 +8,7 @@ The docs are written for Claude Code, to be read fast and in small parts; the us
 
 - A file holds one topic, complete on its own.
 - A file is about 4 KB; one above 8 KB is split.
+- The map, `docs/index.md`, has no size limit: it lists every file, a row each, and stays one file, read whole; not chosen: a map per folder.
 - A file's name says what it holds, such as `docs/conventions/docs.md`.
 - Every file is in `docs/index.md`, with what it holds and when to read it.
 

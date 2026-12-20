@@ -2,10 +2,10 @@
 """Checks CLAUDE.md and docs/ against the rules of docs/conventions/docs.md a program can check.
 
 It checks that every file under docs/ is in the map, docs/index.md, and that every file the map
-lists exists; that no file is larger than 8 KB; that no text says "since step N" or "until step
-N"; that every path into the repository a file cites exists; and that no sentence is in two
-places. It is needed because these rules keep the brief cheap to read, current and free of
-duplicates, and they slip easily when text moves between files. It runs as part of
+lists exists; that no file but the map is larger than 8 KB; that no text says "since step N" or
+"until step N"; that every path into the repository a file cites exists; and that no sentence is
+in two places. It is needed because these rules keep the brief cheap to read, current and free
+of duplicates, and they slip easily when text moves between files. It runs as part of
 ./tools/check.sh, so a step can't be called done while the brief breaks one of them.
 
 The old files, which the restructure (docs/restructure.md) moves into small ones, are in OLD:
@@ -28,7 +28,8 @@ from pathlib import Path
 # The project folder, which holds CLAUDE.md and docs/, whatever folder the tool starts in.
 ROOT = Path(__file__).resolve().parent.parent
 
-# The map of the brief, which lists every other file under docs/.
+# The map of the brief, which lists every other file under docs/, a row each: it grows with them, so
+# it has no size limit, and stays one file.
 MAP = "docs/index.md"
 
 # The plan of the restructure, whose paths name files still to come.
@@ -118,10 +119,10 @@ def check_map(files):
 def check_file(path, text):
     """Returns the findings on one file: its size, the history in it, the paths it cites.
 
-    Checks the file's size and its history words, unless it is in OLD, and every path into the
-    repository it cites, unless it is PLAN. It is needed so that each file stays small enough to
-    read whole, says only what is true now, and sends no reader to a file that has moved or gone.
-    It is used on every file of the brief.
+    Checks the file's size, unless it is in OLD or is the map, its history words, unless it is in
+    OLD, and every path into the repository it cites, unless it is PLAN. It is needed so that
+    each file stays small enough to read whole, says only what is true now, and sends no reader
+    to a file that has moved or gone. It is used on every file of the brief.
 
     Args:
         path: the file's path, relative to ROOT.
@@ -132,7 +133,7 @@ def check_file(path, text):
     """
     findings = []
     size = len(text.encode("utf-8"))
-    if path not in OLD and size > MAX_SIZE:
+    if path not in OLD and path != MAP and size > MAX_SIZE:
         findings.append(f"{path}:1: {size} bytes, more than {MAX_SIZE}: split it")
     for number, line in enumerate(text.split("\n"), start=1):
         if path not in OLD:
