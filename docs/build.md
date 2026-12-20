@@ -72,6 +72,8 @@ One CMake project builds both programs; the user's folder names, `egpuctl/` and 
   tools/check.sh           every check a step must pass
   tools/check_docs.py      the documentation comments and the code's layout, in C, Python
                            and bash, against conventions.md
+  tools/docs_moved.py      the identifiers gone from the brief since a git revision, for the
+                           restructure of the docs, until its end
   tools/fuzz.sh            every fuzz target with libFuzzer, for minutes
   tools/package.sh         the package built from master and checked, in build/package
   packaging/               PKGBUILD; egpuctl-tray.desktop and egpuctl-tray.notifyrc come

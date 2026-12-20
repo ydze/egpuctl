@@ -12,7 +12,7 @@ This file goes in step 56.
 2. Write the new files to the rules below: move the text, remove duplicates, tighten the wording.
 3. Cut the moved text from its source; delete a source file once it is empty.
 4. Update the map (DESIGN.md's until step 10, then docs/index.md) and every reference to the moved text in code, tests, tools and docs.
-5. Run the fact check (from step 3 on) and `./tools/check.sh`.
+5. Run the fact check, `python3 -I tools/docs_moved.py`, and `./tools/check.sh`.
 6. Show the user the new files and the drop list: each removed fact, with its reason (outdated, untrue, duplicate or history).
 7. Commit once the user agrees, with the drop list in the message, and tick the step here.
 
@@ -82,7 +82,7 @@ A step names its source and the folder its text goes to; the files get their nam
 
 - [x] 1. This plan; CHANGELOG.md deleted, with its install rule, its entry in the package check and every mention.
 - [x] 2. Inventory: every reference into docs/ from code, tests, tools, the PKGBUILD, the README and the docs (paths, "under X", requirement IDs), and what check_docs.py checks of them; the result is under Inventory.
-- [ ] 3. Fact check, `tools/docs_moved.py`, until step 56: lists each identifier of an old text (code span, ID, path, number) that is in neither the new files nor the drop list.
+- [x] 3. Fact check, `tools/docs_moved.py`, until step 56: lists each identifier (span of code, requirement ID, path, file name, number with a unit, hex value, file mode, date) that has left the brief since a git revision, HEAD by default; each must be on the step's drop list.
 
 **B. The launch point: DESIGN.md**
 
