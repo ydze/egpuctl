@@ -1,6 +1,7 @@
 # The hardware simulator
 
 `tests/fakesystem/hardware.py` plays the hardware's part for the harness (`docs/testing/harness.md`), and makes each run's timeline.
+Not chosen: a register layer in egpuctl for the tests to replace, which would be a test hook (S5).
 
 ## How it starts
 
