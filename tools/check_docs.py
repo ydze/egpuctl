@@ -2,19 +2,19 @@
 """Checks egpuctl's sources against the rules for comments and the layout of lines.
 
 It reads C sources and headers, Python scripts and bash scripts, and reports every place that
-breaks the rules of docs/conventions.md: a file, function, class, type, constant, macro, field,
-enumerator or setting without its comment, a comment without the parts the rules ask for, a comment
-at the end of a line of code or over 100 columns, a character outside ASCII, a name of the script
-egpuctl replaced, and a line of code wrapped. It is needed because the rules cover hundreds of
-items across every source, and a rule kept only by care is soon broken: a finding here is one a
-review would otherwise have to catch by eye. It runs as the first of the checks of
-./tools/check.sh, so a step is done only when the rules hold; it can also be run on its own, on the
-folders or files given.
+breaks the rules of docs/conventions/ and docs/conventions.md: a file, function, class, type,
+constant, macro, field, enumerator or setting without its comment, a comment without the parts the
+rules ask for, a comment at the end of a line of code or over 100 columns, a character outside
+ASCII, a name of the script egpuctl replaced, and a line of code wrapped. It is needed because the
+rules cover hundreds of items across every source, and a rule kept only by care is soon broken: a
+finding here is one a review would otherwise have to catch by eye. It runs as the first of the
+checks of ./tools/check.sh, so a step is done only when the rules hold; it can also be run on its
+own, on the folders or files given.
 
-What the rules ask of each language is in conventions.md: Doxygen blocks in C, Google-style
-docstrings in Python, a comment above each function in bash. This tool checks that each comment
-is there and has its parts; clang checks the Doxygen in the analyze build (-Wdocumentation), and
-review checks what the comments say.
+What the rules ask of each language is in docs/conventions/doxygen.md for C and in conventions.md
+for Python and bash: Doxygen blocks in C, Google-style docstrings in Python, a comment above each
+function in bash. This tool checks that each comment is there and has its parts; clang checks the
+Doxygen in the analyze build (-Wdocumentation), and review checks what the comments say.
 
 Usage: tools/check_docs.py PATH...
 
@@ -671,7 +671,7 @@ class Source:
 
         The text starts with a summary of one line, then a blank line, then a paragraph that
         says what the code does, why it is needed and when it is used, as a C block's @brief and
-        @details do (conventions.md, What a comment says). A class needs the paragraph only when
+        @details do (docs/conventions/comments.md). A class needs the paragraph only when
         its summary isn't enough. It is used on every docstring of a Python file, on every
         comment above a bash function, and on each script's first comment.
 
@@ -760,7 +760,7 @@ class CSource(Source):
 
         The block is a /** */ comment at the very start, with @file and the file's name, @brief,
         @details, the author, and @par Reviewer with the reviewer on the line below it
-        (conventions.md, Documentation comments). It is needed so that every file says what it
+        (docs/conventions/doxygen.md). It is needed so that every file says what it
         is for, and who wrote and reviewed it. It runs on every C file.
         """
         if not self.comments or self.comments[0][0] != 0 or not self.comments[0][2].startswith("/**"):
@@ -777,7 +777,7 @@ class CSource(Source):
         """Checks that each comment stands on lines of its own, and wraps at COMMENT_COLUMNS.
 
         A comment goes above what it explains, never at the end of a line of code, and no code
-        follows it on its last line (conventions.md, Documentation comments). It is needed so
+        follows it on its last line (docs/conventions/comments.md). It is needed so
         that every comment reads as a whole, and the code beside it stays plain. It runs on
         every C file.
         """
@@ -1122,8 +1122,8 @@ class CSource(Source):
         A macro has its block, an include guard apart; a function its block with its parts; a
         type its block, and each field or enumerator its line; a constant or a variable its
         block, unless a header declares it, where its block is. A static_assert needs none. It
-        is needed so that nothing in a file goes unexplained (conventions.md, Documentation
-        comments). It runs on every C file, last, as it needs the member groups.
+        is needed so that nothing in a file goes unexplained (docs/conventions/doxygen.md). It
+        runs on every C file, last, as it needs the member groups.
         """
         for position, kind, text, body_start, body_end in self.items():
             flat = " ".join(text.split())
@@ -1206,7 +1206,7 @@ class CSource(Source):
 
         Fields end with semicolons and enumerators with commas; a nested body or parameter list
         is skipped over. It is needed because every field and enumerator has a /** */ line above
-        it (conventions.md, Documentation comments). It is used by check_items() on every type.
+        it (docs/conventions/doxygen.md). It is used by check_items() on every type.
 
         Args:
             body_start: the position of the body's opening brace.
@@ -1794,8 +1794,7 @@ class BashSource(Source):
         """Checks that every setting of a PKGBUILD has a comment right above it.
 
         A setting is a variable the PKGBUILD sets outside its functions, which makepkg reads, so
-        each is explained as a setting in a settings file is (conventions.md, Comments in the
-        build's settings files).
+        each is explained as a setting in a settings file is (docs/conventions/settings-files.md).
         It is needed so that no setting goes unexplained. It runs on every PKGBUILD, after
         check_functions().
         """

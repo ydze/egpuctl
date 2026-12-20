@@ -6,7 +6,7 @@ How the texts egpuctl shows are written: its messages, step titles, helps and cl
 - Placeholders: as each text is a literal, `-Wformat` checks every placeholder against the values printed with it.
 - Compiled in: the texts are never read from a file at run time, as a program running as root takes no instructions from files (S2).
 - Names: in `docs/conventions/names.md`.
-- Groups: by command or by part of the program, each group a Doxygen member group (`docs/conventions.md`).
+- Groups: by command or by part of the program, each group a Doxygen member group (`docs/conventions/doxygen.md`).
 - Line breaks: no text ends with one; the code that prints it adds it.
 - Width: a help text is at most 80 columns wide; the `cli` test checks each command's help.
 - Not texts: the command, action and option names the program matches (`link`, `--lock`, …), which stay in the code.

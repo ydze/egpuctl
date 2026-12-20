@@ -41,7 +41,7 @@ After days of use without a problem, the user asked for a new command line (unde
 
 **The documentation, from Dec 6**
 
-While the installed package goes through its days of testing, the user asked for every source to be documented with Doxygen comments and its wrapped lines joined, to the rules in conventions.md, in five steps: the tests, planned as one, became three on Dec 7.
+While the installed package goes through its days of testing, the user asked for every source to be documented with Doxygen comments and its wrapped lines joined, to the rules in `docs/conventions/`, in five steps: the tests, planned as one, became three on Dec 7.
 
 - [x] **21. The helper's sources:** a file block and a comment for every function, type, constant, field and enumerator in `egpuctl/src`, every wrapped line of code joined, the history notes gone; `tools/check_docs.py` checks the rules as part of `./tools/check.sh`. The binary is unchanged but for `grub_is_cmdline()`, now private. `step-21`, Dec 6.
 - [x] **22. The tools** in `tools/`, and `packaging/PKGBUILD`, to the same rules: what they mean for Python and bash is settled in conventions.md, and `tools/check_docs.py` checks them too. `step-22`, Dec 6.

@@ -13,8 +13,8 @@
 #
 #   docs       the documentation comments and the layout of egpuctl/src, tools,
 #              packaging/PKGBUILD, tests (testlib.py and the checks), tests/unit,
-#              tests/fuzz and tests/fakesystem, against docs/conventions.md
-#              (tools/check_docs.py)
+#              tests/fuzz and tests/fakesystem, against docs/conventions/ and
+#              docs/conventions.md (tools/check_docs.py)
 #   brief      CLAUDE.md and docs/, against the rules of docs/conventions/docs.md that a
 #              program can check (tools/check_brief.py)
 #   analyze    the analyze preset, built from clean, so GCC's analyzer and clang-tidy see
