@@ -10,7 +10,8 @@ The old files quote some commands by their old names: `run GEN CLOCKS` is now `l
 
 | File | What it holds | Read it |
 | --- | --- | --- |
-| `docs/DESIGN.md` | The core: the rules for this machine, goals, constraints and architecture | Before any work, in full |
+| `docs/DESIGN.md` | The core: the sources of truth and the rules for this machine | Before any work, in full |
+| `docs/architecture.md` | Goals, constraints and non-goals; the two programs, split by privilege, and what connects them | Before any work |
 | `docs/hardware/link-fix.md` | Why egpuctl exists: the link speed change that resets the user's computer, and the register writes that stop it | Before any work on the code |
 | `docs/hardware/driver-block.md` | How the driver is kept from loading at boot: the block file, the kernel parameters, the softdep file and kmod's rules; why the lock runs by hand | When a step touches the blocks, prepare, restore, the block's check or loading the driver |
 | `docs/hardware/computer.md` | The user's computer now: model, eGPU, system and versions, graphics, development tools, supergfxd, the box | When a step depends on the user's computer |

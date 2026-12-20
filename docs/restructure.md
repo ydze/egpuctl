@@ -71,7 +71,7 @@ A step names its source and the folder its text goes to; the files get their nam
 - [x] 6. How to work with the user, and the workflow memories → `docs/workflow/`.
 - [x] 7. What exists already → `docs/state.md`, current facts only.
 - [x] 8. Background → `docs/hardware/`: the link fix, the driver block, why the lock runs by hand.
-- [ ] 9. Goals, constraints, non-goals and architecture → CLAUDE.md's what and why, `docs/architecture.md`.
+- [x] 9. Goals, constraints, non-goals and architecture → CLAUDE.md's what and why, `docs/architecture.md`.
 - [ ] 10. Rules for working on this machine → CLAUDE.md, rewritten lean; DESIGN.md deleted.
 
 **C. Read at every step: conventions.md and plan.md**

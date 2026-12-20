@@ -40,34 +40,3 @@ You run on the laptop with the eGPU. A wrong register write or an early driver l
 **What only the user does:** every root command (plans, real runs, installing the package with `sudo pacman -U`); plugging and powering the box; answering the open questions. Before the first real run they take a Timeshift snapshot, save their work and run it from a terminal.
 
 If the laptop resets or hangs during a test, stop. Ask for `sudo journalctl -b -1 -t egpuctl` and don't retry until the cause is understood. Never suggest replugging the box while the driver is loaded.
-
-## Goals, constraints and non-goals
-
-**Goals**
-
-- Keep the eGPU stable: lock the GPU link at Gen 4 with autonomous speed changes off, before the NVIDIA driver loads.
-- Make it convenient. The tray shows whether the box is connected, settled and locked, and whether the driver is loaded. One click starts the lock once the box has settled.
-- Keep the system close to stock. Nothing new stays installed besides the two programs, pacman tracks every file, and run-time state lives only in `/run`.
-- Stay auditable. The code is checked against the numbered requirements, and the harness pins its behaviour, every message, write and wait, in 38 scenarios.
-
-**Constraints**
-
-- The user's computer, as `docs/hardware/computer.md` describes it.
-- Manual mode: the lock runs by hand after login (`docs/hardware/driver-block.md`).
-- The driver blocks stay as they are: the modprobe.d install lines and the two kernel parameters, and the softdep file, which makes modprobe run those lines.
-- Linux only.
-
-**Non-goals**
-
-- No root daemon, system D-Bus service or KAuth helper.
-- No NVML in either program, because its header comes with CUDA, not with the driver. GPU numbers come from `nvidia-smi`.
-- No new kernel parameters and no change to how the driver is blocked: the block file's install lines block it, and the softdep file only makes modprobe run them (settled Nov 28). By kmod's rules, nvidia-utils.conf's softdep, in 615 already, had modprobe skip nvidia's line before the driver 620 too; nothing loaded the driver by name before the lock then, so nothing showed it.
-
-## Architecture
-
-Two programs, split by privilege. The tray runs as the user and only watches; the helper runs as root, does one job per call and exits.
-
-- **egpuctl** (C23, `/usr/bin/egpuctl`) runs as root: through `sudo` from a terminal, or `pkexec` from the tray. It reads sysfs and `/proc`, reads and writes PCI registers through libpci, runs a few system programs, logs to the journal, writes the state files in `/run/egpuctl/`, and exits.
-- **egpuctl-tray** (C++23, Qt 6 and KDE Frameworks 6, `/usr/bin/egpuctl-tray`) runs as the user from login. It watches udev events, a few world-readable sysfs files, the lock record and the clock record, and `nvidia-smi` once the link is locked. When the user clicks Start, it runs `pkexec /usr/bin/egpuctl link --lock GEN --json` and follows the run through the helper's JSON lines; Lock clocks and Unlock clocks run `clock` the same way.
-- **What connects them:** a command line, exit codes, JSON lines on stdout and the state files, nothing else. They never share code, so a change on one side can't corrupt the other.
-- Each lock costs one password prompt, in Plasma's own polkit dialog.
