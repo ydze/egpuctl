@@ -75,7 +75,7 @@ A step names its source and the folder its text goes to; the files get their nam
 **C. Read at every step: conventions.md and plan.md**
 
 - [x] 11. conventions: Files, Names, Lines → `docs/conventions/`.
-- [ ] 12. conventions: C.
+- [x] 12. conventions: C.
 - [ ] 13. conventions: Texts.
 - [ ] 14. conventions: what a comment says, documentation comments, comments in the build's settings files.
 - [ ] 15. conventions: the tools and the tests (Python, bash); conventions.md deleted.

@@ -4,19 +4,6 @@ These are the rules for writing egpuctl's code and its comments. The helper's so
 
 Most of the rules are checked, as part of `./tools/check.sh`: by the compiler and the analyzers (C1, C3, C5), by clang's `-Wdocumentation` on the Doxygen comments, and by `tools/check_docs.py`. testing.md lists what check_docs.py checks; review covers the rest. An ID such as C2 is a requirement in requirements.md. A new rule goes into this file, or into its topic's file under `docs/conventions/`, in the same commit as the code it changes, and into check_docs.py too when a script can check it.
 
-**C**
-
-- The code is C23, strict ISO (`-std=c2x`), without GNU extensions. glibc's own functions, such as `memmem()`, come through `_GNU_SOURCE`. Warnings are errors in the dev, sanitize, analyze and fuzz builds. They are not errors in the package's build, so a newer compiler can't break the install (C1).
-- A file-scope constant used in one file is `static constexpr`. C23 already gives a `constexpr` internal linkage, but clang-tidy's misc-use-internal-linkage asks for `static`, and that check is worth keeping.
-- Every function that can fail is `[[nodiscard]]` and returns a result (C3). An attribute goes on the same line as the declaration it applies to, never on a line of its own.
-- No VLAs and no recursion. Buffers have a fixed size, and a truncated string is an error (C2).
-- Register offsets and masks are named constants in `pcie_regs.h`, each with its name from the PCIe specification (C4).
-- Every file is opened with `O_CLOEXEC`, so no program egpuctl starts inherits it (S4). clang-tidy's `android-cloexec-*` checks this.
-- No test hooks: the program has no test code, reads no environment variable and puts no fake root in front of its paths. The tests mount their fakes over the real paths instead (testing.md), so the build the user runs is the build that's tested (S2, S5).
-- Writes to stdout and stderr ignore their result on purpose, cast to `(void)`. The journal keeps the record, and a run must finish even when nothing reads its output (R2).
-- The body of every `if`, `for` and `while` is in braces, even when it is one line. A function's opening brace goes on a line of its own; every other opening brace ends its line, as in `} else {`.
-- The code passes GCC's analyzer, clang-tidy and the sanitizers cleanly (C5). `.clang-tidy` lists the checks, with the reason for each one left out (build.md, under CMakePresets.json).
-
 **Texts** (C6, S2)
 
 - Every text egpuctl shows is a `#define` string literal in `texts.h`, used by its name; the code never spells out a message itself. Because each text is a literal, `-Wformat` checks every placeholder against the values printed with it. The texts are compiled in, never read from a file at run time: a program running as root takes no instructions from files (S2).
