@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # Runs every check a development step must pass before it is called done.
 #
-# It checks the documentation comments and the layout of the sources, builds the analyze preset
-# from clean, so GCC's analyzer and clang-tidy see every source, then runs the dev, sanitize and
-# release workflows, each of which configures, builds and runs every test. It is needed because a
-# step is done only when all of them pass (docs/testing.md), and running each by hand, with its
-# own command and log, is slow and easy to get wrong. It runs at the end of every step, before the
-# step is shown for review, and after any change that needs checking.
+# It checks the documentation comments and the layout of the sources, and the brief in docs/,
+# builds the analyze preset from clean, so GCC's analyzer and clang-tidy see every source, then
+# runs the dev, sanitize and release workflows, each of which configures, builds and runs every
+# test. It is needed because a step is done only when all of them pass (docs/testing.md), and
+# running each by hand, with its own command and log, is slow and easy to get wrong. It runs at
+# the end of every step, before the step is shown for review, and after any change that needs
+# checking.
 #
 # The checks, in the order they run:
 #
@@ -14,6 +15,8 @@
 #              packaging/PKGBUILD, tests (testlib.py and the checks), tests/unit,
 #              tests/fuzz and tests/fakesystem, against docs/conventions.md
 #              (tools/check_docs.py)
+#   brief      CLAUDE.md and docs/, against the rules of docs/conventions/docs.md that a
+#              program can check (tools/check_brief.py)
 #   analyze    the analyze preset, built from clean, so GCC's analyzer and clang-tidy see
 #              every source (also after a change to .clang-tidy, which isn't a build input),
 #              and clang checks the Doxygen comments
@@ -60,6 +63,10 @@ report() {
 passed=0
 python3 -I tools/check_docs.py egpuctl/src tools packaging/PKGBUILD tests tests/unit tests/fuzz tests/fakesystem > build/logs/docs.log 2>&1 && passed=1
 report docs "$passed" "$(tail -n 1 build/logs/docs.log)"
+
+passed=0
+python3 -I tools/check_brief.py > build/logs/brief.log 2>&1 && passed=1
+report brief "$passed" "$(tail -n 1 build/logs/brief.log)"
 
 # From clean: clang-tidy runs only on the sources the build compiles, and a change to .clang-tidy
 # makes none of them out of date.

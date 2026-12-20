@@ -2,12 +2,13 @@
 
 These rules hold for CLAUDE.md and every file under `docs/`.
 The docs are written for Claude Code, to be read fast and in small parts; the user reviews them.
+`tools/check_brief.py`, part of `./tools/check.sh`, checks the map, the size, history words, cited paths and repeated sentences.
 
 ## Files
 
 - A file holds one topic, complete on its own.
 - A file is about 4 KB; one above 8 KB is split.
-- A file's name says what it holds, such as `docs/commands/link-lock.md`.
+- A file's name says what it holds, such as `docs/conventions/docs.md`.
 - Every file is in `docs/index.md`, with what it holds and when to read it.
 
 ## Sentences
