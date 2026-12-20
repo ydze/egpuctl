@@ -38,7 +38,6 @@ PLAN = "docs/restructure.md"
 OLD = {
     "docs/build.md",
     "docs/commands.md",
-    "docs/conventions.md",
     "docs/decisions.md",
     "docs/helper.md",
     "docs/interface.md",

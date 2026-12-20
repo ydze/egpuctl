@@ -2,19 +2,20 @@
 """Checks egpuctl's sources against the rules for comments and the layout of lines.
 
 It reads C sources and headers, Python scripts and bash scripts, and reports every place that
-breaks the rules of docs/conventions/ and docs/conventions.md: a file, function, class, type,
-constant, macro, field, enumerator or setting without its comment, a comment without the parts the
-rules ask for, a comment at the end of a line of code or over 100 columns, a character outside
-ASCII, a name of the script egpuctl replaced, and a line of code wrapped. It is needed because the
-rules cover hundreds of items across every source, and a rule kept only by care is soon broken: a
-finding here is one a review would otherwise have to catch by eye. It runs as the first of the
-checks of ./tools/check.sh, so a step is done only when the rules hold; it can also be run on its
-own, on the folders or files given.
+breaks the rules of docs/conventions/: a file, function, class, type, constant, macro, field,
+enumerator or setting without its comment, a comment without the parts the rules ask for, a comment
+at the end of a line of code or over 100 columns, a character outside ASCII, a name of the script
+egpuctl replaced, and a line of code wrapped. It is needed because the rules cover hundreds of
+items across every source, and a rule kept only by care is soon broken: a finding here is one a
+review would otherwise have to catch by eye. It runs as the first of the checks of
+./tools/check.sh, so a step is done only when the rules hold; it can also be run on its own, on the
+folders or files given.
 
-What the rules ask of each language is in docs/conventions/doxygen.md for C and in conventions.md
-for Python and bash: Doxygen blocks in C, Google-style docstrings in Python, a comment above each
-function in bash. This tool checks that each comment is there and has its parts; clang checks the
-Doxygen in the analyze build (-Wdocumentation), and review checks what the comments say.
+What the rules ask of each language is in docs/conventions/doxygen.md for C and in
+docs/conventions/scripts.md for Python and bash: Doxygen blocks in C, Google-style docstrings in
+Python, a comment above each function in bash. This tool checks that each comment is there and has
+its parts; clang checks the Doxygen in the analyze build (-Wdocumentation), and review checks what
+the comments say.
 
 Usage: tools/check_docs.py PATH...
 
@@ -692,7 +693,7 @@ class Source:
         """Checks that a script's first comment names its author and its reviewer.
 
         Each is on a line of its own, "Author: ..." and "Reviewer: ...", as a C file's block has
-        @author and @par Reviewer (conventions.md, The tools and the tests). It is needed so that
+        @author and @par Reviewer (docs/conventions/scripts.md). It is needed so that
         every file says who wrote it and who reviewed it. It is used on the first comment of
         every Python and bash file.
 
@@ -1337,8 +1338,8 @@ class PythonSource(Source):
 
         The docstring has a summary, a paragraph that says what the script does, why it is
         needed and when it runs, and the author and the reviewer on lines of their own
-        (conventions.md, The tools and the tests). It is needed so that every script says what
-        it is for, and who wrote and reviewed it. It runs on every Python file.
+        (docs/conventions/scripts.md). It is needed so that every script says what it is for,
+        and who wrote and reviewed it. It runs on every Python file.
         """
         docstring = ast.get_docstring(self.tree)
         if docstring is None:
@@ -1447,7 +1448,7 @@ class PythonSource(Source):
         """Checks that every name the script assigns at its top level has a comment right above it.
 
         A constant or a variable of the module is explained where it is defined, as a C
-        constant has its brief (conventions.md, The tools and the tests). It is needed so that
+        constant has its brief (docs/conventions/scripts.md). It is needed so that
         no value goes unexplained. It runs on every Python file.
         """
         for statement in self.tree.body:
@@ -1594,8 +1595,8 @@ class BashSource(Source):
 
         The comment follows the #! line, if there is one: a summary, a paragraph that says what
         the script does, why it is needed and when it runs, and the author and the reviewer on
-        lines of their own (conventions.md, The tools and the tests). It is needed so that every
-        script says what it is for, and who wrote and reviewed it. It runs on every bash file.
+        lines of their own (docs/conventions/scripts.md). It is needed so that every script says
+        what it is for, and who wrote and reviewed it. It runs on every bash file.
         """
         first = 1 if self.lines[0].startswith("#!") else 0
         lines = []
@@ -1613,8 +1614,8 @@ class BashSource(Source):
         """Checks that each comment stands on a line of its own, and wraps at COMMENT_COLUMNS.
 
         A comment goes above what it explains, never at the end of a line of code
-        (conventions.md, The tools and the tests). It is needed so that every comment reads as a
-        whole, and the code beside it stays plain. It runs on every bash file.
+        (docs/conventions/comments.md). It is needed so that every comment reads as a whole, and
+        the code beside it stays plain. It runs on every bash file.
         """
         numbers = set()
         for start, _ in self.comments:

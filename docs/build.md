@@ -66,7 +66,7 @@ One CMake project builds both programs; the user's folder names, `egpuctl/` and 
                            /proc/cmdline, /run, /dev/kmsg, /etc, /boot
   tools/check.sh           every check a step must pass
   tools/check_docs.py      the documentation comments and the code's layout, in C, Python
-                           and bash, against conventions/ and conventions.md
+                           and bash, against conventions/
   tools/check_brief.py     CLAUDE.md and docs/, against the rules of conventions/docs.md that
                            a program can check
   tools/docs_moved.py      the identifiers gone from the brief since a git revision, for the
@@ -136,7 +136,7 @@ speed before the NVIDIA driver loads.
   egpuctl version                     show the program and interface version
 ```
 
-**Code conventions** are in `docs/conventions/` and conventions.md: how the code and its Doxygen comments are written, and the comments in the build's settings files.
+**Code conventions** are in `docs/conventions/`: how the code and its Doxygen comments are written, and the comments in the build's settings files.
 
 **Dependencies:** pciutils (libpci), qt6-base, kstatusnotifieritem, knotifications, systemd-libs (libudev), nvidia-utils (nvidia-smi) and polkit (pkexec). All are already installed.
 

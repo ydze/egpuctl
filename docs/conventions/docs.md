@@ -31,6 +31,7 @@ The docs are written for Claude Code, to be read fast and in small parts; the us
 - A settled decision lives in its topic's file: the choice, and in a line the alternative it beat.
 - `docs/decisions.md` holds only the open questions.
 - What the user ran on their computer, and what it showed, goes in `docs/laptop.md`.
+- A rule for code goes into its topic's file under `docs/conventions/`, in the same commit as the code it changes, and into `tools/check_docs.py` too when a script can check it; review checks the rules no program checks.
 
 ## History
 

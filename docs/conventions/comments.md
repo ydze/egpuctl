@@ -1,7 +1,7 @@
 # Comments
 
 What a comment says, in every source: the C sources, the tools and the tests, and the build's settings files.
-Their forms are in `docs/conventions/doxygen.md` for C, `docs/conventions/settings-files.md` for the settings files, and `docs/conventions.md` for Python and bash.
+Their forms are in `docs/conventions/doxygen.md` for C, `docs/conventions/settings-files.md` for the settings files, and `docs/conventions/scripts.md` for Python and bash.
 
 ## What, why and when
 
@@ -19,7 +19,7 @@ The model is the `@details` of `sysfs_path()` in `egpuctl/src/sysfs.h`, with one
 - A whole block: a file's block, a function's block, a script's first comment and a settings file's first comment answer all three, in one paragraph, which in a Doxygen block is the `@details`.
 - A short comment: a type's or a constant's `@brief`, a field's line, the comment above a command in a settings file; it says what the item is, and also why where its name and its use don't make that plain.
 - More: a type, constant, macro or variable that needs more gets a `@details`, which answers the rest.
-- Inside a function: a `//` comment answers why, as the code next to it shows what it does, and the function's block says when it runs.
+- Inside a function or a script's body: a `//` or `#` comment answers why, as the code next to it shows what it does, and the function's block or the script's first comment says when it runs.
 - Place: a comment goes on its own line, above what it explains, never at the end of a line of code.
 - History: a comment holds none; it stays in git.
 - Checks: `tools/check_docs.py` checks only that each block is there; review checks that the answers are in it.
