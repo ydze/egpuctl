@@ -1,6 +1,6 @@
 # The command line
 
-How egpuctl reads its arguments (`args.c`, `args.h`); what each command does is in `docs/commands/overview.md`.
+How egpuctl reads its arguments (`args.c`, `args.h`); what each command does is in `docs/commands/overview.md`, and the exit codes in `docs/interface/calling.md`.
 
 ```
 egpuctl [help]                       -h and --help mean help
@@ -33,7 +33,3 @@ egpuctl system ACTION [--json]
 - Any other mistake is a failure like any other: on the terminal the command's help, then `[X]` and the reason, on stderr; with `--json` only the result line, code `bad-arguments`; the journal gets the `FAIL:` line either way.
 - The reasons: `TXT_ARGS_GEN` for a wrong or missing GEN, `TXT_ARGS_CLOCKS` for CLOCKS, `TXT_ARGS_GPU`, `TXT_ARGS_UNEXPECTED` (for `help link` too), `TXT_ARGS_REPEATED`, `TXT_ARGS_NO_ACTION`, `TXT_ARGS_TWO_ACTIONS` and `TXT_ARGS_BAD_PLAN`.
 - An argument shown in a message has its control codes replaced by `?` and is cut after 40 characters (`args_show()`).
-
-## Exit codes
-
-They are named in `exit_codes.h`: `EXIT_DONE` (0) and `EXIT_FAILED` (1); what they mean to the tray is in `docs/interface.md`.

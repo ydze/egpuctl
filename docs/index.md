@@ -53,7 +53,7 @@ The old files quote some commands by their old names: `run GEN CLOCKS` is now `l
 | `docs/helper/runlock.md` | The run lock (H7) and `/run/egpuctl` | When a step changes which commands take the run lock, or `/run/egpuctl` |
 | `docs/helper/files.md` | Files in /etc and /boot: reading, writing whole, removing | When a step reads or writes a file in /etc or /boot |
 | `docs/helper/output.md` | The output format on the terminal and in the journal, and how `output.c` makes it | When a step changes how output looks |
-| `docs/helper/command-line.md` | The command line: its grammar, how it is read, its mistakes, the exit codes | When changing the command line or a command's options |
+| `docs/helper/command-line.md` | The command line: its grammar, how it is read, its mistakes | When changing the command line or a command's options |
 | `docs/commands/overview.md` | Every command in a line, and its file | When changing a command |
 | `docs/commands/preflight.md` | Root and kernel lockdown, checked first | When changing a command |
 | `docs/commands/status.md` | `status` | When changing `status` |
@@ -71,7 +71,8 @@ The old files quote some commands by their old names: `run GEN CLOCKS` is now `l
 | `docs/commands/lock-record.md` | When the lock writes its record | When changing the lock or its record |
 | `docs/commands/unlock.md` | `link --unlock` and its plan | When changing the unlock |
 | `docs/commands/clock.md` | `clock --lock` and `clock --unlock`, and their plans | When changing `clock` |
-| `docs/interface.md` | Interface between the programs: Calling the helper, Exit codes, JSON output and the result codes, `status --json`, State file, The clock record, Versioning | When a step changes the JSON, a result code or a record; for the tray |
+| `docs/interface/calling.md` | Calling the helper: the tray's calls through pkexec, the exit codes | When a step changes an exit code; for the tray |
+| `docs/interface.md` | Interface between the programs: JSON output and the result codes, `status --json`, State file, The clock record, Versioning | When a step changes the JSON, a result code or a record; for the tray |
 | `docs/requirements.md` | Security and correctness requirements: the IDs (S, H, R, C, T) that code, tests and reviews point at, and how each is met | When code or a test names an ID; before a review |
 | `docs/testing.md` | Testing and verification: the harness, the fake system, every test and what it covers, fuzzing, the checks on the user's computer, Done when | When a step adds or changes tests |
 | `docs/laptop.md` | The user's computer: what was read from it and what the user ran on it, with dates | When a test or a fake models it, or the user runs something on it |

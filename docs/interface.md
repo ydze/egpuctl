@@ -4,22 +4,7 @@ The two programs share a command line, exit codes, JSON lines on stdout and the 
 
 **Calling the helper**
 
-- The tray runs `pkexec /usr/bin/egpuctl link --lock 4 --json`, with GEN from its settings, `clock --lock CLOCKS --json`, with CLOCKS from its settings, `clock --unlock --json`, and `status --json` for Full status; `/usr/bin/egpuctl version --json` it runs as the user, without pkexec, as `version` needs no root. Only those fixed words and digits are passed.
 - The interface is 1. The command line changed before any tray used the old one, and everything since only adds: the commands `clock` and `link --unlock`, the clock record, the member `clock` and the state `unlocked` of status's JSON, `"action":"unlock"` in the lock record, which a record without it still reads as before, and new result codes. Nothing that was there changed.
-- pkexec asks for the password in Plasma's own dialog, every time (polkit's default for pkexec).
-- pkexec resets the environment and passes stdout and stderr through to the tray.
-- A second call while one is running is refused with `busy`, whether it comes from the tray or a terminal.
-
-**Exit codes**
-
-| Code | Meaning |
-| --- | --- |
-| 0 | Done |
-| 1 | Failed; with `--json`, the result line says why |
-| 126 | From pkexec: the user closed the password dialog |
-| 127 | From pkexec: not authorized, or pkexec itself failed |
-
-The helper never exits with 126 or 127, so the tray can tell them apart.
 
 **JSON output (`--json`)**
 
