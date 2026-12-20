@@ -35,7 +35,7 @@ The step that moves a section updates every citation of it, in code and in the d
 
 | What | Where | Step |
 | --- | --- | --- |
-| Code cites build.md's Packaging and Installed files | packaging/PKGBUILD:6, 13 and 89, tools/package.sh:8 | 47-48 |
+| Code cites build.md's Installed files | packaging/PKGBUILD:89 | 48 |
 | Code cites laptop.md's readings of Nov 22 | tests/check_registers.py:235, tests/fuzz/seeds.py:38 | 50 |
 | The docs cite each other's sections, "under X" | about 65, in every doc; most often "status" and State file (7 each), "The user's laptop", "The command line", Packaging and Interface (4 each) | the step that moves the section cited |
 | Requirement IDs | about 480 mentions outside docs/; none of T2, T3 or C3 | none: the IDs stay |
@@ -119,7 +119,7 @@ A step names its source and the folder its text goes to; the files get their nam
 - [x] 44. Layout → `docs/build/`.
 - [x] 45. The CMakeLists files.
 - [x] 46. The presets, .clangd, texts.h, dependencies; the general help's copy, and its check in check_cli.py, go.
-- [ ] 47. The PKGBUILD, package.sh.
+- [x] 47. The PKGBUILD, package.sh.
 - [ ] 48. Installed files, outside the package, removing everything; build.md deleted.
 
 **J. Laptop**

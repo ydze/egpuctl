@@ -3,14 +3,14 @@
 # It tells makepkg how to make the package: its name, version and dependencies, how to build the
 # helper, test that build and install it into the package. Only what is committed on master goes
 # into it. It is needed so that pacman tracks every file the programs install, and
-# "pacman -R egpuctl" removes them all (docs/build.md, Packaging). makepkg reads it when
+# "pacman -R egpuctl" removes them all (docs/build/pkgbuild.md). makepkg reads it when
 # ./tools/package.sh runs makepkg on a copy of it in build/package, which installs nothing and
 # checks the package it made; the user then installs that file with the "sudo pacman -U ..." the
 # script gives. The copy is there because makepkg writes the version pkgver() gives into the
 # PKGBUILD it runs.
 #
 # This first package holds the helper alone; the tray's files, and its dependencies, join when the
-# tray is done (docs/build.md, Packaging).
+# tray is done (docs/build/pkgbuild.md).
 #
 # Author: Claude Code (Anthropic)
 # Reviewer: Yuriy Dzera

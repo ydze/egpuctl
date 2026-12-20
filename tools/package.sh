@@ -5,9 +5,9 @@
 # makepkg's own flags and runs every test on that build, then checks the package file itself. It
 # installs nothing: makepkg runs without -s, -r or -i, and the last line gives the command with
 # which the user installs the package. It is needed so that the package the user installs is
-# built as Arch builds packages, and checked as pacman will install it (docs/build.md,
-# Packaging), with nothing of makepkg's left in packaging/. It runs when the user is to install a
-# new build, and after a change to the PKGBUILD or to what is installed.
+# built as Arch builds packages, and checked as pacman will install it (docs/build/package-sh.md),
+# with nothing of makepkg's left in packaging/. It runs when the user is to install a new build,
+# and after a change to the PKGBUILD or to what is installed.
 #
 # The checks, in the order they run:
 #

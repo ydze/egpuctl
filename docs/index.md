@@ -40,8 +40,10 @@ The old files quote some commands by their old names: `run GEN CLOCKS` is now `l
 | `docs/build/cmake.md` | The top `CMakeLists.txt` and `egpuctl/CMakeLists.txt`: the C standard, the options, the versions, the flags and PIE (S7), the analyzers and libFuzzer, the install rules, the helper's library and program | When a step changes a CMake file, a flag or an option |
 | `docs/build/presets.md` | `CMakePresets.json`: each preset's settings; the build, test and workflow presets | When a step changes a preset, or builds or tests in a way of its own |
 | `docs/build/analysis.md` | GCC's analyzer, clang-tidy and clangd: the checks in `.clang-tidy` and `tests/.clang-tidy`, the ones left out, `.clangd` | When a step changes the analyzers' checks, or a finding comes up |
-| `docs/build/dependencies.md` | The packages the two programs need | When a step needs a new library or program |
-| `docs/build.md` | Packaging: the PKGBUILD, `tools/package.sh`, Installed files, Outside the package | When a step changes the package |
+| `docs/build/dependencies.md` | The packages the two programs need, what each is for, and where the PKGBUILD lists it | When a step needs a new library or program, or changes the package's dependencies |
+| `docs/build/pkgbuild.md` | The package and `packaging/PKGBUILD`: its source, version, build, check, install, and no install script | When a step changes the PKGBUILD or how the package is built |
+| `docs/build/package-sh.md` | `tools/package.sh`, which builds the package and installs nothing, and the package check, `check_package.py` | When a step changes package.sh or check_package.py, or the user is to install a new build |
+| `docs/build.md` | Installed files, Outside the package, removing everything | When a step changes what is installed or left on the system |
 | `docs/conventions/files.md` | Source files: indentation, line ends, plain ASCII and its one exception; in C, headers and the order of includes | Before writing or reviewing code |
 | `docs/conventions/names.md` | Names in C: their case, the texts', a header's prefix and the names without it, no typedefs | Before writing or reviewing code |
 | `docs/conventions/lines.md` | Lines: no line of code wrapped, initializers and lists, texts of several lines, the comments' width | Before writing or reviewing code |
