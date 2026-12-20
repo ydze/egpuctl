@@ -13,7 +13,7 @@ What `./tools/check.sh` runs, the sanitizers and the analyzers among it, and the
 
 ## Sanitizers and analyzers
 
-How each preset sets them up is in `docs/build.md`.
+How each preset sets them up is in `docs/build/presets.md`, and the checks the analyzers take in `docs/build/analysis.md`.
 
 - Sanitizers: every test also runs under AddressSanitizer and UBSan, through the `sanitize` preset.
 - Static analysis: GCC's analyzer on the helper and clang-tidy on both programs, in the analyze preset, with clang's `-Wdocumentation` warnings on the Doxygen comments; clazy on the tray; and clang's warnings on every source, as errors, in the fuzz preset.

@@ -11,7 +11,7 @@ The CTest tests that run one part of egpuctl, through a small driver program in 
 ## cli
 
 - The program as the user and the tray see it, and the programs it runs: a failure syncs the journal.
-- The general help and each command's help, whole, against texts.py, and the general help under "texts.h" in `docs/build.md` against texts.py too; each help at most 80 columns wide.
+- The general help and each command's help, whole, against texts.py; each help at most 80 columns wide.
 - `COMMAND help`, `-h` and `--help` wherever they are, whatever else is there; old commands and other unknown ones, which print the overview on stderr, log nothing and run nothing.
 - Grammar errors of every kind for `link`, `clock` and `system`, `link --unlock` and `link --plan unlock` among them, on the terminal (the command's help, then `[X]`) and with `--json` (the result line alone), each line valid JSON; and R2 with `link help` and `clock help`.
 - Every one runs on the fake system, as `link`, `clock` and `system` must never reach the real one.

@@ -10,20 +10,17 @@ output (R2). It runs as CTest's test cli, in every build.
 
 Every run goes through the fake journal and the fake programs. unit/test_args.c covers the whole
 grammar; check_status.py tests status itself, check_blocks.py system, check_run.py link, and
-check_clock.py clock, on fake systems. The helps and the failures are texts.py's; the general
-help in docs/build.md must be texts.py's too.
+check_clock.py clock, on fake systems. The helps and the failures are texts.py's.
 
-Usage: check_cli.py EGPUCTL BUILD_MD
+Usage: check_cli.py EGPUCTL
 
-EGPUCTL is the egpuctl built, and BUILD_MD is docs/build.md, which shows the general help. It
-prints one line per check, then a last line that sums up. Exits with 0 when every check passed,
-1 otherwise.
+EGPUCTL is the egpuctl built. It prints one line per check, then a last line that sums up. Exits
+with 0 when every check passed, 1 otherwise.
 
 Author: Claude Code (Anthropic)
 Reviewer: Yuriy Dzera
 """
 import os
-import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -32,8 +29,8 @@ from testlib import SYNC, check, check_json_lines, fail, finish, ok, result, run
 # texts too: the texts egpuctl shows, as the tests expect them.
 import texts
 
-# The egpuctl built, and docs/build.md, as CTest gives them.
-egpuctl, build_md = sys.argv[1], sys.argv[2]
+# The egpuctl built, as CTest gives it.
+egpuctl = sys.argv[1]
 
 # The general help, with its line break, as egpuctl prints it.
 overview = (texts.HELP + "\n").encode()
@@ -156,12 +153,6 @@ def logged(message):
 
 
 print("== help")
-# The general help in docs/build.md (under texts.h).
-match = re.search(r"The general help reads:\n\n```\n(.*?)\n```", open(build_md, encoding="utf-8").read(), re.S)
-if match and match.group(1) == texts.HELP:
-    ok("docs/build.md shows the general help as egpuctl must print it")
-else:
-    fail("docs/build.md's general help", "missing" if match is None else f"got  {match.group(1)!r:.300}\nwant {texts.HELP!r:.300}")
 for args in ([], ["help"], ["-h"], ["--help"]):
     check(" ".join(args) or "no command", [egpuctl] + args, 0, overview, calls=[])
 

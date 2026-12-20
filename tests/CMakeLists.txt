@@ -40,9 +40,8 @@ endforeach()
 # compares the terminal, the JSON lines and the journal.
 add_test(NAME output COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_output.py $<TARGET_FILE:output_driver>)
 
-# egpuctl as the user and the tray see it: help, version, errors, JSON. The general help is checked
-# against the copy in docs/build.md.
-add_test(NAME cli COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_cli.py $<TARGET_FILE:egpuctl> ${PROJECT_SOURCE_DIR}/docs/build.md)
+# egpuctl as the user and the tray see it: help, version, errors, JSON.
+add_test(NAME cli COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_cli.py $<TARGET_FILE:egpuctl>)
 
 # sysfs.c reading this laptop's fake system through the real paths.
 add_test(NAME fakesys COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_fakesys.py $<TARGET_FILE:sysfs_driver>)

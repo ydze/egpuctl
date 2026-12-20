@@ -1,51 +1,4 @@
-# Repository and build
-
-**CMakePresets.json** (version 10, for its `$comment` fields: CMake 3.31 or newer; the package build doesn't use it):
-
-| Preset | Settings |
-| --- | --- |
-| `base` (hidden) | Generator Ninja; `binaryDir` = `${sourceDir}/build/${presetName}` |
-| `dev` | Inherits base; `CMAKE_BUILD_TYPE` Debug, `EGPUCTL_WERROR` ON |
-| `sanitize` | Inherits dev; `CMAKE_C_FLAGS` = `-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer`, `CMAKE_EXE_LINKER_FLAGS` = `-fsanitize=address,undefined` |
-| `analyze` | Inherits dev; `EGPUCTL_ANALYZE` ON: GCC's analyzer and clang-tidy, and any finding stops the build |
-| `release` | Inherits base; `CMAKE_BUILD_TYPE` Release |
-| `fuzz` | Inherits base; `CMAKE_C_COMPILER` clang, `CMAKE_BUILD_TYPE` RelWithDebInfo, `EGPUCTL_WERROR` and `EGPUCTL_FUZZ` ON, `CMAKE_C_FLAGS` = `-fsanitize=fuzzer-no-link,address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer`, `CMAKE_EXE_LINKER_FLAGS` = `-fsanitize=address,undefined`. It builds everything, so it is also clang's view of every source, warnings as errors |
-
-- **Build presets** have the same names, so it's `cmake --preset dev` and then `cmake --build --preset dev`.
-- **Test presets** dev, sanitize and release run CTest, as in `ctest --preset dev`; sanitize also sets `ASAN_OPTIONS` and `UBSAN_OPTIONS`.
-- **Workflow presets** run configure, build and test in one command, as in `cmake --workflow --preset dev`; the analyze and fuzz workflows only build. `./tools/fuzz.sh` runs the fuzz workflow, then the fuzz targets.
-- **Release builds** through makepkg also take makepkg's flags, which carry Manjaro's own hardening.
-- **GCC's analyzer and clang-tidy** run in the analyze preset. `.clang-tidy` has the bug-finding checks (bugprone, cert, clang-analyzer, misc, performance, portability), minus three that don't fit this code, with the reasons in the file; `clang-analyzer-*` takes in the taint checkers too. Also `android-cloexec-*`: every file egpuctl opens must say `O_CLOEXEC`, so none reaches a program it starts (S4). `tests/.clang-tidy` lets the tests ignore printf's result, open files as they please (program_driver leaves one open across exec on purpose), and leaves `clang-analyzer-security.ArrayBound` to egpuctl's own code: once `memcpy()` has filled a buffer the size of a fuzz input, the analyzer no longer knows where its NUL is, and AddressSanitizer checks those reads instead. clangd shows the same checks in the editor. clazy comes with the tray.
-- **Left out:** clang-tidy's `concurrency-*`, which would only flag calls such as `exit()` and `strerror()`, safe in a program with one thread.
-
-**.clangd** points the editor at `build/dev`: `CompileFlags:` with `CompilationDatabase: build/dev`. VS Code's clangd extension reads it.
-
-**texts.h** (C6, S2) holds every text egpuctl shows, written to the rules of `docs/conventions/texts.md`. `TXT_VERSION` is `"egpuctl %s (interface %d)"`. The tests hold their own copy of the texts they compare, in `tests/texts.py` (`docs/testing/tests.md`): a text changes in both, and the `cli` test checks the help below against that copy. The general help reads:
-
-```
-egpuctl - keeps the NVIDIA eGPU stable on this AMD laptop by locking its PCIe link
-speed before the NVIDIA driver loads.
-
-  sudo egpuctl link --lock GEN        lock the link, then load the driver
-  sudo egpuctl link --unlock          unlock the link while no driver is loaded
-  sudo egpuctl link --plan lock GEN   show what --lock would do, change nothing
-  sudo egpuctl clock --lock CLOCKS    lock the GPU and memory clocks at CLOCKS
-  sudo egpuctl clock --unlock         put the clocks back to driver defaults
-  sudo egpuctl status                 show the blocks, the link and the lock
-  sudo egpuctl system --prepare       block automatic loading of the driver
-  sudo egpuctl system --restore       remove the blocks (the resets come back!)
-  sudo egpuctl system --plan prepare  show what --prepare would change
-  sudo egpuctl system --plan restore  show what --restore would change
-  egpuctl help                        show this
-  egpuctl COMMAND help                show what COMMAND does, and its options
-  egpuctl version                     show the program and interface version
-```
-
-**Code conventions** are in `docs/conventions/`: how the code and its Doxygen comments are written, and the comments in the build's settings files.
-
-**Dependencies:** pciutils (libpci), qt6-base, kstatusnotifieritem, knotifications, systemd-libs (libudev), nvidia-utils (nvidia-smi) and polkit (pkexec). All are already installed.
-
-## Packaging
+# Packaging
 
 A PKGBUILD in `packaging/` makes both programs one pacman package, `egpuctl`. pacman then tracks every installed file, and `pacman -R egpuctl` removes them all. For now the package holds the helper alone; the tray's files, and its dependencies, join when the tray is done.
 
@@ -53,7 +6,7 @@ A PKGBUILD in `packaging/` makes both programs one pacman package, `egpuctl`. pa
 
 - Its source is the repository it is in, through git, at the last commit of `master`: `git+file://` with the folder `git rev-parse --show-toplevel` finds from where makepkg runs it. Only what is committed goes into the package.
 - Its version comes from `pkgver()`: the program's own, `1.0.0` and the suffix `-dev` from CMakeLists.txt, without the dash a package version can't have, then the commit, as `1.0.0dev.r21.g1a2b3c4`. A later commit sorts higher, and all of them below the release, `1.0.0` (`vercmp`). `check_package.py` checks it against the version the program gives.
-- `build()`: CMake with makepkg's flags alone, `CMAKE_BUILD_TYPE=None` as Arch builds CMake packages; egpuctl has no `assert()`, so None and Release differ only in Release's `-O3`. `EGPUCTL_WERROR` is off (C1). On this machine makepkg's flags are `-O2 -pipe -fno-plt -fexceptions -Wp,-D_FORTIFY_SOURCE=3 -Wformat -Werror=format-security -fstack-clash-protection -fcf-protection` with frame pointers, LTO (`-flto=auto`), and `-z relro -z now -z pack-relative-relocs` when linking; then makepkg strips the program.
+- `build()`: CMake with makepkg's flags alone, which carry Manjaro's own hardening, `CMAKE_BUILD_TYPE=None` as Arch builds CMake packages; egpuctl has no `assert()`, so None and Release differ only in Release's `-O3`. `EGPUCTL_WERROR` is off (C1). On this machine makepkg's flags are `-O2 -pipe -fno-plt -fexceptions -Wp,-D_FORTIFY_SOURCE=3 -Wformat -Werror=format-security -fstack-clash-protection -fcf-protection` with frame pointers, LTO (`-flto=auto`), and `-z relro -z now -z pack-relative-relocs` when linking; then makepkg strips the program.
 - `check()`: every test, the harness included, on that build, one at a time as the test presets run them (`ctest --no-tests=error --timeout 300`). A package that fails them isn't built.
 - `package()`: `cmake --install` into the package, then the license to `/usr/share/licenses/egpuctl`, where Arch keeps a package's MIT license.
 - Dependencies, the helper's alone: glibc and pciutils, which it links; coreutils, kmod, systemd, nvidia-utils and grub, whose programs it runs (sync, modprobe, journalctl, udevadm and systemctl, nvidia-smi, grub-mkconfig); and update-grub, Manjaro's own package, as an optional one, since prepare and restore fall back to grub-mkconfig. To build it: cmake, ninja and git; to check it: python, as the tests need python3, bash and unprivileged user namespaces. All are installed here. qt6-base, kstatusnotifieritem, knotifications, systemd-libs and polkit join with the tray.
