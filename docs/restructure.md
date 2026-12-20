@@ -36,7 +36,6 @@ The step that moves a section updates every citation of it, in code and in the d
 | What | Where | Step |
 | --- | --- | --- |
 | A test reads a doc: the cli test checks the general help shown in docs/build.md against egpuctl's | tests/CMakeLists.txt:44-45, tests/check_cli.py (docstring, lines 35 and 159-164) | 46: the copy and that check go, as the text lives in texts.h alone |
-| Code cites testing.md | tools/fuzz.sh:8 (Fuzzing) | 42 |
 | Code cites build.md's Packaging and Installed files | packaging/PKGBUILD:6, 13 and 89, tools/package.sh:8 | 47-48 |
 | Code cites laptop.md's readings of Nov 22 | tests/check_registers.py:235, tests/fuzz/seeds.py:38 | 50 |
 | The docs cite each other's sections, "under X" | about 65, in every doc; most often "status" and State file (7 each), "The user's laptop", "The command line", Packaging and Interface (4 each) | the step that moves the section cited |
@@ -113,7 +112,7 @@ A step names its source and the folder its text goes to; the files get their nam
 - [x] 39. The fake system.
 - [x] 40. The CTest tests, the run test's cases.
 - [x] 41. check.sh, check_docs.py, the sanitizers, static analysis, deliberate faults.
-- [ ] 42. Fuzzing, the release build.
+- [x] 42. Fuzzing, the release build.
 - [ ] 43. On the user's machine, Done when; testing.md deleted.
 
 **I. Build**

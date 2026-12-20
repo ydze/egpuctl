@@ -5,7 +5,7 @@
 # target of tests/fuzz for SECONDS, all side by side (tests/check_fuzz.py). It is needed because
 # the test "fuzz" replays only a fixed series of inputs, while libFuzzer follows the branches each
 # input takes through the code, to find the inputs no test thought of. It runs when a step
-# changes a parser or the register reader (docs/testing.md, Fuzzing), and whenever a longer
+# changes a parser or the register reader (docs/testing/fuzzing.md), and whenever a longer
 # search is worth its time.
 #
 # Usage: tools/fuzz.sh [SECONDS]

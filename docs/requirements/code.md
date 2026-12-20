@@ -14,4 +14,4 @@ C1 to C6: how egpuctl's code is written and built, and what checks each.
 ## How they are met
 
 - C1 to C5: the code's rules for them are in `docs/conventions/c.md`, C6's in `docs/conventions/texts.md`.
-- C5: the fuzz targets, and how the tests and `./tools/fuzz.sh` run them, are in `docs/testing.md`.
+- C5: the fuzz targets, and how the tests and `./tools/fuzz.sh` run them, are in `docs/testing/fuzzing.md`.

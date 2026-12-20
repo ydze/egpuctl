@@ -13,7 +13,7 @@ The CTest tests, in `tests/`, and the file that describes each.
 | `run` | `egpuctl link --lock` and its plan | `docs/testing/run.md`, `docs/testing/run-cases.md` |
 | `harness` | egpuctl on the hardware simulator, against its expected files | `docs/testing/harness.md` |
 | `hardening` | What every build of the program must be | `docs/testing/hardening.md` |
-| `fuzz` | Every fuzz target, on a fixed series of inputs | `docs/testing.md` |
+| `fuzz` | Every fuzz target, on a fixed series of inputs | `docs/testing/fuzzing.md`, `docs/testing/fuzz-targets.md` |
 
 The package check, `check_package.py`, isn't a CTest test, as it needs the package: `tools/package.sh` runs it on the package it built (`docs/build.md`).
 
