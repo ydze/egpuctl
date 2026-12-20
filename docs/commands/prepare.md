@@ -6,7 +6,7 @@ It runs in one step, `TXT_PREPARE_STEP`.
 
 ## The GRUB file
 
-First `/etc/default/grub`, read whole (`files.c`, `docs/helper.md`).
+First `/etc/default/grub`, read whole (`docs/helper/files.md`).
 Not there, or not a regular file: `TXT_GRUB_FILE_MISSING` (`grub-file-missing`), before anything changes.
 Longer than 64 KiB: `TXT_FILES_TOO_LONG` (`file-read-failed`).
 

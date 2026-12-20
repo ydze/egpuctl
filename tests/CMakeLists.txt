@@ -36,7 +36,7 @@ foreach(name IN ITEMS egpu output pcie program sysfs)
     target_link_libraries(${name}_driver PRIVATE egpuctl_core egpuctl_build_flags)
 endforeach()
 
-# The messages in helper.md's Output format: output_driver prints every kind, and check_output.py
+# The messages in docs/helper/output.md: output_driver prints every kind, and check_output.py
 # compares the terminal, the JSON lines and the journal.
 add_test(NAME output COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_output.py $<TARGET_FILE:output_driver>)
 

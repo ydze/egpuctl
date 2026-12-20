@@ -15,7 +15,7 @@ How the texts egpuctl shows are written: its messages, step titles, helps and cl
 
 ## The look
 
-How a text looks is the user's rule: the output format in `docs/helper.md`, and the indents below.
+How a text looks is the user's rule: the output format in `docs/helper/output.md`, and the indents below.
 
 - Prefixes: `egpuctl/src/output.c` adds a step's bullet, a message's indent, `[!]`, `[X]`, `WARN:` and `FAIL:`, so a text holds none of them.
 - A closing text is the exception: it starts with the bullet, `TXT_OUTPUT_BULLET`, and output.c prints it as it is.

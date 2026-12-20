@@ -2,9 +2,9 @@
 
 output_driver prints every kind of message once, in text mode and in JSON mode, and ends in each
 of its seven ways; its stdout, stderr and journal are compared byte for byte with the messages
-as helper.md's Output format has them, and the programs it called with the journal's sync after
-a failure, which gets the messages onto the disk. It is needed because every message egpuctl
-gives goes through output.c, and must read as the Output format says on the terminal and in the
+as docs/helper/output.md has them, and the programs it called with the journal's sync after a
+failure, which gets the messages onto the disk. It is needed because every message egpuctl gives
+goes through output.c, and must read as docs/helper/output.md says on the terminal and in the
 journal, and as the interface says in JSON (R5). It runs as CTest's test
 output, in every build.
 

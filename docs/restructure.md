@@ -36,7 +36,6 @@ The step that moves a section updates every citation of it, in code and in the d
 | What | Where | Step |
 | --- | --- | --- |
 | A test reads a doc: the cli test checks the general help shown in docs/build.md against egpuctl's | tests/CMakeLists.txt:44-45, tests/check_cli.py (docstring, lines 35 and 159-164) | 46: the copy and that check go, as the text lives in texts.h alone |
-| Code cites helper.md's Output format | tests/CMakeLists.txt:39, tests/check_output.py:5, tests/unit/output_driver.c:12 | 30 |
 | Code cites interface.md | tests/fuzz/fuzz_record.c:11 | 33 |
 | Code cites testing.md | tools/check.sh:7, tools/fuzz.sh:8 (Fuzzing) | 37, 42 |
 | Code cites build.md's Packaging and Installed files | packaging/PKGBUILD:6, 13 and 89, tools/package.sh:8 | 47-48 |
@@ -94,7 +93,7 @@ A step names its source and the folder its text goes to; the files get their nam
 - [x] 27. How each part is built.
 - [x] 28. Finding the eGPU, PCI registers.
 - [x] 29. Running other programs, the run lock.
-- [ ] 30. Files in /etc and /boot, the output format; helper.md deleted.
+- [x] 30. Files in /etc and /boot, the output format; helper.md deleted.
 
 **F. Interface**
 
