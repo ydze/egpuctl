@@ -123,7 +123,7 @@ A step names its source and the folder its text goes to; the files get their nam
 
 **J. Laptop**
 
-- [ ] 49. Its current facts: model, kernel, driver, package, modprobe.d → `docs/hardware/`.
+- [x] 49. Its current facts: model, kernel, driver, package, modprobe.d → `docs/hardware/`.
 - [ ] 50. The readings that tests and fakes model; the log of past runs goes; laptop.md deleted.
 
 **K. Decisions: late, as each row needs its topic's file**
