@@ -93,7 +93,7 @@ A step names its source and the folder its text goes to; the files get their nam
 - [x] 26. The commands' table, the command line → `docs/commands/`, `docs/helper/`.
 - [x] 27. How each part is built.
 - [x] 28. Finding the eGPU, PCI registers.
-- [ ] 29. Running other programs, the run lock.
+- [x] 29. Running other programs, the run lock.
 - [ ] 30. Files in /etc and /boot, the output format; helper.md deleted.
 
 **F. Interface**

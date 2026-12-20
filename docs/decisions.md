@@ -19,7 +19,7 @@ One question is still open; ask the user when the step that needs the answer com
 | L1 substates through Control 1 (`ECAP_L1PM+08.l`), not the read-only Capabilities register (`+04.l`) | Nov 22 |
 | How egpuctl reads PCI registers (`docs/helper/pcie.md`), and the code `pci-error` | Nov 22 |
 | `clearenv()` first thing in `main()`, in step 15, so no library reads the environment (S2) | Nov 22 |
-| How egpuctl runs other programs (under "Running other programs"), `sync` among them | Nov 22 |
+| How egpuctl runs other programs (`docs/helper/programs.md`), `sync` among them | Nov 22 |
 | Once the result is out, later messages go to the journal only | Nov 22 |
 | The lock record's format (under State file), fixed in step 9 so `status` reads it; `run` writes it in step 13 | Nov 22 |
 | `status` runs nvidia-smi only when the GPU answers and the link is locked | Nov 22 |
