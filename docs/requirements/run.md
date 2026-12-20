@@ -14,4 +14,4 @@ R1 to R5: what every run of egpuctl does, whatever happens around it, and what c
 
 - R1: each program's limit, and how one past it is stopped or abandoned, is in `docs/helper/programs.md`.
 - R3: the lock's hold is in `docs/commands/lock-signals.md`, the unlock's in `docs/commands/unlock.md`, and clock's in `docs/commands/clock.md`.
-- R4 and R5: the harness checks them against its expected files (`docs/testing.md`), where the journal's syncs come as the lock makes them, one of them right before the retrain.
+- R4 and R5: the harness checks them against its expected files (`docs/testing/harness.md`), where the journal's syncs come as the lock makes them, one of them right before the retrain.

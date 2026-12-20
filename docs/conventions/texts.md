@@ -26,4 +26,4 @@ How a text looks is the user's rule: the output format in `docs/helper/output.md
 ## Changing a text
 
 A text changes in two places: in `texts.h`, and in `tests/texts.py`, the tests' copy, under its name without `TXT_`, with a `str.format()` field named for what it holds where texts.h has a conversion.
-Then `check_harness.py --update` takes the expected files (`docs/testing.md`).
+Then `check_harness.py --update` takes the expected files (`docs/testing/harness.md`).

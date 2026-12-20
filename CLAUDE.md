@@ -25,7 +25,7 @@ Never, unless the user asks for that exact action in this session:
 Safe without asking:
 
 - Build; run `./tools/check.sh`, the tests and the fuzzers, `./tools/fuzz.sh`, whose `fuzz_pcie` writes a config file for each input, so it runs only on the fake system and refuses to start anywhere else.
-- Run the harness, which runs egpuctl on the fake system inside `unshare --map-root-user --mount` (`docs/testing.md`), `--update` and `--update-all` included, which change only `tests/expected/`.
+- Run the harness, which runs egpuctl on the fake system inside `unshare --map-root-user --mount` (`docs/testing/harness.md`), `--update` and `--update-all` included, which change only `tests/expected/`.
 - Build and check the package with `./tools/package.sh`, which runs makepkg without `-s`, `-r` or `-i`, so it installs nothing, and keeps everything in `build/package`.
 - Run `egpuctl help`, `egpuctl COMMAND help` and `egpuctl version`.
 - Look at the real system without root, read-only: `lspci`, files under `/sys` or `/proc`, `ls -l` on installed files, your own `journalctl` output.

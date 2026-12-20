@@ -17,6 +17,4 @@ H1 to H7: how egpuctl touches the PCIe registers and the driver without resettin
 - H1: the lock also compares the GPU's sysfs inode, at each point it checks again (`docs/commands/lock-recheck.md`), and so does the unlock (`docs/commands/unlock.md`).
 - H3 goes further than setpci: a register that can't be read isn't written, where setpci writes back whatever it read, all ones too, with the change made; and a write the kernel refuses is reported, which setpci doesn't (`docs/helper/pcie.md`).
 - H7: which commands take the run lock, and why the others don't, is in `docs/helper/runlock.md`.
-- H2 and H4: the harness checks them against its expected files (`docs/testing.md`).
-    - Each write shows in its timeline as its register in setpci's notation, from the write's offset and width, so a wider write is another register (H2).
-    - Every message, program and write comes in the expected order, and after the retrain, a slow retrain, a link that keeps training and udev's settle, egpuctl waits at least as long as the lock needs, and at most 0.5 s longer (H4).
+- H2 and H4: the harness checks them against its expected files, where every message, program and write comes in the expected order (`docs/testing/harness.md`), each write as its register in setpci's notation (`docs/testing/simulator.md`).
