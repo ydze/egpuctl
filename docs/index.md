@@ -114,5 +114,8 @@ The old files quote some commands by their old names: `run GEN CLOCKS` is now `l
 | `docs/testing/fuzz-targets.md` | Each fuzz target and the naive version it is checked against | When a step changes a parser, the register reader or a fuzz target |
 | `docs/testing/computer.md` | The checks on the user's computer, in order, and which are done; the tray's on the desktop; Done when | When the user runs something on their computer; when a rollout gate comes up |
 | `docs/decisions.md` | The open questions; a settled decision is in its topic's file | When a question comes up |
-| `docs/tray.md` | egpuctl-tray, the C++23/Qt 6 tray: its states, menu and window, how it's written | For the tray's steps |
+| `docs/tray/states.md` | The tray's states: when each holds, what the user sees, the path between them, Lock lost | For the tray's steps |
+| `docs/tray/watching.md` | What the tray watches: settling, the state at start-up, the GPU numbers from nvidia-smi | For the tray's steps |
+| `docs/tray/runs.md` | What happens while the tray runs the helper: the clock commands, one call at a time | For the tray's steps |
+| `docs/tray.md` | egpuctl-tray, the C++23/Qt 6 tray: its menu and window, how it's written | For the tray's steps |
 | `docs/restructure.md` | The docs restructure: how a step runs, the rules it puts in place, what points into docs/, its steps and which are done | At the start of every restructure step |

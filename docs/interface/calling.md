@@ -4,6 +4,7 @@ How the tray runs egpuctl, the exit codes it gets back, and what it reads withou
 
 - As root, through pkexec, it runs `pkexec /usr/bin/egpuctl link --lock GEN --json` and `clock --lock CLOCKS --json`, with GEN and CLOCKS from its settings, `clock --unlock --json`, and `status --json` for Full status (T2).
 - As the user, without pkexec, it runs `/usr/bin/egpuctl version --json`, as `version` needs no root.
+- `link --unlock`, `system` and the plans stay terminal commands.
 - Only those fixed words and digits are passed.
 - pkexec asks for the password in Plasma's own dialog, every time (polkit's default for pkexec).
 - pkexec resets the environment and passes stdout and stderr through to the tray.
