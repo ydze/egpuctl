@@ -17,6 +17,6 @@ From the user's decisions of Dec 19.
 Their details were in the notes of that day's audit, which are gone, so each step's scope is agreed with the user when it is planned.
 
 - run.c becomes lock.c.
-- The old CLOCKS `p0` and `low`, which `status` still reads from a lock record (`docs/interface.md`), go, with interface version 2.
+- The old CLOCKS `p0` and `low`, which `status` still reads from a lock record (`docs/interface/lock-record.md`), go, with interface version 2.
 - The alternative style in the printed help.
 - The code's wording follows the docs' (`docs/conventions/docs.md`), such as "laptop" and "dry run".

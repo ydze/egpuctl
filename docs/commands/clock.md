@@ -56,7 +56,7 @@ Then the failure, `TXT_CLOCK_LOCK_UNDONE`, or where a reset failed too `TXT_CLOC
 
 1. A signal that came during the changes: the warning `TXT_CLOCK_HELD_LOW`, or for `none` `TXT_CLOCK_HELD_NONE`; the command finishes as it would have, its record written.
 2. `TXT_CLOCK_DONE_LOW` or `TXT_CLOCK_DONE_NONE`.
-3. The clock record (`docs/interface.md`), the journal's sync (R4), and with `--json` the result line, with the last message's text.
+3. The clock record (`docs/interface/clock-record.md`), the journal's sync (R4), and with `--json` the result line, with the last message's text.
 
 ## The clock record
 

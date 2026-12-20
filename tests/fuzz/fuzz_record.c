@@ -7,15 +7,15 @@
  * link --unlock's record, which has "action" in place of gen and clocks, and
  * clock_record_parse() and clock_record_format() for the clock record. First the input is read as
  * a record's line: one the parser refuses leaves the record empty, every member of it to the last
- * byte of each array; one it takes keeps every rule of the format (record.h, and "State file" in
- * docs/interface.md), and the formatter writes it as a line that reads back the same. Then the
- * input gives the members of a record that link, or clock, could write, as it fills them: the
- * formatter must write every such record, and the parser read it back as written, with each
- * control code of its text but the line break, and each byte outside ASCII, as '?'. It is needed
- * because status and the tray decide from these records what was done to the link and the clocks
- * in this boot, and a record no test thought of, cut short or tampered with, must be refused or
- * read right, never half read (C5). It runs in the test fuzz and in tools/fuzz.sh, as fuzz.h
- * says.
+ * byte of each array; one it takes keeps every rule of the format (record.h,
+ * docs/interface/lock-record.md and docs/interface/clock-record.md), and the formatter writes it
+ * as a line that reads back the same. Then the input gives the members of a record that link, or
+ * clock, could write, as it fills them: the formatter must write every such record, and the parser
+ * read it back as written, with each control code of its text but the line break, and each byte
+ * outside ASCII, as '?'. It is needed because status and the tray decide from these records what
+ * was done to the link and the clocks in this boot, and a record no test thought of, cut short or
+ * tampered with, must be refused or read right, never half read (C5). It runs in the test fuzz
+ * and in tools/fuzz.sh, as fuzz.h says.
  *
  * @see record.h
  *

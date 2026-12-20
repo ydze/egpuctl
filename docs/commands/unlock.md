@@ -43,7 +43,7 @@ Both or neither:
 
 ## The record
 
-- Once both ends are written, the unlock's record replaces the lock's (`docs/interface.md`), so `status` says the link was unlocked instead of finding the lock lost.
+- Once both ends are written, the unlock's record replaces the lock's (`docs/interface/lock-record.md`), so `status` says the link was unlocked instead of finding the lock lost.
 - An unlock that fails writes none, so the lock's record stays as it was, as the link does.
 - A record that can't be written gives the lock's warning, `TXT_RECORD_WRITE_FAILED`, and the unlock's result stands.
 

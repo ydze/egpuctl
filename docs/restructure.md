@@ -36,7 +36,6 @@ The step that moves a section updates every citation of it, in code and in the d
 | What | Where | Step |
 | --- | --- | --- |
 | A test reads a doc: the cli test checks the general help shown in docs/build.md against egpuctl's | tests/CMakeLists.txt:44-45, tests/check_cli.py (docstring, lines 35 and 159-164) | 46: the copy and that check go, as the text lives in texts.h alone |
-| Code cites interface.md | tests/fuzz/fuzz_record.c:11 | 33 |
 | Code cites testing.md | tools/check.sh:7, tools/fuzz.sh:8 (Fuzzing) | 37, 42 |
 | Code cites build.md's Packaging and Installed files | packaging/PKGBUILD:6, 13 and 89, tools/package.sh:8 | 47-48 |
 | Code cites laptop.md's readings of Nov 22 | tests/check_registers.py:235, tests/fuzz/seeds.py:38 | 50 |
@@ -99,7 +98,7 @@ A step names its source and the folder its text goes to; the files get their nam
 
 - [x] 31. Calling the helper, exit codes → `docs/interface/`.
 - [x] 32. JSON output, the result codes.
-- [ ] 33. The state file, the unlock's record, the clock record.
+- [x] 33. The state file, the unlock's record, the clock record.
 - [ ] 34. What the tray reads without root, versioning; interface.md deleted.
 
 **G. Requirements: the IDs stay**

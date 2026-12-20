@@ -6,15 +6,15 @@ It changes nothing, so it takes no run lock.
 
 ## Link lock
 
-`TXT_STATUS_STEP_LOCK`: the lock record (`record.c`, `docs/interface.md`).
+`TXT_STATUS_STEP_LOCK`: the lock record (`record.c`, `docs/interface/lock-record.md`).
 
 - No record: `TXT_RECORD_NONE`.
 - A run that failed: the warning `TXT_RECORD_FAILED`, with its message and when it ran.
 - A run that succeeded: `TXT_RECORD_DONE` with its last message, then whether the lock still applies: `TXT_RECORD_APPLIES`, or the warning that it is lost, `TXT_RECORD_GPU_CHANGED` or `TXT_RECORD_LNKCTL2_CHANGED`.
-- The unlock's record: `TXT_RECORD_DONE` with the unlock's last message, with nothing more to check.
+- The unlock's record: `TXT_RECORD_DONE` with the unlock's last message, with nothing more to check: Link Control 2 shows in the link's lines, and nothing is at stake once the lock is gone.
 - A record it can't read: `TXT_RECORD_UNREADABLE`.
 
-The clock record follows (`docs/interface.md`), only where there is one:
+The clock record follows (`docs/interface/clock-record.md`), only where there is one:
 
 - A clock command that succeeded: `TXT_RECORD_DONE` with its last message.
 - Then the warning `TXT_CLOCK_RECORD_GPU_CHANGED` where the GPU's sysfs inode isn't the one the clocks were set on, as a replug brings it back with the driver's defaults.

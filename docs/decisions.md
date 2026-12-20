@@ -21,7 +21,7 @@ One question is still open; ask the user when the step that needs the answer com
 | `clearenv()` first thing in `main()`, in step 15, so no library reads the environment (S2) | Nov 22 |
 | How egpuctl runs other programs (`docs/helper/programs.md`), `sync` among them | Nov 22 |
 | Once the result is out, later messages go to the journal only | Nov 22 |
-| The lock record's format (under State file), fixed in step 9 so `status` reads it; `run` writes it in step 13 | Nov 22 |
+| The lock record's format (`docs/interface/lock-record.md`), fixed in step 9 so `status` reads it; `run` writes it in step 13 | Nov 22 |
 | `status` runs nvidia-smi only when the GPU answers and the link is locked | Nov 22 |
 | How `status` works (`docs/commands/status.md`), and its JSON (`docs/interface/status-json.md`); it only reads, so it takes no run lock | Nov 22 |
 | `undo` leaves the old script's copy in `/usr/local/sbin`, and says so (until step 28, which drops the note with the boot service's cleanup) | Nov 22 |

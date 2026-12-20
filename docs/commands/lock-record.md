@@ -1,6 +1,6 @@
 # The lock record
 
-When `link --lock` writes the lock record, `/run/egpuctl/state.json` (`record_run()`, `record.c`); what it holds is in `docs/interface.md`.
+When `link --lock` writes the lock record, `/run/egpuctl/state.json` (`record_run()`, `record.c`); what it holds is in `docs/interface/lock-record.md`.
 
 - From step 1 on, the run records how it ended, on success or failure; a run that succeeded records it at its end (`docs/commands/lock-driver.md`).
 - A failure goes in through `output_fail()`'s hook (`output_on_fail()`), before it is printed, so the tray finds the record once the result is out.

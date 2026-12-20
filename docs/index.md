@@ -74,7 +74,9 @@ The old files quote some commands by their old names: `run GEN CLOCKS` is now `l
 | `docs/interface/calling.md` | Calling the helper: the tray's calls through pkexec, the exit codes | When a step changes an exit code; for the tray |
 | `docs/interface/json.md` | JSON output: the lines, their strings, the result codes | When a step changes the JSON lines or a result code; for the tray |
 | `docs/interface/status-json.md` | `status --json`: the members of its result line | When a step changes what `status` reports; for the tray |
-| `docs/interface.md` | Interface between the programs: State file, The clock record, Versioning | When a step changes a record or the interface's number; for the tray |
+| `docs/interface/lock-record.md` | The lock record, `/run/egpuctl/state.json`, the old files' State file: the lock's, the unlock's, how it is read, when the lock applies | When a step changes the lock record; for the tray |
+| `docs/interface/clock-record.md` | The clock record, `/run/egpuctl/clocks.json`: its members, how it is read | When a step changes the clock record; for the tray |
+| `docs/interface.md` | Interface between the programs: What the tray reads without root, Versioning | When a step changes the interface's number; for the tray |
 | `docs/requirements.md` | Security and correctness requirements: the IDs (S, H, R, C, T) that code, tests and reviews point at, and how each is met | When code or a test names an ID; before a review |
 | `docs/testing.md` | Testing and verification: the harness, the fake system, every test and what it covers, fuzzing, the checks on the user's computer, Done when | When a step adds or changes tests |
 | `docs/laptop.md` | The user's computer: what was read from it and what the user ran on it, with dates | When a test or a fake models it, or the user runs something on it |
