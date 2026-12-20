@@ -43,7 +43,7 @@ The old files quote some commands by their old names: `run GEN CLOCKS` is now `l
 | `docs/build/dependencies.md` | The packages the two programs need, what each is for, and where the PKGBUILD lists it | When a step needs a new library or program, or changes the package's dependencies |
 | `docs/build/pkgbuild.md` | The package and `packaging/PKGBUILD`: its source, version, build, check, install, and no install script | When a step changes the PKGBUILD or how the package is built |
 | `docs/build/package-sh.md` | `tools/package.sh`, which builds the package and installs nothing, and the package check, `check_package.py` | When a step changes package.sh or check_package.py, or the user is to install a new build |
-| `docs/build.md` | Installed files, Outside the package, removing everything | When a step changes what is installed or left on the system |
+| `docs/build/installed.md` | The files the package installs, the tray's to come among them; what egpuctl makes outside the package; removing everything | When a step changes what is installed or left on the system |
 | `docs/conventions/files.md` | Source files: indentation, line ends, plain ASCII and its one exception; in C, headers and the order of includes | Before writing or reviewing code |
 | `docs/conventions/names.md` | Names in C: their case, the texts', a header's prefix and the names without it, no typedefs | Before writing or reviewing code |
 | `docs/conventions/lines.md` | Lines: no line of code wrapped, initializers and lists, texts of several lines, the comments' width | Before writing or reviewing code |

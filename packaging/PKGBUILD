@@ -85,8 +85,8 @@ check() {
 # Installs the helper and its documents into the package.
 #
 # cmake --install puts the program and the documents under /usr in the package, and the license
-# goes where Arch keeps licenses. It is needed so that the package holds exactly the files under
-# "Installed files" in docs/build.md. makepkg runs it last, under fakeroot, so every file in the
+# goes where Arch keeps licenses. It is needed so that the package holds exactly the installed
+# files (docs/build/installed.md). makepkg runs it last, under fakeroot, so every file in the
 # package is root's.
 package() {
     DESTDIR="$pkgdir" cmake --install build

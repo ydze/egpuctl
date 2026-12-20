@@ -15,7 +15,7 @@
 Then `tests/check_package.py` checks the package file, as pacman will install it (S1):
 
 - Every entry is root:root; `/usr/bin/egpuctl` is 0755, the documents 0644, the folders 0755, and nothing is setuid, setgid or writable by others.
-- It holds exactly the installed files (under Installed files, `docs/build.md`) and makepkg's `.BUILDINFO`, `.MTREE` and `.PKGINFO`, so no test; and no `.INSTALL`, so installing it runs nothing.
+- It holds exactly the installed files (`docs/build/installed.md`) and makepkg's `.BUILDINFO`, `.MTREE` and `.PKGINFO`, so no test; and no `.INSTALL`, so installing it runs nothing.
 - `.PKGINFO` has the name, the architecture, the license, the dependencies as the PKGBUILD lists them and no `backup` entry.
 - The package's version must start with the version the program in it gives, run on the fake system.
 - Last, the hardening test runs on that program, which makepkg has stripped.

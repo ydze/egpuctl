@@ -55,7 +55,7 @@ One question is still open; ask the user when the step that needs the answer com
 | `clearenv()` first thing in `main()`; should it fail, a message and exit 1 | Nov 26 |
 | GCC's analyzer with room for every function's paths; `android-cloexec-*` in clang-tidy, the tests excepted, and `clang-analyzer-security.ArrayBound` left to egpuctl's own code; clang's warnings on every source in the fuzz preset | Nov 26 |
 | The release preset stays CMake's Release; the `hardening` test checks a root program's libraries on every build, and makepkg's own flags are tested with the package in step 16 | Nov 26 |
-| The package doesn't carry the modprobe.d block: `prepare` keeps writing it, so `pacman -R egpuctl` leaves it in place (under Outside the package) | Nov 27 |
+| The package doesn't carry the modprobe.d block: `prepare` keeps writing it, so `pacman -R egpuctl` leaves it in place (`docs/build/installed.md`) | Nov 27 |
 | `tools/package.sh` builds the package from master's last commit and checks it, installing nothing; the user installs the checked file with `sudo pacman -U` (planned before: `makepkg -sri`) | Nov 27 |
 | The package's version from `pkgver()`: the program's without its dash, then the commit, `1.0.0dev.r21.g1a2b3c4`; built with makepkg's flags alone (`CMAKE_BUILD_TYPE=None`), and `check()` runs every test | Nov 27 |
 | The first package depends on what the helper links and runs; the tray's dependencies join with the tray | Nov 27 |

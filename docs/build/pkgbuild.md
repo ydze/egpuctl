@@ -13,4 +13,4 @@ The package holds the helper alone; the tray's files, and its dependencies, join
 - `check()`: every test, the harness included, on that build, one at a time as the test presets run them (`ctest --no-tests=error --timeout 300`); a package that fails them isn't built.
 - `package()`: `cmake --install` into the package, then the license to `/usr/share/licenses/egpuctl`, where Arch keeps a package's MIT license.
 - Its dependencies, the helper's alone: in `docs/build/dependencies.md`.
-- No install script, and no file in `/etc`: the block file stays prepare's (under Outside the package, `docs/build.md`).
+- No install script, and no file in `/etc`: the block file stays prepare's (`docs/build/installed.md`).

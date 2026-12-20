@@ -14,4 +14,4 @@ A failed gate means a fix and a repeat of that stage.
 ## When something goes wrong
 
 - After a reset during testing: `sudo journalctl -b -1 -t egpuctl` shows how far the run got; the Timeshift snapshot from the first real run covers anything else.
-- Without egpuctl: `sudo pacman -R egpuctl` alone leaves the blocks and the GRUB parameters, which keep the driver from loading; removing them too (`docs/build.md`) brings the resets back.
+- Without egpuctl: `sudo pacman -R egpuctl` alone leaves the blocks and the GRUB parameters, which keep the driver from loading; removing them too (`docs/build/installed.md`) brings the resets back.
