@@ -83,7 +83,8 @@ The old files quote some commands by their old names: `run GEN CLOCKS` is now `l
 | `docs/requirements/run.md` | Run requirements, R1 to R5, what checks each and how it is met | When code or a test names an R ID; before a review |
 | `docs/requirements/code.md` | Code requirements, C1 to C6, what checks each and where the code's rules for them are | When code or a test names a C ID; before a review |
 | `docs/requirements/tray.md` | Tray requirements, T1 to T3, and what checks each | When code or a test names a T ID; for the tray |
-| `docs/testing.md` | Testing and verification: the harness, the fake system, every test and what it covers, fuzzing, the checks on the user's computer, Done when | When a step adds or changes tests |
+| `docs/testing/unit.md` | The unit tests in C, each one and what it covers; the tray's state logic | When a step adds or changes a unit test, or the code one covers |
+| `docs/testing.md` | Testing and verification: the harness, the fake system, the other tests and what each covers, fuzzing, the checks on the user's computer, Done when | When a step adds or changes tests |
 | `docs/laptop.md` | The user's computer: what was read from it and what the user ran on it, with dates | When a test or a fake models it, or the user runs something on it |
 | `docs/decisions.md` | Open questions and settled decisions, with dates | When a question comes up |
 | `docs/tray.md` | egpuctl-tray, the C++23/Qt 6 tray: its states, menu and window, how it's written | For the tray's steps |

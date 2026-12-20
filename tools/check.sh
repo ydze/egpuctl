@@ -4,9 +4,9 @@
 # It checks the documentation comments and the layout of the sources, and the brief in docs/,
 # builds the analyze preset from clean, so GCC's analyzer and clang-tidy see every source, then
 # runs the dev, sanitize and release workflows, each of which configures, builds and runs every
-# test. It is needed because a step is done only when all of them pass (docs/testing.md), and
-# running each by hand, with its own command and log, is slow and easy to get wrong. It runs at
-# the end of every step, before the step is shown for review, and after any change that needs
+# test. It is needed because a step is done only when all of them pass (docs/workflow/steps.md),
+# and running each by hand, with its own command and log, is slow and easy to get wrong. It runs
+# at the end of every step, before the step is shown for review, and after any change that needs
 # checking.
 #
 # The checks, in the order they run:
