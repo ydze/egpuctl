@@ -30,7 +30,7 @@ One question is still open; ask the user when the step that needs the answer com
 | S6's fixed permissions: set by egpuctl, never by the umask; root's and 0644 for a new file, the old file's own for an edited one, and its times too for the backup (under the requirements) | Nov 22 |
 | update-grub's lines become messages once it has finished, after a line that says it runs; a failure's reason comes first, as a warning before the failure | Nov 22 |
 | prepare makes no folder in /etc (kmod has /etc/modprobe.d), and edits a GRUB file of up to 64 KiB (C2) | Nov 22 |
-| How run's checks and its dry run work (under "link --lock"); without `--dry-run`, run stops after its checks with `not-written-yet` until steps 12 and 13 | Nov 22 |
+| How run's checks and its dry run work (`docs/commands/lock.md`, `docs/commands/lock-plan.md`); without `--dry-run`, run stops after its checks with `not-written-yet` until steps 12 and 13 | Nov 22 |
 | A dry run shows each write in setpci's notation, with what is there and what the write would leave, in sequence, and the programs the run would start | Nov 22 |
 | A register that can't be read isn't written (H3): a warning, then ASPM and L1 substates go on and the lock stops | Nov 22 |
 | When the driver loaded comes from `/dev/kmsg` (`kmsg.c`), which the tests fake as a regular file | Nov 22 |

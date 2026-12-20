@@ -18,10 +18,9 @@ The closing text on the terminal, `TXT_RESTORE_CLOSING`, with its note that with
 
 ## Its plan
 
-`system --plan restore` reads everything restore reads and stops where restore would stop, as prepare's plan does, and changes nothing: no file removed or written, no program run.
+`system --plan restore` (`docs/commands/plans.md`) reads everything restore reads and stops where restore would stop, as prepare's plan does, and changes nothing: no file removed or written, no program run.
 It shows what going back to the stock setup would remove.
 
 - Its step: `TXT_RESTORE_STEP_BLOCKS_DRY`.
-- Each change becomes a "Would": `TXT_RESTORE_WOULD_REMOVE` for each file restore would remove, `TXT_RESTORE_PARAMS_WOULD_REMOVE` with `TXT_GRUB_LINE_WOULD_READ` for each line the edit would change, and `TXT_GRUB_WOULD_UPDATE`.
+- Its "Would" lines: `TXT_RESTORE_WOULD_REMOVE` for each file restore would remove, `TXT_RESTORE_PARAMS_WOULD_REMOVE` with `TXT_GRUB_LINE_WOULD_READ` for each line the edit would change, and `TXT_GRUB_WOULD_UPDATE`.
 - A line where the edit only adds a line break at the end of the file isn't one that changes.
-- It ends as prepare's plan does.

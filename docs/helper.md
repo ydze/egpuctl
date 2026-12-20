@@ -45,26 +45,6 @@ egpuctl system ACTION [--json]
 - The exit codes are named in `exit_codes.h`: `EXIT_DONE` (0) and `EXIT_FAILED` (1).
 - Every text that names a command names the new ones, the texts of the files prepare writes too (`docs/commands/prepare.md`).
 
-**What `link --lock` does**
-
-Checks first. It validates the arguments, runs the preflight (`docs/commands/preflight.md`), takes the run lock (H7), then waits up to 10 s for udev to settle.
-
-- It stops if the driver is already loaded (`/sys/module/nvidia` exists). It explains which block is missing and when the driver loaded, from the `NVRM: loading NVIDIA` line in the kernel log.
-- It finds exactly one NVIDIA display device (vendor `0x10de`, class `0x0300xx` or `0x0302xx`), unless `--gpu` names it. Then it finds the PCI path from the GPU up to the root port: the PCI addresses in its resolved sysfs path. The port right above the GPU is the second entry.
-- It stops if the GPU is bound to a driver, if that port isn't a switch downstream port (PCIe port type 6), or if GEN is above the maximum link speed of the port or the GPU.
-- It warns if USB4 low-power states are on (`/sys/module/thunderbolt/parameters/clx` is `Y`), if the modprobe.d block is missing, or if modprobe wouldn't run the block.
-- "Before" prints the state: the link's speed and width, then for the port and the GPU the Link Control 2 target, autonomous speed changes, ASPM and L1 substates.
-
-Then the five steps:
-
-1. **Keep the path awake.** `power/control` = `on` for every device on the path and every GPU function; a warning if a port's `power_state` isn't D0.
-2. **ASPM and L1 substates off** on every real link of the path, meaning links below a root port or downstream port. First the ASPM bits of Link Control (mask `0x0003`) on every function of the device side, then on the port. Then the enable bits of L1 PM Substates Control 1 (`ECAP_L1PM+08.l`, mask `0x0000000f`), in the same order: Control 1 holds the enable bits, and the Capabilities register at `+04` is read-only. Each link is reported.
-3. **Lock the link.** Link Control 2 gets `0x20 | GEN` under mask `0x002f`, on the port, then the GPU. It waits for training to end: the Link Training bit (`0x0800` of Link Status), polled every 0.1 s for up to 4 s. Then it sets Retrain Link (`0x0020` of Link Control) on the port, waits 0.1 s, waits for training again and waits 0.3 s. The GPU must answer (vendor ID `0x10de`, plus Data Link Layer Link Active where the port reports it), and the speed must be at most GEN. Above GEN means the lock didn't take; below GEN is a warning.
-4. **Load the driver.** It syncs the journal, then runs `modprobe --ignore-install nvidia NVreg_DynamicPowerManagement=0x00`, then `nvidia_modeset`, `nvidia_drm` and `nvidia_uvm`; a failure of these three is only a warning. After udev settles (30 s at most) and 2 s more, it keeps the path awake again and restores Link Control 2 if the driver changed it. It turns ASPM off again if it came back, checks that the GPU still answers, and warns if the link is now above GEN.
-5. **Clocks.** Persistence mode on; the clocks and the power limit stay at the driver's defaults.
-
-Finally it records the result in the state file and syncs the journal. When stdout is a terminal, it prints the closing "Ready" text. Any stop prints the reason to stderr, logs it at `err`, syncs the journal and exits with 1; from step 1 on, it records the failure in the state file first. Nothing after a failed check loads the driver (H5).
-
 **How each part is built**
 
 | Part | In egpuctl |

@@ -47,8 +47,7 @@ The closing text on the terminal, `TXT_PREPARE_CLOSING`; with `--json` the resul
 
 ## Its plan
 
-`system --plan prepare` reads everything prepare reads and stops where prepare would stop, but writes nothing and runs no program, apart from the journal's sync after a failure, as every failure does.
+`system --plan prepare` (`docs/commands/plans.md`) reads everything prepare reads and stops where prepare would stop, but writes nothing and runs no program, apart from the journal's sync after a failure, as every failure does.
 
 - Its step: `TXT_PREPARE_STEP_DRY`.
-- Each change becomes a "Would": `TXT_PREPARE_BLOCK_WOULD_CREATE` or `TXT_PREPARE_BLOCK_WOULD_REPLACE`, `TXT_PREPARE_PARAMS_WOULD_ADD`, `TXT_GRUB_LINE_WOULD_READ` for each line it would change (a byte that isn't printable ASCII shown as `?`), `TXT_PREPARE_BACKUP_WOULD` and `TXT_GRUB_WOULD_UPDATE`.
-- The end: `TXT_DRY_RUN_CLOSING`; with `--json`, `TXT_DRY_RUN_DONE` is the result line's text.
+- Its "Would" lines: `TXT_PREPARE_BLOCK_WOULD_CREATE` or `TXT_PREPARE_BLOCK_WOULD_REPLACE`, `TXT_PREPARE_PARAMS_WOULD_ADD`, `TXT_GRUB_LINE_WOULD_READ` for each line it would change (a byte that isn't printable ASCII shown as `?`), `TXT_PREPARE_BACKUP_WOULD` and `TXT_GRUB_WOULD_UPDATE`.

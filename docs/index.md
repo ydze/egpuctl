@@ -46,14 +46,18 @@ The old files quote some commands by their old names: `run GEN CLOCKS` is now `l
 | `docs/conventions/settings-files.md` | The comments in the build's settings files: the CMake files, the presets, `.clang-tidy`, `.clangd`, `.gitignore` | Before changing a settings file |
 | `docs/conventions/scripts.md` | Python and bash: the first comment; Python's names, docstrings, tables, texts and `-I -B`; bash's function comments and arrays; the PKGBUILD | Before writing or reviewing a script |
 | `docs/conventions/tests.md` | The tests' code: scratch folders in /tmp, the C tests' clang-tidy checks, a case as one macro call | Before writing or reviewing a test |
-| `docs/helper.md` | egpuctl, the C23 helper: Commands, The command line, what `link --lock` does in brief, How each part is built, Finding the eGPU, PCI registers, Running other programs, The run lock, Files in /etc and /boot, Output format | For any work on the helper |
-| `docs/commands/preflight.md` | Root and kernel lockdown, checked first | When a step changes a command |
-| `docs/commands/status.md` | `status` | When a step changes `status` |
-| `docs/commands/block-check.md` | The block's check: `modprobe --show-depends`, its output judged | When a step changes the block's check |
-| `docs/commands/system.md` | What prepare and restore share | When a step changes prepare or restore |
-| `docs/commands/prepare.md` | `system --prepare` and its plan | When a step changes prepare or its files |
-| `docs/commands/restore.md` | `system --restore` and its plan | When a step changes restore |
-| `docs/commands.md` | Each command in detail: link --lock (the plan, H1, R3, R4, the lock record), link --unlock, clock --lock and clock --unlock | When a step changes a command, or its tests |
+| `docs/helper.md` | egpuctl, the C23 helper: Commands, The command line, How each part is built, Finding the eGPU, PCI registers, Running other programs, The run lock, Files in /etc and /boot, Output format | For any work on the helper |
+| `docs/commands/preflight.md` | Root and kernel lockdown, checked first | When changing a command |
+| `docs/commands/status.md` | `status` | When changing `status` |
+| `docs/commands/block-check.md` | The block's check: `modprobe --show-depends`, its output judged | When changing the block's check |
+| `docs/commands/system.md` | What prepare and restore share | When changing prepare or restore |
+| `docs/commands/prepare.md` | `system --prepare` and its plan | When changing prepare or its files |
+| `docs/commands/restore.md` | `system --restore` and its plan | When changing restore |
+| `docs/commands/plans.md` | What every `--plan` shares | When changing a plan |
+| `docs/commands/lock.md` | `link --lock`: its outline, start, checks and Before | When changing the lock |
+| `docs/commands/lock-plan.md` | The lock's plan | When changing the lock |
+| `docs/commands/lock-recheck.md` | H1: the lock's target checked again | When changing the lock |
+| `docs/commands.md` | The lock's steps, R3, R4 and its record; link --unlock; clock | When changing a command |
 | `docs/interface.md` | Interface between the programs: Calling the helper, Exit codes, JSON output and the result codes, `status --json`, State file, The clock record, Versioning | When a step changes the JSON, a result code or a record; for the tray |
 | `docs/requirements.md` | Security and correctness requirements: the IDs (S, H, R, C, T) that code, tests and reviews point at, and how each is met | When code or a test names an ID; before a review |
 | `docs/testing.md` | Testing and verification: the harness, the fake system, every test and what it covers, fuzzing, the checks on the user's computer, Done when | When a step adds or changes tests |
