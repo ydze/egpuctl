@@ -41,35 +41,6 @@ You run on the laptop with the eGPU. A wrong register write or an early driver l
 
 If the laptop resets or hangs during a test, stop. Ask for `sudo journalctl -b -1 -t egpuctl` and don't retry until the cause is understood. Never suggest replugging the box while the driver is loaded.
 
-## Background
-
-The eGPU resets the laptop unless its PCIe link speed is locked before the NVIDIA driver loads. egpuctl does that.
-
-**Hardware and software.** ASUS Vivobook S 16 OLED (2025, model M5606WA, AMD Ryzen AI 9 HX 370), with a GIGABYTE AORUS RTX 5060 Ti AI BOX on USB4. Manjaro, kernel 7.4.0-rc2 and the NVIDIA open driver 620.70.06 since Nov 28 (`linux74`, `linux74-nvidia-open` and `nvidia-utils`), with kmod 34.3; before that kernel 7.2 and the driver 615.71.09 (since Nov 12, so the runs of Nov 22 and Nov 27 were on them). The Radeon iGPU drives the desktop; games run on the eGPU through `prime-run`.
-
-**The problem.** The GPU lowers its PCIe link speed when idle and raises it when rendering starts. Over this laptop's USB4 link, that speed change resets the whole machine at once (kernel bug 221319).
-
-**The fix.** Before the driver loads, set Link Control 2 on the switch downstream port above the GPU and on the GPU itself: target speed Gen 4, hardware autonomous speed changes off. Then retrain the link. At its core it's three register writes (addresses as on this machine; the program finds them):
-
-```
-setpci -s 02:00.0 CAP_EXP+30.w=0024:002f   # Link Control 2 on the port: target 16 GT/s, no autonomous speed changes
-setpci -s 03:00.0 CAP_EXP+30.w=0024:002f   # the same on the GPU
-setpci -s 02:00.0 CAP_EXP+10.w=0020:0020   # Link Control on the port: retrain the link
-```
-
-Everything else makes that safe and visible: runtime power management off on the path, ASPM and L1 substates off, checks before and after, and loading the driver by hand with runtime D3 off.
-
-**How the driver is kept from loading on its own.** Both blocks are on the user's system since before egpuctl, and `system --prepare` makes them:
-
-- `/etc/modprobe.d/egpuctl-block.conf` holds `install nvidia /bin/false`, and the same for `nvidia_modeset`, `nvidia_drm` and `nvidia_uvm`. It stops udev and nvidia-modprobe; the lock loads the modules with `modprobe --ignore-install`.
-- The kernel parameters `modprobe.blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm thunderbolt.clx=0` sit at the start of `GRUB_CMDLINE_LINUX_DEFAULT` in `/etc/default/grub`. `thunderbolt.clx=0` turns off USB4 low-power states.
-- `/etc/modprobe.d/egpuctl-softdep.conf`, which `system --prepare` writes, and which the user put in place by hand on Nov 28: an empty `softdep MODULE pre:` for each of the four. modprobe skips a module's install line when the module has a softdep (kmod's `ignorecmd`), and of a module's softdep lines it takes only the first, reading its files sorted by name across its folders, with `modules.softdep` from the module folder among them (kmod 34's libkmod-config.c and libkmod-module.c). nvidia.ko 620 brings a softdep of its own (`pre:` crypto modules, in `modules.softdep`), and `/usr/lib/modprobe.d/nvidia-utils.conf` another (`softdep nvidia post: nvidia-uvm nvidia-drm`, in 615 already). The file's name sorts before both, so its empty softdeps come first, and modprobe runs the install lines. `--ignore-install` skips the module's own softdeps either way, so `link --lock` loads the modules as before.
-- The boot blacklist stops only what loads the driver by an alias, as udev does; a load by name, `modprobe nvidia` as nvidia-modprobe runs it, only the install line stops. `status` and the lock ask modprobe itself whether a load would get past the block (the block's check, under "status").
-
-**Why the lock runs by hand.** The laptop once had a boot service: a udev rule started a systemd unit whenever the GPU appeared. The box drops and reconnects once or twice while it starts, and when the driver had already loaded by then, the login screen hung. Since Oct 18 the user locks by hand after logging in, once the box has settled, now with `sudo egpuctl link --lock 4`. They deleted the service and rule files by hand.
-
-**Good to know.** `supergfxd` (ASUS GPU switching) fights over the eGPU, so `status` and the lock warn when it's enabled or running. The user shuts down before unplugging the box; sleep with the eGPU attached is untested.
-
 ## Goals, constraints and non-goals
 
 **Goals**
@@ -81,15 +52,14 @@ Everything else makes that safe and visible: runtime power management off on the
 
 **Constraints**
 
-- Manjaro with KDE Plasma 6 on Wayland, kernel 7.4.0-rc2, NVIDIA open driver 620.70.06, the AI BOX on USB4.
-- Manual mode: the lock runs after login, once the box has finished reconnecting. Nothing NVIDIA loads at boot.
+- The user's computer, as `docs/hardware/computer.md` describes it.
+- Manual mode: the lock runs by hand after login (`docs/hardware/driver-block.md`).
 - The driver blocks stay as they are: the modprobe.d install lines and the two kernel parameters, and the softdep file, which makes modprobe run those lines.
 - Linux only.
 
 **Non-goals**
 
 - No root daemon, system D-Bus service or KAuth helper.
-- No automatic lock at boot: the boot service hung the login screen when the box reconnected after the driver had loaded.
 - No NVML in either program, because its header comes with CUDA, not with the driver. GPU numbers come from `nvidia-smi`.
 - No new kernel parameters and no change to how the driver is blocked: the block file's install lines block it, and the softdep file only makes modprobe run them (settled Nov 28). By kmod's rules, nvidia-utils.conf's softdep, in 615 already, had modprobe skip nvidia's line before the driver 620 too; nothing loaded the driver by name before the lock then, so nothing showed it.
 

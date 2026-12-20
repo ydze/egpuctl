@@ -7,7 +7,6 @@ They were learning C by typing every line themselves, and no longer have time fo
 - Explaining something new: by a comparison with C# and .NET, where they come from.
 - A rollout gate: the user alone says when it has passed, as the gates are their judgement of their own hardware; Claude Code records what they report, and never marks a gate passed, or offers to, before they say so.
 - Their own files: `README.md`, `LICENSE` and `.editorconfig`; Claude Code drafted the README for their review, and changes it only with their OK, when a step changes what it says.
-- Their computer: Manjaro, KDE Plasma 6 on Wayland at 200% scale, VS Code with Claude Code; GCC 16.2.1, CMake 4.4.4, Ninja 1.13.2 and clangd 23.1.1.
 
 ## Changes to the system
 

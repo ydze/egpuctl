@@ -121,7 +121,6 @@ One question is still open; ask the user when the step that needs the answer com
 | Every text in texts.h, as `#define` literals the compiler checks, compiled in | Oct 23 |
 | Start uses Gen 4 with clocks `none`, as the user runs it now | Oct 2026 |
 | The box counts as settled after 20 s without a USB4 or PCI event, adjustable | Oct 2026 |
-| Manual mode: no boot service, no lock at boot | Oct 18 |
 | No NVML: its header comes with CUDA, not the driver; GPU numbers come from nvidia-smi | Oct 2026 |
 | A root helper started by pkexec, not a daemon, D-Bus service or KAuth helper | Oct 2026 |
 | KStatusNotifierItem and KNotification for the tray | Oct 2026 |
