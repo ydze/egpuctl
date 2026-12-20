@@ -1,6 +1,6 @@
 # The output format
 
-How egpuctl's output looks on the terminal and in the journal, and how `output.c` makes it; how a text is written for it is in `docs/conventions/texts.md`, and the JSON lines in `docs/interface.md`.
+How egpuctl's output looks on the terminal and in the journal, and how `output.c` makes it; how a text is written for it is in `docs/conventions/texts.md`, and the JSON lines in `docs/interface/json.md`.
 
 ## The look
 

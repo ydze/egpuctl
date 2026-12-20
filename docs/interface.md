@@ -6,51 +6,6 @@ The two programs share a command line, exit codes, JSON lines on stdout and the 
 
 - The interface is 1. The command line changed before any tray used the old one, and everything since only adds: the commands `clock` and `link --unlock`, the clock record, the member `clock` and the state `unlocked` of status's JSON, `"action":"unlock"` in the lock record, which a record without it still reads as before, and new result codes. Nothing that was there changed.
 
-**JSON output (`--json`)**
-
-- One JSON object per line on stdout, and nothing else on stdout or stderr. The human-readable messages still go to the journal.
-- The format is `output.h`'s. Every object starts with `"v":1` (the interface version) and its `"event"`, then that event's members in this order:
-
-```
-{"v":1,"event":"step","n":1,"total":5,"title":"..."}
-{"v":1,"event":"info","text":"..."}
-{"v":1,"event":"warn","text":"..."}
-{"v":1,"event":"result","ok":false,"code":"gen-too-high","text":"..."}
-```
-
-- In a step, `n` 0 means a step without a number, such as "Checks", and `total` 0 a command without numbered steps.
-- `result` is always the last line, on success too: `"ok":true,"code":"done"`. Nothing follows it; a message after it goes to the journal only. A command that reports data adds its members to its result line. `version --json` prints `{"v":1,"event":"result","ok":true,"code":"done","text":"egpuctl 1.0.0-dev (interface 1)","version":"1.0.0-dev","interface":1}`, and `status --json` adds the fields below.
-- With `--json`, even a wrong command line ends in a result line, as long as the command takes `--json`.
-- `system --prepare --json` prints its messages, `update-grub`'s lines among them, then a result line without data: "Done. Reboot now.". `system --restore --json` the same, with "Done. Reboot to return to the normal setup.". Their plans, `system --plan prepare --json` and `--plan restore --json`, end with "Dry run: nothing was changed.".
-- `link --plan lock GEN --json` prints its messages, each planned write and program an info line, then the result line "Dry run: nothing was changed.", without data. `link --lock GEN --json` prints its messages, then the result line "Setup finished: Gen4 lock, clocks=none", without data, or its failure; what the tray needs besides is in the lock record, written before the result line.
-- `link --unlock --json` prints its messages, then the result line "Link unlocked: Link Control 2 back at the defaults on 0000:02:00.0 and 0000:03:00.0", without data, or its failure; the unlock's record is written before the result line. `link --plan unlock --json` ends with "Dry run: nothing was changed.".
-- `clock --lock CLOCKS --json` and `clock --unlock --json` print their messages, nvidia-smi's lines among them, then the result line "Clocks locked low: memory 405 MHz, graphics 180 MHz" or "Clocks back at the driver's defaults", without data, or their failure; what they set is in the clock record, written before the result line. Their plans end with "Dry run: nothing was changed.".
-- Strings are escaped so every line is valid JSON in plain ASCII: control codes as `\u00XX`, and any byte outside ASCII as `\ufffd`. A line is built in a fixed 16 KiB buffer that always holds a whole message, and a line that doesn't fit is never printed cut.
-- There is one code for each point where a command stops (`output.h` quotes the message for each). A name never changes once released; new ones may be added.
-    - Any command: `done` (success); `bad-arguments`, a command line outside the grammar; `not-root` and `lockdown`, `host_preflight()`'s two checks; `busy`, the run lock held by another egpuctl.
-    - Finding the eGPU: `no-gpu`, `several-gpus`, `gpu-not-found` (a `--gpu` address that isn't on the bus), `no-gpu-path` and `no-port-above-gpu`; `pci-error`, libpci stopped with an error (out of memory).
-    - The lock: `driver-already-loaded`, `gpu-bound`, `port-unreadable` ("Cannot read the PCIe capability"), `not-switch-port`, `gen-too-high`, `write-failed`, `gpu-changed` (the GPU or the port above it changed between the checks and a write, H1), `gpu-lost-after-retrain`, `lock-not-taken`, `interrupted` (a signal held during the lock stopped the run at the end of step 3 or 4, R3), `driver-load-failed` and `gpu-lost-after-load` (also when H1 finds, once the driver is loaded, that the GPU or the port above it changed).
-    - The unlock has none of its own: it stops with the lock's codes for the same checks, `driver-already-loaded`, the eGPU's, `gpu-bound`, `port-unreadable` and `not-switch-port`, then `gpu-changed` and `write-failed`.
-    - prepare and restore: `grub-file-missing`, `no-grub-cmdline`, `backup-failed`, `file-read-failed` (a GRUB file that can't be read whole), `file-write-failed`, `file-remove-failed`, `no-grub-tool` and `grub-update-failed`. `file-write-failed` also when the run lock can't be taken.
-    - clock: `driver-not-loaded`, `no-nvidia-smi`, `gpu-not-answering` and `link-not-locked` (its checks), `clocks-unreadable` (the driver's list couldn't be read) and `clocks-not-set` (nvidia-smi couldn't set or reset a clock).
-
-`status --json` prints its messages as JSON lines, as every command does, then one result line, `"text":"Status of the eGPU at 0000:03:00.0"`, with these members in this order. A register that can't be read gives `null`.
-
-| Member | Meaning |
-| --- | --- |
-| `lock` | The record from the state file, and whether it still applies: `state` is `none`, `unreadable`, `failed`, `applies` or `lost`, or `unlocked` for the unlock's record; with a record, also its `ok`, `code`, `text`, `gen`, `clocks` (both `null` for `unlocked`), `time`, `uptime` and `gpu` (`null` if the run found none) |
-| `clock` | The clock record, and whether it still applies: `state` as for `lock`, `applies` for a success whose GPU has the sysfs inode it was set on; with a record, also its `ok`, `code`, `text`, `clocks`, `memory` and `graphics` (in MHz; `null` for `none`), `time`, `uptime` and `gpu` |
-| `conflicts` | Services that fight over the eGPU: `["supergfxd"]` or `[]` |
-| `blocks` | `boot_blacklist` and `modprobe_block`: whether each is active; `modprobe_block_works`: whether modprobe would load none of the four modules (the block's check), `null` where the block file has no line or the check couldn't tell |
-| `driver_loaded` | Whether the nvidia module is loaded |
-| `gpu` | `address`, and `answers`: whether it answers on the bus |
-| `path` | PCI addresses from the GPU up to the root port |
-| `link` | `speed` and `width` now; `gpu_max_speed` and `port_max_speed`. Speeds are generations, 4 for 16 GT/s |
-| `ports` | For that port, then the GPU: `address`, `target_speed`, `autonomous` (true: autonomous speed changes on), `aspm` (ASPM Control, 0 to 3) and `l1ss` (the enable bits of L1 PM Substates Control 1; `null` without the capability) |
-| `nvidia` | nvidia-smi's values as it printed them, units included: `link_gen`, `link_width`, `pstate`, `graphics_clock`, `memory_clock`, `power_draw`; `null` when it didn't run or printed anything but one GPU's line |
-
-For this laptop, locked: `"lock":{"state":"applies","ok":true,"code":"done","text":"Setup finished: Gen4 lock, clocks=none","gen":4,"clocks":"none","time":1795432251,"uptime":754,"gpu":"0000:03:00.0"},"clock":{"state":"none"},"conflicts":[],"blocks":{"boot_blacklist":true,"modprobe_block":true,"modprobe_block_works":true},"driver_loaded":true,"gpu":{"address":"0000:03:00.0","answers":true},"path":["0000:03:00.0","0000:02:00.0","0000:01:00.0","0000:00:01.1"],"link":{"speed":4,"width":4,"gpu_max_speed":5,"port_max_speed":4},"ports":[{"address":"0000:02:00.0","target_speed":4,"autonomous":false,"aspm":0,"l1ss":null},{"address":"0000:03:00.0","target_speed":4,"autonomous":false,"aspm":0,"l1ss":null}],"nvidia":{"link_gen":"4","link_width":"4","pstate":"P8","graphics_clock":"210 MHz","memory_clock":"405 MHz","power_draw":"9.87 W"}`.
-
 **State file** (the lock record, `record.h`)
 
 - `/run/egpuctl/state.json`, owned by root and readable by everyone. `/run` is emptied at every boot, so nothing stays behind, and a record is always of this boot.
@@ -95,4 +50,4 @@ For this laptop, locked: `"lock":{"state":"applies","ok":true,"code":"done","tex
 
 **What the tray reads without root:** the state file, the clock record, a few world-readable sysfs files (whether the GPU is there, its current link speed and width, whether the driver is loaded), and nvidia-smi. Reading the lock registers needs root, so the full `status` stays a terminal command, or a password-protected "Full status" in the tray.
 
-**Versioning:** `egpuctl version` prints `egpuctl 1.0.0-dev (interface 1)`, and `version --json` reports the same two values. The tray checks the interface number at start and refuses to run the helper on a mismatch. Both programs ship in one package, so a mismatch can only happen mid-update.
+**Versioning:** `egpuctl version` prints `egpuctl 1.0.0-dev (interface 1)`, and `version --json` reports the same two values: `{"v":1,"event":"result","ok":true,"code":"done","text":"egpuctl 1.0.0-dev (interface 1)","version":"1.0.0-dev","interface":1}`. The tray checks the interface number at start and refuses to run the helper on a mismatch. Both programs ship in one package, so a mismatch can only happen mid-update.

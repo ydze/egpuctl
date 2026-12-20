@@ -30,6 +30,6 @@ egpuctl system ACTION [--json]
 
 - Anything else is an error before any action (S3); an argument too many fails too.
 - An unknown command prints the general help to stderr, exits with 1 and logs nothing; so do the old command names, `run`, `prepare`, `undo`, `uninstall` and `install`, so a script that still calls one notices.
-- Any other mistake is a failure like any other: on the terminal the command's help, then `[X]` and the reason, on stderr; with `--json` only the result line, code `bad-arguments`; the journal gets the `FAIL:` line either way.
+- Any other mistake is a failure like any other: on the terminal the command's help, then `[X]` and the reason, on stderr; with `--json`, where the command takes it, only the result line, code `bad-arguments` (`docs/interface/json.md`); the journal gets the `FAIL:` line either way.
 - The reasons: `TXT_ARGS_GEN` for a wrong or missing GEN, `TXT_ARGS_CLOCKS` for CLOCKS, `TXT_ARGS_GPU`, `TXT_ARGS_UNEXPECTED` (for `help link` too), `TXT_ARGS_REPEATED`, `TXT_ARGS_NO_ACTION`, `TXT_ARGS_TWO_ACTIONS` and `TXT_ARGS_BAD_PLAN`.
 - An argument shown in a message has its control codes replaced by `?` and is cut after 40 characters (`args_show()`).

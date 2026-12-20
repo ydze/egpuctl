@@ -11,7 +11,7 @@ One question is still open; ask the user when the step that needs the answer com
 | C23 with CMake's `-std=c2x`, the same mode as `-std=c23` | Nov 21 |
 | The command line: options after the command, any order, each once; `COMMAND --help`; a grammar error shows the help, then `[X]` (`docs/helper/command-line.md`) | Nov 21 |
 | `install` prints why it's gone and exits with 1 (until step 18; since then an unknown command, which exits with 1 too) | Nov 21 |
-| The JSON line format and the result codes (under Interface) | Nov 21 |
+| The JSON line format and the result codes (`docs/interface/json.md`) | Nov 21 |
 | Write errors on stdout and stderr are ignored (R2); a message that's too long is cut and marked | Nov 21 |
 | The `egpuctl_core` library, CTest, test and workflow presets, and the analyze preset | Nov 22 |
 | No test hooks: the tests mount their fakes over the real paths, and the harness's simulator replaces a test register layer | Nov 22 |
@@ -23,7 +23,7 @@ One question is still open; ask the user when the step that needs the answer com
 | Once the result is out, later messages go to the journal only | Nov 22 |
 | The lock record's format (under State file), fixed in step 9 so `status` reads it; `run` writes it in step 13 | Nov 22 |
 | `status` runs nvidia-smi only when the GPU answers and the link is locked | Nov 22 |
-| How `status` works (`docs/commands/status.md`), and its JSON (under Interface); it only reads, so it takes no run lock | Nov 22 |
+| How `status` works (`docs/commands/status.md`), and its JSON (`docs/interface/status-json.md`); it only reads, so it takes no run lock | Nov 22 |
 | `undo` leaves the old script's copy in `/usr/local/sbin`, and says so (until step 28, which drops the note with the boot service's cleanup) | Nov 22 |
 | How prepare and undo work (`docs/commands/system.md`), files written whole (`docs/helper/files.md`), and the code `file-read-failed` | Nov 22 |
 | prepare writes the block text the laptop already had, byte for byte, so it finds that file in place (until step 31, which gives the file a name and a text of egpuctl's own) | Nov 22 |

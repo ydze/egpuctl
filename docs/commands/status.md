@@ -55,5 +55,5 @@ Where the driver is loaded and nvidia-smi installed, but either of those fails, 
 
 ## The result
 
-With `--json` the result line, `TXT_STATUS_DONE`, carries what it found (`docs/interface.md`).
+With `--json` the result line, `TXT_STATUS_DONE`, carries what it found (`docs/interface/status-json.md`).
 It exits with 0 whenever it got this far, whatever nvidia-smi did.
