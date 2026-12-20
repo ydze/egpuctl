@@ -1,49 +1,6 @@
 # egpuctl, the C23 helper
 
-egpuctl is one C23 program that locks the eGPU's link before it loads the driver, sets the GPU's clocks, and prepares the laptop's boot for both. It runs as root, does one job per call and exits. Every text it shows lives in `texts.h` (C6).
-
-**Commands**
-
-| Command | What it does |
-| --- | --- |
-| `link --lock GEN` | Locks the GPU link at GEN (1–4), then loads the driver; persistence mode on, the clocks and the power left at the driver's defaults. Records how it ended in the lock record |
-| `link --plan lock GEN` | Every check of `--lock`, then each write and program it would make, without changing anything (H6) |
-| `link --unlock` | Puts Link Control 2 of the port and the GPU back at the PCIe defaults while no driver is at work on the GPU; refuses once the driver is loaded, when only a reboot unlocks it |
-| `link --plan unlock` | Every check of `--unlock`, then the two writes it would make, without changing anything |
-| `clock --lock CLOCKS` | Locks the GPU's memory and graphics clocks from the driver's own list: `low` the lowest memory clock it lists and the lowest graphics clock it lists with that one; `none` the driver's defaults, as `--unlock`. The power limit is never touched |
-| `clock --unlock` | Puts both clocks back to the driver's defaults |
-| `clock --plan lock CLOCKS`, `clock --plan unlock` | Every check of `clock`, the driver's list for `low`, then the nvidia-smi calls it would make, without changing anything |
-| `status` | The lock record and the clock record, conflicting software, the driver blocks and whether modprobe would get past them, the driver, the link state of the path, nvidia-smi numbers |
-| `system --prepare` | Adds the modprobe.d block, the softdep file and the kernel parameters, each file written whole (S6); rebuilds the GRUB menu only if needed |
-| `system --restore` | Removes the driver blocks, the softdep file and the kernel parameters; pacman removes egpuctl itself |
-| `system --plan prepare`, `system --plan restore` | What `--prepare` or `--restore` would change, without changing anything |
-| `help`, `COMMAND help`, `version` | Built-in help; the program version and interface number |
-
-Two options: `--gpu ADDRESS` picks the GPU when there are several, and `--force` skips the switch-port check. ADDRESS is a full PCI address such as `0000:03:00.0`, as `args_is_pci_address()` reads one: `hhhh:hh:hh.f`, each `h` a lowercase hex digit and `f` a function from 0 to 7. `-h` and `--help` mean `help`, and `COMMAND help` explains one command. With no command it shows the help and exits with 0, and an unknown command prints the help to stderr and exits with 1.
-
-**The command line** (`args.c`, `args.h`):
-
-```
-egpuctl [help]                       -h and --help mean help
-egpuctl COMMAND help                 that command's help; -h and --help do the same
-egpuctl version [--json]
-egpuctl status [--json] [--gpu ADDRESS]
-egpuctl link ACTION [--json] [--gpu ADDRESS] [--force]
-    ACTION   --lock GEN, --unlock, --plan lock GEN or --plan unlock
-egpuctl clock ACTION [--json] [--gpu ADDRESS]
-    ACTION   --lock CLOCKS, --unlock, --plan lock CLOCKS or --plan unlock
-    CLOCKS   low or none
-egpuctl system ACTION [--json]
-    ACTION   --prepare, --restore, --plan prepare or --plan restore
-```
-
-- The command comes first; `-h` and `--help` there mean `help`, and so does no command at all. `link`, `clock` and `system` take exactly one action. The action and the options follow the command in any order, each at most once: `--lock` takes GEN (link's) or CLOCKS (clock's) as the next argument, `--plan` the action to plan without its dashes and then that action's own argument, `--gpu` its ADDRESS; there is no `--gpu=ADDRESS` or `--lock=4`. `help`, `-h` or `--help` anywhere after a command shows that command's help instead, whatever else is there.
-- Each command takes only its own options: `link` takes `--json`, `--gpu` and `--force`; `clock` and `status` `--json` and `--gpu`; `system` and `version` `--json`; `help` nothing.
-- Anything else is an error before any action (S3); an argument too many fails too. An unknown command prints the overview to stderr, exits with 1 and logs nothing; so do the old command names, `run`, `prepare`, `undo`, `uninstall` and `install`, so a script that still calls one notices. Any other mistake is a failure like any other: on the terminal the command's help, then `[X]` and the reason, on stderr; with `--json` only the result line, code `bad-arguments`. The journal gets the `FAIL:` line either way.
-- A wrong or missing GEN gets "GEN must be 1, 2, 3 or 4", and a wrong or missing CLOCKS "CLOCKS must be low or none". The others: "--gpu needs a full PCI address, such as 0000:03:00.0", "egpuctl status doesn't take '--force'" (for `help link` too: "egpuctl help doesn't take 'link'"), "--json is given twice", "egpuctl link needs --lock GEN, --unlock, --plan lock GEN or --plan unlock", "egpuctl clock needs --lock CLOCKS, --unlock, --plan lock CLOCKS or --plan unlock", "egpuctl system needs --prepare, --restore, --plan prepare or --plan restore", "egpuctl system takes one action at a time, not both --prepare and --restore", and "--plan needs what to plan after it: lock or unlock" for `link` and `clock`, "…: prepare or restore" for `system`. An argument shown in a message has its control codes replaced by `?` and is cut after 40 characters.
-- In this doc, "the lock", "the unlock", "prepare" and "restore" are short for `link --lock`, `link --unlock`, `system --prepare` and `system --restore`, "clock" for `clock --lock` or `clock --unlock`, and "the dry run" or "the plan" for their `--plan`; "a run" is one of them, from start to end.
-- The exit codes are named in `exit_codes.h`: `EXIT_DONE` (0) and `EXIT_FAILED` (1).
-- Every text that names a command names the new ones, the texts of the files prepare writes too (`docs/commands/prepare.md`).
+egpuctl is one C23 program that locks the eGPU's link before it loads the driver, sets the GPU's clocks, and prepares the laptop's boot for both. It runs as root, does one job per call and exits. Every text it shows lives in `texts.h` (C6). Its commands are in `docs/commands/overview.md`, its command line in `docs/helper/command-line.md`.
 
 **How each part is built**
 

@@ -54,3 +54,5 @@ The docs are written for Claude Code, to be read fast and in small parts; the us
 | the user's computer | the machine the user runs egpuctl on | laptop |
 | host | any machine egpuctl runs on | laptop |
 | reference | the user's computer as the tests and the fakes model it, such as the reference scenario | this laptop |
+
+Short names for the commands: the lock (`link --lock`), the unlock (`link --unlock`), prepare (`system --prepare`), restore (`system --restore`) and clock (`clock --lock` or `clock --unlock`); a run is one of them, from start to end.

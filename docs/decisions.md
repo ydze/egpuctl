@@ -9,7 +9,7 @@ One question is still open; ask the user when the step that needs the answer com
 | Decision | Settled on |
 | --- | --- |
 | C23 with CMake's `-std=c2x`, the same mode as `-std=c23` | Nov 21 |
-| The command line: options after the command, any order, each once; `COMMAND --help`; a grammar error shows the help, then `[X]` (under "The command line") | Nov 21 |
+| The command line: options after the command, any order, each once; `COMMAND --help`; a grammar error shows the help, then `[X]` (`docs/helper/command-line.md`) | Nov 21 |
 | `install` prints why it's gone and exits with 1 (until step 18; since then an unknown command, which exits with 1 too) | Nov 21 |
 | The JSON line format and the result codes (under Interface) | Nov 21 |
 | Write errors on stdout and stderr are ignored (R2); a message that's too long is cut and marked | Nov 21 |
@@ -62,7 +62,7 @@ One question is still open; ask the user when the step that needs the answer com
 | The softdep file, `/etc/modprobe.d/egpuctl-softdep.conf`: empty softdeps for the four modules, in a file whose name sorts before `modules.softdep`, with the text the user put there by hand; written by prepare, removed by undo; the block file unchanged | Nov 28 |
 | The block's check in `status` and `run`: `modprobe --show-depends` for each of the four modules, no line loading one of them, every install line `/bin/false`; status says it works, run only warns; a fourth explanation when the driver is loaded | Nov 28 |
 | No copy of nvidia-utils.conf in /etc without its softdep, and no warning when the packaged one changes, as first proposed: nvidia.ko's own softdep comes first, and the softdep file comes before both | Nov 28 |
-| The refactoring's command line (under "The command line"), in three steps: 18 the new names with today's behaviour, 19 `clock`, 20 `link --unlock` | Dec 2 |
+| The refactoring's command line (`docs/helper/command-line.md`), in three steps: 18 the new names with today's behaviour, 19 `clock`, 20 `link --unlock` | Dec 2 |
 | `link --unlock` refuses while the driver is loaded, a reboot being the way back, and puts Link Control 2 back only while it isn't (step 20; since then also while the GPU is bound to any driver) | Dec 2 |
 | Persistence mode stays in `link --lock`, so `link --lock 4` is the old `run 4 none`; `run`'s `low` and `p0` go | Dec 2 |
 | `clock --lock low` sets the clocks only, the lowest memory clock and the lowest graphics clock the driver lists for it, without a power limit; `clock --unlock` resets both clocks; `clock --lock none` is `clock --unlock` (step 19) | Dec 2 |

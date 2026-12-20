@@ -9,6 +9,7 @@ How the texts egpuctl shows are written: its messages, step titles, helps and cl
 - Groups: by command or by part of the program, each group a Doxygen member group (`docs/conventions/doxygen.md`).
 - Line breaks: no text ends with one; the code that prints it adds it.
 - Width: a help text is at most 80 columns wide; the `cli` test checks each command's help.
+- Commands named: every text that names a command, the texts of the files prepare writes too, names it as the command line has it (`docs/helper/command-line.md`).
 - Not texts: the command, action and option names the program matches (`link`, `--lock`, …), which stay in the code.
 - Nor the content of a file that prepare compares byte for byte, which stays with the code that writes it: the block file's text (`HOST_BLOCK_TEXT` in `egpuctl/src/host.h`), the softdep file's (`HOST_SOFTDEP_TEXT`) and the kernel parameters (`GRUB_PARAMS` in `egpuctl/src/grub.h`).
 
