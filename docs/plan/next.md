@@ -6,14 +6,17 @@ A step leaves this file once it is done, as git holds its account: a development
 ## In order
 
 1. The skills.
-2. The audit: it reads every file and samples none, and also takes out the code comments that repeat the docs.
+2. The audit, in three parts; each reads every file, samples none, and its notes say which files it covered:
+    1. Practices: comments' what, why and when, tables in comments, long comments, terminology, English, assumptions that hold on one machine alone, structure; it also takes out the code comments that repeat the docs.
+    2. Linters: they need packages the user installs and a Python venv in /tmp, so it starts only with the user's OK.
+    3. Correctness, against the requirements (`docs/requirements/`).
 
 A changelog starts with the first release.
 
 ## Development steps to come
 
 From the user's decisions of Dec 19.
-Their details were in the notes of that day's audit, which are gone, so each step's scope is agreed with the user when it is planned.
+Their details were in the notes of that day's audit, which are gone, so when a step is planned the user confirms that its decision still stands, and agrees its scope.
 
 - run.c becomes lock.c.
 - The old CLOCKS `p0` and `low`, which `status` still reads from a lock record (`docs/interface/lock-record.md`), go, with interface version 2.
