@@ -20,7 +20,7 @@ In every case where the block file has its line, and in its own cases:
 - The driver 620's two softdeps, together and each alone; the softdep file; a softdep in a file read first with both of prepare's files in place; an install line read first that loads nvidia.
 - The block file with only nvidia's line (nvidia_modeset gets past it), and with Windows line breaks (an install line it can't judge).
 - modprobe not installed, failing, ended by a signal, printing nothing, a line kmod doesn't print with a control code in it, more than egpuctl reads, and a warning on stderr, which isn't read.
-- The boot of Nov 28, the driver loaded past the block (`docs/laptop.md`).
+- The boot of Nov 28, the driver loaded past the block (`docs/hardware/program-readings.md`).
 
 ## The other records
 

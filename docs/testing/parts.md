@@ -19,7 +19,7 @@ The CTest tests that run one part of egpuctl, through a small driver program in 
 ## fakesys
 
 - sysfs.c reading the reference through the real paths.
-- The fake modprobe's `--show-depends` (`kmod.py`) against what the user's computer's modprobe printed on Nov 28 (`docs/laptop.md`): nvidia and nvidia_drm with the driver 620's softdeps, and nvidia, nvidia_drm and nvidia_uvm with the softdep file, line for line.
+- The fake modprobe's `--show-depends` (`kmod.py`) against what the user's computer's modprobe printed on Nov 28 (`docs/hardware/program-readings.md`): nvidia and nvidia_drm with the driver 620's softdeps, and nvidia, nvidia_drm and nvidia_uvm with the softdep file, line for line.
 - Each insmod and install line ends with the space kmod's `print_action()` leaves after the options; the lines pasted from the terminal had lost some of those spaces, so each line is compared without its own.
 
 ## discover
@@ -29,7 +29,7 @@ egpu.c finding the eGPU on fake systems (no box, other devices, several GPUs, `-
 ## registers
 
 - pcie.c reading registers through libpci on fake systems, and the words for them.
-- On the reference the words, put into egpuctl's lines as texts.py has them, give exactly what the user's computer logged on Nov 22 (`docs/laptop.md`).
+- On the reference the words, put into egpuctl's lines as texts.py has them, give exactly what the user's computer logged on Nov 22 (`docs/hardware/egpu-readings.md`).
 - Then every word there is, and configuration spaces that are short, missing or all ones, or whose capabilities loop or lie where none can be.
 - libpci must print nothing, log nothing, run no program and leave no file open.
 - Writes too, through `pcie_driver --write`, with every config file compared byte for byte afterwards, and the value each write left, which the lock record keeps.

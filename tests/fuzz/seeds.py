@@ -35,7 +35,8 @@ sys.path.insert(0, os.path.join(HERE, "..", "fakesystem"))
 import fakesys
 from fakesys import GPU, GPU_AUDIO, PORT, ROOT_PORT, SWITCH
 
-# The header line nvidia-smi printed on the laptop for status's query (docs/laptop.md, Nov 22).
+# The header line nvidia-smi printed on the laptop for status's query on Nov 22
+# (docs/hardware/program-readings.md).
 SMI_HEADER = "pcie.link.gen.current, pcie.link.width.current, pstate, clocks.current.graphics [MHz], clocks.current.memory [MHz], power.draw [W]"
 
 # The line of values it printed with it.

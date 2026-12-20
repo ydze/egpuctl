@@ -32,4 +32,4 @@ The writes of the outline, on every real link; then, outside a plan, each link a
 5. 0.1 s, then `wait_training()` again, else the warning `TXT_RUN_TRAINING_TIMEOUT`; then 0.3 s.
 6. `link_alive()`, else `TXT_RUN_GPU_LOST` (`gpu-lost-after-retrain`).
 7. The GPU's speed: above GEN, `TXT_RUN_LOCK_NOT_TAKEN` (`lock-not-taken`); below it, the warning `TXT_RUN_BELOW_GEN`.
-8. `show_state()`, the lines of Before; on the user's computer, those of Nov 22 (`docs/laptop.md`).
+8. `show_state()`, the lines of Before; on the user's computer, those of Nov 22 (`docs/hardware/egpu-readings.md`).

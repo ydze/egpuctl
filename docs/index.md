@@ -27,6 +27,8 @@ The old files quote some commands by their old names: `run GEN CLOCKS` is now `l
 | `docs/hardware/link-fix.md` | Why egpuctl exists: the link speed change that resets the user's computer, and the register writes that stop it | Before any work on the code |
 | `docs/hardware/driver-block.md` | How the driver is kept from loading at boot: the block file, the kernel parameters, the softdep file and kmod's rules; why the lock runs by hand | When a step touches the blocks, prepare, restore, the block's check or loading the driver |
 | `docs/hardware/computer.md` | The user's computer now: model, eGPU, system and versions, the egpuctl package installed, graphics, development tools, supergfxd, the box | When a step depends on the user's computer |
+| `docs/hardware/egpu-readings.md` | The eGPU path read from the user's computer, with dates: its devices, the iGPU, the driver link, the registers before and after the lock, the unlock's defaults | When a test or a fake models the eGPU, or the user reads its registers |
+| `docs/hardware/program-readings.md` | What nvidia-smi, modprobe and the kernel printed on the user's computer, with dates: status's query, the list of clocks, clock's calls, the driver's softdeps and the block's check | When a fake program or a test's data models one, or the user runs one |
 | `docs/hardware/boot-setup.md` | What the user's computer boots with: egpuctl's files, the GRUB file and menu, why nothing loads the driver at boot, the boot image, what else acts on the eGPU | When a step touches the blocks, the GRUB file or the boot, or something acts on the eGPU besides egpuctl |
 | `docs/state.md` | What exists now: the repository, the helper, its checks and package, the user's computer, the tray, the work in progress | Before any work |
 | `docs/workflow/user.md` | Working with the user: who does what, how to explain, the rollout gates, their computer, changes to the system | Before any work |
@@ -111,7 +113,6 @@ The old files quote some commands by their old names: `run GEN CLOCKS` is now `l
 | `docs/testing/fuzzing.md` | Fuzzing: when `./tools/fuzz.sh` runs, the two builds, the `fuzz` test, the seeds | When a step changes a parser or the register reader |
 | `docs/testing/fuzz-targets.md` | Each fuzz target and the naive version it is checked against | When a step changes a parser, the register reader or a fuzz target |
 | `docs/testing/computer.md` | The checks on the user's computer, in order, and which are done; the tray's on the desktop; Done when | When the user runs something on their computer; when a rollout gate comes up |
-| `docs/laptop.md` | The user's computer: what was read from it and what the user ran on it, with dates | When a test or a fake models it, or the user runs something on it |
 | `docs/decisions.md` | Open questions and settled decisions, with dates | When a question comes up |
 | `docs/tray.md` | egpuctl-tray, the C++23/Qt 6 tray: its states, menu and window, how it's written | For the tray's steps |
 | `docs/restructure.md` | The docs restructure: how a step runs, the rules it puts in place, what points into docs/, its steps and which are done | At the start of every restructure step |

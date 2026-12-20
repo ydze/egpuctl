@@ -232,9 +232,10 @@ TUNNEL_WORDS = dict(max=speed(1), current=speed(1), link=link(1, 1), lnkctl2=lnk
 # The words for Link Control 2 once the link is locked at Gen4.
 LOCKED = lnkctl2(4, autonomous=False)
 
-# What the user's machine logged on Nov 22 before the lock (docs/laptop.md), in texts.py's words:
-# the link at Gen4 x4, the GPU's top speed Gen5 and the port's Gen4, each target at its top speed
-# with autonomous speed changes on, and ASPM off and no L1 substates on both links.
+# What the user's machine logged on Nov 22 before the lock (docs/hardware/egpu-readings.md), in
+# texts.py's words: the link at Gen4 x4, the GPU's top speed Gen5 and the port's Gen4, each target
+# at its top speed with autonomous speed changes on, and ASPM off and no L1 substates on both
+# links.
 LOGGED_BEFORE = [
     texts.LINK_NOW.format(link=link(4, 4), gpu_max=speed(5), port_max=speed(4)),
     texts.LINK_DEVICE.format(device=PORT, lnkctl2=lnkctl2(4), aspm=texts.PCIE_ASPM_OFF, l1ss=texts.PCIE_L1SS_NONE),

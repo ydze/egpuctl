@@ -5,7 +5,7 @@
 ## What it writes
 
 - Link Control 2 of the port, then of the GPU, under the lock's mask `0x002f`: the Target Link Speed at the device's own Max Link Speed (Link Capabilities), and Hardware Autonomous Speed Disable clear, as a device starts out.
-- The register's other bits stay as they are, so no record of the old values is needed: on the user's computer the port gets back `0044`, Selectable De-emphasis kept, and the GPU `0005`, what they held before the lock on Nov 23 (`docs/laptop.md`).
+- The register's other bits stay as they are, so no record of the old values is needed: on the user's computer the port gets back `0044`, Selectable De-emphasis kept, and the GPU `0005`, what they held before the lock on Nov 23 (`docs/hardware/egpu-readings.md`).
 - It doesn't retrain the link, which keeps its speed until it next trains, at a reboot or a replug.
 - Only while no driver is at work on the GPU: with one, the link could change speed once unlocked, which resets the computer, so then only a reboot unlocks it.
 

@@ -35,7 +35,6 @@ The step that moves a section updates every citation of it, in code and in the d
 
 | What | Where | Step |
 | --- | --- | --- |
-| Code cites laptop.md's readings of Nov 22 | tests/check_registers.py:235, tests/fuzz/seeds.py:38 | 50 |
 | The docs cite each other's sections, "under X" | about 65, in every doc; most often "status" and State file (7 each), "The user's laptop", "The command line", Packaging and Interface (4 each) | the step that moves the section cited |
 | Requirement IDs | about 480 mentions outside docs/; none of T2, T3 or C3 | none: the IDs stay |
 | check_docs.py | checks the C, Python and bash sources, never docs/ | none |
@@ -124,7 +123,7 @@ A step names its source and the folder its text goes to; the files get their nam
 **J. Laptop**
 
 - [x] 49. Its current facts: model, kernel, driver, package, modprobe.d → `docs/hardware/`.
-- [ ] 50. The readings that tests and fakes model; the log of past runs goes; laptop.md deleted.
+- [x] 50. The readings that tests and fakes model; the log of past runs goes; laptop.md deleted.
 
 **K. Decisions: late, as each row needs its topic's file**
 

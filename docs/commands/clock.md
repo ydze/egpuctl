@@ -20,7 +20,7 @@ The power limit is never touched, nor persistence mode, which stays the lock's.
 `TXT_CLOCK_STEP` with `low` starts with `nvidia-smi -i GPU --query-supported-clocks=memory,graphics --format=csv,noheader,nounits`, stdout alone, 60 s (R1).
 
 - `nvidia_lowest_clocks()` (`nvidia.c`) reads every line as `MEMORY, GRAPHICS`: two decimal numbers from 1 to 999999999, leading zeros allowed, a comma and one space between them.
-- It takes the lowest memory clock listed, then the lowest graphics clock listed with that one: `TXT_CLOCK_LOWEST`; on the user's computer, the list's last line, memory 405 MHz and graphics 180 MHz (`docs/laptop.md`).
+- It takes the lowest memory clock listed, then the lowest graphics clock listed with that one: `TXT_CLOCK_LOWEST`; on the user's computer, the list's last line, memory 405 MHz and graphics 180 MHz (`docs/hardware/program-readings.md`).
 - A list it can't read stops the command before anything changes (`clocks-unreadable`): nvidia-smi failing, its own lines first, `TXT_CLOCK_LIST_FAILED`; a list longer than egpuctl reads of a program, 64 KiB, `TXT_CLOCK_LIST_CUT`; an empty one, `TXT_CLOCK_LIST_EMPTY`; a line it can't read, `TXT_CLOCK_LIST_BAD_LINE`, which shows it as `args_show()` does.
 
 ## The changes
