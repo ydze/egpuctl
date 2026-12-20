@@ -32,7 +32,9 @@ The old files quote some commands by their old names: `run GEN CLOCKS` is now `l
 | `docs/workflow/steps.md` | How work is split into steps, when a step is checked and done; its commit: title, tag, message, the facts it removes, staging | Before any work |
 | `docs/workflow/shell.md` | Running commands: what the permission rules match, the sandbox's placeholders, scripted rewrites | Before any work |
 | `docs/conventions/docs.md` | How CLAUDE.md and the docs are written: files, sentences, facts, history, messages, words | Before changing CLAUDE.md or a doc |
-| `docs/plan.md` | Development plan: every step, done and to come; Rollout and rollback: the gates, and what to do when something goes wrong | At the start of every step |
+| `docs/plan/next.md` | What comes next: the restructure, the skills, the audit; the development steps to come; when a changelog starts | At the start of every step |
+| `docs/plan/tray-steps.md` | The tray's draft step list, to agree with the user at the go-ahead | When the user gives the tray the go-ahead |
+| `docs/plan.md` | Rollout and rollback: the gates, and what to do when something goes wrong | When a gate comes up, or something goes wrong on the user's computer |
 | `docs/build.md` | Repository and build: Layout, the CMake files, CMakePresets.json, texts.h and the general help, Dependencies; Packaging: the PKGBUILD, `tools/package.sh`, Installed files, Outside the package | When a step adds a file, or changes the build, the package or the general help |
 | `docs/conventions/files.md` | Source files: indentation, line ends, plain ASCII and its one exception; in C, headers and the order of includes | Before writing or reviewing code |
 | `docs/conventions/names.md` | Names in C: their case, the texts', a header's prefix and the names without it, no typedefs | Before writing or reviewing code |

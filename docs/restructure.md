@@ -26,9 +26,6 @@ A row goes once its step has written the rule; step 4's are in `docs/conventions
 
 | Rule | Goes to | Step |
 | --- | --- | --- |
-| After this restructure come the skills, then the audit, which reads every file and samples none; a changelog starts with the first release | docs/plan/ | 16 |
-| The audit also takes out the code comments that repeat the docs | docs/plan/ | 16 |
-| Development steps to come, from the user's decisions of Dec 19: run.c becomes lock.c; the old p0 and low clocks go, with interface version 2; the alternative style in the printed help; the code's wording follows the docs' ("laptop", "plan"). The details were in audit.md, which is gone, so each step's scope is agreed with the user when it is planned | docs/plan/ | 16 |
 | Project rules and facts live in CLAUDE.md and docs/, never in Claude Code's memory | Claude Code's memory | 57 |
 
 ## Inventory
@@ -78,7 +75,7 @@ A step names its source and the folder its text goes to; the files get their nam
 - [x] 13. conventions: Texts.
 - [x] 14. conventions: what a comment says, documentation comments, comments in the build's settings files.
 - [x] 15. conventions: the tools and the tests (Python, bash); conventions.md deleted.
-- [ ] 16. plan: the development plan → `docs/plan/`: the done steps go (git has them); the steps to come, the tray's, and what follows this restructure.
+- [x] 16. plan: the development plan → `docs/plan/`: the done steps go (git has them); the steps to come, the tray's, and what follows this restructure.
 - [ ] 17. plan: rollout and rollback, when something goes wrong; plan.md deleted.
 
 **D. The commands: commands.md, each with helper.md's summary of it**

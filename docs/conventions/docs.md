@@ -38,7 +38,7 @@ The docs are written for Claude Code, to be read fast and in small parts; the us
 - Git keeps the history, not the docs: each commit's message holds its account (`docs/workflow/steps.md`).
 - Every tag holds the brief as it stood then; `git show step-20:docs/DESIGN.md`, the last brief in one file, has every step's full account up to step 20.
 - So a change writes what is true now, without "since step N" or "until step N".
-- A step's entry in `docs/plan.md` is a line or two.
+- A step to come is a line or two in `docs/plan/next.md`, and leaves it once done.
 
 ## Messages
 
