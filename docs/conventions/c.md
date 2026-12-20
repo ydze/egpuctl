@@ -14,7 +14,7 @@ An ID, such as C2, is a requirement, in its letter's file under `docs/requiremen
 - Memory: no VLAs and no recursion; buffers have a fixed size, and a truncated string is an error (C2).
 - Files: each is opened with `O_CLOEXEC`, so no program egpuctl starts inherits it (S4); clang-tidy's `android-cloexec-*` checks it.
 - Test hooks: none; the program has no test code, reads no environment variable and puts no fake root in front of its paths (S2, S5).
-- The tests mount their fakes over the real paths instead (`docs/testing.md`), so the build the user runs is the build that's tested.
+- The tests mount their fakes over the real paths instead (`docs/testing/fakesystem.md`), so the build the user runs is the build that's tested.
 - stdout and stderr: a write ignores its result on purpose, cast to `(void)`, as the journal keeps the record, and a run must finish even when nothing reads its output (R2).
 - Braces: the body of every `if`, `for` and `while` is in braces, even when it is one line.
 - A function's opening brace goes on a line of its own; every other opening brace ends its line, as in `} else {`.

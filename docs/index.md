@@ -85,8 +85,10 @@ The old files quote some commands by their old names: `run GEN CLOCKS` is now `l
 | `docs/requirements/tray.md` | Tray requirements, T1 to T3, and what checks each | When code or a test names a T ID; for the tray |
 | `docs/testing/unit.md` | The unit tests in C, each one and what it covers; the tray's state logic | When a step adds or changes a unit test, or the code one covers |
 | `docs/testing/harness.md` | The harness: its scenarios and checks, an expected file, the rules every check holds egpuctl to, `--update` and `--update-all`, how egpuctl runs in it | When a step adds or changes a scenario, or changes what a run does |
-| `docs/testing/simulator.md` | The hardware simulator: what it serves, what the hardware does, a hazard, the timeline and its lines in an expected file | When a step changes the simulator, or what a run writes or waits for |
-| `docs/testing.md` | Testing and verification: the fake system, the other tests and what each covers, fuzzing, the checks on the user's computer, Done when | When a step adds or changes tests |
+| `docs/testing/simulator.md` | The hardware simulator: how it starts, what it serves, what the hardware does, a hazard, the timeline and its lines in an expected file | When a step changes the simulator, or what a run writes or waits for |
+| `docs/testing/fakesystem.md` | The fake system: what runs on it, run.sh and its mounts, fakesys.py and the fake devices, what a fake system holds | When a step adds or changes a test, or what egpuctl reads or changes |
+| `docs/testing/fake-programs.md` | The fake programs: program.sh, the fakes that do more (systemctl, update-grub, modprobe's `--show-depends`), the tests' own programs, the `run` test's stand-ins | When a step runs a program, or changes what one is asked |
+| `docs/testing.md` | Testing and verification: the other tests and what each covers, fuzzing, the checks on the user's computer, Done when | When a step adds or changes tests |
 | `docs/laptop.md` | The user's computer: what was read from it and what the user ran on it, with dates | When a test or a fake models it, or the user runs something on it |
 | `docs/decisions.md` | Open questions and settled decisions, with dates | When a question comes up |
 | `docs/tray.md` | egpuctl-tray, the C++23/Qt 6 tray: its states, menu and window, how it's written | For the tray's steps |

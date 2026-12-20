@@ -2,6 +2,11 @@
 
 `tests/fakesystem/hardware.py` plays the hardware's part for the harness (`docs/testing/harness.md`), and makes each run's timeline.
 
+## How it starts
+
+- With ROOT/hardware.json, which `simulate()` writes, run.sh (`docs/testing/fakesystem.md`) starts the simulator once the fakes are mounted, and stops it once COMMAND has ended.
+- Each fake program tells the simulator as it starts (program.sh, through a file the simulator serves, `/sys/devices/pci0000:00/.egpuctl-hardware`), so its call goes into the timeline.
+
 ## What it serves
 
 - The fake /sys/devices/pci0000:00, through FUSE, mounted over that path inside the namespace, so egpuctl's libpci reads and writes the registers, and power/control, through it; every other file there is served as the fake system has it.

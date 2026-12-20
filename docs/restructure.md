@@ -110,7 +110,7 @@ A step names its source and the folder its text goes to; the files get their nam
 
 - [x] 37. Before a step is called done, the unit tests → `docs/testing/`.
 - [x] 38. The harness.
-- [ ] 39. The fake system.
+- [x] 39. The fake system.
 - [ ] 40. The CTest tests, the run test's cases.
 - [ ] 41. check.sh, check_docs.py, the sanitizers, static analysis, deliberate faults.
 - [ ] 42. Fuzzing, the release build.
