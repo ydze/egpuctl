@@ -117,7 +117,7 @@ A step names its source and the folder its text goes to; the files get their nam
 
 **I. Build**
 
-- [ ] 44. Layout → `docs/build/`.
+- [x] 44. Layout → `docs/build/`.
 - [ ] 45. The CMakeLists files.
 - [ ] 46. The presets, .clangd, texts.h, dependencies; the general help's copy, and its check in check_cli.py, go.
 - [ ] 47. The PKGBUILD, package.sh.

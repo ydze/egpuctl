@@ -9,9 +9,10 @@
 # Author: Claude Code (Anthropic)
 # Reviewer: Yuriy Dzera
 
-# Every build folder: one per preset in CMakePresets.json, such as build/dev; build/logs, from
-# tools/check.sh; and build/package, from tools/package.sh.
-build/
+# The build folder at the top of the repository: a folder per preset in CMakePresets.json, such
+# as build/dev; build/logs, from tools/check.sh; and build/package, from tools/package.sh. The
+# leading slash keeps docs/build, the brief's files on the build, in git.
+/build/
 
 # clangd's index of the sources.
 .cache/
