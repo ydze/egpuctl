@@ -5,7 +5,7 @@ What egpuctl reads besides its arguments and what the kernel reports in /sys and
 ## The environment
 
 - egpuctl's own code reads no environment variable (S5), but two of its libraries do: libpci's `pci_alloc()` reads `XDG_CACHE_HOME` (`docs/helper/pcie.md`), and glibc's `syslog()` reads `TZ` for the time it writes into each message, as a run in the fake system showed (`TZ=UTC-14` moved it by 14 hours).
-- So `clearenv()` is the first thing `main()` does, and the environment is empty before any library looks at it (the `hardening` test, `docs/testing.md`).
+- So `clearenv()` is the first thing `main()` does, and the environment is empty before any library looks at it (the `hardening` test, `docs/testing/hardening.md`).
 - Should it ever fail, which glibc's can't, egpuctl stops with `TXT_ENVIRONMENT_NOT_CLEARED`.
 
 ## Files root writes

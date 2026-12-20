@@ -115,7 +115,7 @@ The helper builds to `build/<preset>/egpuctl/egpuctl`. During development the us
 
 **.clangd** points the editor at `build/dev`: `CompileFlags:` with `CompilationDatabase: build/dev`. VS Code's clangd extension reads it.
 
-**texts.h** (C6, S2) holds every text egpuctl shows, written to the rules of `docs/conventions/texts.md`. `TXT_VERSION` is `"egpuctl %s (interface %d)"`. The tests hold their own copy of the texts they compare, in `tests/texts.py` (testing.md): a text changes in both, and the `cli` test checks the help below against that copy. The general help reads:
+**texts.h** (C6, S2) holds every text egpuctl shows, written to the rules of `docs/conventions/texts.md`. `TXT_VERSION` is `"egpuctl %s (interface %d)"`. The tests hold their own copy of the texts they compare, in `tests/texts.py` (`docs/testing/tests.md`): a text changes in both, and the `cli` test checks the help below against that copy. The general help reads:
 
 ```
 egpuctl - keeps the NVIDIA eGPU stable on this AMD laptop by locking its PCIe link

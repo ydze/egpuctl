@@ -18,5 +18,4 @@ S1 to S8: what egpuctl, a root program, may take in, run and leave behind, and w
 - S1: pacman installs each file with the owner and mode the package gives it, so `check_package.py` checks them in the package (`docs/build.md`); on the user's computer, once it is installed, `ls -l /usr/bin/egpuctl` and `pacman -Qkk egpuctl` show the same.
 - S2: what egpuctl reads besides its arguments, and why none of it steers it, is in `docs/requirements/inputs.md`.
 - S6: "fixed permissions" means permissions egpuctl sets itself, never ones left to the umask or to whoever started it; which ones each file gets is in `docs/helper/files.md`.
-- S1, S2 and S7: the `hardening` test runs on every build, the release one among them, on the package's own build, in its `check()`, and on the stripped program in the package (`check_package.py`).
-- It also checks what a root program's libraries must be: no RPATH or RUNPATH, which could point the loader at a folder a user can write, no text relocations, and nothing but libc and libpci needed (and the sanitizers' runtimes in the sanitize build).
+- S1, S2 and S7: the `hardening` test (`docs/testing/hardening.md`) runs on every build, the release one among them, on the package's own build, in its `check()`, and on the stripped program in the package (`check_package.py`).

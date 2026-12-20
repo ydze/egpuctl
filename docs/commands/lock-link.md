@@ -33,5 +33,3 @@ The writes of the outline, on every real link; then, outside a plan, each link a
 6. `link_alive()`, else `TXT_RUN_GPU_LOST` (`gpu-lost-after-retrain`).
 7. The GPU's speed: above GEN, `TXT_RUN_LOCK_NOT_TAKEN` (`lock-not-taken`); below it, the warning `TXT_RUN_BELOW_GEN`.
 8. `show_state()`, the lines of Before; on the user's computer, those of Nov 22 (`docs/laptop.md`).
-
-The `run` test shows the sync before the retrain: there the fake journalctl copies the port's and the GPU's config files, which hold the lock on both and not yet the retrain.
