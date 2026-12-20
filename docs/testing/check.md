@@ -1,0 +1,24 @@
+# check.sh and the analysis
+
+What `./tools/check.sh` runs, the sanitizers and the analyzers among it, and the deliberate faults a step adds.
+
+## ./tools/check.sh
+
+- It runs every check a step must pass (`docs/workflow/steps.md`), in this order:
+    1. `tools/check_docs.py` (`docs/testing/check-docs.md`) on `egpuctl/src`, `tools/`, `packaging/PKGBUILD`, `tests/` (`testlib.py` and the checks), `tests/unit`, `tests/fuzz` and `tests/fakesystem`.
+    2. `tools/check_brief.py` on CLAUDE.md and `docs/` (`docs/conventions/docs.md`).
+    3. The analyze build, from clean.
+    4. The dev, sanitize and release workflows: each configures, builds and runs every test.
+- Logs go to `build/logs/`, and it ends with one line per check.
+
+## Sanitizers and analyzers
+
+How each preset sets them up is in `docs/build.md`.
+
+- Sanitizers: every test also runs under AddressSanitizer and UBSan, through the `sanitize` preset.
+- Static analysis: GCC's analyzer on the helper and clang-tidy on both programs, in the analyze preset, with clang's `-Wdocumentation` warnings on the Doxygen comments; clazy on the tray; and clang's warnings on every source, as errors, in the fuzz preset.
+
+## Deliberate faults
+
+- A step checks that its tests catch what they are for by breaking the code on purpose, each fault in a scratch build, and seeing the tests written for it fail.
+- Its commit message lists them.

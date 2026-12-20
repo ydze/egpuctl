@@ -112,7 +112,7 @@ A step names its source and the folder its text goes to; the files get their nam
 - [x] 38. The harness.
 - [x] 39. The fake system.
 - [x] 40. The CTest tests, the run test's cases.
-- [ ] 41. check.sh, check_docs.py, the sanitizers, static analysis, deliberate faults.
+- [x] 41. check.sh, check_docs.py, the sanitizers, static analysis, deliberate faults.
 - [ ] 42. Fuzzing, the release build.
 - [ ] 43. On the user's machine, Done when; testing.md deleted.
 

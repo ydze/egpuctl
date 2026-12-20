@@ -97,7 +97,9 @@ The old files quote some commands by their old names: `run GEN CLOCKS` is now `l
 | `docs/testing/fakesystem.md` | The fake system: what runs on it, run.sh and its mounts, fakesys.py and the fake devices, what a fake system holds | When a step adds or changes a test, or what egpuctl reads or changes |
 | `docs/testing/fake-programs.md` | The fake programs: program.sh, the fakes that do more (systemctl, update-grub, modprobe's `--show-depends`), the tests' own programs, the `run` test's stand-ins | When a step runs a program, or changes what one is asked |
 | `docs/testing/hardening.md` | The `hardening` test: what every build must be (S1, S2, S4, S5, S7) | When a step changes the build's flags, the libraries, the environment or how programs start |
-| `docs/testing.md` | Testing and verification: the `fuzz` test, check.sh, check_docs.py, the sanitizers, static analysis, deliberate faults, fuzzing, the release build, the checks on the user's computer, Done when | When a step adds or changes tests |
+| `docs/testing/check.md` | What `./tools/check.sh` runs, in order; the sanitizers and the analyzers; deliberate faults | When a step changes check.sh or the checks a step must pass |
+| `docs/testing/check-docs.md` | What `tools/check_docs.py` checks, in every language and in C, Python and bash | When a step changes check_docs.py, or a rule it checks |
+| `docs/testing.md` | Testing and verification: the `fuzz` test, fuzzing, the release build, the checks on the user's computer, Done when | When a step adds or changes tests |
 | `docs/laptop.md` | The user's computer: what was read from it and what the user ran on it, with dates | When a test or a fake models it, or the user runs something on it |
 | `docs/decisions.md` | Open questions and settled decisions, with dates | When a question comes up |
 | `docs/tray.md` | egpuctl-tray, the C++23/Qt 6 tray: its states, menu and window, how it's written | For the tray's steps |
