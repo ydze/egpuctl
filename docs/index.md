@@ -1,0 +1,25 @@
+# The docs' map
+
+Every file of the brief, what it holds and when to read it.
+How the docs are written is in `docs/conventions/docs.md`.
+
+`docs/restructure.md` is moving the old files into small ones, a step at a time.
+An old file stays valid for what it still holds.
+In an old file, "this doc" means the brief as a whole, and a section it names ("under State file", "under "status"") is in the file this map lists for it.
+
+| File | What it holds | Read it |
+| --- | --- | --- |
+| `docs/DESIGN.md` | The core: how to work with the user, the rules for this machine, the state of the work, the background, goals, constraints and architecture | Before any work, in full |
+| `docs/conventions/docs.md` | How CLAUDE.md and the docs are written: files, sentences, facts, history, messages, words | Before changing CLAUDE.md or a doc |
+| `docs/plan.md` | Development plan: every step, done and to come; Rollout and rollback: the gates, and what to do when something goes wrong | At the start of every step |
+| `docs/build.md` | Repository and build: Layout, the CMake files, CMakePresets.json, texts.h and the general help, Dependencies; Packaging: the PKGBUILD, `tools/package.sh`, Installed files, Outside the package | When a step adds a file, or changes the build, the package or the general help |
+| `docs/conventions.md` | Code conventions: files, names, C, texts, the layout of lines, what a comment says (what, why, when), the Doxygen comments, the comments in the build's settings files, and what the rules mean for Python and bash, in the tools and the tests | Before writing or reviewing code |
+| `docs/helper.md` | egpuctl, the C23 helper: Commands, The command line, what `link --lock` and the other commands do in brief, How each part is built, Finding the eGPU, PCI registers, Running other programs, The run lock, Files in /etc and /boot, Output format | For any work on the helper |
+| `docs/commands.md` | Each command in detail: status (the block's check among it), prepare and restore, link --lock (the plan, H1, R3, R4, the lock record), link --unlock, clock --lock and clock --unlock | When a step changes a command, or its tests |
+| `docs/interface.md` | Interface between the programs: Calling the helper, Exit codes, JSON output and the result codes, `status --json`, State file, The clock record, Versioning | When a step changes the JSON, a result code or a record; for the tray |
+| `docs/requirements.md` | Security and correctness requirements: the IDs (S, H, R, C, T) that code, tests and reviews point at, and how each is met | When code or a test names an ID; before a review |
+| `docs/testing.md` | Testing and verification: the harness, the fake system, every test and what it covers, fuzzing, the checks on the user's computer, Done when | When a step adds or changes tests |
+| `docs/laptop.md` | The user's computer: what was read from it and what the user ran on it, with dates | When a test or a fake models it, or the user runs something on it |
+| `docs/decisions.md` | Open questions and settled decisions, with dates | When a question comes up |
+| `docs/tray.md` | egpuctl-tray, the C++23/Qt 6 tray: its states, menu and window, how it's written | For the tray's steps |
+| `docs/restructure.md` | The docs restructure: how a step runs, the rules it puts in place, what points into docs/, its steps and which are done | At the start of every restructure step |

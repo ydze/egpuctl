@@ -8,8 +8,8 @@ This is the full brief for building egpuctl and egpuctl-tray. You, Claude Code, 
 
 **Sources of truth**
 
-1. **This doc**, `docs/DESIGN.md` and the files it lists under "The documents": what egpuctl and egpuctl-tray do and why: each command's checks, their order, the waits, the register writes and every message; the C program's structure, its command line, `COMMAND help`, the plans, JSON output, the state files, the tray, packaging and tests. `CLAUDE.md` points to it.
-2. **The code**, for how it is done.
+1. **This doc**, `docs/DESIGN.md` and the files `docs/index.md` lists: what egpuctl and egpuctl-tray do and why: each command's checks, their order, the waits, the register writes and what each message means; the C program's structure, its command line, `COMMAND help`, the plans, JSON output, the state files, the tray, packaging and tests. `CLAUDE.md` points to it.
+2. **The code**, for how it is done, and `egpuctl/src/texts.h` for every message's exact text.
 3. **The tests**, which pin the behaviour: the harness's expected files in `tests/expected/` hold what each scenario's run does, its messages included, and the `run` and `blocks` tests hold what the lock and prepare must do as constants of their own.
 
 Where they disagree, ask the user which is right.
@@ -40,24 +40,7 @@ The original design doc is at [egpuctl: Design](https://claude.ai/artifact/5FJru
 
 ## The documents
 
-This file is the core of the design: read it in full before any work. The rest is in the files below; read the ones the work touches before starting it. In all of them "this doc" means the design as a whole, and a section the text names ("under State file", "under "status"") is in the file that lists it here.
-
-| File | What it holds | Read it |
-| --- | --- | --- |
-| `docs/plan.md` | Development plan: every step, done and to come; Rollout and rollback: the gates, and what to do when something goes wrong | At the start of every step |
-| `docs/build.md` | Repository and build: Layout, the CMake files, CMakePresets.json, texts.h and the general help, Dependencies; Packaging: the PKGBUILD, `tools/package.sh`, Installed files, Outside the package | When a step adds a file, or changes the build, the package or the general help |
-| `docs/conventions.md` | Code conventions: files, names, C, texts, the layout of lines, what a comment says (what, why, when), the Doxygen comments, the comments in the build's settings files, and what the rules mean for Python and bash, in the tools and the tests | Before writing or reviewing code |
-| `docs/helper.md` | egpuctl, the C23 helper: Commands, The command line, what `link --lock` and the other commands do in brief, How each part is built, Finding the eGPU, PCI registers, Running other programs, The run lock, Files in /etc and /boot, Output format | For any work on the helper |
-| `docs/commands.md` | Each command in detail: status (the block's check among it), prepare and restore, link --lock (the dry run, H1, R3, R4, the lock record), link --unlock, clock --lock and clock --unlock | When a step changes a command, or its tests |
-| `docs/interface.md` | Interface between the programs: Calling the helper, Exit codes, JSON output and the result codes, `status --json`, State file, The clock record, Versioning | When a step changes the JSON, a result code or a record; for the tray |
-| `docs/requirements.md` | Security and correctness requirements: the IDs (S, H, R, C, T) that code, tests and reviews point at, and how each is met | When code or a test names an ID; before a review |
-| `docs/testing.md` | Testing and verification: the harness, the fake system, every test and what it covers, fuzzing, the checks on the user's machine, Done when | When a step adds or changes tests |
-| `docs/laptop.md` | The user's laptop: what was read from it and what the user ran on it, with dates | When a test or a fake models the laptop, or the user runs something on it |
-| `docs/decisions.md` | Open questions and settled decisions, with dates | When a question comes up; a step that settles one adds it |
-| `docs/tray.md` | egpuctl-tray, the C++23/Qt 6 tray: its states, menu and window, how it's written | For the tray's steps |
-| `docs/restructure.md` | The docs restructure: how a step runs, the rules it puts in place, what points into docs/, its steps and which are done | At the start of every restructure step |
-
-**What the files say, and what git keeps.** They say what egpuctl does now, and why: a choice, and the alternative it beat, stay with what they explain. When something came about is history, and git keeps it: each step's commit message has what the step changed, its decisions, its tests and their counts, its deliberate faults and its fuzz runs (`git show step-17`), and every tag has the brief as it stood then (`git show step-20:docs/DESIGN.md`, the last single file, has every step's full account). So a step writes what it changes into the files as they read now, without "since step N" or "until step N"; its entry in plan.md is a line or two, and the rest goes into its commit message. What it settles goes into decisions.md, with the date, and what the user ran on the laptop into laptop.md.
+This file is the core of the design: read it in full before any work. `docs/index.md` maps every other file and says when to read it; read the ones the work touches before starting it. `docs/conventions/docs.md` says how the docs are written.
 
 ## Rules for working on this machine
 

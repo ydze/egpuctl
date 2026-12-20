@@ -93,8 +93,8 @@ after a reboot the driver loads on its own again, and the resets come back.
 
 ## More
 
-`docs/DESIGN.md` and the files it lists in `docs/` have the whole design: what each command
-does, requirements, interfaces and tests.
+`docs/` has the whole design, and `docs/index.md` maps it: what each command does,
+requirements, interfaces and tests.
 
 ## License
 

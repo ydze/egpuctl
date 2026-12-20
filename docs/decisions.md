@@ -106,7 +106,6 @@ One question is still open; ask the user when the step that needs the answer com
 | The tray runs nvidia-smi only in Locked, as `status` runs it only on a locked link; it trusts the lock record, as it can't read Link Control 2 without root | Dec 6 |
 | A record the tray can't read counts as no lock: shown as unreadable, no Locked state and no nvidia-smi | Dec 6 |
 | The tray's Start, Lock clocks, Unlock clocks and Full status run one at a time; `busy` returns it to Ready, its state as it was | Dec 6 |
-| The docs and the harness's expected files define egpuctl's behaviour and texts; the texts and the files prepare writes may change (steps 26 to 31 in plan.md) | Dec 8 |
 | The harness compares each run with its expected file in `tests/expected/`; `--update` takes a change of texts alone, `--update-all` any change, and either writes only once every check passes | Dec 8 |
 | `system --restore` drops the old boot service's cleanup: its step, the reloads of systemd and udev, and the note about `/usr/local/sbin` (step 28), as the laptop has neither | Dec 8 |
 | Rollout's stage 3 passed, in the user's judgement: egpuctl works as intended | Dec 11 |

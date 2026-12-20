@@ -4,11 +4,10 @@ A C23 root helper (`egpuctl`) and a C++23/Qt 6 tray (`egpuctl-tray`) that lock t
 speed before the NVIDIA driver loads.
 
 Before any work, read `docs/DESIGN.md` in full. It is the core of the brief: how to work, the rules,
-the state of the work, the background, and a map of the other design files in `docs/` (plan, build,
-conventions, helper, commands, interface, requirements, testing, laptop, decisions, tray).
-Then read the ones the work touches, as its map says; `docs/plan.md` at the start of every step,
-and `docs/conventions.md` before writing code. The docs and the harness's expected files
-(`tests/expected/`) define the behaviour and the messages.
+the state of the work and the background. `docs/index.md` maps the other files in `docs/` and says
+when to read each; read the ones the work touches, `docs/plan.md` at the start of every step, and
+`docs/conventions.md` before writing code. The docs define the behaviour, `egpuctl/src/texts.h`
+holds the messages, and the harness's expected files (`tests/expected/`) pin both.
 
 ## Hard rules (details in docs/DESIGN.md, "Rules for working on this machine")
 

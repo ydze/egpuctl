@@ -9,43 +9,28 @@ This file goes in step 56.
 ## How a step runs
 
 1. Read the step's source text and the files it joins.
-2. Write the new files to the rules below: move the text, remove duplicates, tighten the wording.
+2. Write the new files to `docs/conventions/docs.md`: move the text, remove duplicates, tighten the wording.
 3. Cut the moved text from its source; delete a source file once it is empty.
-4. Update the map (DESIGN.md's until step 10, then docs/index.md) and every reference to the moved text in code, tests, tools and docs.
+4. Update `docs/index.md` and every reference to the moved text in code, tests, tools and docs.
 5. Run the fact check, `python3 -I tools/docs_moved.py`, and `./tools/check.sh`.
 6. Show the user the new files and the drop list: each removed fact, with its reason (outdated, untrue, duplicate or history).
 7. Commit once the user agrees, with the drop list in the message, and tick the step here.
 
-The reason behind a rule is a fact: it is never dropped to save words.
 No fact is in two places at any time: a move cuts and pastes in one commit.
 Text still in an old file stays valid until its step moves it.
 
 ## Rules it puts in place
 
 The decisions of Dec 20 become rules, each where it belongs, so later work keeps the docs clean.
-A row goes once its step has written the rule.
+A row goes once its step has written the rule; step 4's are in `docs/conventions/docs.md`.
 
 | Rule | Goes to | Step |
 | --- | --- | --- |
-| The docs and CLAUDE.md are for Claude Code, written for its reading; the user reviews them | conventions/docs.md | 4 |
-| One topic per file, complete on its own: about 4 KB, split above 8 KB, named for what it holds | conventions/docs.md | 4 |
-| Every file is in docs/index.md's map, with when to read it | conventions/docs.md | 4 |
-| One sentence per line | conventions/docs.md | 4 |
-| Items that share fields go in a table; items with one field in a bullet list | conventions/docs.md | 4 |
-| Short: the fewest words that keep every fact and its reason; no roundabout explanation | conventions/docs.md | 4 |
-| Each fact in one place; elsewhere, a link to it | conventions/docs.md | 4 |
-| Current state only: history goes in commit messages, and a date only where the date is the fact | conventions/docs.md | 4 |
-| Text that a change makes outdated or untrue goes in that change | conventions/docs.md | 4 |
-| A settled decision lives in its topic's file, with the alternative it beat; decisions.md holds only open questions | conventions/docs.md | 4 |
-| "laptop" becomes computer, host or reference, by its meaning; "plan", not "dry run" | conventions/docs.md | 4 |
-| A message's exact text lives in texts.h alone, and the tests' copy in tests/texts.py; a doc says what the message means and when it shows, and names its macro | conventions/docs.md | 4 |
-| A citation of a doc, in code or in a doc, names the file's path and no section, as a file holds one topic | conventions/docs.md | 4 |
 | The rules a program can check, `./tools/check.sh` checks | the docs checker | 5 |
 | Work is planned as many small steps, each reviewable in one sitting, so it spreads across sessions | docs/workflow/ | 6 |
 | A commit that removes facts lists each, with its reason, in its message | docs/workflow/ | 6 |
 | Work outside the development plan gets numbered commits of its own, without tags; `step-NN` tags mark development steps alone | docs/workflow/ | 6 |
 | CLAUDE.md holds what is built and why, the hard rules and the pointer to docs/index.md, nothing else | CLAUDE.md | 10 |
-| The docs define the behaviour, texts.h holds the messages, and the harness's expected files pin both | CLAUDE.md | 10 |
 | After this restructure come the skills, then the audit, which reads every file and samples none; a changelog starts with the first release | docs/plan/ | 16 |
 | The audit also takes out the code comments that repeat the docs | docs/plan/ | 16 |
 | Development steps to come, from the user's decisions of Dec 19: run.c becomes lock.c; the old p0 and low clocks go, with interface version 2; the alternative style in the printed help; the code's wording follows the docs' ("laptop", "plan"). The details were in audit.md, which is gone, so each step's scope is agreed with the user when it is planned | docs/plan/ | 16 |
@@ -60,8 +45,7 @@ The step that moves a section updates every citation of it, in code and in the d
 | --- | --- | --- |
 | A test reads a doc: the cli test checks the general help shown in docs/build.md against egpuctl's | tests/CMakeLists.txt:44-45, tests/check_cli.py (docstring, lines 35 and 159-164) | 46: the copy and that check go, as the text lives in texts.h alone |
 | Code cites conventions.md | check_docs.py (its docstring and 16 sections cited), .clang-tidy:31, tools/check.sh:15, tools/fuzz.sh:38 | 11-15 |
-| Code cites DESIGN.md | CLAUDE.md; README.md:96, the user's, changed with their OK | 10 |
-| Code cites plan.md | CLAUDE.md:9 and 31 | 10 |
+| CLAUDE.md cites DESIGN.md, plan.md and conventions.md | CLAUDE.md | 10 |
 | Code cites helper.md's Output format | tests/CMakeLists.txt:39, tests/check_output.py:5, tests/unit/output_driver.c:12 | 30 |
 | Code cites commands.md's block's check | tests/fakesystem/kmod.py:6 | 18 |
 | Code cites interface.md | tests/fuzz/fuzz_record.c:11 | 33 |
@@ -86,7 +70,7 @@ A step names its source and the folder its text goes to; the files get their nam
 
 **B. The launch point: DESIGN.md**
 
-- [ ] 4. `docs/conventions/docs.md`, the writing rules (above); `docs/index.md`, the map.
+- [x] 4. `docs/conventions/docs.md`, the writing rules; `docs/index.md`, the map.
 - [ ] 5. The docs checker, run by `./tools/check.sh`: map and files agree, the size limit, no history phrases ("since step N", "until step N"), links resolve, no sentence in two files; the old files exempt until they go.
 - [ ] 6. How to work with the user, and the workflow memories → `docs/workflow/`.
 - [ ] 7. What exists already → `docs/state.md`, current facts only.

@@ -1,0 +1,54 @@
+# Writing the docs
+
+These rules hold for CLAUDE.md and every file under `docs/`.
+The docs are written for Claude Code, to be read fast and in small parts; the user reviews them.
+
+## Files
+
+- A file holds one topic, complete on its own.
+- A file is about 4 KB; one above 8 KB is split.
+- A file's name says what it holds, such as `docs/commands/link-lock.md`.
+- Every file is in `docs/index.md`, with what it holds and when to read it.
+
+## Sentences
+
+- One sentence per line, so that a search or a diff shows one sentence.
+- The fewest words that keep every fact and its reason.
+- A reason is a fact: it is never dropped to save words.
+- No preamble, no restating, no roundabout explanation.
+- Items that share fields go in a table, one item per row.
+- Items with one field go in a bullet list: `- name: what it is`.
+- An item that needs a paragraph gets a heading or a file of its own.
+
+## Facts
+
+- Each fact is in one place; anywhere else, a link to it.
+- A citation, in code or in a doc, names the file's path and no section, as a file holds one topic.
+- The docs hold the current state only.
+- A change that makes a text outdated or untrue fixes or removes it in the same commit.
+- A date stays only where the date is the fact, such as the day the user ran a command on their computer.
+- A settled decision lives in its topic's file: the choice, and in a line the alternative it beat.
+- `docs/decisions.md` holds only the open questions.
+- What the user ran on their computer, and what it showed, goes in `docs/laptop.md`.
+
+## History
+
+- Git keeps the history, not the docs.
+- A step's commit message holds what it changed, its decisions, its tests and their counts, its deliberate faults and its fuzz runs (`git show step-17`).
+- Every tag holds the brief as it stood then; `git show step-20:docs/DESIGN.md`, the last brief in one file, has every step's full account up to step 20.
+- So a change writes what is true now, without "since step N" or "until step N".
+- A step's entry in `docs/plan.md` is a line or two.
+
+## Messages
+
+- A message's exact text lives in `egpuctl/src/texts.h` alone, and the tests' copy in `tests/texts.py`.
+- A doc says what a message means and when it shows, and names its macro, such as `TXT_OUTPUT_BULLET`.
+
+## Words
+
+| Say | For | Not |
+| --- | --- | --- |
+| plan | what a command's `--plan` shows | dry run |
+| the user's computer | the machine the user runs egpuctl on | laptop |
+| host | any machine egpuctl runs on | laptop |
+| reference | the user's computer as the tests and the fakes model it, such as the reference scenario | this laptop |

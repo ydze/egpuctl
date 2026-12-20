@@ -11,10 +11,8 @@ One CMake project builds both programs; the user's folder names, `egpuctl/` and 
   CLAUDE.md                points Claude Code at docs/DESIGN.md
   CMakeLists.txt  CMakePresets.json  .clangd  .clang-tidy  .editorconfig  .gitignore
   README.md  LICENSE
-  docs/                    this brief: DESIGN.md, the core, and the parts it lists (plan.md,
-                           build.md, conventions.md, helper.md, commands.md, interface.md,
-                           requirements.md, testing.md, laptop.md, decisions.md, tray.md,
-                           restructure.md)
+  docs/                    this brief: DESIGN.md, the core, and every other file, which
+                           index.md maps
   egpuctl/                 the C23 helper
     CMakeLists.txt
     src/main.c             checks the arguments, then runs one command
