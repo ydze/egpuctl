@@ -127,7 +127,7 @@ A step names its source and the folder its text goes to; the files get their nam
 
 **K. Decisions: late, as each row needs its topic's file**
 
-- [ ] 51. The settled rows on the helper and the commands: each into its topic's file, or dropped.
+- [x] 51. The settled rows on the helper and the commands: each into its topic's file, or dropped.
 - [ ] 52. The settled rows on tests, build, packaging, the tray and the process; decisions.md keeps the open questions alone.
 
 **L. Tray: its structure changes, not what it says**

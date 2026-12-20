@@ -15,6 +15,7 @@ Longer than 64 KiB: `TXT_FILES_TOO_LONG` (`file-read-failed`).
 - In place when it holds `HOST_BLOCK_TEXT` (`host.h`) byte for byte, a link followed: `TXT_PREPARE_IN_PLACE` with `TXT_PREPARE_BLOCK`.
 - Otherwise written with that text, root's and 0644: `TXT_PREPARE_BLOCK_CREATED` where no regular file was there, `TXT_PREPARE_BLOCK_REPLACED` where one was, with another text, or too long or unreadable. A file with a line break or a NUL byte more is written anew too.
 - The text: a comment that names the commands that write and remove the file, and says why the driver must not load on its own and how `link --lock` loads it; then `install MODULE /bin/false` for each of the four modules.
+- Each line of it, as of the softdep file's text, is within 80 columns.
 - No folder is made: `/etc/modprobe.d` comes with kmod, which modprobe needs anyway; without it, `TXT_FILES_WRITE_FAILED`.
 
 ## The softdep file

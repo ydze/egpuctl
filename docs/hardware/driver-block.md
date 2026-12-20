@@ -6,6 +6,7 @@ Two blocks keep it from loading on its own, and the softdep file makes the first
 - The block file, `/etc/modprobe.d/egpuctl-block.conf`: `install nvidia /bin/false`, and the same for `nvidia_modeset`, `nvidia_drm` and `nvidia_uvm`. It stops udev and nvidia-modprobe; the lock loads the modules with `modprobe --ignore-install`.
 - The kernel parameters, `modprobe.blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm thunderbolt.clx=0`, at the start of `GRUB_CMDLINE_LINUX_DEFAULT` in `/etc/default/grub`: the boot blacklist, and `thunderbolt.clx=0`, which turns off USB4 low-power states.
 - The softdep file, `/etc/modprobe.d/egpuctl-softdep.conf`: an empty `softdep MODULE pre:` for each of the four.
+- Not chosen: one file, `egpuctl.conf`, for both the block file's lines and the softdep file's.
 
 The boot blacklist stops only a load by an alias, as udev's; a load by name, `modprobe nvidia` as nvidia-modprobe runs it, only the install line stops.
 `status` and the lock ask modprobe itself whether a load would get past the block: the block's check (`docs/commands/block-check.md`).
@@ -17,6 +18,7 @@ Of a module's softdep lines it takes only the first, reading its files sorted by
 nvidia.ko 620 brings a softdep of its own, `pre:` crypto modules in `modules.softdep`, and `/usr/lib/modprobe.d/nvidia-utils.conf` another, `softdep nvidia post: nvidia-uvm nvidia-drm`, in 615 already.
 The softdep file's name sorts before both, so its empty softdeps come first, and modprobe runs the install lines.
 `--ignore-install` skips the module's own softdeps either way, so `link --lock` loads the modules all the same.
+Not chosen: a copy of nvidia-utils.conf in /etc without its softdep, with a warning when the packaged one changes, as nvidia.ko's own softdep comes first anyway.
 
 ## Why the lock runs by hand
 
