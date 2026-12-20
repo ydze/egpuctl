@@ -9,7 +9,7 @@ A failed gate means a fix and a repeat of that stage.
 | 1. Build | The C23 helper, tests, harness and analyzers, all against fakes | The harness passes and every check is clean | Passed |
 | 2. The user's computer | `status`, the lock's plan, the first real run | The plan shows exactly the lock's writes, and the first run locks at Gen 4 | Passed Nov 27, with the package |
 | 3. Daily use | Locking from the terminal through cold boots | A week of cold boots without a problem | Passed Dec 11, in the user's judgement: from Nov 27 on, egpuctl works as intended |
-| 4. Tray | Build it, test it on Plasma, lock from the tray | Every Done-when box ticked (`docs/testing.md`) | Locked (CLAUDE.md) |
+| 4. Tray | Build it, test it on Plasma, lock from the tray | Every Done-when box ticked (`docs/testing/computer.md`) | Locked (CLAUDE.md) |
 
 ## When something goes wrong
 

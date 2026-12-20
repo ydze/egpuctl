@@ -101,7 +101,7 @@ The old files quote some commands by their old names: `run GEN CLOCKS` is now `l
 | `docs/testing/check-docs.md` | What `tools/check_docs.py` checks, in every language and in C, Python and bash | When a step changes check_docs.py, or a rule it checks |
 | `docs/testing/fuzzing.md` | Fuzzing: when `./tools/fuzz.sh` runs, the two builds, the `fuzz` test, the seeds | When a step changes a parser or the register reader |
 | `docs/testing/fuzz-targets.md` | Each fuzz target and the naive version it is checked against | When a step changes a parser, the register reader or a fuzz target |
-| `docs/testing.md` | Testing and verification: the tray without a desktop, the checks on the user's computer, Done when | When a step adds or changes tests |
+| `docs/testing/computer.md` | The checks on the user's computer, in order, and which are done; the tray's on the desktop; Done when | When the user runs something on their computer; when a rollout gate comes up |
 | `docs/laptop.md` | The user's computer: what was read from it and what the user ran on it, with dates | When a test or a fake models it, or the user runs something on it |
 | `docs/decisions.md` | Open questions and settled decisions, with dates | When a question comes up |
 | `docs/tray.md` | egpuctl-tray, the C++23/Qt 6 tray: its states, menu and window, how it's written | For the tray's steps |

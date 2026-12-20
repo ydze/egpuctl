@@ -5,7 +5,7 @@ Work is planned as many small steps, each reviewable in one sitting, so it sprea
 - Development steps: the steps of `docs/plan/next.md`, taken one at a time and in order; each ends with something that builds and runs.
 - Other work, such as the docs restructure: numbered steps of its own, in a plan of its own.
 - Checked: a step is checked when `./tools/check.sh` passes.
-- Nothing reaches the real system before it passes every check in the build folder, and nothing is called ready before it passes the checks on the user's computer (`docs/testing.md`).
+- Nothing reaches the real system before it passes every check in the build folder, and nothing is called ready before it passes the checks on the user's computer (`docs/testing/computer.md`).
 - Warnings: the release build allows compiler warnings, as the package's does (C1), and check.sh doesn't show them, at the user's wish; after it passes, `grep -rn ': warning: ' build/logs` finds any, as a compiler writes `FILE:LINE:COLUMN: warning: …`, and each is fixed.
 - Not chosen: check.sh printing the warnings it finds.
 - Done: when a step is checked, the user sees what changed, and it is committed once they agree.

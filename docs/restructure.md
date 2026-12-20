@@ -113,7 +113,7 @@ A step names its source and the folder its text goes to; the files get their nam
 - [x] 40. The CTest tests, the run test's cases.
 - [x] 41. check.sh, check_docs.py, the sanitizers, static analysis, deliberate faults.
 - [x] 42. Fuzzing, the release build.
-- [ ] 43. On the user's machine, Done when; testing.md deleted.
+- [x] 43. On the user's machine, Done when; testing.md deleted.
 
 **I. Build**
 

@@ -41,7 +41,6 @@ OLD = {
     "docs/decisions.md",
     "docs/laptop.md",
     "docs/restructure.md",
-    "docs/testing.md",
     "docs/tray.md",
 }
 
