@@ -133,7 +133,7 @@ A step names its source and the folder its text goes to; the files get their nam
 **L. Tray: its structure changes, not what it says**
 
 - [x] 53. States, settling, clocks, one call at a time, GPU numbers → `docs/tray/`.
-- [ ] 54. Menu and window, how it's written; tray.md deleted.
+- [x] 54. Menu and window, how it's written; tray.md deleted.
 
 **M. Finish**
 

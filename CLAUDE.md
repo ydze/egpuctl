@@ -19,7 +19,7 @@ Never, unless the user asks for that exact action in this session:
 - Touch anything that uses the NVIDIA GPU before the user has locked it, as it can load the driver around the lock: `nvidia-smi`, `nvidia-settings`, `prime-run`, CUDA, Vulkan or OpenGL programs on it.
 - Edit `/etc/default/grub`, `/etc/modprobe.d/`, `/boot`, systemd units or udev rules; run `update-grub`, `grub-mkconfig`, `systemctl` with a changing verb, `modprobe` or `udevadm control`.
 - Install or remove packages (`pacman`, `makepkg -s` or `-i`, AUR helpers, `pip`, `npm -g`), egpuctl's own included, or push to a remote.
-- Work on the tray, which is locked: none of its steps, and no code, build file, test or package file for it, until the user gives the go-ahead; `docs/tray.md` changes only when they ask. With the go-ahead, agree the tray's step list with them first (`docs/plan/tray-steps.md`), and take this lock out with their OK.
+- Work on the tray, which is locked: none of its steps, and no code, build file, test or package file for it, until the user gives the go-ahead; `docs/tray/` changes only when they ask. With the go-ahead, agree the tray's step list with them first (`docs/plan/tray-steps.md`), and take this lock out with their OK.
 - Start a tray build that can reach the real helper: test builds point at a fake helper in the build folder (T2).
 
 Safe without asking:

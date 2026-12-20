@@ -38,7 +38,6 @@ PLAN = "docs/restructure.md"
 # The old files, exempt from the size, history and sentence rules until the restructure moves them.
 OLD = {
     "docs/restructure.md",
-    "docs/tray.md",
 }
 
 # The largest a file of the brief may be, in bytes: above it the file is split.

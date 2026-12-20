@@ -117,5 +117,6 @@ The old files quote some commands by their old names: `run GEN CLOCKS` is now `l
 | `docs/tray/states.md` | The tray's states: when each holds, what the user sees, the path between them, Lock lost | For the tray's steps |
 | `docs/tray/watching.md` | What the tray watches: settling, the state at start-up, the GPU numbers from nvidia-smi | For the tray's steps |
 | `docs/tray/runs.md` | What happens while the tray runs the helper: the clock commands, one call at a time | For the tray's steps |
-| `docs/tray.md` | egpuctl-tray, the C++23/Qt 6 tray: its menu and window, how it's written | For the tray's steps |
+| `docs/tray/menu.md` | The tray's menu, details window, Full status, settings and notifications | For the tray's steps |
+| `docs/tray/code.md` | How the tray is written: its structure, how it reads the records, the rules for its code, the helper it starts | For the tray's steps |
 | `docs/restructure.md` | The docs restructure: how a step runs, the rules it puts in place, what points into docs/, its steps and which are done | At the start of every restructure step |
