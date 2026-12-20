@@ -76,7 +76,7 @@ A step names its source and the folder its text goes to; the files get their nam
 
 - [x] 11. conventions: Files, Names, Lines → `docs/conventions/`.
 - [x] 12. conventions: C.
-- [ ] 13. conventions: Texts.
+- [x] 13. conventions: Texts.
 - [ ] 14. conventions: what a comment says, documentation comments, comments in the build's settings files.
 - [ ] 15. conventions: the tools and the tests (Python, bash); conventions.md deleted.
 - [ ] 16. plan: the development plan → `docs/plan/`: the done steps go (git has them); the steps to come, the tray's, and what follows this restructure.

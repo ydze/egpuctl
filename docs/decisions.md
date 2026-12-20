@@ -106,7 +106,7 @@ One question is still open; ask the user when the step that needs the answer com
 | Rollout's stage 3 passed, in the user's judgement: egpuctl works as intended | Dec 11 |
 | The tray is locked: none of its steps starts until the user gives the go-ahead | Dec 11 |
 | The tests keep their own copy of every text they compare, `tests/texts.py`; a text changes there and in `texts.h` | Dec 11 |
-| How a text looks (conventions.md, Texts): `• ` for a step's title and a closing text, the one character outside ASCII, written `\u2022` in the sources; `[!]`, `[X]`, `WARN:` and `FAIL:` stay; each line at column 1 or indented by two per level; a help option's description on the line below it | Dec 11 |
+| How a text looks (`docs/conventions/texts.md`): `• ` for a step's title and a closing text, the one character outside ASCII, written `\u2022` in the sources; `[!]`, `[X]`, `WARN:` and `FAIL:` stay; each line at column 1 or indented by two per level; a help option's description on the line below it | Dec 11 |
 | The block file is `/etc/modprobe.d/egpuctl-block.conf`, beside `egpuctl-softdep.conf`; the two files stay apart, not one `egpuctl.conf` | Dec 12 |
 | The texts of prepare's two files name `system --prepare`, `system --restore` and `link --lock`, each line within 80 columns | Dec 12 |
 | The GRUB file's backup is `/etc/default/grub.egpuctl-backup` | Dec 12 |

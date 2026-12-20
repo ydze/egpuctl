@@ -128,7 +128,7 @@ Finally it records the result in the state file and syncs the journal. When stdo
 - A file egpuctl makes, the block file or the softdep file, is root's and readable by all (0644); an edited file keeps the old one's owner, group and permissions.
 - A file is removed with `unlink()`, which removes a link itself.
 
-**Output format** (the rules are under Texts in conventions.md): a step is a blank line and `• Title`, a bullet, U+2022, and a space; a message is `  text`; a warning is `  [!] text` on stderr; a failure is a blank line and `[X] text` on stderr. In the journal the same texts read `• Title`, `text`, `WARN: text` (warning level) and `FAIL: text` (error level).
+**Output format** (how a text is written for it is in `docs/conventions/texts.md`): a step is a blank line and `• Title`, a bullet, U+2022, and a space; a message is `  text`; a warning is `  [!] text` on stderr; a failure is a blank line and `[X] text` on stderr. In the journal the same texts read `• Title`, `text`, `WARN: text` (warning level) and `FAIL: text` (error level).
 
 How `output.c` does it:
 
