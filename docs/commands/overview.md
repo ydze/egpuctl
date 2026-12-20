@@ -17,4 +17,4 @@ A plan, `--plan`, changes nothing (`docs/commands/plans.md`).
 | `system --restore` | Removes them and rebuilds the GRUB menu; pacman removes egpuctl itself | `docs/commands/restore.md` |
 | `system --plan prepare`, `system --plan restore` | What `--prepare` or `--restore` would change | `docs/commands/prepare.md`, `docs/commands/restore.md` |
 | `help`, `COMMAND help` | The general help, or one command's | `docs/helper/command-line.md` |
-| `version` | The program's version and the interface's number | `docs/interface.md` |
+| `version` | The program's version and the interface's number | `docs/interface/version.md` |

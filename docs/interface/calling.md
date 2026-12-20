@@ -1,6 +1,6 @@
 # Calling the helper
 
-How the tray runs egpuctl, and the exit codes it gets back.
+How the tray runs egpuctl, the exit codes it gets back, and what it reads without root.
 
 - As root, through pkexec, it runs `pkexec /usr/bin/egpuctl link --lock GEN --json` and `clock --lock CLOCKS --json`, with GEN and CLOCKS from its settings, `clock --unlock --json`, and `status --json` for Full status (T2).
 - As the user, without pkexec, it runs `/usr/bin/egpuctl version --json`, as `version` needs no root.
@@ -19,3 +19,8 @@ How the tray runs egpuctl, and the exit codes it gets back.
 | 127 | | From pkexec: not authorized, or pkexec itself failed |
 
 egpuctl never exits with 126 or 127, so the tray can tell them apart.
+
+## Without root
+
+- The sysfs files the tray reads without root tell whether the GPU is there, its current link speed and width, and whether the driver is loaded; the rest it watches is in `docs/architecture.md`.
+- Reading the lock registers needs root, so the full `status` stays a terminal command, or Full status in the tray, behind the password.

@@ -99,7 +99,7 @@ A step names its source and the folder its text goes to; the files get their nam
 - [x] 31. Calling the helper, exit codes → `docs/interface/`.
 - [x] 32. JSON output, the result codes.
 - [x] 33. The state file, the unlock's record, the clock record.
-- [ ] 34. What the tray reads without root, versioning; interface.md deleted.
+- [x] 34. What the tray reads without root, versioning; interface.md deleted.
 
 **G. Requirements: the IDs stay**
 
