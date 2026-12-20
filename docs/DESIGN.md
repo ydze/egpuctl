@@ -55,7 +55,7 @@ This file is the core of the design: read it in full before any work. The rest i
 | `docs/laptop.md` | The user's laptop: what was read from it and what the user ran on it, with dates | When a test or a fake models the laptop, or the user runs something on it |
 | `docs/decisions.md` | Open questions and settled decisions, with dates | When a question comes up; a step that settles one adds it |
 | `docs/tray.md` | egpuctl-tray, the C++23/Qt 6 tray: its states, menu and window, how it's written | For the tray's steps |
-| `docs/restructure.md` | The docs restructure: how a step runs, the rules it puts in place, open questions, its steps and which are done | At the start of every restructure step |
+| `docs/restructure.md` | The docs restructure: how a step runs, the rules it puts in place, what points into docs/, its steps and which are done | At the start of every restructure step |
 
 **What the files say, and what git keeps.** They say what egpuctl does now, and why: a choice, and the alternative it beat, stay with what they explain. When something came about is history, and git keeps it: each step's commit message has what the step changed, its decisions, its tests and their counts, its deliberate faults and its fuzz runs (`git show step-17`), and every tag has the brief as it stood then (`git show step-20:docs/DESIGN.md`, the last single file, has every step's full account). So a step writes what it changes into the files as they read now, without "since step N" or "until step N"; its entry in plan.md is a line or two, and the rest goes into its commit message. What it settles goes into decisions.md, with the date, and what the user ran on the laptop into laptop.md.
 
