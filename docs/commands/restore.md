@@ -9,7 +9,7 @@ It runs in one step, `TXT_RESTORE_STEP_BLOCKS`.
 - The block file: removed, `TXT_RESTORE_REMOVED`, or `TXT_RESTORE_BLOCK_ABSENT`.
 - Then the softdep file the same way: removed where it is a file, a link followed (a link to one goes), or `TXT_RESTORE_BLOCK_ABSENT`.
 - Then the GRUB file, read as prepare reads it (`docs/commands/prepare.md`). Where it has the parameters, the edit (`grub.c`): in every line the first "PARAMS " goes, or where there is none, the first "PARAMS", and every line ends with a line break; the `blocks` test checks it against awk.
-- The GRUB file is written whole with the old one's owner, group and permissions, without a backup: `TXT_RESTORE_PARAMS_REMOVED`; where it lacks them, `TXT_RESTORE_PARAMS_ABSENT`.
+- The GRUB file is written whole, as `docs/helper/files.md` writes an edited file, without a backup: `TXT_RESTORE_PARAMS_REMOVED`; where it lacks them, `TXT_RESTORE_PARAMS_ABSENT`.
 - Then the GRUB menu is rebuilt, always, as prepare rebuilds it.
 
 ## The end

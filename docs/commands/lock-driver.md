@@ -7,7 +7,7 @@ Steps 4 and 5 of `link --lock` (`docs/commands/lock.md`), as `run.c` makes them:
 `load_driver()`, in this order:
 
 1. The journal's sync (R4).
-2. Each module of the outline in turn, modprobe's stdout and stderr kept, 60 s each (R1).
+2. `modprobe --ignore-install nvidia NVreg_DynamicPowerManagement=0x00`, then the same without the parameter for `nvidia_modeset`, `nvidia_drm` and `nvidia_uvm`, modprobe's stdout and stderr kept, 60 s each (R1).
     - A module is loaded when its folder is in `/sys/module` and modprobe ended by itself, within its limit; one stopped at its limit, or left running, hasn't loaded.
     - One that hasn't loaded: what modprobe printed, if anything, as one warning; then nvidia stops the run, `TXT_RUN_LOAD_FAILED` (`driver-load-failed`), and each of the others gives the warning `TXT_RUN_MODULE_FAILED`.
 3. `udevadm settle --timeout=30`, with a limit of 35 s, where udevadm is installed; then 2 s.

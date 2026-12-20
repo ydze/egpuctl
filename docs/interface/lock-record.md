@@ -24,7 +24,7 @@ One JSON object on one line, as `json.c` writes it, members in this order, `text
 | `gpu`, `inode` | The GPU, and the inode number of its sysfs folder as the checks found it |
 | `port` | The port above the GPU |
 | `gen`, `clocks` | The run's GEN, and `none`, as the lock leaves the clocks at the driver's defaults; `status` also reads `low` and `p0`, which older builds wrote (`docs/plan/next.md`) |
-| `ok`, `code`, `text` | The run's result, as its result line gives it; `ok` is true exactly when `code` is `done` |
+| `ok`, `code`, `text` | The run's result, as its result line gives it (`docs/interface/json.md`) |
 | `port_lnkctl2`, `gpu_lnkctl2` | Link Control 2 as the run last wrote it, the lock written again in step 4 included, with the bits outside the lock's mask as it found them: 0x0064 on the port of the user's computer, 0x0024 on its GPU |
 
 - `gpu`, `inode` and `port` are there once the run has found the GPU, the two Link Control 2 values once it has written the lock on both; a run that succeeded has them all.

@@ -10,5 +10,5 @@ How `link --lock` holds Ctrl+C and the termination signals, SIGINT, SIGTERM, SIG
 - At the end of step 4 the signal mask from before is back.
 - A failure inside the window ends the run with its own message, the signal dropped.
 - The unlock and clock finish what they started instead, but the lock stops at the end of a step, as a run stopped after the lock with the driver not loaded is a state of its own.
-- The window holds the syncs and the programs of steps 3 and 4 too, so a program that hangs holds Ctrl+C for its time limit, with 4 s more to stop it: 10 s for journalctl and 60 s for sync, 60 s for each modprobe, 35 s for udevadm.
+- The window holds the syncs and the programs of steps 3 and 4 too, so a program that hangs holds Ctrl+C for its time limit (`docs/helper/programs.md`, `docs/commands/lock-driver.md`), with 4 s more to stop it.
 - Outside the window, Ctrl+C ends egpuctl at once, in step 5 too.

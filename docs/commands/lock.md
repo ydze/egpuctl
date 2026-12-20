@@ -5,23 +5,22 @@ Its plan is in `docs/commands/lock-plan.md`, H1, its target checked again, in `d
 
 ## Outline
 
-1. The start: the preflight (`docs/commands/preflight.md`), then, but for a plan, the run lock (H7), else `TXT_RUNLOCK_BUSY` (`busy`); then udevadm settle.
+1. The start: the preflight (`docs/commands/preflight.md`), then, but for a plan, the run lock (`docs/helper/runlock.md`); then udevadm settle.
 2. `TXT_RUN_STEP_CHECKS`, then `TXT_RUN_STEP_BEFORE`.
-3. Five steps, `• 1/5 …` to `• 5/5 …` (1 to 3 in `docs/commands/lock-link.md`, 4 and 5 in `docs/commands/lock-driver.md`):
-    1. `TXT_RUN_STEP_AWAKE`: `power/control` `on` for every device on the path and every function of the GPU; a warning if a device's `power_state` on the path isn't D0.
-    2. `TXT_RUN_STEP_ASPM`, on every real link of the path, one below a root port or a switch downstream port: first the ASPM bits of Link Control (mask `0x0003`) on every function of the device side, then on the port; then the enable bits of L1 PM Substates Control 1 (`ECAP_L1PM+08.l`, mask `0x0000000f`), in the same order, as Control 1 holds them and the Capabilities register at `+04` is read-only. Each link is reported.
-    3. `TXT_RUN_STEP_LOCK`: Link Control 2 gets `0x20 | GEN` under mask `0x002f`, on the port, then the GPU. Then the wait for training to end: the Link Training bit (`0x0800` of Link Status), polled every 0.1 s for up to 4 s. Then Retrain Link (`0x0020` of Link Control) on the port, 0.1 s, the wait for training again, and 0.3 s. The GPU must answer (vendor ID `0x10de`, and Data Link Layer Link Active where the port reports it), at GEN at most: above it the lock didn't take, and below it is a warning.
-    4. `TXT_RUN_STEP_DRIVER`: the journal's sync, then `modprobe --ignore-install nvidia NVreg_DynamicPowerManagement=0x00`, then `nvidia_modeset`, `nvidia_drm` and `nvidia_uvm`, where a failure of these three is only a warning. After udev settles (30 s at most) and 2 s more: the path kept awake again, Link Control 2 restored where the driver changed it, ASPM off again where it came back, a check that the GPU still answers, and a warning where the link is now above GEN.
+3. Five steps, `• 1/5 …` to `• 5/5 …`, 1 to 3 in `docs/commands/lock-link.md`, 4 and 5 in `docs/commands/lock-driver.md`:
+    1. `TXT_RUN_STEP_AWAKE`: the path kept awake.
+    2. `TXT_RUN_STEP_ASPM`: ASPM and L1 substates off on every real link of the path.
+    3. `TXT_RUN_STEP_LOCK`: Link Control 2 at GEN, with autonomous speed changes off, on the port and the GPU; then the retrain.
+    4. `TXT_RUN_STEP_DRIVER`: the driver loaded, then the lock checked again and restored where the driver changed it.
     5. `TXT_RUN_STEP_CLOCKS`: persistence mode on; the clocks and the power limit stay at the driver's defaults.
 4. The end (`docs/commands/lock-driver.md`): the result in the lock record, the journal's sync, and on a terminal the closing text.
 
-Any stop prints the reason on stderr, logs it at `err`, syncs the journal and exits with 1; from step 1 on, the failure goes into the lock record first.
+Any stop is a failure (`docs/helper/output.md`), which from step 1 on goes into the lock record first (`docs/commands/lock-record.md`).
 Nothing after a failed check loads the driver (H5).
 
 ## The start
 
-The run lock is taken right after the preflight, before udevadm settle.
-Then `udevadm settle --timeout=10`, so that a box plugged in just now has finished appearing: output discarded, with a limit of 15 s (R1), as udevadm gives up after 10 s itself; without udevadm nothing runs.
+After the run lock, `udevadm settle --timeout=10`, so that a box plugged in just now has finished appearing: output discarded, with a limit of 15 s (R1), as udevadm gives up after 10 s itself; without udevadm nothing runs.
 
 ## Checks
 

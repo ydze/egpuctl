@@ -32,5 +32,4 @@ The tray runs as the user and only watches; the helper runs as root, does one jo
 
 A command line, exit codes, JSON lines on stdout and the state files, nothing else.
 They never share code, so a change on one side can't corrupt the other.
-When the user clicks Start, the tray runs `pkexec /usr/bin/egpuctl link --lock GEN --json` and follows the run through the helper's JSON lines; Lock clocks and Unlock clocks run `clock` the same way.
-Each lock costs one password prompt, in Plasma's own polkit dialog.
+When the user clicks Start, the tray runs the lock through pkexec and follows the run through the helper's JSON lines; Lock clocks and Unlock clocks run `clock` the same way (`docs/interface/calling.md`).

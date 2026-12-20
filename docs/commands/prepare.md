@@ -14,7 +14,7 @@ Longer than 64 KiB: `TXT_FILES_TOO_LONG` (`file-read-failed`).
 
 - In place when it holds `HOST_BLOCK_TEXT` (`host.h`) byte for byte, a link followed: `TXT_PREPARE_IN_PLACE` with `TXT_PREPARE_BLOCK`.
 - Otherwise written with that text, root's and 0644: `TXT_PREPARE_BLOCK_CREATED` where no regular file was there, `TXT_PREPARE_BLOCK_REPLACED` where one was, with another text, or too long or unreadable. A file with a line break or a NUL byte more is written anew too.
-- The text: a comment that names the commands that write and remove the file, and says why the driver must not load on its own and how `link --lock` loads it; then `install MODULE /bin/false` for each of the four modules.
+- The text: a comment that names the commands that write and remove the file, and says why the driver must not load on its own and how `link --lock` loads it; then the block file's four install lines (`docs/hardware/driver-block.md`).
 - Each line of it, as of the softdep file's text, is within 80 columns.
 - No folder is made: `/etc/modprobe.d` comes with kmod, which modprobe needs anyway; without it, `TXT_FILES_WRITE_FAILED`.
 
@@ -24,7 +24,7 @@ Right after the block file, the same way:
 
 - In place when it holds `HOST_SOFTDEP_TEXT` (`host.h`) byte for byte: `TXT_PREPARE_IN_PLACE` with `TXT_PREPARE_SOFTDEP`.
 - Otherwise written whole, root's and 0644: `TXT_PREPARE_BLOCK_CREATED` or `TXT_PREPARE_BLOCK_REPLACED`.
-- The text: a comment that names the commands that write and remove the file and says why it is needed; then `softdep nvidia pre:`, `softdep nvidia_modeset pre:`, `softdep nvidia_drm pre:` and `softdep nvidia_uvm pre:`.
+- The text: a comment that names the commands that write and remove the file and says why it is needed; then its four empty softdeps (`docs/hardware/driver-block.md`).
 - Its name must sort before `modules.softdep` and `nvidia-utils.conf` (strcmp, as kmod sorts), which `test_host` checks.
 
 ## The kernel parameters
@@ -33,8 +33,7 @@ Right after the block file, the same way:
 - Otherwise a line must start with `GRUB_CMDLINE_LINUX_DEFAULT=` and a quote, else `TXT_GRUB_NO_CMDLINE` (`no-grub-cmdline`), after the block file.
 - The edit (`grub.c`) puts the parameters and a space after the quote of every such line, and leaves a last line without a line break so; the `blocks` test checks it against sed.
 - It is made in memory, in 128 KiB, else `TXT_GRUB_EDIT_FAILED`, and written whole, so the file can't come out without the parameters.
-- Then the backup, `/etc/default/grub.egpuctl-backup`, as `cp -a` makes one: the old file's bytes, owner, group, permissions and times.
-- Then the new file, with the old one's owner, group and permissions, as `sed -i` leaves them: `TXT_PREPARE_PARAMS_ADDED` and `TXT_PREPARE_BACKUP_MADE`.
+- Then the backup, `/etc/default/grub.egpuctl-backup`, a copy of the old file, and the new file, each written as `docs/helper/files.md` writes an edited file and its backup: `TXT_PREPARE_PARAMS_ADDED` and `TXT_PREPARE_BACKUP_MADE`.
 
 ## The GRUB menu
 
