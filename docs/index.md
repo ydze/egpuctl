@@ -34,7 +34,7 @@ The old files quote some commands by their old names: `run GEN CLOCKS` is now `l
 | `docs/conventions/docs.md` | How CLAUDE.md and the docs are written: files, sentences, facts, history, messages, words | Before changing CLAUDE.md or a doc |
 | `docs/plan/next.md` | What comes next: the restructure, the skills, the audit; the development steps to come; when a changelog starts | At the start of every step |
 | `docs/plan/tray-steps.md` | The tray's draft step list, to agree with the user at the go-ahead | When the user gives the tray the go-ahead |
-| `docs/plan.md` | Rollout and rollback: the gates, and what to do when something goes wrong | When a gate comes up, or something goes wrong on the user's computer |
+| `docs/plan/rollout.md` | Rollout and rollback: the four gates and their state, what to do when something goes wrong | When a gate comes up, or something goes wrong on the user's computer |
 | `docs/build.md` | Repository and build: Layout, the CMake files, CMakePresets.json, texts.h and the general help, Dependencies; Packaging: the PKGBUILD, `tools/package.sh`, Installed files, Outside the package | When a step adds a file, or changes the build, the package or the general help |
 | `docs/conventions/files.md` | Source files: indentation, line ends, plain ASCII and its one exception; in C, headers and the order of includes | Before writing or reviewing code |
 | `docs/conventions/names.md` | Names in C: their case, the texts', a header's prefix and the names without it, no typedefs | Before writing or reviewing code |

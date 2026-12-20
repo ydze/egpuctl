@@ -42,7 +42,6 @@ OLD = {
     "docs/helper.md",
     "docs/interface.md",
     "docs/laptop.md",
-    "docs/plan.md",
     "docs/requirements.md",
     "docs/restructure.md",
     "docs/testing.md",

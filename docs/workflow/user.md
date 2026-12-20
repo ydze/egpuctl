@@ -5,7 +5,7 @@ They were learning C by typing every line themselves, and no longer have time fo
 
 - Explaining a step: only what it changed and how it was checked.
 - Explaining something new: by a comparison with C# and .NET, where they come from.
-- A rollout gate: the user alone says when it has passed, as the gates are their judgement of their own hardware; Claude Code records what they report, and never marks a gate passed, or offers to, before they say so.
+- A rollout gate (`docs/plan/rollout.md`): the user alone says when it has passed, as the gates are their judgement of their own hardware; Claude Code records what they report, and never marks a gate passed, or offers to, before they say so.
 - Their own files: `README.md`, `LICENSE` and `.editorconfig`; Claude Code drafted the README for their review, and changes it only with their OK, when a step changes what it says.
 
 ## Changes to the system

@@ -76,7 +76,7 @@ A step names its source and the folder its text goes to; the files get their nam
 - [x] 14. conventions: what a comment says, documentation comments, comments in the build's settings files.
 - [x] 15. conventions: the tools and the tests (Python, bash); conventions.md deleted.
 - [x] 16. plan: the development plan → `docs/plan/`: the done steps go (git has them); the steps to come, the tray's, and what follows this restructure.
-- [ ] 17. plan: rollout and rollback, when something goes wrong; plan.md deleted.
+- [x] 17. plan: rollout and rollback, when something goes wrong; plan.md deleted.
 
 **D. The commands: commands.md, each with helper.md's summary of it**
 
