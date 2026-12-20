@@ -1,7 +1,5 @@
 # Interface between the programs
 
-Part of egpuctl's design: `docs/DESIGN.md` is the core, and lists every part.
-
 The two programs share a command line, exit codes, JSON lines on stdout and the state files in /run/egpuctl: the lock record and the clock record.
 
 **Calling the helper**

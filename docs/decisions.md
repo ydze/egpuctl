@@ -1,7 +1,5 @@
 # Open questions and settled decisions
 
-Part of egpuctl's design: `docs/DESIGN.md` is the core, and lists every part.
-
 One question is still open; ask the user when the step that needs the answer comes up.
 
 - [ ] Later: should the tray offer "lock when the box is ready"? It would still ask for the password. Skipping the password needs a polkit rule (one more system file), and then memory safety in argument handling becomes a security matter (S3, C5).

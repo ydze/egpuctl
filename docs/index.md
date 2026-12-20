@@ -3,14 +3,26 @@
 Every file of the brief, what it holds and when to read it.
 How the docs are written is in `docs/conventions/docs.md`.
 
+## Sources of truth
+
+- The brief, CLAUDE.md and the files below: what egpuctl and egpuctl-tray do and why, down to each command's checks, their order, the waits, the register writes and what each message means.
+- The code: how it is done; `egpuctl/src/texts.h` holds every message's exact text.
+- The tests: they pin the behaviour; the harness's expected files in `tests/expected/` hold what each scenario's run does, its messages included, and the `run` and `blocks` tests hold what the lock and prepare must do as constants of their own.
+- Where they disagree, the user says which is right.
+
+The brief replaces the planning conversations of Oct–Nov 2026 and the original design doc, [egpuctl: Design](https://claude.ai/artifact/5FJrusRHRbqMLtW6a2LyUb), which is kept for the user; Claude Code needs neither.
+
+## The old files
+
 `docs/restructure.md` is moving the old files into small ones, a step at a time.
 An old file stays valid for what it still holds.
 In an old file, "this doc" means the brief as a whole, and a section it names ("under State file", "under "status"") is in the file this map lists for it.
 The old files quote some commands by their old names: `run GEN CLOCKS` is now `link --lock GEN`, `prepare` is `system --prepare`, `undo` or `uninstall` is `system --restore`, and `--dry-run` is `--plan`.
 
+## The files
+
 | File | What it holds | Read it |
 | --- | --- | --- |
-| `docs/DESIGN.md` | The core: the sources of truth and the rules for this machine | Before any work, in full |
 | `docs/architecture.md` | Goals, constraints and non-goals; the two programs, split by privilege, and what connects them | Before any work |
 | `docs/hardware/link-fix.md` | Why egpuctl exists: the link speed change that resets the user's computer, and the register writes that stop it | Before any work on the code |
 | `docs/hardware/driver-block.md` | How the driver is kept from loading at boot: the block file, the kernel parameters, the softdep file and kmod's rules; why the lock runs by hand | When a step touches the blocks, prepare, restore, the block's check or loading the driver |

@@ -3,22 +3,34 @@
 A C23 root helper, `egpuctl`, and a C++23/Qt 6 tray, `egpuctl-tray`, that lock the eGPU's PCIe link speed before the NVIDIA driver loads.
 Without the lock, the GPU's changes of link speed over USB4 reset the user's computer (`docs/hardware/link-fix.md`).
 
-Before any work, read `docs/DESIGN.md` in full, the core of the brief: the rules for this machine; `docs/architecture.md`, the goals and the two programs; `docs/state.md`, what exists now; and `docs/workflow/`, how to work with the user.
-`docs/index.md` maps the other files in `docs/` and says when to read each; read the ones the work
-touches, `docs/plan.md` at the start of every step, and `docs/conventions.md` before writing code.
-The docs define the behaviour, `egpuctl/src/texts.h` holds the messages, and the harness's expected
-files (`tests/expected/`) pin both.
+Before any work, read `docs/index.md`, the map of the brief, and every file it says to read before any work; then the files the work touches.
+This file holds only what is built and why, the hard rules and the pointer to the map; everything else goes in `docs/`.
 
-## Hard rules (details in docs/DESIGN.md, "Rules for working on this machine")
+## Hard rules
 
-- This is the laptop with the eGPU. Never run `sudo`, `pkexec` or anything else as root. Give the
-  user root commands to run and ask for the output.
-- Never run egpuctl's `link`, `clock` or `system` (`--plan` included) against the real system.
-  They run only in the test harness, against fakes, under `unshare --map-root-user`.
-- Never write PCI registers or files under `/sys`, load kernel modules, or touch GRUB,
-  `/etc/modprobe.d`, systemd units or udev rules.
-- Never run `nvidia-smi`, `prime-run` or anything else that uses the NVIDIA GPU before the user has
-  locked it.
-- Install nothing, and push nothing, without asking.
-- egpuctl-tray is locked: start none of its steps, and write none of its code, build files or
-  tests, until the user gives the go-ahead.
+This is the user's computer, with the eGPU.
+A wrong register write or an early driver load can hard-reset it, and a broken GRUB or modprobe.d edit can stop it from booting, so everything that touches the real system is the user's to run.
+
+Never, unless the user asks for that exact action in this session:
+
+- Run `sudo`, `pkexec` or anything else as root; for a root step, give the user the command and ask for its output.
+- Run egpuctl's `link`, `clock` or `system` against the real system, with or without root, `--plan` included, or an older build's `run`, `prepare` or `undo`; not even to see a grammar error, which `tests/unit/test_args.c` and the `cli` test cover on the fake system.
+- Write PCI configuration space (setpci, libpci writes) or any writable file under `/sys`; load or unload kernel modules.
+- Touch anything that uses the NVIDIA GPU before the user has locked it, as it can load the driver around the lock: `nvidia-smi`, `nvidia-settings`, `prime-run`, CUDA, Vulkan or OpenGL programs on it.
+- Edit `/etc/default/grub`, `/etc/modprobe.d/`, `/boot`, systemd units or udev rules; run `update-grub`, `grub-mkconfig`, `systemctl` with a changing verb, `modprobe` or `udevadm control`.
+- Install or remove packages (`pacman`, `makepkg -s` or `-i`, AUR helpers, `pip`, `npm -g`), egpuctl's own included, or push to a remote.
+- Work on the tray, which is locked: none of its steps, and no code, build file, test or package file for it, until the user gives the go-ahead; `docs/tray.md` changes only when they ask. With the go-ahead, agree the tray's step list with them first (`docs/plan.md`), and take this lock out with their OK.
+- Start a tray build that can reach the real helper: test builds point at a fake helper in the build folder (T2).
+
+Safe without asking:
+
+- Build; run `./tools/check.sh`, the tests and the fuzzers, `./tools/fuzz.sh`, whose `fuzz_pcie` writes a config file for each input, so it runs only on the fake system and refuses to start anywhere else.
+- Run the harness, which runs egpuctl on the fake system inside `unshare --map-root-user --mount` (`docs/testing.md`), `--update` and `--update-all` included, which change only `tests/expected/`.
+- Build and check the package with `./tools/package.sh`, which runs makepkg without `-s`, `-r` or `-i`, so it installs nothing, and keeps everything in `build/package`.
+- Run `egpuctl help`, `egpuctl COMMAND help` and `egpuctl version`.
+- Look at the real system without root, read-only: `lspci`, files under `/sys` or `/proc`, `ls -l` on installed files, your own `journalctl` output.
+
+The user alone runs every root command, egpuctl's plans and real runs and `sudo pacman -U` among them, and plugs and powers the box.
+
+If the computer resets or hangs during a test, stop: ask for `sudo journalctl -b -1 -t egpuctl`, and don't retry until the cause is understood.
+Never suggest replugging the box while the driver is loaded.

@@ -1,7 +1,5 @@
 # egpuctl, the C23 helper
 
-Part of egpuctl's design: `docs/DESIGN.md` is the core, and lists every part.
-
 egpuctl is one C23 program that locks the eGPU's link before it loads the driver, sets the GPU's clocks, and prepares the laptop's boot for both. It runs as root, does one job per call and exits. Every text it shows lives in `texts.h` (C6).
 
 **Commands**

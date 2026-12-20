@@ -1,7 +1,5 @@
 # Development plan
 
-Part of egpuctl's design: `docs/DESIGN.md` is the core, and lists every part.
-
 The helper came first, in 16 small steps, and step 17, which the update of Nov 28 called for; then the refactoring the user asked for on Dec 2, steps 18 to 20, the documentation of the sources they asked for on Dec 6, steps 21 to 25, and the old script's removal from the repository, which they asked for on Dec 8, steps 26 to 31. The tray's steps are locked until the user gives the go-ahead. How a step runs, is checked and is committed is in `docs/workflow/`.
 
 **Foundations: nothing touches the system**

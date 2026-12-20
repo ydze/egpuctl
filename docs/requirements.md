@@ -1,7 +1,5 @@
 # Security and correctness requirements
 
-Part of egpuctl's design: `docs/DESIGN.md` is the core, and lists every part.
-
 Every requirement has an ID that code, tests and reviews point at. Most are checked by tests; the rest by review, the build, or on the user's machine.
 
 | ID | Requirement | Checked by |

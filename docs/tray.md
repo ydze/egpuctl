@@ -1,7 +1,5 @@
 # egpuctl-tray, the C++23/Qt 6 tray
 
-Part of egpuctl's design: `docs/DESIGN.md` is the core, and lists every part.
-
 egpuctl-tray sits in Plasma's system tray and shows the eGPU's state at a glance. When the user clicks Start, it runs `link --lock GEN` through pkexec; Lock clocks and Unlock clocks run `clock` the same way, and Full status runs `status`. It runs as the user and holds no privileges. `link --unlock`, `system` and the plans stay terminal commands. It comes second, and is locked: the helper passed the week of cold boots on Dec 11, but the tray's own step list starts only when the user gives the go-ahead.
 
 **States**

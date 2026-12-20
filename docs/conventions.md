@@ -1,7 +1,5 @@
 # Code conventions
 
-Part of egpuctl's design: `docs/DESIGN.md` is the core, and lists every part.
-
 These are the rules for writing egpuctl's code and its comments. The helper's sources in `egpuctl/src`, the scripts in `tools/`, `packaging/PKGBUILD`, the C tests in `tests/unit` and `tests/fuzz`, the fake system in `tests/fakesystem`, `tests/testlib.py` and the Python tests, `tests/check_*.py`, follow all of them (under "The tools and the tests"). The tray's own rules for C++ and Qt are in tray.md, under "How it's written".
 
 Most of the rules are checked, as part of `./tools/check.sh`: by the compiler and the analyzers (C1, C3, C5), by clang's `-Wdocumentation` on the Doxygen comments, and by `tools/check_docs.py`. testing.md lists what check_docs.py checks; review covers the rest. An ID such as C2 is a requirement in requirements.md. A new rule goes into this file in the same commit as the code it changes, and into check_docs.py too when a script can check it.

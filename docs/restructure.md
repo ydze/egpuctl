@@ -26,7 +26,6 @@ A row goes once its step has written the rule; step 4's are in `docs/conventions
 
 | Rule | Goes to | Step |
 | --- | --- | --- |
-| CLAUDE.md holds what is built and why, the hard rules and the pointer to docs/index.md, nothing else | CLAUDE.md | 10 |
 | After this restructure come the skills, then the audit, which reads every file and samples none; a changelog starts with the first release | docs/plan/ | 16 |
 | The audit also takes out the code comments that repeat the docs | docs/plan/ | 16 |
 | Development steps to come, from the user's decisions of Dec 19: run.c becomes lock.c; the old p0 and low clocks go, with interface version 2; the alternative style in the printed help; the code's wording follows the docs' ("laptop", "plan"). The details were in audit.md, which is gone, so each step's scope is agreed with the user when it is planned | docs/plan/ | 16 |
@@ -41,7 +40,6 @@ The step that moves a section updates every citation of it, in code and in the d
 | --- | --- | --- |
 | A test reads a doc: the cli test checks the general help shown in docs/build.md against egpuctl's | tests/CMakeLists.txt:44-45, tests/check_cli.py (docstring, lines 35 and 159-164) | 46: the copy and that check go, as the text lives in texts.h alone |
 | Code cites conventions.md | check_docs.py (its docstring and 16 sections cited), .clang-tidy:31, tools/check.sh:15, tools/fuzz.sh:38 | 11-15 |
-| CLAUDE.md cites DESIGN.md, plan.md and conventions.md | CLAUDE.md | 10 |
 | Code cites helper.md's Output format | tests/CMakeLists.txt:39, tests/check_output.py:5, tests/unit/output_driver.c:12 | 30 |
 | Code cites commands.md's block's check | tests/fakesystem/kmod.py:6 | 18 |
 | Code cites interface.md | tests/fuzz/fuzz_record.c:11 | 33 |
@@ -72,7 +70,7 @@ A step names its source and the folder its text goes to; the files get their nam
 - [x] 7. What exists already → `docs/state.md`, current facts only.
 - [x] 8. Background → `docs/hardware/`: the link fix, the driver block, why the lock runs by hand.
 - [x] 9. Goals, constraints, non-goals and architecture → CLAUDE.md's what and why, `docs/architecture.md`.
-- [ ] 10. Rules for working on this machine → CLAUDE.md, rewritten lean; DESIGN.md deleted.
+- [x] 10. Rules for working on this machine → CLAUDE.md, rewritten lean; DESIGN.md deleted.
 
 **C. Read at every step: conventions.md and plan.md**
 

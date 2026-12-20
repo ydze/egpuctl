@@ -1,18 +1,15 @@
 # Repository and build
 
-Part of egpuctl's design: `docs/DESIGN.md` is the core, and lists every part.
-
 One CMake project builds both programs; the user's folder names, `egpuctl/` and `egpuctl-tray/`, replace the original design's `helper/` and `tray/`.
 
 **Layout**
 
 ```
 ~/Projects/egpuctl/        the repository
-  CLAUDE.md                points Claude Code at docs/DESIGN.md
+  CLAUDE.md                what is built and why, the hard rules, the pointer to the map
   CMakeLists.txt  CMakePresets.json  .clangd  .clang-tidy  .editorconfig  .gitignore
   README.md  LICENSE
-  docs/                    this brief: DESIGN.md, the core, and every other file, which
-                           index.md maps
+  docs/                    the rest of the brief, which index.md maps
   egpuctl/                 the C23 helper
     CMakeLists.txt
     src/main.c             checks the arguments, then runs one command

@@ -1,7 +1,5 @@
 # Testing and verification
 
-Part of egpuctl's design: `docs/DESIGN.md` is the core, and lists every part.
-
 Nothing reaches the real system before it passes every check in the build folder, and nothing is called ready before it passes the checks on the user's machine.
 
 **Before each step is called done**

@@ -1,7 +1,5 @@
 # The commands, step by step
 
-Part of egpuctl's design: `docs/DESIGN.md` is the core, and lists every part.
-
 What each command does, step by step, and the lines it prints. The command line, how each part is built, the run lock, files in /etc and /boot and the output format are in `docs/helper.md`.
 
 **status**, as `status.c` does it:
