@@ -35,5 +35,5 @@ if ! cmake --workflow --preset fuzz > build/logs/fuzz-build.log 2>&1; then
     grep -E 'CMake Error|(error|warning): ' build/logs/fuzz-build.log | head -n 5
     exit 1
 fi
-# Python isolated, and without bytecode written into the source tree (docs/conventions/scripts.md).
+# Python isolated, and without bytecode written into the source tree (.claude/rules/scripts.md).
 exec python3 -I -B tests/check_fuzz.py --libfuzzer "$seconds" build/fuzz/tests build/fuzz build/logs

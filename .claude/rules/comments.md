@@ -1,7 +1,20 @@
+---
+paths:
+  - "egpuctl/**"
+  - "tests/**"
+  - "tools/**"
+  - "packaging/**"
+  - "**/CMakeLists.txt"
+  - "CMakePresets.json"
+  - "**/.clang-tidy"
+  - ".clangd"
+  - ".gitignore"
+---
+
 # Comments
 
 What a comment says, in every source: the C sources, the tools and the tests, and the build's settings files.
-Their forms are in `docs/conventions/doxygen.md` for C, `docs/conventions/settings-files.md` for the settings files, and `docs/conventions/scripts.md` for Python and bash.
+Their forms are in `.claude/rules/doxygen.md` for C, `.claude/rules/settings-files.md` for the settings files, and `.claude/rules/scripts.md` for Python and bash.
 
 ## What, why and when
 

@@ -10,7 +10,7 @@ What egpuctl uses for each thing it reads or changes, and the file that describe
 | When the driver loaded | The kernel log, read from `/dev/kmsg` as dmesg reads it (`kmsg.c`) | `docs/commands/lock.md` |
 | The journal | `syslog()` (`output.c`) | `docs/helper/output.md` |
 | Files in /etc and /boot | `files.c` (S6) | `docs/helper/files.md` |
-| Help texts and messages | `texts.h` (C6) | `docs/conventions/texts.md` |
+| Help texts and messages | `texts.h` (C6) | `.claude/rules/texts.md` |
 
 ## sysfs files
 

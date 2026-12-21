@@ -1,12 +1,13 @@
 # Running commands
 
 The user's permission rules, in `~/.claude/settings.json` and `.claude/settings.local.json`, which their global gitignore keeps out of git, match a command by its text, so each command is one a rule can match.
+A hook, `tools/claude_hooks.py`, which `.claude/settings.json` sets up, refuses a Bash command that breaks one of the first three rules below, and says which.
 
 - One command per Bash call, independent ones side by side, filtered with `| grep` or `| head` where needed.
-- No shell variables, loops, `&&` chains, or redirects into /tmp.
+- No shell variables, loops, `&&` chains, here-documents, or redirects other than to /dev/null.
+- The folder: commands run from the project folder and name their files by path, such as `git -C` or `sed -n 1,20p tests/check_cli.py`; never after a `cd` into a subfolder, which leaves placeholders there.
 - Logic that needs a loop: a script in the repository, such as `tools/check.sh`, run as one command.
 - Scratch files: in the session's scratchpad or in `build/`, written with the Write tool, not by a redirect.
-- The folder: commands run from the project folder and name their files by path, such as `git -C` or `sed -n 1,20p tests/check_cli.py`; never after a `cd` into a subfolder, which leaves placeholders there.
 
 ## The sandbox's placeholders
 
@@ -19,3 +20,4 @@ Claude Code never deletes, moves, stages or commits one; where one is in the way
 
 - Encoding: a script that rewrites a file encodes the new text first, then opens the file with `"wb"`, as `open(path, "w")` empties the file before an encode error can stop the write.
 - An untracked file: copied to the scratchpad before a script rewrites it, as git can't restore it.
+- Rules: a file that a script changes, such as with `sed -i`, loads none of its rules from `.claude/rules/`, so it is opened with Read first.

@@ -4,9 +4,9 @@ What `./tools/check.sh` runs, the sanitizers and the analyzers among it, and the
 
 ## ./tools/check.sh
 
-- It runs every check a step must pass (`docs/workflow/steps.md`), in this order:
+- It runs every check a step must pass (`.claude/skills/step/SKILL.md`), in this order:
     1. `tools/check_docs.py` (`docs/testing/check-docs.md`) on `egpuctl/src`, `tools/`, `packaging/PKGBUILD`, `tests/` (`testlib.py` and the checks), `tests/unit`, `tests/fuzz` and `tests/fakesystem`.
-    2. `tools/check_brief.py` on CLAUDE.md and `docs/` (`docs/conventions/docs.md`).
+    2. `tools/check_brief.py` on the brief: CLAUDE.md, `docs/`, `.claude/rules/` and `.claude/skills/` (`.claude/rules/docs.md`).
     3. The analyze build, from clean.
     4. The dev, sanitize and release workflows: each configures, builds and runs every test.
 - Logs go to `build/logs/`, and it ends with one line per check.

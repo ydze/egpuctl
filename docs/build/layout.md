@@ -3,12 +3,15 @@
 What the repository, `~/Projects/egpuctl/`, holds; one CMake project builds both programs.
 The helper's source files are in `docs/build/sources.md`.
 
-- `CLAUDE.md`: what is built and why, the hard rules, the pointer to the map.
+- `CLAUDE.md`: what is built and why, the hard rules, where the rest of the brief is.
+- `.claude/rules/`: the brief's rules, how to work and each kind of file's (`.claude/rules/docs.md`).
+- `.claude/skills/`: the brief's procedures, such as `.claude/skills/step/SKILL.md`.
+- `.claude/settings.json`: Claude Code's hooks for the project, which run `tools/claude_hooks.py`; JSON has no comments, so `.claude/rules/shell.md` and the tool's own docstring explain them.
 - `CMakeLists.txt`, `CMakePresets.json`: the top CMake file and the presets.
 - `.clangd`, `.clang-tidy`: clangd's settings and clang-tidy's checks.
 - `.gitignore`: what git leaves out, the files the builds and the tools make.
 - `.editorconfig`, `README.md`, `LICENSE`: the user's own files.
-- `docs/`: the rest of the brief, which `docs/index.md` maps.
+- `docs/`: the brief's facts, which `docs/index.md` maps.
 - `egpuctl/`: the C23 helper, its `egpuctl/CMakeLists.txt` and its sources in `egpuctl/src/`.
 - `tests/`: CTest's tests, below.
 - `tools/`: the tools, below.
@@ -38,7 +41,8 @@ With the tray come `egpuctl-tray/`, the C++23 tray, and in `packaging/` `egpuctl
 ## tools/
 
 - `tools/check.sh`: every check a step must pass.
-- `tools/check_docs.py`: the documentation comments and the code's layout, in C, Python and bash, against `docs/conventions/`.
-- `tools/check_brief.py`: CLAUDE.md and `docs/`, against the rules of `docs/conventions/docs.md` that a program can check.
+- `tools/check_docs.py`: the documentation comments and the code's layout, in C, Python and bash, against `.claude/rules/`.
+- `tools/check_brief.py`: the brief, against the rules of `.claude/rules/docs.md` that a program can check.
+- `tools/claude_hooks.py`: Claude Code's hooks, the shell rules enforced and what a session loads and reads logged in `build/logs/context.log`.
 - `tools/fuzz.sh`: every fuzz target with libFuzzer, for minutes.
 - `tools/package.sh`: the package built from master and checked, in `build/package`.

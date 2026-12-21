@@ -1,11 +1,11 @@
 # The docs' map
 
-Every file of the brief, what it holds and when to read it.
-How the docs are written is in `docs/conventions/docs.md`.
+Every file under `docs/`, what it holds and when to read it.
+How the docs are written, and what goes in CLAUDE.md, `.claude/` or `docs/`, is in `.claude/rules/docs.md`.
 
 ## Sources of truth
 
-- The brief, CLAUDE.md and the files below: what egpuctl and egpuctl-tray do and why, down to each command's checks, their order, the waits, the register writes and what each message means.
+- The brief, CLAUDE.md, `.claude/rules/`, `.claude/skills/` and the files below: what egpuctl and egpuctl-tray do and why, down to each command's checks, their order, the waits, the register writes and what each message means.
 - The code: how it is done; `egpuctl/src/texts.h` holds every message's exact text.
 - The tests: they pin the behaviour; the harness's expected files in `tests/expected/` hold what each scenario's run does, its messages included, and the `run` and `blocks` tests hold what the lock and prepare must do as constants of their own.
 - Where they disagree, the user says which is right.
@@ -16,18 +16,14 @@ The brief replaces the planning conversations of Oct–Nov 2026 and the original
 
 | File | What it holds | Read it |
 | --- | --- | --- |
-| `docs/architecture.md` | Goals, constraints and non-goals; the two programs, split by privilege, and what connects them | Before any work |
-| `docs/hardware/link-fix.md` | Why egpuctl exists: the link speed change that resets the user's computer, and the register writes that stop it | Before any work on the code |
+| `docs/architecture.md` | Goals, constraints and non-goals; the two programs, split by privilege, and what connects them | When a step changes a goal, a constraint, or what each program does |
+| `docs/hardware/link-fix.md` | Why egpuctl exists: the link speed change that resets the user's computer, and the register writes that stop it | When a step touches the lock or its registers |
 | `docs/hardware/driver-block.md` | How the driver is kept from loading at boot: the block file, the kernel parameters, the softdep file and kmod's rules; why the lock runs by hand | When a step touches the blocks, prepare, restore, the block's check or loading the driver |
 | `docs/hardware/computer.md` | The user's computer now: model, eGPU, system and versions, the egpuctl package installed, graphics, development tools, supergfxd, the box | When a step depends on the user's computer |
 | `docs/hardware/egpu-readings.md` | The eGPU path read from the user's computer, with dates: its devices, the iGPU, the driver link, the registers before and after the lock, the unlock's defaults | When a test or a fake models the eGPU, or the user reads its registers |
 | `docs/hardware/program-readings.md` | What nvidia-smi, modprobe and the kernel printed on the user's computer, with dates: status's query, the list of clocks, clock's calls, the driver's softdeps and the block's check | When a fake program or a test's data models one, or the user runs one |
 | `docs/hardware/boot-setup.md` | What the user's computer boots with: egpuctl's files, the GRUB file and menu, why nothing loads the driver at boot, the boot image, what else acts on the eGPU | When a step touches the blocks, the GRUB file or the boot, or something acts on the eGPU besides egpuctl |
-| `docs/state.md` | What exists now: the repository, the helper, its checks and package, the user's computer, the tray, the work in progress | Before any work |
-| `docs/workflow/user.md` | Working with the user: who does what, how to explain, the rollout gates, their computer, changes to the system | Before any work |
-| `docs/workflow/steps.md` | How work is split into steps, when a step is checked and done; its commit: title, tag, message, the facts it removes, staging | Before any work |
-| `docs/workflow/shell.md` | Running commands: what the permission rules match, the sandbox's placeholders, scripted rewrites | Before any work |
-| `docs/conventions/docs.md` | How CLAUDE.md and the docs are written: files, sentences, facts, history, messages, words | Before changing CLAUDE.md or a doc |
+| `docs/state.md` | What exists now: the repository, the helper, its checks and package, the user's computer, the tray, the work in progress | At the start of every step |
 | `docs/plan/next.md` | The work to come, in order; the development steps to come | At the start of every step |
 | `docs/plan/tray-steps.md` | The tray's draft step list | At the tray's go-ahead |
 | `docs/plan/rollout.md` | The four rollout gates and their state; what to do when something goes wrong | When a gate comes up, or something goes wrong |
@@ -40,16 +36,6 @@ The brief replaces the planning conversations of Oct–Nov 2026 and the original
 | `docs/build/pkgbuild.md` | The package and `packaging/PKGBUILD`: its source, version, build, check, install, and no install script | When a step changes the PKGBUILD or how the package is built |
 | `docs/build/package-sh.md` | `tools/package.sh`, which builds the package and installs nothing, and the package check, `check_package.py` | When a step changes package.sh or check_package.py, or the user is to install a new build |
 | `docs/build/installed.md` | The files the package installs, the tray's to come among them; what egpuctl makes outside the package; removing everything | When a step changes what is installed or left on the system |
-| `docs/conventions/files.md` | Source files: indentation, line ends, plain ASCII and its one exception; in C, headers and the order of includes | Before writing or reviewing code |
-| `docs/conventions/names.md` | Names in C: their case, the texts', a header's prefix and the names without it, no typedefs | Before writing or reviewing code |
-| `docs/conventions/lines.md` | Lines: no line of code wrapped, initializers and lists, texts of several lines, the comments' width | Before writing or reviewing code |
-| `docs/conventions/c.md` | The C code: the standard, warnings and analysis, constants, registers, results and attributes, memory, files opened, no test hooks, stdout and stderr, braces | Before writing or reviewing code |
-| `docs/conventions/texts.md` | The texts egpuctl shows: where they live, what isn't a text, their look and indents, how one changes | Before writing or reviewing a text |
-| `docs/conventions/comments.md` | What a comment says, in every source: what, why and when; each kind of comment; no trace of the script egpuctl replaced | Before writing or reviewing code |
-| `docs/conventions/doxygen.md` | The C sources' Doxygen comments: a file's block, a function's, their layout, other items, header and source | Before writing or reviewing C |
-| `docs/conventions/settings-files.md` | The comments in the build's settings files: the CMake files, the presets, `.clang-tidy`, `.clangd`, `.gitignore` | Before changing a settings file |
-| `docs/conventions/scripts.md` | Python and bash: the first comment; Python's names, docstrings, tables, texts and `-I -B`; bash's function comments and arrays; the PKGBUILD | Before writing or reviewing a script |
-| `docs/conventions/tests.md` | The tests' code: scratch folders in /tmp, the C tests' clang-tidy checks, a case as one macro call | Before writing or reviewing a test |
 | `docs/helper/parts.md` | How each part is built: what egpuctl uses for each thing it reads or changes; sysfs files | For any work on the helper |
 | `docs/helper/egpu.md` | Finding the eGPU: the search, `--gpu`, the functions and the path | When a step touches how the eGPU is found |
 | `docs/helper/pcie.md` | PCI registers: opening a device, the registers, reads, writes, words for values, libpci | When a step reads or writes a register |

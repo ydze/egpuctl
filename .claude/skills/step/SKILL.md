@@ -1,9 +1,26 @@
-# Steps
+---
+name: step
+description: Runs one step of work on egpuctl from agreeing its scope to its commit, for a development step from docs/plan/next.md or a numbered step of other work, such as the docs'. Use it when a step starts, before any change, and when one is checked, shown to the user or committed.
+---
+
+# A step
 
 Work is planned as many small steps, each reviewable in one sitting, so it spreads across sessions.
 
 - Development steps: the steps of `docs/plan/next.md`, taken one at a time and in order; each ends with something that builds and runs.
 - Other work: numbered steps of its own, in a plan of its own.
+
+## Running one
+
+1. Start: read `docs/state.md` and `docs/plan/next.md`, then agree the step's scope with the user before any change, and, where next.md asks, that its decision still stands.
+2. What it touches: the docs the step needs, found in `docs/index.md` as CLAUDE.md says, each read with Read.
+3. Change: open each file with Read before changing it, so that its rules in `.claude/rules/` load; the docs the change makes untrue change with it.
+4. Check: `./tools/check.sh`, below.
+5. Show and commit: the user sees the change, explained as `.claude/rules/user.md` says, and it is committed once they agree, below.
+6. Last: a line or two to the user on what the step needed that the brief didn't give, and what it read for nothing; `build/logs/context.log` lists each file the session loaded or read, so the brief can be fixed where it fell short.
+
+## Checked and done
+
 - Checked: a step is checked when `./tools/check.sh` passes.
 - Nothing reaches the real system before it passes every check in the build folder, and nothing is called ready before it passes the checks on the user's computer (`docs/testing/computer.md`).
 - Warnings: the release build allows compiler warnings, as the package's does (C1), and check.sh doesn't show them, at the user's wish; after it passes, `grep -rn ': warning: ' build/logs` finds any, as a compiler writes `FILE:LINE:COLUMN: warning: …`, and each is fixed.
@@ -19,4 +36,4 @@ A step is one commit.
 - The message: what the step changed, its decisions, its tests and their counts, its deliberate faults and its fuzz runs (`git show step-17`).
 - Removed facts: a commit that removes facts from the docs lists each in its message, with its reason: outdated, untrue, duplicate or history.
 - The command: `git commit` with one `-m` per paragraph, not a heredoc, so the permission rules match it.
-- Staging: by name, or `git add -u` and the new files by name; never `git add -A` or `git add .`, as `git status` lists the sandbox's placeholders (`docs/workflow/shell.md`).
+- Staging: by name, or `git add -u` and the new files by name; never `git add -A` or `git add .`, as `git status` lists the sandbox's placeholders (`.claude/rules/shell.md`).

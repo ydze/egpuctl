@@ -1,3 +1,9 @@
+---
+paths:
+  - "egpuctl/src/**"
+  - "tests/texts.py"
+---
+
 # Texts
 
 How the texts egpuctl shows are written: its messages, step titles, helps and closing texts (C6, S2).
@@ -5,8 +11,8 @@ How the texts egpuctl shows are written: its messages, step titles, helps and cl
 - Where: each text is a `#define` string literal in `egpuctl/src/texts.h`, used by its name; the code never spells out a message itself.
 - Placeholders: as each text is a literal, `-Wformat` checks every placeholder against the values printed with it.
 - Compiled in: the texts are never read from a file at run time, as a program running as root takes no instructions from files (S2).
-- Names: in `docs/conventions/names.md`.
-- Groups: by command or by part of the program, each group a Doxygen member group (`docs/conventions/doxygen.md`).
+- Names: in `.claude/rules/names.md`.
+- Groups: by command or by part of the program, each group a Doxygen member group (`.claude/rules/doxygen.md`).
 - Line breaks: no text ends with one; the code that prints it adds it.
 - Width: a help text is at most 80 columns wide; the `cli` test checks each command's help.
 - Commands named: every text that names a command, the texts of the files prepare writes too, names it as the command line has it (`docs/helper/command-line.md`).

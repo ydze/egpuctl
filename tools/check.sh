@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
 # Runs every check a development step must pass before it is called done.
 #
-# It checks the documentation comments and the layout of the sources, and the brief in docs/,
-# builds the analyze preset from clean, so GCC's analyzer and clang-tidy see every source, then
-# runs the dev, sanitize and release workflows, each of which configures, builds and runs every
-# test. It is needed because a step is done only when all of them pass (docs/workflow/steps.md),
-# and running each by hand, with its own command and log, is slow and easy to get wrong. It runs
-# at the end of every step, before the step is shown for review, and after any change that needs
+# It checks the documentation comments and the layout of the sources, and the brief, builds the
+# analyze preset from clean, so GCC's analyzer and clang-tidy see every source, then runs the
+# dev, sanitize and release workflows, each of which configures, builds and runs every test. It
+# is needed because a step is done only when all of them pass (.claude/skills/step/SKILL.md), and
+# running each by hand, with its own command and log, is slow and easy to get wrong. It runs at
+# the end of every step, before the step is shown for review, and after any change that needs
 # checking.
 #
 # The checks, in the order they run:
 #
 #   docs       the documentation comments and the layout of egpuctl/src, tools,
 #              packaging/PKGBUILD, tests (testlib.py and the checks), tests/unit,
-#              tests/fuzz and tests/fakesystem, against docs/conventions/
+#              tests/fuzz and tests/fakesystem, against .claude/rules/
 #              (tools/check_docs.py)
-#   brief      CLAUDE.md and docs/, against the rules of docs/conventions/docs.md that a
-#              program can check (tools/check_brief.py)
+#   brief      CLAUDE.md, docs/, .claude/rules and .claude/skills, against the rules of
+#              .claude/rules/docs.md that a program can check (tools/check_brief.py)
 #   analyze    the analyze preset, built from clean, so GCC's analyzer and clang-tidy see
 #              every source (also after a change to .clang-tidy, which isn't a build input),
 #              and clang checks the Doxygen comments

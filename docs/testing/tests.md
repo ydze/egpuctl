@@ -19,7 +19,7 @@ The package check, `check_package.py`, isn't a CTest test, as it needs the packa
 
 ## The checks' texts
 
-`tests/texts.py` holds every text of texts.h that a Python check compares, in texts.h's groups and order; how a text is written there is in `docs/conventions/texts.md`.
+`tests/texts.py` holds every text of texts.h that a Python check compares, in texts.h's groups and order; how a text is written there is in `.claude/rules/texts.md`.
 
 - The checks build each message they expect from it and the values, the harness's mask of the record's uptime among them.
 - A literal of their own is data: what a fake program prints, a record's text that status shows as it is, output_driver's sample messages.

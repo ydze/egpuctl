@@ -1,3 +1,8 @@
+---
+paths:
+  - "**/*.{c,h}"
+---
+
 # Names
 
 How the C code names things.

@@ -1,13 +1,19 @@
+---
+paths:
+  - "**/*.{py,sh}"
+  - "packaging/PKGBUILD"
+---
+
 # Python and bash
 
 How the scripts are written: the tools in `tools/`, `packaging/PKGBUILD`, and the tests' scripts in `tests/` and its folders.
-They follow the rules of `docs/conventions/` as far as those fit Python and bash; this file says what they mean there.
+They follow the rules of `.claude/rules/` as far as those fit Python and bash; this file says what they mean there.
 
 ## For both
 
-- Files and lines: `docs/conventions/files.md` and `docs/conventions/lines.md` hold as for C.
+- Files and lines: `.claude/rules/files.md` and `.claude/rules/lines.md` hold as for C.
 - First comment: a script's first comment does what a C file's block does; in Python it is the docstring, in bash the comment after the `#!` line.
-- It starts with a summary of one line, then a blank line, then one paragraph that answers the three questions of `docs/conventions/comments.md`: what the script does, why it is needed, when it runs.
+- It starts with a summary of one line, then a blank line, then one paragraph that answers the three questions of `.claude/rules/comments.md`: what the script does, why it is needed, when it runs.
 - Then comes what someone running it needs, such as its usage, its output and its exit codes, and last `Author: Claude Code (Anthropic)` and `Reviewer: Yuriy Dzera`, each on a line of its own.
 - The models: `tools/check_docs.py` and `tools/check.sh`.
 
@@ -40,4 +46,4 @@ They follow the rules of `docs/conventions/` as far as those fit Python and bash
 - Lines: no line of code is wrapped: no backslash at a line's end, no line that ends or begins with `&&`, `||` or `|`, no `[[ ]]` test over several lines.
 - Arrays: one over several lines is a table, as in Python: its `(` ends its line, each entry is on a line of its own, and its `)` starts a line.
 - `packaging/PKGBUILD` is bash without a `#!` line, as makepkg reads it rather than runs it.
-- Its variables are the package's settings, so each has a comment right above it, as in a settings file (`docs/conventions/settings-files.md`).
+- Its variables are the package's settings, so each has a comment right above it, as in a settings file (`.claude/rules/settings-files.md`).

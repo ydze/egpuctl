@@ -1,3 +1,16 @@
+---
+paths:
+  - "egpuctl/**"
+  - "tests/**"
+  - "tools/**"
+  - "packaging/**"
+  - "**/CMakeLists.txt"
+  - "CMakePresets.json"
+  - "**/.clang-tidy"
+  - ".clangd"
+  - ".gitignore"
+---
+
 # Lines
 
 How code, texts and comments are laid out on lines.

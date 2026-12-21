@@ -1,3 +1,16 @@
+---
+paths:
+  - "egpuctl/**"
+  - "tests/**"
+  - "tools/**"
+  - "packaging/**"
+  - "**/CMakeLists.txt"
+  - "CMakePresets.json"
+  - "**/.clang-tidy"
+  - ".clangd"
+  - ".gitignore"
+---
+
 # Source files
 
 How every source file is written, whatever its language.

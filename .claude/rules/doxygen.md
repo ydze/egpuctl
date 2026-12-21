@@ -1,6 +1,11 @@
+---
+paths:
+  - "**/*.{c,h}"
+---
+
 # Doxygen comments
 
-How the C sources' comments are laid out; what each says is in `docs/conventions/comments.md`.
+How the C sources' comments are laid out; what each says is in `.claude/rules/comments.md`.
 They use Doxygen, with `egpuctl/src/sysfs.h` and `egpuctl/src/sysfs.c` as the model.
 clang's `-Wdocumentation` checks them in the analyze build, and clangd shows its warnings in the editor.
 

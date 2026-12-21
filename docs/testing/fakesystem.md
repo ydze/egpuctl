@@ -7,7 +7,7 @@ Its fake programs are in `docs/testing/fake-programs.md`, and the hardware simul
 
 - Every test that starts a program runs it there, on an empty fake system by default, so no test reads the real /sys, /run, /dev/kmsg or /etc/modprobe.d, writes to the real journal or runs a real system program.
 - A test can run a program as a user other than root inside it, with `unshare --map-user=1000 --map-group=1000` in front: a user namespace inside the test's, which keeps its mounts (for "Please run with sudo.").
-- Its scratch folders follow `docs/conventions/tests.md`, in `$TMPDIR` for the Python checks and run.sh: the fake systems, run.sh's own folder for the journal's socket, the C tests' and the fuzz targets' folders.
+- Its scratch folders follow `.claude/rules/tests.md`, in `$TMPDIR` for the Python checks and run.sh: the fake systems, run.sh's own folder for the journal's socket, the C tests' and the fuzz targets' folders.
 - /tmp is a tmpfs on the user's computer, without `noexec`, so the fake programs run from it.
 
 ## run.sh

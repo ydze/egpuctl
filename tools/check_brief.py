@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Checks CLAUDE.md and docs/ against the rules of docs/conventions/docs.md a program can check.
+"""Checks the brief against the rules of .claude/rules/docs.md that a program can check.
 
+The brief is CLAUDE.md and the Markdown files under docs/, .claude/rules and .claude/skills.
 It checks that every file under docs/ is in the map, docs/index.md, and that every file the map
 lists exists; that no file but the map is larger than 8 KB; that no text says "since step N" or
 "until step N"; that every path into the repository a file cites exists; and that no sentence is
@@ -23,6 +24,10 @@ from pathlib import Path
 # The project folder, which holds CLAUDE.md and docs/, whatever folder the tool starts in.
 ROOT = Path(__file__).resolve().parent.parent
 
+# The folders of the brief besides CLAUDE.md: the facts, the rules that load by themselves and the
+# skills, each checked with its folders.
+FOLDERS = ("docs", ".claude/rules", ".claude/skills")
+
 # The map of the brief, which lists every other file under docs/, a row each: it grows with them, so
 # it has no size limit, and stays one file.
 MAP = "docs/index.md"
@@ -38,7 +43,7 @@ HISTORY = re.compile(r"\b(?:since|until) step \d+", re.IGNORECASE)
 
 # A path into the repository, under one of its top folders, not part of a longer path or of a git
 # revision such as step-20:docs/DESIGN.md.
-REPO_PATH = re.compile(r"(?<![\w/.:~-])(?:docs|egpuctl|tests|tools|packaging)/[\w./*-]*")
+REPO_PATH = re.compile(r"(?<![\w/.:~-])(?:docs|egpuctl|tests|tools|packaging|\.claude)/[\w./*-]*")
 
 # A list item's marker, which isn't part of the sentence after it.
 LIST_MARKER = re.compile(r"^(?:[-*]|\d+\.)\s+")
@@ -51,14 +56,14 @@ MIN_SENTENCE = 40
 def brief_files():
     """Returns the files of the brief, each as its path relative to ROOT.
 
-    Lists CLAUDE.md and every Markdown file under docs/ and its folders. It is needed because
-    every rule is checked on these files, and the map rule on those under docs/. It is used once
-    per run.
+    Lists CLAUDE.md and every Markdown file under the folders of FOLDERS and theirs. It is needed
+    because every rule is checked on these files, and the map rule on those under docs/. It is
+    used once per run.
 
     Returns:
-        The paths, sorted, as strings such as docs/index.md.
+        The paths, sorted in each folder, as strings such as docs/index.md.
     """
-    paths = [ROOT / "CLAUDE.md", *sorted((ROOT / "docs").rglob("*.md"))]
+    paths = [ROOT / "CLAUDE.md", *(path for folder in FOLDERS for path in sorted((ROOT / folder).rglob("*.md")))]
     return [path.relative_to(ROOT).as_posix() for path in paths if path.is_file()]
 
 

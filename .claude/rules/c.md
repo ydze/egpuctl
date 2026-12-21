@@ -1,3 +1,8 @@
+---
+paths:
+  - "**/*.{c,h}"
+---
+
 # C
 
 How egpuctl's C code is written, beyond its files, names and lines.

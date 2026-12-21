@@ -3,8 +3,14 @@
 A C23 root helper, `egpuctl`, and a C++23/Qt 6 tray, `egpuctl-tray`, that lock the eGPU's PCIe link speed before the NVIDIA driver loads.
 Without the lock, the GPU's changes of link speed over USB4 reset the user's computer (`docs/hardware/link-fix.md`).
 
-Before any work, read `docs/index.md`, the map of the brief, and every file it says to read before any work; then the files the work touches.
-This file holds only what is built and why, the hard rules and the pointer to the map; everything else goes in `docs/`.
+This file holds only what is built and why, the hard rules and where the rest of the brief is; what goes where is in `.claude/rules/docs.md`.
+
+## Where the brief is
+
+- Every session: this file, and `.claude/rules/user.md` and `.claude/rules/shell.md`, which load with it.
+- A kind of file: the rest of `.claude/rules/`, each file loaded by itself once Read, Edit or Write opens a file it covers.
+- A step of work, from its scope to its commit: the `step` skill.
+- Facts: `docs/`, only what the task needs; `docs/index.md` lists each file and when to read it, so search it for the task's words, such as `grep -n -i lock docs/index.md`, rather than read it whole.
 
 ## Hard rules
 

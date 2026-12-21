@@ -2,7 +2,7 @@
 """Checks egpuctl's sources against the rules for comments and the layout of lines.
 
 It reads C sources and headers, Python scripts and bash scripts, and reports every place that
-breaks the rules of docs/conventions/: a file, function, class, type, constant, macro, field,
+breaks the rules of .claude/rules/: a file, function, class, type, constant, macro, field,
 enumerator or setting without its comment, a comment without the parts the rules ask for, a comment
 at the end of a line of code or over 100 columns, a character outside ASCII, a name of the script
 egpuctl replaced, and a line of code wrapped. It is needed because the rules cover hundreds of
@@ -11,8 +11,8 @@ review would otherwise have to catch by eye. It runs as the first of the checks 
 ./tools/check.sh, so a step is done only when the rules hold; it can also be run on its own, on the
 folders or files given.
 
-What the rules ask of each language is in docs/conventions/doxygen.md for C and in
-docs/conventions/scripts.md for Python and bash: Doxygen blocks in C, Google-style docstrings in
+What the rules ask of each language is in .claude/rules/doxygen.md for C and in
+.claude/rules/scripts.md for Python and bash: Doxygen blocks in C, Google-style docstrings in
 Python, a comment above each function in bash. This tool checks that each comment is there and has
 its parts; clang checks the Doxygen in the analyze build (-Wdocumentation), and review checks what
 the comments say.
@@ -631,7 +631,7 @@ class Source:
     def check_characters(self):
         """Reports every line with a character outside ASCII.
 
-        Code, comments and texts are plain ASCII (docs/conventions/files.md), so they look the same
+        Code, comments and texts are plain ASCII (.claude/rules/files.md), so they look the same
         in every editor and terminal, and in the journal. It runs on every file.
         """
         for number, line in enumerate(self.lines, 1):
@@ -656,7 +656,7 @@ class Source:
     def check_comment_width(self, numbers):
         """Reports each of the lines given that is over COMMENT_COLUMNS wide.
 
-        Comments wrap at 100 columns (docs/conventions/lines.md), so they read without scrolling in
+        Comments wrap at 100 columns (.claude/rules/lines.md), so they read without scrolling in
         the editor and in a review. It is used by each language's checks on the lines its
         comments take.
 
@@ -672,7 +672,7 @@ class Source:
 
         The text starts with a summary of one line, then a blank line, then a paragraph that
         says what the code does, why it is needed and when it is used, as a C block's @brief and
-        @details do (docs/conventions/comments.md). A class needs the paragraph only when
+        @details do (.claude/rules/comments.md). A class needs the paragraph only when
         its summary isn't enough. It is used on every docstring of a Python file, on every
         comment above a bash function, and on each script's first comment.
 
@@ -693,7 +693,7 @@ class Source:
         """Checks that a script's first comment names its author and its reviewer.
 
         Each is on a line of its own, "Author: ..." and "Reviewer: ...", as a C file's block has
-        @author and @par Reviewer (docs/conventions/scripts.md). It is needed so that
+        @author and @par Reviewer (.claude/rules/scripts.md). It is needed so that
         every file says who wrote it and who reviewed it. It is used on the first comment of
         every Python and bash file.
 
@@ -761,7 +761,7 @@ class CSource(Source):
 
         The block is a /** */ comment at the very start, with @file and the file's name, @brief,
         @details, the author, and @par Reviewer with the reviewer on the line below it
-        (docs/conventions/doxygen.md). It is needed so that every file says what it
+        (.claude/rules/doxygen.md). It is needed so that every file says what it
         is for, and who wrote and reviewed it. It runs on every C file.
         """
         if not self.comments or self.comments[0][0] != 0 or not self.comments[0][2].startswith("/**"):
@@ -778,7 +778,7 @@ class CSource(Source):
         """Checks that each comment stands on lines of its own, and wraps at COMMENT_COLUMNS.
 
         A comment goes above what it explains, never at the end of a line of code, and no code
-        follows it on its last line (docs/conventions/comments.md). It is needed so
+        follows it on its last line (.claude/rules/comments.md). It is needed so
         that every comment reads as a whole, and the code beside it stays plain. It runs on
         every C file.
         """
@@ -867,7 +867,7 @@ class CSource(Source):
 
         A line break inside parentheses, a line that ends with an operator or begins with one,
         an attribute on a line of its own, a list of plain values that goes on past its line,
-        and a text split midway all show a line wrapped (docs/conventions/lines.md). It is needed
+        and a text split midway all show a line wrapped (.claude/rules/lines.md). It is needed
         because a line of code stays one line however long it runs, so its end is never hidden
         on the next. It runs on every C file; the texts of its macros are checked apart.
         """
@@ -955,7 +955,7 @@ class CSource(Source):
         A block, a type's body or a struct's initializer opens with a brace at the end of its
         line; a list of plain values that starts after its brace, such as a program's arguments,
         is one line of code, and one that goes on to the next line was wrapped. It is needed
-        because a list of plain values stays on one line (docs/conventions/lines.md). It is used by
+        because a list of plain values stays on one line (.claude/rules/lines.md). It is used by
         check_wrapped_code() on every C file.
 
         Args:
@@ -1123,7 +1123,7 @@ class CSource(Source):
         A macro has its block, an include guard apart; a function its block with its parts; a
         type its block, and each field or enumerator its line; a constant or a variable its
         block, unless a header declares it, where its block is. A static_assert needs none. It
-        is needed so that nothing in a file goes unexplained (docs/conventions/doxygen.md). It
+        is needed so that nothing in a file goes unexplained (.claude/rules/doxygen.md). It
         runs on every C file, last, as it needs the member groups.
         """
         for position, kind, text, body_start, body_end in self.items():
@@ -1207,7 +1207,7 @@ class CSource(Source):
 
         Fields end with semicolons and enumerators with commas; a nested body or parameter list
         is skipped over. It is needed because every field and enumerator has a /** */ line above
-        it (docs/conventions/doxygen.md). It is used by check_items() on every type.
+        it (.claude/rules/doxygen.md). It is used by check_items() on every type.
 
         Args:
             body_start: the position of the body's opening brace.
@@ -1338,7 +1338,7 @@ class PythonSource(Source):
 
         The docstring has a summary, a paragraph that says what the script does, why it is
         needed and when it runs, and the author and the reviewer on lines of their own
-        (docs/conventions/scripts.md). It is needed so that every script says what it is for,
+        (.claude/rules/scripts.md). It is needed so that every script says what it is for,
         and who wrote and reviewed it. It runs on every Python file.
         """
         docstring = ast.get_docstring(self.tree)
@@ -1448,7 +1448,7 @@ class PythonSource(Source):
         """Checks that every name the script assigns at its top level has a comment right above it.
 
         A constant or a variable of the module is explained where it is defined, as a C
-        constant has its brief (docs/conventions/scripts.md). It is needed so that
+        constant has its brief (.claude/rules/scripts.md). It is needed so that
         no value goes unexplained. It runs on every Python file.
         """
         for statement in self.tree.body:
@@ -1461,7 +1461,7 @@ class PythonSource(Source):
         """Checks that each comment stands on a line of its own, and wraps at COMMENT_COLUMNS.
 
         A comment goes above what it explains, never at the end of a line of code; comments and
-        docstrings wrap at 100 columns (docs/conventions/lines.md). It is needed so that every
+        docstrings wrap at 100 columns (.claude/rules/lines.md). It is needed so that every
         comment reads as a whole, and the code beside it stays plain. It runs on every Python
         file.
         """
@@ -1486,7 +1486,7 @@ class PythonSource(Source):
         opening parenthesis ends its line, each line holds a string literal, and every one but
         the last ends with a line break, and its closing parenthesis starts a line. It is needed
         because a line of code stays one line however long it runs, so its end is never hidden
-        on the next (docs/conventions/lines.md). It runs on every Python file.
+        on the next (.claude/rules/lines.md). It runs on every Python file.
         """
         brackets = []
         last = None
@@ -1595,7 +1595,7 @@ class BashSource(Source):
 
         The comment follows the #! line, if there is one: a summary, a paragraph that says what
         the script does, why it is needed and when it runs, and the author and the reviewer on
-        lines of their own (docs/conventions/scripts.md). It is needed so that every script says
+        lines of their own (.claude/rules/scripts.md). It is needed so that every script says
         what it is for, and who wrote and reviewed it. It runs on every bash file.
         """
         first = 1 if self.lines[0].startswith("#!") else 0
@@ -1614,7 +1614,7 @@ class BashSource(Source):
         """Checks that each comment stands on a line of its own, and wraps at COMMENT_COLUMNS.
 
         A comment goes above what it explains, never at the end of a line of code
-        (docs/conventions/comments.md). It is needed so that every comment reads as a whole, and
+        (.claude/rules/comments.md). It is needed so that every comment reads as a whole, and
         the code beside it stays plain. It runs on every bash file.
         """
         numbers = set()
@@ -1632,7 +1632,7 @@ class BashSource(Source):
         [[ ]] test over several lines show a line wrapped. An array over several lines is a
         table: its "(" ends its line, each entry is on a line of its own, and its ")" starts a
         line. It is needed because a command stays one line however long it runs, so its end is
-        never hidden on the next (docs/conventions/lines.md). It runs on every bash file.
+        never hidden on the next (.claude/rules/lines.md). It runs on every bash file.
         """
         for number in self.joined:
             self.report(number, "a line of code joined to the next by a backslash")
@@ -1795,7 +1795,7 @@ class BashSource(Source):
         """Checks that every setting of a PKGBUILD has a comment right above it.
 
         A setting is a variable the PKGBUILD sets outside its functions, which makepkg reads, so
-        each is explained as a setting in a settings file is (docs/conventions/settings-files.md).
+        each is explained as a setting in a settings file is (.claude/rules/settings-files.md).
         It is needed so that no setting goes unexplained. It runs on every PKGBUILD, after
         check_functions().
         """
