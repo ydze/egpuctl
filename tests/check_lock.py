@@ -7,7 +7,7 @@ system afterwards are compared byte for byte with what the run must do. The mess
 titles, writes in setpci's notation, waits, modules and nvidia-smi call it must make are this
 file's constants. It is needed because the lock is what keeps the laptop from resetting: every
 write, wait and check must be right, and every failure must stop the run before the driver
-loads. It runs as CTest's test run, in every build.
+loads. It runs as CTest's test lock, in every build.
 
 The checks, in the lock's order: the command line, not root and kernel lockdown, udevadm settle,
 the driver loaded already (each of the three explanations, with the time from the kernel log or
@@ -41,7 +41,7 @@ or a folder in its way; a run that stops in its checks leaves it as it was; stat
 back. Last, the closing text on a terminal, R4's syncs, and R2: a run finishes when nobody reads
 what it prints.
 
-Usage: check_run.py EGPUCTL
+Usage: check_lock.py EGPUCTL
 
 EGPUCTL is the egpuctl built. It prints one line per check, then a last line that sums up. Exits
 with 0 when every check passed, 1 otherwise.
@@ -96,7 +96,7 @@ VERSION = "1.0.0-dev"
 # The lock record's path.
 RECORD_FILE = "/run/egpuctl/state.json"
 
-# The registers run writes and checks, by setpci's names: Link Control (ASPM), Link Status,
+# The registers the lock writes and checks, by setpci's names: Link Control (ASPM), Link Status,
 # Link Control 2 and L1 PM Substates Control 1.
 ASPM, LINK_STATUS, LNKCTL2, L1SS = "CAP_EXP+10.w", "CAP_EXP+12.w", "CAP_EXP+30.w", "ECAP_L1PM+08.l"
 

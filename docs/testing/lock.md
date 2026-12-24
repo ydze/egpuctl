@@ -1,8 +1,8 @@
-# The run test
+# The lock test
 
-`tests/check_run.py`, CTest's `run`: `egpuctl link --lock` on fake systems, with `--plan` and without, each on the terminal and with `--json`, each on a fresh system.
+`tests/check_lock.py`, CTest's `lock`: `egpuctl link --lock` on fake systems, with `--plan` and without, each on the terminal and with `--json`, each on a fresh system.
 247 checks, about 115 s: 8.5 s of them for the link that keeps training, 2 s for each run that loads the driver, the wait after udev has settled, and some for the fake modprobe's Python starting.
-Its cases that lock are in `docs/testing/run-cases.md`.
+Its cases that lock are in `docs/testing/lock-cases.md`.
 
 ## What it compares
 

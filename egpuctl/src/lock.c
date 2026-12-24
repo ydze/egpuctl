@@ -1,9 +1,9 @@
 /**
- * @file run.c
- * @brief Implementation of run.h: link --lock, its checks and its five steps, and link --unlock,
+ * @file lock.c
+ * @brief Implementation of lock.h: link --lock, its checks and its five steps, and link --unlock,
  * which shares the lock's checks.
  *
- * @details Implements run.h. link --lock runs its checks, then its five steps, with these around
+ * @details Implements lock.h. link --lock runs its checks, then its five steps, with these around
  * them: the run lock before anything else (H7); the target checked again before each step's
  * writes, before the retrain and before step 4's writes (H1); Ctrl+C and termination signals held
  * from the lock's first write until the driver is checked (R3); the journal synced before the
@@ -13,14 +13,14 @@
  * from what the run's earlier writes would have left (H6). link --unlock comes last, and uses the
  * lock's checks, writes and record. It runs for link --lock, link --unlock and their dry runs.
  *
- * @see run.h
+ * @see lock.h
  *
  * @author Claude Code (Anthropic)
  * @par Reviewer
  * Yuriy Dzera
  */
 
-#include "run.h"
+#include "lock.h"
 
 #include <errno.h>
 #include <fcntl.h>
@@ -403,7 +403,7 @@ static void check_port(void)
  * @details Checks that the driver isn't loaded, finds the eGPU and keeps its sysfs inode for H1,
  * checks that the GPU is unbound and the port a switch's, warns where thunderbolt.clx is on or the
  * block file is missing, shows the eGPU and its path, and checks that both ends can run at GEN. It
- * is needed so that the run changes nothing unless all of these hold. It is used by run_command(),
+ * is needed so that the run changes nothing unless all of these hold. It is used by lock_command(),
  * before the link is shown.
  *
  * @param[in] args  The command line: the GPU given with --gpu, if any.
@@ -528,7 +528,7 @@ static void show_state(void)
 /**
  * @brief Shows the step "Before": the link before anything is written.
  *
- * @details It is used by run_command(), after the checks.
+ * @details It is used by lock_command(), after the checks.
  */
 static void show_before(void)
 {
@@ -747,7 +747,7 @@ static void keep_path_awake(void)
 /**
  * @brief Step 1: the path kept awake, once the target is checked again (H1).
  *
- * @details It is used by run_command(), first of the steps.
+ * @details It is used by lock_command(), first of the steps.
  */
 static void keep_awake(void)
 {
@@ -831,7 +831,7 @@ static void each_link(void (*action)(const char port[static PCI_ADDRESS_SIZE], c
  * now.
  *
  * @details In a dry run the links are as before, so it shows only the writes. It is used by
- * run_command(), after step 1.
+ * lock_command(), after step 1.
  */
 static void aspm_off(void)
 {
@@ -977,7 +977,7 @@ static void check_lock(const char speed[static PCIE_TEXT_SIZE])
  * Retrain Link on the port; then the GPU must answer, at GEN or below. Ctrl+C and termination
  * signals are held from here on (R3), and one that came stops the run at the end of this step. The
  * journal is synced before the retrain (R4), so a reset there still leaves a trace. A dry run
- * shows the writes, and what the run would then check. It is used by run_command(), after step 2.
+ * shows the writes, and what the run would then check. It is used by lock_command(), after step 2.
  */
 static void lock_link(void)
 {
@@ -1130,7 +1130,7 @@ static void check_driver(void)
  * where the driver changed them, and checks the GPU. The journal is synced first (R4), and the
  * signals are still held (R3): one that came stops the run once the driver is checked; after that,
  * they act as they did before the lock. Before its writes, the target is checked again (H1). A dry
- * run shows the programs it would run. It is used by run_command(), after step 3.
+ * run shows the programs it would run. It is used by lock_command(), after step 3.
  *
  * @warning Stops the run if the nvidia module doesn't load.
  */
@@ -1176,7 +1176,7 @@ static void load_driver(void)
  *
  * @details The clocks are egpuctl clock's to set, once the link is locked. Without nvidia-smi, or
  * where it fails, a warning. A dry run shows the program it would run. It is used by
- * run_command(), after step 4.
+ * lock_command(), after step 4.
  */
 static void set_clocks(void)
 {
@@ -1205,7 +1205,7 @@ static void set_clocks(void)
  * them.
  *
  * @details On a terminal, the closing text follows; with --json, the result line. It is used
- * last in run_command(), once every step succeeded.
+ * last in lock_command(), once every step succeeded.
  */
 static void finish(void)
 {
@@ -1227,7 +1227,7 @@ static void finish(void)
     output_done(TXT_RUN_DONE, run.gen, clocks);
 }
 
-void run_command(const struct args *args)
+void lock_command(const struct args *args)
 {
     run.dry_run = args->plan;
     run.force = args->force;

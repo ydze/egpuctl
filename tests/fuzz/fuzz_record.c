@@ -290,7 +290,7 @@ static void check_clock_parse(const char *text)
     FUZZ_CHECK(clock_record_parse(json.text, &clock_again) && clock_same(&clock_record, &clock_again));
 }
 
-// ---- a record as run writes one, from the input's bytes
+// ---- a record as the lock writes one, from the input's bytes
 
 /** @brief The input, read byte by byte into a record's members. */
 struct bytes {

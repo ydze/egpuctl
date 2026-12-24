@@ -1,6 +1,6 @@
 # link --lock
 
-`link --lock GEN`, the lock, as `run.c` does it: it locks the GPU's link at GEN, then loads the driver (`docs/hardware/link-fix.md`).
+`link --lock GEN`, the lock, as `lock.c` does it: it locks the GPU's link at GEN, then loads the driver (`docs/hardware/link-fix.md`).
 Its plan is in `docs/commands/lock-plan.md`, H1, its target checked again, in `docs/commands/lock-recheck.md`, R3, its held signals, in `docs/commands/lock-signals.md`, and its record in `docs/commands/lock-record.md`.
 
 ## Outline

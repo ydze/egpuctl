@@ -10,7 +10,7 @@ The CTest tests, in `tests/`, and the file that describes each.
 | `clock` | `egpuctl clock` and its plans | `docs/testing/clock.md` |
 | `unlock` | `egpuctl link --unlock` and its plan | `docs/testing/unlock.md` |
 | `blocks` | `egpuctl system --prepare` and `--restore`, and their plans | `docs/testing/blocks.md` |
-| `run` | `egpuctl link --lock` and its plan | `docs/testing/run.md`, `docs/testing/run-cases.md` |
+| `lock` | `egpuctl link --lock` and its plan | `docs/testing/lock.md`, `docs/testing/lock-cases.md` |
 | `harness` | egpuctl on the hardware simulator, against its expected files | `docs/testing/harness.md` |
 | `hardening` | What every build of the program must be | `docs/testing/hardening.md` |
 | `fuzz` | Every fuzz target, on a fixed series of inputs | `docs/testing/fuzzing.md`, `docs/testing/fuzz-targets.md` |

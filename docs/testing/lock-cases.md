@@ -1,6 +1,6 @@
-# The run test's cases
+# The lock test's cases
 
-The cases of the `run` test (`docs/testing/run.md`) that lock, without `--plan`.
+The cases of the `lock` test (`docs/testing/lock.md`) that lock, without `--plan`.
 
 - The reference; GEN 3, where the lock doesn't take; a link below GEN; ASPM and L1 substates on; the lock in place; `power/control` on, missing, odd or a folder; power states other than D0; `--force` on a root port.
 - A link that keeps training: its two warnings, after 8.4 s of waits, timed.

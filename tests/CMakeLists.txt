@@ -75,7 +75,7 @@ add_test(NAME blocks COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_D
 
 # egpuctl link --lock on fake systems: its checks and five steps, link --plan lock's plan of
 # every write, which changes nothing, the run lock (H7) and the lock record.
-add_test(NAME run COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_run.py $<TARGET_FILE:egpuctl>)
+add_test(NAME lock COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_lock.py $<TARGET_FILE:egpuctl>)
 
 # The harness: egpuctl on a simulated laptop (fakesystem/hardware.py), each run against its
 # expected file in expected/: what it prints, logs, runs and writes, and every file afterwards.

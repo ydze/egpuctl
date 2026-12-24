@@ -628,7 +628,7 @@
 
 /**
  * @name link --lock: steps
- * The titles of link --lock: its checks, then five steps (run.c).
+ * The titles of link --lock: its checks, then five steps (lock.c).
  */
 /** @{ */
 #define TXT_RUN_STEP_CHECKS "Checks"
@@ -678,7 +678,7 @@
 
 /**
  * @name link --lock: checks
- * The checks before the steps (run.c).
+ * The checks before the steps (lock.c).
  */
 /** @{ */
 /** `%s`: the driver, as the GPU's driver link names it. */
@@ -711,7 +711,7 @@
 
 /**
  * @name link --lock: step 1
- * A device on the path that can't be kept awake, or isn't in D0 once it is (run.c).
+ * A device on the path that can't be kept awake, or isn't in D0 once it is (lock.c).
  */
 /** @{ */
 /** `%s`: the device. */
@@ -722,7 +722,7 @@
 
 /**
  * @name link --lock: step 2
- * Each link once ASPM and L1 substates are off (run.c).
+ * Each link once ASPM and L1 substates are off (lock.c).
  */
 /** @{ */
 /**
@@ -734,7 +734,7 @@
 
 /**
  * @name link --lock: step 3
- * The lock, the retrain and the checks after it (run.c). The lock's writes stop the run when
+ * The lock, the retrain and the checks after it (lock.c). The lock's writes stop the run when
  * they fail.
  */
 /** @{ */
@@ -764,7 +764,7 @@
 
 /**
  * @name link --lock: step 4
- * Loading the driver, and the checks after it (run.c). A module that didn't load gives what
+ * Loading the driver, and the checks after it (lock.c). A module that didn't load gives what
  * modprobe printed as a warning first, if anything.
  */
 /** @{ */
@@ -798,7 +798,7 @@
 
 /**
  * @name link --lock: step 5
- * Persistence mode on, and the clocks and the power left at the driver's defaults (run.c).
+ * Persistence mode on, and the clocks and the power left at the driver's defaults (lock.c).
  */
 /** @{ */
 #define TXT_RUN_SMI_MISSING "nvidia-smi not found; clocks untouched"
@@ -808,7 +808,7 @@
 
 /**
  * @name link --lock: the end
- * The last message of a run that succeeded, and the closing text (run.c).
+ * The last message of a run that succeeded, and the closing text (lock.c).
  */
 /** @{ */
 /**
@@ -831,7 +831,7 @@
 /**
  * @name link: registers that can't be written (H3)
  * A register that can't be read isn't written (H3), and a warning says why before the run goes on
- * or stops. So does a write that fails, which libpci reports (run.c).
+ * or stops. So does a write that fails, which libpci reports (lock.c).
  */
 /** @{ */
 /**
@@ -847,7 +847,7 @@
 /**
  * @name link --lock: the plan
  * What --plan lock shows: each write the run would make, and what it would check after them,
- * which a plan can't (run.c).
+ * which a plan can't (lock.c).
  */
 /** @{ */
 /**
@@ -871,7 +871,7 @@
 /**
  * @name link --unlock
  * Link Control 2 of the port and the GPU back at the PCIe defaults, while no driver is at work on
- * the GPU (run.c). Its checks and the link before are the lock's; its plan, --plan unlock, shows
+ * the GPU (lock.c). Its checks and the link before are the lock's; its plan, --plan unlock, shows
  * the writes in TXT_RUN_WOULD_WRITE's words.
  */
 /** @{ */

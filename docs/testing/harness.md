@@ -35,7 +35,7 @@ Every check also holds egpuctl to these:
 
 - `--update` takes a check whose run differs from its file only in texts: its messages, its closing text, what it printed before its messages and its result's text.
 - It compares the file and the run with those texts masked (`skeleton()`), so a write, a program, a wait or a file that changed fails it.
-- A value inside a message, such as a write in a plan, counts as text to `--update`; the `run` test checks those values against constants of its own.
+- A value inside a message, such as a write in a plan, counts as text to `--update`; the `lock` test checks those values against constants of its own.
 - `--update-all` takes every check that differs, and removes the files no check has.
 - Either writes only once every check passes, or else changes nothing, and `git diff tests/expected` shows the change for review.
 

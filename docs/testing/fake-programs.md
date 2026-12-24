@@ -30,5 +30,5 @@ The fakes of the programs egpuctl runs, on every fake system (`docs/testing/fake
 ## Without the simulator
 
 - Without the simulator, a register keeps what is written to it, and the link never retrains.
-- So in the `run` test a fake program stands in, inside the test's namespace, while egpuctl waits for it: the fake journalctl, which the lock starts right before the retrain (R4), can change config files, move or replace the GPU's folder, put a config file on a read-only mount, or send egpuctl a signal (R3).
+- So in the `lock` test a fake program stands in, inside the test's namespace, while egpuctl waits for it: the fake journalctl, which the lock starts right before the retrain (R4), can change config files, move or replace the GPU's folder, put a config file on a read-only mount, or send egpuctl a signal (R3).
 - A bash prefix before egpuctl can put config files on read-only mounts before it starts, or set its signals.

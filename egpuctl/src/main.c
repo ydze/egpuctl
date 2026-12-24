@@ -21,8 +21,8 @@
 #include "blocks.h"
 #include "clock.h"
 #include "exit_codes.h"
+#include "lock.h"
 #include "output.h"
-#include "run.h"
 #include "status.h"
 #include "texts.h"
 
@@ -160,7 +160,7 @@ int main(int argc, char *argv[])
         if (args.action == ACTION_UNLOCK) {
             unlock_command(&args);
         } else {
-            run_command(&args);
+            lock_command(&args);
         }
         return EXIT_DONE;
 

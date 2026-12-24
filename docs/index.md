@@ -7,7 +7,7 @@ How the docs are written, and what goes in CLAUDE.md, `.claude/` or `docs/`, is 
 
 - The brief, CLAUDE.md, `.claude/rules/`, `.claude/skills/` and the files below: what egpuctl and egpuctl-tray do and why, down to each command's checks, their order, the waits, the register writes and what each message means.
 - The code: how it is done; `egpuctl/src/texts.h` holds every message's exact text.
-- The tests: they pin the behaviour; the harness's expected files in `tests/expected/` hold what each scenario's run does, its messages included, and the `run` and `blocks` tests hold what the lock and prepare must do as constants of their own.
+- The tests: they pin the behaviour; the harness's expected files in `tests/expected/` hold what each scenario's run does, its messages included, and the `lock` and `blocks` tests hold what the lock and prepare must do as constants of their own.
 - Where they disagree, the user says which is right.
 
 The brief replaces the planning conversations of Oct–Nov 2026 and the original design doc, [egpuctl: Design](https://claude.ai/artifact/5FJrusRHRbqMLtW6a2LyUb), which is kept for the user; Claude Code needs neither.
@@ -80,12 +80,12 @@ The brief replaces the planning conversations of Oct–Nov 2026 and the original
 | `docs/testing/clock.md` | The `clock` test: its cases and R3 | When changing `clock` |
 | `docs/testing/unlock.md` | The `unlock` test: what it compares, its cases, what isn't staged | When changing the unlock |
 | `docs/testing/blocks.md` | The `blocks` test: what it compares, prepare's and restore's cases, `--plan restore` | When changing prepare or restore |
-| `docs/testing/run.md` | The `run` test: what it compares, its model, the checks with `--plan` and without, the plan's cases, the block's check | When changing the lock or its plan |
-| `docs/testing/run-cases.md` | The `run` test's cases that lock | When changing the lock |
+| `docs/testing/lock.md` | The `lock` test: what it compares, its model, the checks with `--plan` and without, the plan's cases, the block's check | When changing the lock or its plan |
+| `docs/testing/lock-cases.md` | The `lock` test's cases that lock | When changing the lock |
 | `docs/testing/harness.md` | The harness: its scenarios and checks, an expected file, the rules every check holds egpuctl to, `--update` and `--update-all`, how egpuctl runs in it | When a step adds or changes a scenario, or changes what a run does |
 | `docs/testing/simulator.md` | The hardware simulator: how it starts, what it serves, what the hardware does, a hazard, the timeline and its lines in an expected file | When a step changes the simulator, or what a run writes or waits for |
 | `docs/testing/fakesystem.md` | The fake system: what runs on it, run.sh and its mounts, fakesys.py and the fake devices, what a fake system holds | When a step adds or changes a test, or what egpuctl reads or changes |
-| `docs/testing/fake-programs.md` | The fake programs: program.sh, the fakes that do more (systemctl, update-grub, modprobe's `--show-depends`), the tests' own programs, the `run` test's stand-ins | When a step runs a program, or changes what one is asked |
+| `docs/testing/fake-programs.md` | The fake programs: program.sh, the fakes that do more (systemctl, update-grub, modprobe's `--show-depends`), the tests' own programs, the `lock` test's stand-ins | When a step runs a program, or changes what one is asked |
 | `docs/testing/hardening.md` | The `hardening` test: what every build must be (S1, S2, S4, S5, S7) | When a step changes the build's flags, the libraries, the environment or how programs start |
 | `docs/testing/check.md` | What `./tools/check.sh` runs, in order; the sanitizers and the analyzers; deliberate faults | When a step changes check.sh or the checks a step must pass |
 | `docs/testing/check-docs.md` | What `tools/check_docs.py` checks, in every language and in C, Python and bash | When a step changes check_docs.py, or a rule it checks |

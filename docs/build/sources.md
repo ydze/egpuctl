@@ -23,7 +23,7 @@ The files in `egpuctl/src/`, a C file and its header for each part, and what eac
 | `egpuctl/src/runlock.c`, `runlock.h` | The run lock (H7), /run/egpuctl/lock |
 | `egpuctl/src/nvidia.c`, `nvidia.h` | What nvidia-smi prints: status's query, and the driver's list of clocks |
 | `egpuctl/src/status.c`, `status.h` | The `status` command |
-| `egpuctl/src/run.c`, `run.h` | `link --lock`: its checks, its five steps, the lock record of how it ended, and the plan of each write; `link --unlock` and its plan |
+| `egpuctl/src/lock.c`, `lock.h` | `link --lock`: its checks, its five steps, the lock record of how it ended, and the plan of each write; `link --unlock` and its plan |
 | `egpuctl/src/clock.c`, `clock.h` | `clock --lock` and `clock --unlock`: the clocks through nvidia-smi, from the driver's list, and the clock record |
 | `egpuctl/src/signals.c`, `signals.h` | Ctrl+C and the termination signals held (R3), for the lock, clock and the unlock |
 | `egpuctl/src/exit_codes.h` | The exit codes |

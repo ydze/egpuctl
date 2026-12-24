@@ -9,7 +9,7 @@ it reads or changes anything (S3); and because egpuctl must not be killed when n
 output (R2). It runs as CTest's test cli, in every build.
 
 Every run goes through the fake journal and the fake programs. unit/test_args.c covers the whole
-grammar; check_status.py tests status itself, check_blocks.py system, check_run.py link, and
+grammar; check_status.py tests status itself, check_blocks.py system, check_lock.py link, and
 check_clock.py clock, on fake systems. The helps and the failures are texts.py's.
 
 Usage: check_cli.py EGPUCTL

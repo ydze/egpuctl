@@ -5,7 +5,7 @@ A step leaves this file once it is done, as git holds its account: a development
 
 ## In order
 
-1. The brief's layers on trial: a development step in a fresh session, through the `step` skill, whose last report and `build/logs/context.log` show what the brief missed and what was read for nothing; the brief is fixed from them before more skills are written.
+1. The brief, fixed from its trial, step 32, whose commit says what the brief missed and what was read for nothing; more skills are written only after that.
 2. The audit, in three parts; each reads every file, samples none, and its notes say which files it covered:
     1. Practices: comments' what, why and when, tables in comments, long comments, terminology, English, assumptions that hold on one machine alone, structure; it also takes out the code comments that repeat the docs.
     2. Linters: they need packages the user installs and a Python venv in /tmp, so it starts only with the user's OK.
@@ -18,7 +18,7 @@ A changelog starts with the first release.
 From the user's decisions of Dec 19.
 Their details were in the notes of that day's audit, which are gone, so when a step is planned the user confirms that its decision still stands, and agrees its scope.
 
-- run.c becomes lock.c.
+- The lock's texts, `TXT_RUN_…` in texts.h and `RUN_…` in the tests' copy, become `TXT_LOCK_…` and `LOCK_…`, as `lock.c` and `TXT_UNLOCK_…` are named; from the user's decision of Dec 24, and next.
 - The old CLOCKS `p0` and `low`, which `status` still reads from a lock record (`docs/interface/lock-record.md`), go, with interface version 2.
 - The alternative style in the printed help.
 - The code's wording follows the docs' (`.claude/rules/docs.md`), such as "laptop" and "dry run".

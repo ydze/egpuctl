@@ -40,6 +40,8 @@ add_library(egpuctl_core STATIC
     src/kmsg.h
     src/link.c
     src/link.h
+    src/lock.c
+    src/lock.h
     src/nvidia.c
     src/nvidia.h
     src/output.c
@@ -51,8 +53,6 @@ add_library(egpuctl_core STATIC
     src/program.h
     src/record.c
     src/record.h
-    src/run.c
-    src/run.h
     src/runlock.c
     src/runlock.h
     src/signals.c

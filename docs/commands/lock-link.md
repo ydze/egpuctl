@@ -1,6 +1,6 @@
 # The lock's steps 1 to 3
 
-Steps 1 to 3 of `link --lock` (`docs/commands/lock.md`), as `run.c` makes them: the path kept awake, ASPM and L1 substates off, and the lock.
+Steps 1 to 3 of `link --lock` (`docs/commands/lock.md`), as `lock.c` makes them: the path kept awake, ASPM and L1 substates off, and the lock.
 
 ## The writes
 

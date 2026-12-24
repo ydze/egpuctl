@@ -255,7 +255,7 @@ LOGGED_AFTER = [
 def check_lines(name, words, want):
     """Puts pcie_driver's words into the lines of show_state() and report_link(), and checks them.
 
-    It is needed to show that the words, put together as run.c puts them, give what the user's
+    It is needed to show that the words, put together as lock.c puts them, give what the user's
     machine logged on Nov 22. It is used before and after the lock.
 
     Args:

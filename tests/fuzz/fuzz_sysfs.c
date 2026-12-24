@@ -214,7 +214,7 @@ static void write_file(const uint8_t *data, size_t size)
  *
  * @details Reads the file into buffers of several sizes, each of its own size, and checks the
  * result and the text against naive_read(); a buffer of size 0 must stay untouched. Then reads it
- * as egpu.c and run.c read values, as hex and as Y or N. It is needed because every attribute
+ * as egpu.c and lock.c read values, as hex and as Y or N. It is needed because every attribute
  * egpuctl reads comes through sysfs_read(). It runs for each input, after check_parsers().
  *
  * @param[in] data  The input.
@@ -248,7 +248,7 @@ static void check_read(const uint8_t *data, size_t size)
         free(text);
     }
 
-    // The values read from it, as egpu.c and run.c read them
+    // The values read from it, as egpu.c and lock.c read them
     size_t length = 0;
     const enum sysfs_status read = naive_read(data, size, 32, &length);
     char *text = fuzz_string(data, length);

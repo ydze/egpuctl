@@ -1,6 +1,6 @@
 # link --unlock
 
-`link --unlock`, the unlock, as `run.c` does it: Link Control 2 of the port and the GPU back at the PCIe defaults, while no driver is at work on the GPU.
+`link --unlock`, the unlock, as `lock.c` does it: Link Control 2 of the port and the GPU back at the PCIe defaults, while no driver is at work on the GPU.
 
 ## What it writes
 

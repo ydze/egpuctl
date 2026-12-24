@@ -27,4 +27,4 @@ It isn't written, with the run's warning, and the plan goes on or stops where th
 ## What it runs
 
 No program but udevadm settle, the block's check's `modprobe --show-depends`, which loads nothing, and the journal's sync after a failure; it changes no file.
-The `run` test checks every file of the fake system after each run.
+The `lock` test checks every file of the fake system after each run.

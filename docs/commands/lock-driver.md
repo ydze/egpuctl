@@ -1,6 +1,6 @@
 # The lock's steps 4 and 5, and its end
 
-Steps 4 and 5 of `link --lock` (`docs/commands/lock.md`), as `run.c` makes them: the driver loaded and checked, persistence mode on, and the end of a run that succeeded.
+Steps 4 and 5 of `link --lock` (`docs/commands/lock.md`), as `lock.c` makes them: the driver loaded and checked, persistence mode on, and the end of a run that succeeded.
 
 ## 4/5, the driver
 

@@ -1,5 +1,5 @@
 /**
- * @file run.h
+ * @file lock.h
  * @brief link --lock GEN, which locks the eGPU's link and loads the driver, and link --unlock.
  *
  * @details link --lock runs its checks, shows the link before, then the five steps below. It takes
@@ -29,15 +29,15 @@
  *   5. persistence mode on, the clocks and the power left at the driver's defaults
  * @endverbatim
  *
- * @see run.c
+ * @see lock.c
  *
  * @author Claude Code (Anthropic)
  * @par Reviewer
  * Yuriy Dzera
  */
 
-#ifndef EGPUCTL_RUN_H
-#define EGPUCTL_RUN_H
+#ifndef EGPUCTL_LOCK_H
+#define EGPUCTL_LOCK_H
 
 #include "args.h"
 
@@ -45,7 +45,7 @@
  * @brief Runs link --lock, or with args->plan its dry run, then gives the result line.
  *
  * @details Runs the preflight check, takes the run lock unless it is a dry run, lets udev settle,
- * does the checks, shows the link before, then the five steps, as run.h says. It is needed for
+ * does the checks, shows the link before, then the five steps, as lock.h says. It is needed for
  * egpuctl link --lock. It is used by main() for link --lock and link --plan lock, as args_parse()
  * found them.
  *
@@ -54,7 +54,7 @@
  * @warning Stops, with the reason, where a check fails or a step can't be done; from step 1 on,
  * the lock record says how it ended.
  */
-void run_command(const struct args *args);
+void lock_command(const struct args *args);
 
 /**
  * @brief Runs link --unlock, or with args->plan its plan, then gives the result line.
