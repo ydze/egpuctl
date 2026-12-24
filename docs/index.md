@@ -27,7 +27,7 @@ The brief replaces the planning conversations of Oct–Nov 2026 and the original
 | `docs/plan/next.md` | The work to come, in order; the development steps to come | At the start of every step |
 | `docs/plan/tray-steps.md` | The tray's draft step list | At the tray's go-ahead |
 | `docs/plan/rollout.md` | The four rollout gates and their state; what to do when something goes wrong | When a gate comes up, or something goes wrong |
-| `docs/build/layout.md` | The repository's folders and files, `tests/` and `tools/` among them, the build folder, and what comes with the tray | When a step adds, moves or removes a file |
+| `docs/build/layout.md` | The repository's folders and files, `tests/` and `tools/` among them, the build folder, and what comes with the tray | When a step adds, moves or removes a folder, a tool, a settings file or a part of the fake system; for a test, only where a search finds its name in it |
 | `docs/build/sources.md` | The helper's source files in `egpuctl/src/`, a row each | When a step adds a source file, or needs to know which file does what |
 | `docs/build/cmake.md` | The top `CMakeLists.txt` and `egpuctl/CMakeLists.txt`: the C standard, the options, the versions, the flags and PIE (S7), the analyzers and libFuzzer, the install rules, the helper's library and program | When a step changes a CMake file, a flag or an option |
 | `docs/build/presets.md` | `CMakePresets.json`: each preset's settings; the build, test and workflow presets | When a step changes a preset, or builds or tests in a way of its own |

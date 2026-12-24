@@ -5,7 +5,7 @@ A step leaves this file once it is done, as git holds its account: a development
 
 ## In order
 
-1. The brief, fixed from its trial, step 32, whose commit says what the brief missed and what was read for nothing; more skills are written only after that.
+1. More skills for the brief, beside `.claude/skills/step/SKILL.md`; which ones, the user agrees first.
 2. The audit, in three parts; each reads every file, samples none, and its notes say which files it covered:
     1. Practices: comments' what, why and when, tables in comments, long comments, terminology, English, assumptions that hold on one machine alone, structure; it also takes out the code comments that repeat the docs.
     2. Linters: they need packages the user installs and a Python venv in /tmp, so it starts only with the user's OK.

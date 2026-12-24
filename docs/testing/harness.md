@@ -9,7 +9,7 @@ The hardware it runs on, and each run's timeline, are in `docs/testing/simulator
 - Every check but the 7 of times has its expected file, named after the scenario and the check, such as `lock-laptop.on-the-terminal.txt`; anything that differs from it fails.
 - The scenarios, 38 of them, with 101 checks: the reference and GEN 3, ASPM on, power/control and power states, nvidia-smi and udevadm missing, two GPUs and `--gpu`, a root port and `--force`, the lock the hardware ignores, a link below GEN, the GPU dying at the retrain, a link that keeps training, a slow retrain, the driver undoing the lock and ASPM, retraining at Gen5 or losing the link, modules that don't load, the driver loaded already with each of the three explanations, the other checks that stop the lock, CLx and the block file, not root and lockdown, L1 PM Substates, a GPU function that doesn't answer, and the closing text on a terminal.
 - Then Ctrl+C during the lock and while the driver loads; the box coming back during the lock, and the kernel refusing the port's writes, where loading the driver would be a hazard; udevadm settle hanging; the run lock held; and status, prepare, restore and the command line.
-- The scenarios run side by side, as most of their time is egpuctl's waits: about 45 s in all.
+- The scenarios run side by side, as most of their time is egpuctl's waits: about 18 s in all.
 
 ## An expected file
 
