@@ -12,11 +12,11 @@ Its plan checks the same.
 
 ## Before the driver loads
 
-The failures, with the code `gpu-changed`: `TXT_RUN_GPU_GONE`, `TXT_RUN_GPU_SILENT` and `TXT_RUN_PORT_MOVED`, each ending in `TXT_RUN_CHANGED_END`; for the port, the checks' own two failures again (`docs/commands/lock.md`).
+The failures, with the code `gpu-changed`: `TXT_LOCK_GPU_GONE`, `TXT_LOCK_GPU_SILENT` and `TXT_LOCK_PORT_MOVED`, each ending in `TXT_LOCK_CHANGED_END`; for the port, the checks' own two failures again (`docs/commands/lock.md`).
 
 ## Once the driver is loaded
 
 The lock is lost when the target changed, so the failures say to reboot, with the code `gpu-lost-after-load`, whose next step is a reboot:
 
-- `TXT_RUN_GPU_GONE_LOADED`, and `TXT_RUN_PORT_CHANGED_LOADED` for a port whose path or type changed, each ending in `TXT_RUN_LOST_END`.
-- A GPU that doesn't answer: step 4's own `TXT_RUN_GPU_LOST_AFTER_LOAD`.
+- `TXT_LOCK_GPU_GONE_LOADED`, and `TXT_LOCK_PORT_CHANGED_LOADED` for a port whose path or type changed, each ending in `TXT_LOCK_LOST_END`.
+- A GPU that doesn't answer: step 4's own `TXT_LOCK_GPU_LOST_AFTER_LOAD`.

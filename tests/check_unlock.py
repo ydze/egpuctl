@@ -84,7 +84,7 @@ NO_GPU = ("no-gpu", texts.EGPU_NO_GPU)
 BUSY = ("busy", texts.RUNLOCK_BUSY)
 
 # The failure when the GPU went away or came back since the checks (H1).
-GPU_GONE = ("gpu-changed", texts.RUN_GPU_GONE.format(gpu=GPU))
+GPU_GONE = ("gpu-changed", texts.LOCK_GPU_GONE.format(gpu=GPU))
 
 
 def bound_to(driver):
@@ -195,7 +195,7 @@ def would_write(device, write, now, then):
     Returns:
         The line's text, which ends with "(no change)" when the write changes nothing.
     """
-    return texts.RUN_WOULD_WRITE.format(device=device, write=write, now=f"{now:04x}", then=f"{then:04x}", change=texts.RUN_NO_CHANGE if now == then else "")
+    return texts.LOCK_WOULD_WRITE.format(device=device, write=write, now=f"{now:04x}", then=f"{then:04x}", change=texts.LOCK_NO_CHANGE if now == then else "")
 
 
 def cannot_write(device, write):
@@ -210,7 +210,7 @@ def cannot_write(device, write):
     Returns:
         The warning's text.
     """
-    return texts.RUN_CANNOT_WRITE.format(device=device, write=write, why=texts.RUN_WRITE_REFUSED)
+    return texts.LOCK_CANNOT_WRITE.format(device=device, write=write, why=texts.LOCK_WRITE_REFUSED)
 
 
 # ---- the messages, as (kind, text), and what output.c makes of them
@@ -445,8 +445,8 @@ def checks(path=LAPTOP, functions=(GPU, GPU_AUDIO), dry=False):
         The messages.
     """
     return [
-        step(texts.RUN_STEP_CHECKS + (texts.DRY_RUN_STEP if dry else "")),
-        info(texts.RUN_GPU.format(gpu=path[0], functions=" ".join(functions))),
+        step(texts.LOCK_STEP_CHECKS + (texts.DRY_RUN_STEP if dry else "")),
+        info(texts.LOCK_GPU.format(gpu=path[0], functions=" ".join(functions))),
         info(texts.EGPU_PATH.format(path=" ".join(path))),
     ]
 
@@ -465,7 +465,7 @@ def before(system, path=LAPTOP, dry=False):
     Returns:
         The messages.
     """
-    return [step(texts.RUN_STEP_BEFORE + (texts.DRY_RUN_STEP if dry else "")), *state_lines(system, path)]
+    return [step(texts.LOCK_STEP_BEFORE + (texts.DRY_RUN_STEP if dry else "")), *state_lines(system, path)]
 
 
 def unlocking(system, path=LAPTOP):
@@ -914,9 +914,9 @@ def desktop(system):
 
 
 # The failure when the port above the GPU is a root port.
-NOT_SWITCH = ("not-switch-port", texts.RUN_NOT_SWITCH_PORT.format(port=ROOT_PORT, kind=texts.PCIE_TYPE_ROOT_PORT))
+NOT_SWITCH = ("not-switch-port", texts.LOCK_NOT_SWITCH_PORT.format(port=ROOT_PORT, kind=texts.PCIE_TYPE_ROOT_PORT))
 scenario("a root port above the GPU", desktop, [step("Checks")], fails=NOT_SWITCH)
-scenario("--plan unlock, a root port above the GPU", desktop, [step(texts.RUN_STEP_CHECKS + texts.DRY_RUN_STEP)], fails=NOT_SWITCH, plan=True)
+scenario("--plan unlock, a root port above the GPU", desktop, [step(texts.LOCK_STEP_CHECKS + texts.DRY_RUN_STEP)], fails=NOT_SWITCH, plan=True)
 scenario("--plan unlock --force, a root port above the GPU", desktop, lambda s: (checks(DESKTOP, DESKTOP_FUNCTIONS, dry=True) + before(s, DESKTOP, dry=True) + unlock_plan(s, DESKTOP)), plan=True, args=("--force",))
 scenario("--unlock --force, a root port above the GPU", desktop, lambda s: unlock(s, DESKTOP, DESKTOP_FUNCTIONS), UNLOCK_CALLS, done=unlocked(DESKTOP), record=lambda s: recorded(s, DESKTOP), changes=lambda s: unlocked_files(s, DESKTOP), args=("--force",))
 
@@ -975,7 +975,7 @@ def max_speed_unreadable(device):
 
 
 for plan in (False, True):
-    checks_step = [step(texts.RUN_STEP_CHECKS + (texts.DRY_RUN_STEP if plan else ""))]
+    checks_step = [step(texts.LOCK_STEP_CHECKS + (texts.DRY_RUN_STEP if plan else ""))]
     word = "--plan unlock" if plan else "--unlock"
     scenario(f"{word}: the driver loaded", laptop(driver=True), checks_step, fails=DRIVER_LOADED, plan=plan)
     scenario(f"{word}: the driver loaded, not locked", laptop(locked=False, driver=True), checks_step, fails=DRIVER_LOADED, plan=plan)

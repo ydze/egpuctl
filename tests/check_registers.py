@@ -240,8 +240,8 @@ LOGGED_BEFORE = [
     texts.LINK_NOW.format(link=link(4, 4), gpu_max=speed(5), port_max=speed(4)),
     texts.LINK_DEVICE.format(device=PORT, lnkctl2=lnkctl2(4), aspm=texts.PCIE_ASPM_OFF, l1ss=texts.PCIE_L1SS_NONE),
     texts.LINK_DEVICE.format(device=GPU, lnkctl2=lnkctl2(5), aspm=texts.PCIE_ASPM_OFF, l1ss=texts.PCIE_L1SS_NONE),
-    texts.RUN_LINK.format(port=PORT, device=GPU, port_aspm=texts.PCIE_ASPM_OFF, device_aspm=texts.PCIE_ASPM_OFF, device_l1ss=texts.PCIE_L1SS_NONE),
-    texts.RUN_LINK.format(port=ROOT_PORT, device=SWITCH, port_aspm=texts.PCIE_ASPM_OFF, device_aspm=texts.PCIE_ASPM_OFF, device_l1ss=texts.PCIE_L1SS_NONE),
+    texts.LOCK_LINK.format(port=PORT, device=GPU, port_aspm=texts.PCIE_ASPM_OFF, device_aspm=texts.PCIE_ASPM_OFF, device_l1ss=texts.PCIE_L1SS_NONE),
+    texts.LOCK_LINK.format(port=ROOT_PORT, device=SWITCH, port_aspm=texts.PCIE_ASPM_OFF, device_aspm=texts.PCIE_ASPM_OFF, device_l1ss=texts.PCIE_L1SS_NONE),
 ]
 
 # What it logged after the lock: both targets at Gen4, with autonomous speed changes off.
@@ -280,7 +280,7 @@ def check_lines(name, words, want):
     got = [
         texts.LINK_NOW.format(link=w(GPU, "link"), gpu_max=w(GPU, "max"), port_max=w(PORT, "max")),
         *(texts.LINK_DEVICE.format(device=d, lnkctl2=w(d, "lnkctl2"), aspm=w(d, "aspm"), l1ss=w(d, "l1ss")) for d in (PORT, GPU)),
-        *(texts.RUN_LINK.format(port=p, device=c, port_aspm=w(p, "aspm"), device_aspm=w(c, "aspm"), device_l1ss=w(c, "l1ss")) for p, c in ((PORT, GPU), (ROOT_PORT, SWITCH))),
+        *(texts.LOCK_LINK.format(port=p, device=c, port_aspm=w(p, "aspm"), device_aspm=w(c, "aspm"), device_l1ss=w(c, "l1ss")) for p, c in ((PORT, GPU), (ROOT_PORT, SWITCH))),
     ][:len(want)]
     if got == want:
         ok(f"{name}: in egpuctl's lines, what the user's machine logged")

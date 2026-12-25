@@ -4,8 +4,8 @@ How `link --lock` holds Ctrl+C and the termination signals, SIGINT, SIGTERM, SIG
 
 - Held means blocked (`sigprocmask()`), from the first Link Control 2 write to the end of step 4; a plan holds none.
 - Why: without the hold, Ctrl+C during modprobe would end egpuctl and leave the driver loading on its own, without the checks after the load, so a Link Control 2 or ASPM the driver changed would stay changed.
-- One that came during the lock stops the run at the end of step 3, before anything loads the driver: `TXT_RUN_INTERRUPTED` (`interrupted`).
-- One that came while the driver loaded stops it at the end of step 4, once the driver is checked: `TXT_RUN_INTERRUPTED_LOADED` (`interrupted`).
+- One that came during the lock stops the run at the end of step 3, before anything loads the driver: `TXT_LOCK_INTERRUPTED` (`interrupted`).
+- One that came while the driver loaded stops it at the end of step 4, once the driver is checked: `TXT_LOCK_INTERRUPTED_LOADED` (`interrupted`).
 - A signal egpuctl ignores, as under nohup, or one blocked when egpuctl started, wouldn't have stopped it, so it doesn't count.
 - At the end of step 4 the signal mask from before is back.
 - A failure inside the window ends the run with its own message, the signal dropped.

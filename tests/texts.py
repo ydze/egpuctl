@@ -663,31 +663,31 @@ RESTORE_CLOSING = OUTPUT_BULLET + RESTORE_DONE + (
 # ---- link --lock: steps, the checks then five
 
 # The checks' title.
-RUN_STEP_CHECKS = "Checks"
+LOCK_STEP_CHECKS = "Checks"
 
 # The title of the state before the steps.
-RUN_STEP_BEFORE = "Before"
+LOCK_STEP_BEFORE = "Before"
 
 # Step 1's title.
-RUN_STEP_AWAKE = "Keeping the eGPU path awake (no runtime suspend)"
+LOCK_STEP_AWAKE = "Keeping the eGPU path awake (no runtime suspend)"
 
 # Step 2's title.
-RUN_STEP_ASPM = "Turning off ASPM and L1 substates on the eGPU links"
+LOCK_STEP_ASPM = "Turning off ASPM and L1 substates on the eGPU links"
 
 # Step 3's title; {speed}: the speed to lock at.
-RUN_STEP_LOCK = "Locking the GPU link to {speed}"
+LOCK_STEP_LOCK = "Locking the GPU link to {speed}"
 
 # Step 4's title.
-RUN_STEP_DRIVER = "Loading the NVIDIA driver with runtime D3 off"
+LOCK_STEP_DRIVER = "Loading the NVIDIA driver with runtime D3 off"
 
 # Step 5's title; {clocks}: CLOCKS.
-RUN_STEP_CLOCKS = "Clocks: {clocks}"
+LOCK_STEP_CLOCKS = "Clocks: {clocks}"
 
-# ---- link --lock: the driver loaded already; {when}: RUN_LOADED_AT, or "" if the kernel log
+# ---- link --lock: the driver loaded already; {when}: LOCK_LOADED_AT, or "" if the kernel log
 # doesn't say when it loaded
 
 # The block file missing.
-RUN_LOADED_NO_BLOCK = (
+LOCK_LOADED_NO_BLOCK = (
     "The NVIDIA driver is already loaded{when}.\n"
     "  The boot blacklist only stops automatic loading. Apps that use the NVIDIA libraries load\n"
     "  the driver through NVIDIA's helper (nvidia-modprobe), and that ignores the blacklist.\n"
@@ -695,7 +695,7 @@ RUN_LOADED_NO_BLOCK = (
 )
 
 # The boot blacklist missing.
-RUN_LOADED_NO_BLACKLIST = (
+LOCK_LOADED_NO_BLACKLIST = (
     "The NVIDIA driver is already loaded{when}.\n"
     "  The boot parameters are not active in this boot (they are missing from /proc/cmdline).\n"
     "  Check that 'update-grub' finished without errors ('sudo egpuctl system --prepare' runs it again),\n"
@@ -703,7 +703,7 @@ RUN_LOADED_NO_BLACKLIST = (
 )
 
 # Both blocks in place.
-RUN_LOADED = (
+LOCK_LOADED = (
     "The NVIDIA driver is already loaded{when}, so the link can't be changed safely.\n"
     "  If you already set up the eGPU in this boot, there is nothing to do: 'sudo egpuctl status'\n"
     "  shows the state. Otherwise send the output of:\n"
@@ -711,151 +711,151 @@ RUN_LOADED = (
 )
 
 # Both blocks in place, but modprobe gets past the one for apps.
-RUN_LOADED_SKIPPED = (
+LOCK_LOADED_SKIPPED = (
     "The NVIDIA driver is already loaded{when}, so the link can't be changed safely.\n"
     "  Both blocks are in place, but modprobe gets past the block for apps (see above), so\n"
     "  the driver may have loaded on its own. Fix the block as said above, then reboot."
 )
 
 # When the driver loaded; {seconds}: in seconds after boot.
-RUN_LOADED_AT = " (it was loaded {seconds} s after boot)"
+LOCK_LOADED_AT = " (it was loaded {seconds} s after boot)"
 
 # ---- link --lock: checks
 
 # The GPU bound to a driver; {driver}: the driver.
-RUN_GPU_BOUND = "The GPU is already bound to the '{driver}' driver. Run 'sudo egpuctl system --prepare', reboot, then try again."
+LOCK_GPU_BOUND = "The GPU is already bound to the '{driver}' driver. Run 'sudo egpuctl system --prepare', reboot, then try again."
 
 # The port's PCI Express capability can't be read; {port}: the port.
-RUN_PORT_UNREADABLE = "Cannot read the PCIe capability of {port}"
+LOCK_PORT_UNREADABLE = "Cannot read the PCIe capability of {port}"
 
 # The port isn't a switch's downstream port; {port}: the port, {kind}: its type, as
 # pcie_type_text() names it.
-RUN_NOT_SWITCH_PORT = "{port} above the GPU is a {kind}, not an eGPU switch port. Stopping."
+LOCK_NOT_SWITCH_PORT = "{port} above the GPU is a {kind}, not an eGPU switch port. Stopping."
 
 # USB4's low-power states on.
-RUN_CLX_ON = "USB4 low-power states (CLx) are still enabled; 'sudo egpuctl system --prepare' + reboot turns them off"
+LOCK_CLX_ON = "USB4 low-power states (CLx) are still enabled; 'sudo egpuctl system --prepare' + reboot turns them off"
 
 # The block file not in place.
-RUN_NOT_BLOCKED = "Driver autoload is not fully blocked; run 'sudo egpuctl system --prepare' and reboot"
+LOCK_NOT_BLOCKED = "Driver autoload is not fully blocked; run 'sudo egpuctl system --prepare' and reboot"
 
 # The GPU; {gpu}: the GPU, {functions}: its functions, with a space between.
-RUN_GPU = "GPU {gpu} (functions: {functions})"
+LOCK_GPU = "GPU {gpu} (functions: {functions})"
 
 # GEN above what the link supports; {gen}: GEN.
-RUN_GEN_TOO_HIGH = "Gen{gen} is above what this link supports"
+LOCK_GEN_TOO_HIGH = "Gen{gen} is above what this link supports"
 
 # ---- link --lock: the target changed (H1), the driver not loaded
 
 # Ends each of the texts after it.
-RUN_CHANGED_END = " Nothing more is written, and the driver was NOT loaded. Run it again once the box has settled."
+LOCK_CHANGED_END = " Nothing more is written, and the driver was NOT loaded. Run it again once the box has settled."
 
 # The GPU went away or came back; {gpu}: the GPU.
-RUN_GPU_GONE = "The GPU {gpu} went away or came back since the checks." + RUN_CHANGED_END
+LOCK_GPU_GONE = "The GPU {gpu} went away or came back since the checks." + LOCK_CHANGED_END
 
 # The GPU no longer answers as an NVIDIA GPU; {gpu}: the GPU.
-RUN_GPU_SILENT = "The GPU {gpu} no longer answers as an NVIDIA GPU." + RUN_CHANGED_END
+LOCK_GPU_SILENT = "The GPU {gpu} no longer answers as an NVIDIA GPU." + LOCK_CHANGED_END
 
 # Another port above the GPU; {port}: the port, {gpu}: the GPU.
-RUN_PORT_MOVED = "{port} is no longer the port above the GPU {gpu}." + RUN_CHANGED_END
+LOCK_PORT_MOVED = "{port} is no longer the port above the GPU {gpu}." + LOCK_CHANGED_END
 
 # ---- link --lock: step 1
 
 # A device that can't be kept awake; {device}: the device.
-RUN_AWAKE_FAILED = "Could not disable runtime suspend on {device}"
+LOCK_AWAKE_FAILED = "Could not disable runtime suspend on {device}"
 
 # A device not in D0; {device}: the device, {state}: its power state.
-RUN_NOT_D0 = "{device} is in power state {state} (expected D0)"
+LOCK_NOT_D0 = "{device} is in power state {state} (expected D0)"
 
 # ---- link --lock: step 2
 
 # A link; {port}: the port, {device}: the device below it, then in pcie.c's words
 # {port_aspm}: the port's ASPM, {device_aspm}: the device's, {device_l1ss}: its L1 substates.
-RUN_LINK = "link {port} -> {device}: port {port_aspm}, device {device_aspm}, {device_l1ss}"
+LOCK_LINK = "link {port} -> {device}: port {port_aspm}, device {device_aspm}, {device_l1ss}"
 
 # ---- link --lock: step 3
 
 # Link Control 2 can't be written; {device}: the device.
-RUN_LNKCTL2_FAILED = "Could not write Link Control 2 on {device}"
+LOCK_LNKCTL2_FAILED = "Could not write Link Control 2 on {device}"
 
 # The retrain can't be started; {port}: the port.
-RUN_RETRAIN_FAILED = "Could not trigger link retraining on {port}"
+LOCK_RETRAIN_FAILED = "Could not trigger link retraining on {port}"
 
 # The link still training before the retrain.
-RUN_STILL_TRAINING = "Link was still training before the retrain"
+LOCK_STILL_TRAINING = "Link was still training before the retrain"
 
 # The link not done training after it.
-RUN_TRAINING_TIMEOUT = "Link did not report training finished within 4 s"
+LOCK_TRAINING_TIMEOUT = "Link did not report training finished within 4 s"
 
 # The GPU didn't come back after the retrain.
-RUN_GPU_LOST = "The GPU did not come back after retraining. The driver was NOT loaded. Reboot (box connected) before trying again."
+LOCK_GPU_LOST = "The GPU did not come back after retraining. The driver was NOT loaded. Reboot (box connected) before trying again."
 
 # The link above GEN; {speed}: its speed now.
-RUN_LOCK_NOT_TAKEN = "The link is at {speed}; the lock did not take. The driver was NOT loaded."
+LOCK_NOT_TAKEN = "The link is at {speed}; the lock did not take. The driver was NOT loaded."
 
 # The link below GEN; {speed}: its speed now, {wanted}: the speed GEN asks for.
-RUN_BELOW_GEN = "The link trained at {speed}, below the requested {wanted}"
+LOCK_BELOW_GEN = "The link trained at {speed}, below the requested {wanted}"
 
 # ---- link --lock: Ctrl+C held (R3); {signal}: the signal, such as SIGINT
 
 # Held through the lock.
-RUN_INTERRUPTED = "Stopped by {signal}, held until the lock was done: the link is locked, but the driver was NOT loaded."
+LOCK_INTERRUPTED = "Stopped by {signal}, held until the lock was done: the link is locked, but the driver was NOT loaded."
 
 # Held while the driver loaded.
-RUN_INTERRUPTED_LOADED = "Stopped by {signal}, held until the driver was checked: the link is locked and the driver is loaded, but persistence mode and the clocks were not set."
+LOCK_INTERRUPTED_LOADED = "Stopped by {signal}, held until the driver was checked: the link is locked and the driver is loaded, but persistence mode and the clocks were not set."
 
 # ---- link --lock: step 4
 
 # nvidia didn't load.
-RUN_LOAD_FAILED = "Loading the nvidia module failed (see: sudo dmesg | tail -n 40)"
+LOCK_LOAD_FAILED = "Loading the nvidia module failed (see: sudo dmesg | tail -n 40)"
 
 # Another module didn't load; {module}: the module.
-RUN_MODULE_FAILED = "Loading {module} failed"
+LOCK_MODULE_FAILED = "Loading {module} failed"
 
 # Link Control 2 can't be read; {device}: the device.
-RUN_LNKCTL2_UNREADABLE = "Cannot read Link Control 2 of {device}"
+LOCK_LNKCTL2_UNREADABLE = "Cannot read Link Control 2 of {device}"
 
 # The driver changed Link Control 2; {device}: the device.
-RUN_LNKCTL2_CHANGED = "The driver changed Link Control 2 on {device}; restoring the lock"
+LOCK_LNKCTL2_CHANGED = "The driver changed Link Control 2 on {device}; restoring the lock"
 
 # The driver turned ASPM on again; {device}: the device.
-RUN_ASPM_BACK = "ASPM was re-enabled on {device}; turning it off again"
+LOCK_ASPM_BACK = "ASPM was re-enabled on {device}; turning it off again"
 
 # The GPU stopped answering.
-RUN_GPU_LOST_AFTER_LOAD = "The GPU stopped answering after the driver loaded. Don't start anything on it; reboot."
+LOCK_GPU_LOST_AFTER_LOAD = "The GPU stopped answering after the driver loaded. Don't start anything on it; reboot."
 
 # The link above the lock; {speed}: its speed now.
-RUN_ABOVE_LOCK = "The link is now at {speed}, above the lock. Don't use the eGPU; reboot and report this."
+LOCK_ABOVE_LOCK = "The link is now at {speed}, above the lock. Don't use the eGPU; reboot and report this."
 
 # ---- link --lock: the target changed after the load (H1)
 
 # Ends each of the texts after it.
-RUN_LOST_END = " The driver is loaded, so the lock is lost: nothing more is written. Don't use the eGPU; reboot."
+LOCK_LOST_END = " The driver is loaded, so the lock is lost: nothing more is written. Don't use the eGPU; reboot."
 
 # The GPU went away or came back; {gpu}: the GPU.
-RUN_GPU_GONE_LOADED = "The GPU {gpu} went away or came back since the lock." + RUN_LOST_END
+LOCK_GPU_GONE_LOADED = "The GPU {gpu} went away or came back since the lock." + LOCK_LOST_END
 
 # The port changed; {port}: the port, {gpu}: the GPU.
-RUN_PORT_CHANGED_LOADED = "{port}, the port above the GPU {gpu}, changed since the lock." + RUN_LOST_END
+LOCK_PORT_CHANGED_LOADED = "{port}, the port above the GPU {gpu}, changed since the lock." + LOCK_LOST_END
 
 # ---- link --lock: step 5
 
 # No nvidia-smi.
-RUN_SMI_MISSING = "nvidia-smi not found; clocks untouched"
+LOCK_SMI_MISSING = "nvidia-smi not found; clocks untouched"
 
 # Persistence mode can't be turned on.
-RUN_PERSISTENCE_FAILED = "Could not enable persistence mode"
+LOCK_PERSISTENCE_FAILED = "Could not enable persistence mode"
 
 # The clocks left alone.
-RUN_DEFAULT_CLOCKS = "Clocks and power left at driver defaults"
+LOCK_DEFAULT_CLOCKS = "Clocks and power left at driver defaults"
 
 # ---- link --lock: the end
 
 # The run's last message, and the text of its result line and of the lock record; {gen}: GEN,
 # {clocks}: CLOCKS.
-RUN_DONE = "Setup finished: Gen{gen} lock, clocks={clocks}"
+LOCK_DONE = "Setup finished: Gen{gen} lock, clocks={clocks}"
 
 # The closing text, when stdout is a terminal; {speed}: the speed of the lock.
-RUN_READY = OUTPUT_BULLET + (
+LOCK_READY = OUTPUT_BULLET + (
     "Ready. The eGPU link is locked at {speed} and the NVIDIA driver is loaded.\n"
     "  Start games with prime-run (Steam launch options: prime-run %command%).\n"
     "  If the laptop ever resets, after it boots again run:\n"
@@ -866,41 +866,41 @@ RUN_READY = OUTPUT_BULLET + (
 # ---- link: registers that can't be written (H3)
 
 # A write that can't be made; {device}: the device, {write}: the write, in setpci's notation,
-# {why}: RUN_NOT_ANSWERING, RUN_NO_REGISTER or RUN_WRITE_REFUSED.
-RUN_CANNOT_WRITE = "Cannot write {device} {write}: {why}"
+# {why}: LOCK_NOT_ANSWERING, LOCK_NO_REGISTER or LOCK_WRITE_REFUSED.
+LOCK_CANNOT_WRITE = "Cannot write {device} {write}: {why}"
 
 # Why: the device doesn't answer.
-RUN_NOT_ANSWERING = "it doesn't answer"
+LOCK_NOT_ANSWERING = "it doesn't answer"
 
 # Why: it hasn't the register.
-RUN_NO_REGISTER = "it doesn't have that register"
+LOCK_NO_REGISTER = "it doesn't have that register"
 
 # Why: libpci reports the write failed.
-RUN_WRITE_REFUSED = "the write failed"
+LOCK_WRITE_REFUSED = "the write failed"
 
 # ---- link --lock: the plan
 
 # A write; {device}: the device, {write}: the write, in setpci's notation or as
-# power/control=on, {now}: what is there, {then}: what it leaves, {change}: RUN_NO_CHANGE or "".
-RUN_WOULD_WRITE = "Would write {device} {write}: {now} -> {then}{change}"
+# power/control=on, {now}: what is there, {then}: what it leaves, {change}: LOCK_NO_CHANGE or "".
+LOCK_WOULD_WRITE = "Would write {device} {write}: {now} -> {then}{change}"
 
 # Ends a write that changes nothing.
-RUN_NO_CHANGE = " (no change)"
+LOCK_NO_CHANGE = " (no change)"
 
 # Stands in for what a file holds when it can't be read.
-RUN_UNREADABLE = "unreadable"
+LOCK_UNREADABLE = "unreadable"
 
 # The checks after the retrain; {speed}: the speed to lock at.
-RUN_WOULD_CHECK_LOCK = "Would then wait for the link to train and check that the GPU answers, at {speed} or below"
+LOCK_WOULD_CHECK_LOCK = "Would then wait for the link to train and check that the GPU answers, at {speed} or below"
 
 # The checks once the driver is loaded.
-RUN_WOULD_CHECK_DRIVER = "Would then keep the path awake, restore the lock and turn ASPM off again where the driver changed them, and check that the GPU still answers"
+LOCK_WOULD_CHECK_DRIVER = "Would then keep the path awake, restore the lock and turn ASPM off again where the driver changed them, and check that the GPU still answers"
 
 # What step 5 would do with the clocks.
-RUN_WOULD_KEEP_CLOCKS = "Would leave clocks and power at driver defaults"
+LOCK_WOULD_KEEP_CLOCKS = "Would leave clocks and power at driver defaults"
 
 # The lock record; {file}: its file.
-RUN_WOULD_RECORD = "Would record how the run ended in {file}"
+LOCK_WOULD_RECORD = "Would record how the run ended in {file}"
 
 # ---- link --unlock
 

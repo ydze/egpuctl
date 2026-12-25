@@ -6,7 +6,7 @@ How `program.c` runs the programs egpuctl needs (S4, R1).
 
 - Only the programs in one table, each by its absolute path in `/usr/bin` (on Manjaro `/bin`, `/sbin` and `/usr/sbin` lead there): `journalctl`, `sync`, `modprobe`, `udevadm`, `nvidia-smi`, `systemctl`, `update-grub` and `grub-mkconfig`.
 - The first argument is the program's name, as a shell passes it: `/usr/bin/modprobe` is a link to kmod, which acts by that name.
-- `program_installed()` tells whether one is there: a regular file egpuctl may execute. One it can't execute counts as missing, so egpuctl never starts a program only to fail: `TXT_RUN_SMI_MISSING`, say, or grub-mkconfig in place of update-grub.
+- `program_installed()` tells whether one is there: a regular file egpuctl may execute. One it can't execute counts as missing, so egpuctl never starts a program only to fail: `TXT_LOCK_SMI_MISSING`, say, or grub-mkconfig in place of update-grub.
 - `sync` is a program here, not a call to `sync()`: a sync that hangs on a disk then has a time limit like everything else (R1), and the tests never flush the real disks.
 - The journal's sync is `journalctl --sync` (10 s) then `sync` (60 s); each command's other programs have their limits in its file under `docs/commands/`.
 

@@ -12,13 +12,13 @@
 ## The start and the checks
 
 1. The preflight (`docs/commands/preflight.md`), then, but for a plan, the run lock (H7).
-2. `TXT_RUN_STEP_CHECKS`, in this order:
+2. `TXT_LOCK_STEP_CHECKS`, in this order:
     1. The driver loaded: `TXT_UNLOCK_DRIVER_LOADED` (`driver-already-loaded`).
     2. The eGPU, found as the lock finds it, `--gpu` too, with its failures.
     3. The GPU bound to any driver: `TXT_UNLOCK_GPU_BOUND` (`gpu-bound`).
     4. The port a switch downstream port, unless `--force`, with the lock's failures (`docs/commands/lock.md`).
-    5. `TXT_RUN_GPU` and the path; then the Max Link Speed of the port and of the GPU, read before anything changes: one that reads as 0 stops it, `TXT_UNLOCK_NO_MAX` (`write-failed`).
-3. `TXT_RUN_STEP_BEFORE`: `show_state()`, as for the lock.
+    5. `TXT_LOCK_GPU` and the path; then the Max Link Speed of the port and of the GPU, read before anything changes: one that reads as 0 stops it, `TXT_UNLOCK_NO_MAX` (`write-failed`).
+3. `TXT_LOCK_STEP_BEFORE`: `show_state()`, as for the lock.
 
 No udevadm settle, block's check or the lock's two warnings, which are about the driver to come.
 

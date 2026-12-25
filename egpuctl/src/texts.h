@@ -631,35 +631,35 @@
  * The titles of link --lock: its checks, then five steps (lock.c).
  */
 /** @{ */
-#define TXT_RUN_STEP_CHECKS "Checks"
-#define TXT_RUN_STEP_BEFORE "Before"
-#define TXT_RUN_STEP_AWAKE "Keeping the eGPU path awake (no runtime suspend)"
-#define TXT_RUN_STEP_ASPM "Turning off ASPM and L1 substates on the eGPU links"
+#define TXT_LOCK_STEP_CHECKS "Checks"
+#define TXT_LOCK_STEP_BEFORE "Before"
+#define TXT_LOCK_STEP_AWAKE "Keeping the eGPU path awake (no runtime suspend)"
+#define TXT_LOCK_STEP_ASPM "Turning off ASPM and L1 substates on the eGPU links"
 /** `%s`: the speed to lock at, such as "16GT/s (Gen4)". */
-#define TXT_RUN_STEP_LOCK "Locking the GPU link to %s"
-#define TXT_RUN_STEP_DRIVER "Loading the NVIDIA driver with runtime D3 off"
+#define TXT_LOCK_STEP_LOCK "Locking the GPU link to %s"
+#define TXT_LOCK_STEP_DRIVER "Loading the NVIDIA driver with runtime D3 off"
 /** `%s`: CLOCKS. */
-#define TXT_RUN_STEP_CLOCKS "Clocks: %s"
+#define TXT_LOCK_STEP_CLOCKS "Clocks: %s"
 /** @} */
 
 /**
  * @name link --lock: the driver loaded already
  * Why the driver could load: one failure for each block that is missing, then one for both in
- * place. In each, `%s` is TXT_RUN_LOADED_AT, or "" if the kernel log doesn't say when the driver
+ * place. In each, `%s` is TXT_LOCK_LOADED_AT, or "" if the kernel log doesn't say when the driver
  * loaded.
  */
 /** @{ */
-#define TXT_RUN_LOADED_NO_BLOCK \
+#define TXT_LOCK_LOADED_NO_BLOCK \
     "The NVIDIA driver is already loaded%s.\n" \
     "  The boot blacklist only stops automatic loading. Apps that use the NVIDIA libraries load\n" \
     "  the driver through NVIDIA's helper (nvidia-modprobe), and that ignores the blacklist.\n" \
     "  Fix: run 'sudo egpuctl system --prepare', which blocks that too, then reboot."
-#define TXT_RUN_LOADED_NO_BLACKLIST \
+#define TXT_LOCK_LOADED_NO_BLACKLIST \
     "The NVIDIA driver is already loaded%s.\n" \
     "  The boot parameters are not active in this boot (they are missing from /proc/cmdline).\n" \
     "  Check that 'update-grub' finished without errors ('sudo egpuctl system --prepare' runs it again),\n" \
     "  then reboot."
-#define TXT_RUN_LOADED \
+#define TXT_LOCK_LOADED \
     "The NVIDIA driver is already loaded%s, so the link can't be changed safely.\n" \
     "  If you already set up the eGPU in this boot, there is nothing to do: 'sudo egpuctl status'\n" \
     "  shows the state. Otherwise send the output of:\n" \
@@ -668,12 +668,12 @@
  * Both blocks in place, but modprobe gets past the one for apps, which the warnings before it
  * say.
  */
-#define TXT_RUN_LOADED_SKIPPED \
+#define TXT_LOCK_LOADED_SKIPPED \
     "The NVIDIA driver is already loaded%s, so the link can't be changed safely.\n" \
     "  Both blocks are in place, but modprobe gets past the block for apps (see above), so\n" \
     "  the driver may have loaded on its own. Fix the block as said above, then reboot."
 /** `%lld`: when the driver loaded, in seconds after boot. */
-#define TXT_RUN_LOADED_AT " (it was loaded %lld s after boot)"
+#define TXT_LOCK_LOADED_AT " (it was loaded %lld s after boot)"
 /** @} */
 
 /**
@@ -682,31 +682,31 @@
  */
 /** @{ */
 /** `%s`: the driver, as the GPU's driver link names it. */
-#define TXT_RUN_GPU_BOUND "The GPU is already bound to the '%s' driver. Run 'sudo egpuctl system --prepare', reboot, then try again."
+#define TXT_LOCK_GPU_BOUND "The GPU is already bound to the '%s' driver. Run 'sudo egpuctl system --prepare', reboot, then try again."
 /** `%s`: the port above the GPU. */
-#define TXT_RUN_PORT_UNREADABLE "Cannot read the PCIe capability of %s"
+#define TXT_LOCK_PORT_UNREADABLE "Cannot read the PCIe capability of %s"
 /** `%s`: the port; `%s`: its Device/Port Type, as pcie_type_text() names it. */
-#define TXT_RUN_NOT_SWITCH_PORT "%s above the GPU is a %s, not an eGPU switch port. Stopping."
-#define TXT_RUN_CLX_ON "USB4 low-power states (CLx) are still enabled; 'sudo egpuctl system --prepare' + reboot turns them off"
-#define TXT_RUN_NOT_BLOCKED "Driver autoload is not fully blocked; run 'sudo egpuctl system --prepare' and reboot"
+#define TXT_LOCK_NOT_SWITCH_PORT "%s above the GPU is a %s, not an eGPU switch port. Stopping."
+#define TXT_LOCK_CLX_ON "USB4 low-power states (CLx) are still enabled; 'sudo egpuctl system --prepare' + reboot turns them off"
+#define TXT_LOCK_NOT_BLOCKED "Driver autoload is not fully blocked; run 'sudo egpuctl system --prepare' and reboot"
 /** `%s`: the GPU; `%s`: its functions, with a space between. */
-#define TXT_RUN_GPU "GPU %s (functions: %s)"
+#define TXT_LOCK_GPU "GPU %s (functions: %s)"
 /** `%u`: GEN. */
-#define TXT_RUN_GEN_TOO_HIGH "Gen%u is above what this link supports"
+#define TXT_LOCK_GEN_TOO_HIGH "Gen%u is above what this link supports"
 /** @} */
 
 /**
  * @name link --lock: the target changed (H1)
  * Before each step that writes, and before the retrain, the target is checked again, and egpuctl
- * stops with the code gpu-changed. `%s`: the GPU; for TXT_RUN_PORT_MOVED, `%s`: the port, then the
+ * stops with the code gpu-changed. `%s`: the GPU; for TXT_LOCK_PORT_MOVED, `%s`: the port, then the
  * GPU.
  */
 /** @{ */
 /** Ends each of the texts after it. */
-#define TXT_RUN_CHANGED_END " Nothing more is written, and the driver was NOT loaded. Run it again once the box has settled."
-#define TXT_RUN_GPU_GONE "The GPU %s went away or came back since the checks." TXT_RUN_CHANGED_END
-#define TXT_RUN_GPU_SILENT "The GPU %s no longer answers as an NVIDIA GPU." TXT_RUN_CHANGED_END
-#define TXT_RUN_PORT_MOVED "%s is no longer the port above the GPU %s." TXT_RUN_CHANGED_END
+#define TXT_LOCK_CHANGED_END " Nothing more is written, and the driver was NOT loaded. Run it again once the box has settled."
+#define TXT_LOCK_GPU_GONE "The GPU %s went away or came back since the checks." TXT_LOCK_CHANGED_END
+#define TXT_LOCK_GPU_SILENT "The GPU %s no longer answers as an NVIDIA GPU." TXT_LOCK_CHANGED_END
+#define TXT_LOCK_PORT_MOVED "%s is no longer the port above the GPU %s." TXT_LOCK_CHANGED_END
 /** @} */
 
 /**
@@ -715,9 +715,9 @@
  */
 /** @{ */
 /** `%s`: the device. */
-#define TXT_RUN_AWAKE_FAILED "Could not disable runtime suspend on %s"
+#define TXT_LOCK_AWAKE_FAILED "Could not disable runtime suspend on %s"
 /** `%s`: the device; `%s`: its power state. */
-#define TXT_RUN_NOT_D0 "%s is in power state %s (expected D0)"
+#define TXT_LOCK_NOT_D0 "%s is in power state %s (expected D0)"
 /** @} */
 
 /**
@@ -729,7 +729,7 @@
  * `%s`: the port; `%s`: the device below it; then in pcie.c's words, `%s`: the port's ASPM; `%s`:
  * the device's; `%s`: the device's L1 substates.
  */
-#define TXT_RUN_LINK "link %s -> %s: port %s, device %s, %s"
+#define TXT_LOCK_LINK "link %s -> %s: port %s, device %s, %s"
 /** @} */
 
 /**
@@ -739,16 +739,16 @@
  */
 /** @{ */
 /** `%s`: the device. */
-#define TXT_RUN_LNKCTL2_FAILED "Could not write Link Control 2 on %s"
+#define TXT_LOCK_LNKCTL2_FAILED "Could not write Link Control 2 on %s"
 /** `%s`: the device. */
-#define TXT_RUN_RETRAIN_FAILED "Could not trigger link retraining on %s"
-#define TXT_RUN_STILL_TRAINING "Link was still training before the retrain"
-#define TXT_RUN_TRAINING_TIMEOUT "Link did not report training finished within 4 s"
-#define TXT_RUN_GPU_LOST "The GPU did not come back after retraining. The driver was NOT loaded. Reboot (box connected) before trying again."
+#define TXT_LOCK_RETRAIN_FAILED "Could not trigger link retraining on %s"
+#define TXT_LOCK_STILL_TRAINING "Link was still training before the retrain"
+#define TXT_LOCK_TRAINING_TIMEOUT "Link did not report training finished within 4 s"
+#define TXT_LOCK_GPU_LOST "The GPU did not come back after retraining. The driver was NOT loaded. Reboot (box connected) before trying again."
 /** `%s`: the speed the link is at now. */
-#define TXT_RUN_LOCK_NOT_TAKEN "The link is at %s; the lock did not take. The driver was NOT loaded."
+#define TXT_LOCK_NOT_TAKEN "The link is at %s; the lock did not take. The driver was NOT loaded."
 /** `%s`: the speed the link is at now; `%s`: the speed GEN asks for. */
-#define TXT_RUN_BELOW_GEN "The link trained at %s, below the requested %s"
+#define TXT_LOCK_BELOW_GEN "The link trained at %s, below the requested %s"
 /** @} */
 
 /**
@@ -758,8 +758,8 @@
  * such as "SIGINT".
  */
 /** @{ */
-#define TXT_RUN_INTERRUPTED "Stopped by %s, held until the lock was done: the link is locked, but the driver was NOT loaded."
-#define TXT_RUN_INTERRUPTED_LOADED "Stopped by %s, held until the driver was checked: the link is locked and the driver is loaded, but persistence mode and the clocks were not set."
+#define TXT_LOCK_INTERRUPTED "Stopped by %s, held until the lock was done: the link is locked, but the driver was NOT loaded."
+#define TXT_LOCK_INTERRUPTED_LOADED "Stopped by %s, held until the driver was checked: the link is locked and the driver is loaded, but persistence mode and the clocks were not set."
 /** @} */
 
 /**
@@ -768,32 +768,32 @@
  * modprobe printed as a warning first, if anything.
  */
 /** @{ */
-#define TXT_RUN_LOAD_FAILED "Loading the nvidia module failed (see: sudo dmesg | tail -n 40)"
+#define TXT_LOCK_LOAD_FAILED "Loading the nvidia module failed (see: sudo dmesg | tail -n 40)"
 /** `%s`: the module. */
-#define TXT_RUN_MODULE_FAILED "Loading %s failed"
+#define TXT_LOCK_MODULE_FAILED "Loading %s failed"
 /** `%s`: the device. */
-#define TXT_RUN_LNKCTL2_UNREADABLE "Cannot read Link Control 2 of %s"
+#define TXT_LOCK_LNKCTL2_UNREADABLE "Cannot read Link Control 2 of %s"
 /** `%s`: the device. */
-#define TXT_RUN_LNKCTL2_CHANGED "The driver changed Link Control 2 on %s; restoring the lock"
+#define TXT_LOCK_LNKCTL2_CHANGED "The driver changed Link Control 2 on %s; restoring the lock"
 /** `%s`: the device. */
-#define TXT_RUN_ASPM_BACK "ASPM was re-enabled on %s; turning it off again"
-#define TXT_RUN_GPU_LOST_AFTER_LOAD "The GPU stopped answering after the driver loaded. Don't start anything on it; reboot."
+#define TXT_LOCK_ASPM_BACK "ASPM was re-enabled on %s; turning it off again"
+#define TXT_LOCK_GPU_LOST_AFTER_LOAD "The GPU stopped answering after the driver loaded. Don't start anything on it; reboot."
 /** `%s`: the speed the link is at now. */
-#define TXT_RUN_ABOVE_LOCK "The link is now at %s, above the lock. Don't use the eGPU; reboot and report this."
+#define TXT_LOCK_ABOVE_LOCK "The link is now at %s, above the lock. Don't use the eGPU; reboot and report this."
 /** @} */
 
 /**
  * @name link --lock: the target changed after the load (H1)
  * Once the driver is loaded, before step 4's writes: the lock is lost then, so these say to
  * reboot, with the code gpu-lost-after-load, and a GPU that doesn't answer gets
- * TXT_RUN_GPU_LOST_AFTER_LOAD. `%s`: the GPU; for TXT_RUN_PORT_CHANGED_LOADED, `%s`: the port,
+ * TXT_LOCK_GPU_LOST_AFTER_LOAD. `%s`: the GPU; for TXT_LOCK_PORT_CHANGED_LOADED, `%s`: the port,
  * then the GPU.
  */
 /** @{ */
 /** Ends each of the texts after it. */
-#define TXT_RUN_LOST_END " The driver is loaded, so the lock is lost: nothing more is written. Don't use the eGPU; reboot."
-#define TXT_RUN_GPU_GONE_LOADED "The GPU %s went away or came back since the lock." TXT_RUN_LOST_END
-#define TXT_RUN_PORT_CHANGED_LOADED "%s, the port above the GPU %s, changed since the lock." TXT_RUN_LOST_END
+#define TXT_LOCK_LOST_END " The driver is loaded, so the lock is lost: nothing more is written. Don't use the eGPU; reboot."
+#define TXT_LOCK_GPU_GONE_LOADED "The GPU %s went away or came back since the lock." TXT_LOCK_LOST_END
+#define TXT_LOCK_PORT_CHANGED_LOADED "%s, the port above the GPU %s, changed since the lock." TXT_LOCK_LOST_END
 /** @} */
 
 /**
@@ -801,9 +801,9 @@
  * Persistence mode on, and the clocks and the power left at the driver's defaults (lock.c).
  */
 /** @{ */
-#define TXT_RUN_SMI_MISSING "nvidia-smi not found; clocks untouched"
-#define TXT_RUN_PERSISTENCE_FAILED "Could not enable persistence mode"
-#define TXT_RUN_DEFAULT_CLOCKS "Clocks and power left at driver defaults"
+#define TXT_LOCK_SMI_MISSING "nvidia-smi not found; clocks untouched"
+#define TXT_LOCK_PERSISTENCE_FAILED "Could not enable persistence mode"
+#define TXT_LOCK_DEFAULT_CLOCKS "Clocks and power left at driver defaults"
 /** @} */
 
 /**
@@ -815,12 +815,12 @@
  * The run's last message, and the text of its result line and of the lock record. `%u`: GEN;
  * `%s`: CLOCKS, "none".
  */
-#define TXT_RUN_DONE "Setup finished: Gen%u lock, clocks=%s"
+#define TXT_LOCK_DONE "Setup finished: Gen%u lock, clocks=%s"
 /**
  * The closing text, when stdout is a terminal: how to use the eGPU, and where to look should the
  * laptop reset. `%s`: the speed of the lock.
  */
-#define TXT_RUN_READY \
+#define TXT_LOCK_READY \
     TXT_OUTPUT_BULLET "Ready. The eGPU link is locked at %s and the NVIDIA driver is loaded.\n" \
     "  Start games with prime-run (Steam launch options: prime-run %%command%%).\n" \
     "  If the laptop ever resets, after it boots again run:\n" \
@@ -835,13 +835,13 @@
  */
 /** @{ */
 /**
- * `%s`: the device; `%s`: the write, in setpci's notation; `%s`: TXT_RUN_NOT_ANSWERING,
- * TXT_RUN_NO_REGISTER or TXT_RUN_WRITE_REFUSED.
+ * `%s`: the device; `%s`: the write, in setpci's notation; `%s`: TXT_LOCK_NOT_ANSWERING,
+ * TXT_LOCK_NO_REGISTER or TXT_LOCK_WRITE_REFUSED.
  */
-#define TXT_RUN_CANNOT_WRITE "Cannot write %s %s: %s"
-#define TXT_RUN_NOT_ANSWERING "it doesn't answer"
-#define TXT_RUN_NO_REGISTER "it doesn't have that register"
-#define TXT_RUN_WRITE_REFUSED "the write failed"
+#define TXT_LOCK_CANNOT_WRITE "Cannot write %s %s: %s"
+#define TXT_LOCK_NOT_ANSWERING "it doesn't answer"
+#define TXT_LOCK_NO_REGISTER "it doesn't have that register"
+#define TXT_LOCK_WRITE_REFUSED "the write failed"
 /** @} */
 
 /**
@@ -853,26 +853,26 @@
 /**
  * A write. `%s`: the device; `%s`: the write, in setpci's notation, such as
  * "CAP_EXP+30.w=0024:002f", or the file and what goes into it, "power/control=on"; `%s`: what is
- * there now; `%s`: what the write leaves there; `%s`: TXT_RUN_NO_CHANGE or "".
+ * there now; `%s`: what the write leaves there; `%s`: TXT_LOCK_NO_CHANGE or "".
  */
-#define TXT_RUN_WOULD_WRITE "Would write %s %s: %s -> %s%s"
-#define TXT_RUN_NO_CHANGE " (no change)"
+#define TXT_LOCK_WOULD_WRITE "Would write %s %s: %s -> %s%s"
+#define TXT_LOCK_NO_CHANGE " (no change)"
 /** Stands in for what a file holds when it can't be read. */
-#define TXT_RUN_UNREADABLE "unreadable"
+#define TXT_LOCK_UNREADABLE "unreadable"
 /** `%s`: the speed to lock at. */
-#define TXT_RUN_WOULD_CHECK_LOCK "Would then wait for the link to train and check that the GPU answers, at %s or below"
-#define TXT_RUN_WOULD_CHECK_DRIVER "Would then keep the path awake, restore the lock and turn ASPM off again where the driver changed them, and check that the GPU still answers"
+#define TXT_LOCK_WOULD_CHECK_LOCK "Would then wait for the link to train and check that the GPU answers, at %s or below"
+#define TXT_LOCK_WOULD_CHECK_DRIVER "Would then keep the path awake, restore the lock and turn ASPM off again where the driver changed them, and check that the GPU still answers"
 /** What step 5 would do with the clocks. */
-#define TXT_RUN_WOULD_KEEP_CLOCKS "Would leave clocks and power at driver defaults"
+#define TXT_LOCK_WOULD_KEEP_CLOCKS "Would leave clocks and power at driver defaults"
 /** `%s`: the lock record's file. */
-#define TXT_RUN_WOULD_RECORD "Would record how the run ended in %s"
+#define TXT_LOCK_WOULD_RECORD "Would record how the run ended in %s"
 /** @} */
 
 /**
  * @name link --unlock
  * Link Control 2 of the port and the GPU back at the PCIe defaults, while no driver is at work on
  * the GPU (lock.c). Its checks and the link before are the lock's; its plan, --plan unlock, shows
- * the writes in TXT_RUN_WOULD_WRITE's words.
+ * the writes in TXT_LOCK_WOULD_WRITE's words.
  */
 /** @{ */
 #define TXT_UNLOCK_STEP "Unlocking the GPU link"

@@ -329,21 +329,21 @@ static void record_run(enum result_code code, const char *text)
 [[noreturn]] static void fail_driver_loaded(void)
 {
     // Room for any number of seconds.
-    char when[sizeof TXT_RUN_LOADED_AT + 24] = "";
+    char when[sizeof TXT_LOCK_LOADED_AT + 24] = "";
     long long seconds = 0;
     if (kmsg_find(DRIVER_LOADING, &seconds)) {
-        (void)snprintf(when, sizeof when, TXT_RUN_LOADED_AT, seconds);
+        (void)snprintf(when, sizeof when, TXT_LOCK_LOADED_AT, seconds);
     }
     if (!host_block_file_active()) {
-        output_fail(RESULT_DRIVER_ALREADY_LOADED, TXT_RUN_LOADED_NO_BLOCK, when);
+        output_fail(RESULT_DRIVER_ALREADY_LOADED, TXT_LOCK_LOADED_NO_BLOCK, when);
     }
     if (!host_boot_blacklist_active()) {
-        output_fail(RESULT_DRIVER_ALREADY_LOADED, TXT_RUN_LOADED_NO_BLACKLIST, when);
+        output_fail(RESULT_DRIVER_ALREADY_LOADED, TXT_LOCK_LOADED_NO_BLACKLIST, when);
     }
     if (host_check_block() == HOST_BLOCK_SKIPPED) {
-        output_fail(RESULT_DRIVER_ALREADY_LOADED, TXT_RUN_LOADED_SKIPPED, when);
+        output_fail(RESULT_DRIVER_ALREADY_LOADED, TXT_LOCK_LOADED_SKIPPED, when);
     }
-    output_fail(RESULT_DRIVER_ALREADY_LOADED, TXT_RUN_LOADED, when);
+    output_fail(RESULT_DRIVER_ALREADY_LOADED, TXT_LOCK_LOADED, when);
 }
 
 /**
@@ -369,7 +369,7 @@ static void check_unbound(void)
     if (run.unlock) {
         output_fail(RESULT_GPU_BOUND, TXT_UNLOCK_GPU_BOUND, shown);
     }
-    output_fail(RESULT_GPU_BOUND, TXT_RUN_GPU_BOUND, shown);
+    output_fail(RESULT_GPU_BOUND, TXT_LOCK_GPU_BOUND, shown);
 }
 
 /**
@@ -387,12 +387,12 @@ static void check_port(void)
 {
     unsigned type = 0;
     if (!pcie_port_type(run.egpu.port, &type)) {
-        output_fail(RESULT_PORT_UNREADABLE, TXT_RUN_PORT_UNREADABLE, run.egpu.port);
+        output_fail(RESULT_PORT_UNREADABLE, TXT_LOCK_PORT_UNREADABLE, run.egpu.port);
     }
     if (type != PCIE_PORT_TYPE_DOWNSTREAM && !run.force) {
         char name[PCIE_TEXT_SIZE];
         pcie_type_text(name, type);
-        output_fail(RESULT_NOT_SWITCH_PORT, TXT_RUN_NOT_SWITCH_PORT, run.egpu.port, name);
+        output_fail(RESULT_NOT_SWITCH_PORT, TXT_LOCK_NOT_SWITCH_PORT, run.egpu.port, name);
     }
 }
 
@@ -413,7 +413,7 @@ static void check_port(void)
  */
 static void check(const struct args *args)
 {
-    output_step(0, STEPS, run.dry_run ? TXT_RUN_STEP_CHECKS TXT_DRY_RUN_STEP : TXT_RUN_STEP_CHECKS);
+    output_step(0, STEPS, run.dry_run ? TXT_LOCK_STEP_CHECKS TXT_DRY_RUN_STEP : TXT_LOCK_STEP_CHECKS);
     if (host_driver_loaded()) {
         fail_driver_loaded();
     }
@@ -431,10 +431,10 @@ static void check(const struct args *args)
     // Only a Y warns: without the parameter, thunderbolt isn't loaded, so it can't use CLx.
     bool clx = false;
     if (sysfs_read_yes_no(THUNDERBOLT_CLX, &clx) == SYSFS_OK && clx) {
-        output_warn(TXT_RUN_CLX_ON);
+        output_warn(TXT_LOCK_CLX_ON);
     }
     if (!host_block_file_active()) {
-        output_warn(TXT_RUN_NOT_BLOCKED);
+        output_warn(TXT_LOCK_NOT_BLOCKED);
     } else {
         // Whether modprobe runs it. Its warnings say what is wrong; the driver isn't loaded yet,
         // so the run goes on, as after the warning above.
@@ -443,7 +443,7 @@ static void check(const struct args *args)
 
     char list[EGPU_LIST_SIZE];
     egpu_join(list, run.egpu.functions, run.egpu.function_count);
-    output_info(TXT_RUN_GPU, run.egpu.gpu, list);
+    output_info(TXT_LOCK_GPU, run.egpu.gpu, list);
     egpu_join(list, run.egpu.path, run.egpu.path_length);
     output_info(TXT_EGPU_PATH, list);
 
@@ -451,7 +451,7 @@ static void check(const struct args *args)
     const unsigned port_max = pcie_max_speed(run.egpu.port);
     const unsigned gpu_max = pcie_max_speed(run.egpu.gpu);
     if (run.gen > port_max || run.gen > gpu_max) {
-        output_fail(RESULT_GEN_TOO_HIGH, TXT_RUN_GEN_TOO_HIGH, run.gen);
+        output_fail(RESULT_GEN_TOO_HIGH, TXT_LOCK_GEN_TOO_HIGH, run.gen);
     }
 }
 
@@ -485,30 +485,30 @@ static void check_target(enum moment moment)
     long long inode = 0;
     if (!record_inode(run.egpu.gpu, &inode) || inode != run.inode) {
         if (loaded) {
-            output_fail(RESULT_GPU_LOST_AFTER_LOAD, TXT_RUN_GPU_GONE_LOADED, run.egpu.gpu);
+            output_fail(RESULT_GPU_LOST_AFTER_LOAD, TXT_LOCK_GPU_GONE_LOADED, run.egpu.gpu);
         }
-        output_fail(RESULT_GPU_CHANGED, TXT_RUN_GPU_GONE, run.egpu.gpu);
+        output_fail(RESULT_GPU_CHANGED, TXT_LOCK_GPU_GONE, run.egpu.gpu);
     }
     uint32_t vendor = 0;
     if (pcie_read(run.egpu.gpu, PCIE_REG_VENDOR_ID, &vendor) != PCIE_OK || vendor != EGPU_VENDOR_NVIDIA) {
         if (loaded) {
-            output_fail(RESULT_GPU_LOST_AFTER_LOAD, TXT_RUN_GPU_LOST_AFTER_LOAD);
+            output_fail(RESULT_GPU_LOST_AFTER_LOAD, TXT_LOCK_GPU_LOST_AFTER_LOAD);
         }
-        output_fail(RESULT_GPU_CHANGED, TXT_RUN_GPU_SILENT, run.egpu.gpu);
+        output_fail(RESULT_GPU_CHANGED, TXT_LOCK_GPU_SILENT, run.egpu.gpu);
     }
     // Static, as it is over 4 KB.
     static struct egpu now;
     const bool same_port = egpu_find(run.egpu.gpu, &now) == EGPU_FOUND && strcmp(now.port, run.egpu.port) == 0;
     if (!loaded) {
         if (!same_port) {
-            output_fail(RESULT_GPU_CHANGED, TXT_RUN_PORT_MOVED, run.egpu.port, run.egpu.gpu);
+            output_fail(RESULT_GPU_CHANGED, TXT_LOCK_PORT_MOVED, run.egpu.port, run.egpu.gpu);
         }
         check_port();
         return;
     }
     unsigned type = 0;
     if (!same_port || !pcie_port_type(run.egpu.port, &type) || (type != PCIE_PORT_TYPE_DOWNSTREAM && !run.force)) {
-        output_fail(RESULT_GPU_LOST_AFTER_LOAD, TXT_RUN_PORT_CHANGED_LOADED, run.egpu.port, run.egpu.gpu);
+        output_fail(RESULT_GPU_LOST_AFTER_LOAD, TXT_LOCK_PORT_CHANGED_LOADED, run.egpu.port, run.egpu.gpu);
     }
 }
 
@@ -532,7 +532,7 @@ static void show_state(void)
  */
 static void show_before(void)
 {
-    output_step(0, STEPS, run.dry_run ? TXT_RUN_STEP_BEFORE TXT_DRY_RUN_STEP : TXT_RUN_STEP_BEFORE);
+    output_step(0, STEPS, run.dry_run ? TXT_LOCK_STEP_BEFORE TXT_DRY_RUN_STEP : TXT_LOCK_STEP_BEFORE);
     show_state();
 }
 
@@ -562,7 +562,7 @@ static void show_before(void)
 }
 
 /**
- * @brief Gives why a register wasn't written, in TXT_RUN_CANNOT_WRITE's words.
+ * @brief Gives why a register wasn't written, in TXT_LOCK_CANNOT_WRITE's words.
  *
  * @details It is used for the warning of a write that wasn't made.
  *
@@ -576,14 +576,14 @@ static void show_before(void)
     // PCIE_OK: it was written, so not reached.
     case PCIE_OK:
     case PCIE_UNREADABLE:
-        return TXT_RUN_NOT_ANSWERING;
+        return TXT_LOCK_NOT_ANSWERING;
     case PCIE_ABSENT:
-        return TXT_RUN_NO_REGISTER;
+        return TXT_LOCK_NO_REGISTER;
     case PCIE_WRITE_FAILED:
-        return TXT_RUN_WRITE_REFUSED;
+        return TXT_LOCK_WRITE_REFUSED;
     }
     // Not reached: -Wswitch makes sure every status is above.
-    return TXT_RUN_NOT_ANSWERING;
+    return TXT_LOCK_NOT_ANSWERING;
 }
 
 /**
@@ -613,7 +613,7 @@ static void show_before(void)
     *written = 0;
     const enum pcie_status status = run.dry_run ? read_register(address, reg, &old) : pcie_write(address, reg, value, mask, written);
     if (status != PCIE_OK) {
-        output_warn(TXT_RUN_CANNOT_WRITE, address, write, why_not_written(status));
+        output_warn(TXT_LOCK_CANNOT_WRITE, address, write, why_not_written(status));
         return false;
     }
     if (!run.dry_run) {
@@ -625,7 +625,7 @@ static void show_before(void)
     char then[PCIE_TEXT_SIZE];
     pcie_hex(now, reg, old);
     pcie_hex(then, reg, result);
-    output_info(TXT_RUN_WOULD_WRITE, address, write, now, then, result == old ? TXT_RUN_NO_CHANGE : "");
+    output_info(TXT_LOCK_WOULD_WRITE, address, write, now, then, result == old ? TXT_LOCK_NO_CHANGE : "");
     struct planned *planned = planned_for(address);
     if (planned != nullptr) {
         planned->set[reg] = true;
@@ -676,14 +676,14 @@ static void keep_device_awake(const char address[static PCI_ADDRESS_SIZE])
     if (!run.dry_run) {
         // "on" and a line break, as echo writes it; the kernel takes it with or without one.
         if (!sysfs_write(path, AWAKE_LINE)) {
-            output_warn(TXT_RUN_AWAKE_FAILED, address);
+            output_warn(TXT_LOCK_AWAKE_FAILED, address);
         }
         return;
     }
     struct planned *planned = planned_for(address);
     char now[16];
     char shown[ARGS_SHOWN_SIZE];
-    const char *old = TXT_RUN_UNREADABLE;
+    const char *old = TXT_LOCK_UNREADABLE;
     if (planned != nullptr && planned->awake) {
         old = AWAKE;
     } else if (sysfs_read(path, now, sizeof now) == SYSFS_OK) {
@@ -692,7 +692,7 @@ static void keep_device_awake(const char address[static PCI_ADDRESS_SIZE])
     }
     char write[sizeof POWER_CONTROL + sizeof AWAKE];
     (void)snprintf(write, sizeof write, "%s=%s", POWER_CONTROL, AWAKE);
-    output_info(TXT_RUN_WOULD_WRITE, address, write, old, AWAKE, strcmp(old, AWAKE) == 0 ? TXT_RUN_NO_CHANGE : "");
+    output_info(TXT_LOCK_WOULD_WRITE, address, write, old, AWAKE, strcmp(old, AWAKE) == 0 ? TXT_LOCK_NO_CHANGE : "");
     if (planned != nullptr) {
         planned->awake = true;
     }
@@ -719,8 +719,8 @@ static void check_full_power(void)
             continue;
         }
         char shown[ARGS_SHOWN_SIZE];
-        args_show(shown, status == SYSFS_OK ? state : TXT_RUN_UNREADABLE);
-        output_warn(TXT_RUN_NOT_D0, address, shown);
+        args_show(shown, status == SYSFS_OK ? state : TXT_LOCK_UNREADABLE);
+        output_warn(TXT_LOCK_NOT_D0, address, shown);
     }
 }
 
@@ -751,7 +751,7 @@ static void keep_path_awake(void)
  */
 static void keep_awake(void)
 {
-    output_step(1, STEPS, run.dry_run ? TXT_RUN_STEP_AWAKE TXT_DRY_RUN_STEP : TXT_RUN_STEP_AWAKE);
+    output_step(1, STEPS, run.dry_run ? TXT_LOCK_STEP_AWAKE TXT_DRY_RUN_STEP : TXT_LOCK_STEP_AWAKE);
     check_target(BEFORE_LOAD);
     keep_path_awake();
 }
@@ -804,7 +804,7 @@ static void report_link(const char port[static PCI_ADDRESS_SIZE], const char dev
     pcie_aspm_line(port_aspm, port);
     pcie_aspm_line(device_aspm, device);
     pcie_l1ss_line(l1ss, device);
-    output_info(TXT_RUN_LINK, port, device, port_aspm, device_aspm, l1ss);
+    output_info(TXT_LOCK_LINK, port, device, port_aspm, device_aspm, l1ss);
 }
 
 /**
@@ -835,7 +835,7 @@ static void each_link(void (*action)(const char port[static PCI_ADDRESS_SIZE], c
  */
 static void aspm_off(void)
 {
-    output_step(2, STEPS, run.dry_run ? TXT_RUN_STEP_ASPM TXT_DRY_RUN_STEP : TXT_RUN_STEP_ASPM);
+    output_step(2, STEPS, run.dry_run ? TXT_LOCK_STEP_ASPM TXT_DRY_RUN_STEP : TXT_LOCK_STEP_ASPM);
     check_target(BEFORE_LOAD);
     each_link(aspm_off_link);
     if (!run.dry_run) {
@@ -890,9 +890,9 @@ static void stop_if_held(bool loaded)
         return;
     }
     if (loaded) {
-        output_fail(RESULT_INTERRUPTED, TXT_RUN_INTERRUPTED_LOADED, held);
+        output_fail(RESULT_INTERRUPTED, TXT_LOCK_INTERRUPTED_LOADED, held);
     }
-    output_fail(RESULT_INTERRUPTED, TXT_RUN_INTERRUPTED, held);
+    output_fail(RESULT_INTERRUPTED, TXT_LOCK_INTERRUPTED, held);
 }
 
 /**
@@ -918,10 +918,10 @@ static void stop_if_held(bool loaded)
 static void write_lock(void)
 {
     if (!write_register_value(run.egpu.port, PCIE_REG_LINK_CONTROL_2, lock_value(), PCIE_LINK_CONTROL_2_LOCK, &run.port_lnkctl2)) {
-        output_fail(RESULT_WRITE_FAILED, TXT_RUN_LNKCTL2_FAILED, run.egpu.port);
+        output_fail(RESULT_WRITE_FAILED, TXT_LOCK_LNKCTL2_FAILED, run.egpu.port);
     }
     if (!write_register_value(run.egpu.gpu, PCIE_REG_LINK_CONTROL_2, lock_value(), PCIE_LINK_CONTROL_2_LOCK, &run.gpu_lnkctl2)) {
-        output_fail(RESULT_WRITE_FAILED, TXT_RUN_LNKCTL2_FAILED, run.egpu.gpu);
+        output_fail(RESULT_WRITE_FAILED, TXT_LOCK_LNKCTL2_FAILED, run.egpu.gpu);
     }
     run.locked = true;
 }
@@ -939,7 +939,7 @@ static void retrain(void)
 {
     check_target(BEFORE_LOAD);
     if (!write_register(run.egpu.port, PCIE_REG_LINK_CONTROL, PCIE_LINK_CONTROL_RETRAIN_LINK, PCIE_LINK_CONTROL_RETRAIN_LINK)) {
-        output_fail(RESULT_WRITE_FAILED, TXT_RUN_RETRAIN_FAILED, run.egpu.port);
+        output_fail(RESULT_WRITE_FAILED, TXT_LOCK_RETRAIN_FAILED, run.egpu.port);
     }
 }
 
@@ -957,16 +957,16 @@ static void retrain(void)
 static void check_lock(const char speed[static PCIE_TEXT_SIZE])
 {
     if (!link_alive(&run.egpu)) {
-        output_fail(RESULT_GPU_LOST_AFTER_RETRAIN, TXT_RUN_GPU_LOST);
+        output_fail(RESULT_GPU_LOST_AFTER_RETRAIN, TXT_LOCK_GPU_LOST);
     }
     const unsigned current = pcie_current_speed(run.egpu.gpu);
     char now[PCIE_TEXT_SIZE];
     pcie_speed_text(now, current);
     if (current > run.gen) {
-        output_fail(RESULT_LOCK_NOT_TAKEN, TXT_RUN_LOCK_NOT_TAKEN, now);
+        output_fail(RESULT_LOCK_NOT_TAKEN, TXT_LOCK_NOT_TAKEN, now);
     }
     if (current < run.gen) {
-        output_warn(TXT_RUN_BELOW_GEN, now, speed);
+        output_warn(TXT_LOCK_BELOW_GEN, now, speed);
     }
 }
 
@@ -983,24 +983,24 @@ static void lock_link(void)
 {
     char speed[PCIE_TEXT_SIZE];
     pcie_speed_text(speed, run.gen);
-    output_step(3, STEPS, run.dry_run ? TXT_RUN_STEP_LOCK TXT_DRY_RUN_STEP : TXT_RUN_STEP_LOCK, speed);
+    output_step(3, STEPS, run.dry_run ? TXT_LOCK_STEP_LOCK TXT_DRY_RUN_STEP : TXT_LOCK_STEP_LOCK, speed);
     check_target(BEFORE_LOAD);
     if (run.dry_run) {
         write_lock();
         retrain();
-        output_info(TXT_RUN_WOULD_CHECK_LOCK, speed);
+        output_info(TXT_LOCK_WOULD_CHECK_LOCK, speed);
         return;
     }
     signals_hold();
     write_lock();
     if (!wait_training()) {
-        output_warn(TXT_RUN_STILL_TRAINING);
+        output_warn(TXT_LOCK_STILL_TRAINING);
     }
     output_sync();
     retrain();
     pause_for(AFTER_RETRAIN);
     if (!wait_training()) {
-        output_warn(TXT_RUN_TRAINING_TIMEOUT);
+        output_warn(TXT_LOCK_TRAINING_TIMEOUT);
     }
     pause_for(AFTER_TRAINING);
     check_lock(speed);
@@ -1068,11 +1068,11 @@ static void restore_lock(void)
     for (size_t i = 0; i < ARRAY_SIZE(locked); i++) {
         uint32_t value = 0;
         if (pcie_read(locked[i].address, PCIE_REG_LINK_CONTROL_2, &value) != PCIE_OK) {
-            output_warn(TXT_RUN_LNKCTL2_UNREADABLE, locked[i].address);
+            output_warn(TXT_LOCK_LNKCTL2_UNREADABLE, locked[i].address);
             continue;
         }
         if ((value & PCIE_LINK_CONTROL_2_LOCK) != lock_value()) {
-            output_warn(TXT_RUN_LNKCTL2_CHANGED, locked[i].address);
+            output_warn(TXT_LOCK_LNKCTL2_CHANGED, locked[i].address);
             uint32_t written = 0;
             if (write_register_value(locked[i].address, PCIE_REG_LINK_CONTROL_2, lock_value(), PCIE_LINK_CONTROL_2_LOCK, &written)) {
                 *locked[i].written = written;
@@ -1093,7 +1093,7 @@ static void aspm_off_again(void)
     for (size_t i = 0; i < ARRAY_SIZE(devices); i++) {
         uint32_t control = 0;
         if (pcie_read(devices[i], PCIE_REG_LINK_CONTROL, &control) == PCIE_OK && (control & PCIE_LINK_CONTROL_ASPM_CONTROL) != 0) {
-            output_warn(TXT_RUN_ASPM_BACK, devices[i]);
+            output_warn(TXT_LOCK_ASPM_BACK, devices[i]);
             each_link(aspm_off_link);
             return;
         }
@@ -1111,13 +1111,13 @@ static void aspm_off_again(void)
 static void check_driver(void)
 {
     if (!link_alive(&run.egpu)) {
-        output_fail(RESULT_GPU_LOST_AFTER_LOAD, TXT_RUN_GPU_LOST_AFTER_LOAD);
+        output_fail(RESULT_GPU_LOST_AFTER_LOAD, TXT_LOCK_GPU_LOST_AFTER_LOAD);
     }
     const unsigned current = pcie_current_speed(run.egpu.gpu);
     if (current > run.gen) {
         char now[PCIE_TEXT_SIZE];
         pcie_speed_text(now, current);
-        output_warn(TXT_RUN_ABOVE_LOCK, now);
+        output_warn(TXT_LOCK_ABOVE_LOCK, now);
     }
     show_state();
 }
@@ -1137,24 +1137,24 @@ static void check_driver(void)
 static void load_driver(void)
 {
     if (run.dry_run) {
-        output_step(4, STEPS, TXT_RUN_STEP_DRIVER TXT_DRY_RUN_STEP);
+        output_step(4, STEPS, TXT_LOCK_STEP_DRIVER TXT_DRY_RUN_STEP);
         for (size_t i = 0; i < ARRAY_SIZE(MODULES); i++) {
             program_would_run(PROGRAM_MODPROBE, MODULES[i]);
         }
         if (program_installed(PROGRAM_UDEVADM)) {
             program_would_run(PROGRAM_UDEVADM, SETTLE_AFTER_LOAD);
         }
-        output_info(TXT_RUN_WOULD_CHECK_DRIVER);
+        output_info(TXT_LOCK_WOULD_CHECK_DRIVER);
         return;
     }
-    output_step(4, STEPS, TXT_RUN_STEP_DRIVER);
+    output_step(4, STEPS, TXT_LOCK_STEP_DRIVER);
     output_sync();
     if (!load_module(MODULES[0])) {
-        output_fail(RESULT_DRIVER_LOAD_FAILED, TXT_RUN_LOAD_FAILED);
+        output_fail(RESULT_DRIVER_LOAD_FAILED, TXT_LOCK_LOAD_FAILED);
     }
     for (size_t i = 1; i < ARRAY_SIZE(MODULES); i++) {
         if (!load_module(MODULES[i])) {
-            output_warn(TXT_RUN_MODULE_FAILED, MODULES[i][1]);
+            output_warn(TXT_LOCK_MODULE_FAILED, MODULES[i][1]);
         }
     }
     settle(SETTLE_AFTER_LOAD, SETTLE_AFTER_LOAD_LIMIT);
@@ -1180,22 +1180,22 @@ static void load_driver(void)
  */
 static void set_clocks(void)
 {
-    output_step(5, STEPS, run.dry_run ? TXT_RUN_STEP_CLOCKS TXT_DRY_RUN_STEP : TXT_RUN_STEP_CLOCKS, args_clocks_name(CLOCKS_NONE));
+    output_step(5, STEPS, run.dry_run ? TXT_LOCK_STEP_CLOCKS TXT_DRY_RUN_STEP : TXT_LOCK_STEP_CLOCKS, args_clocks_name(CLOCKS_NONE));
     if (!program_installed(PROGRAM_NVIDIA_SMI)) {
-        output_warn(TXT_RUN_SMI_MISSING);
+        output_warn(TXT_LOCK_SMI_MISSING);
         return;
     }
     if (run.dry_run) {
         program_would_run(PROGRAM_NVIDIA_SMI, PERSISTENCE);
-        output_info(TXT_RUN_WOULD_KEEP_CLOCKS);
+        output_info(TXT_LOCK_WOULD_KEEP_CLOCKS);
         return;
     }
     // Its output discarded, as the warning says what matters. Static, as it is 64 KB.
     static struct program_result result;
     if (!program_run(PROGRAM_NVIDIA_SMI, PERSISTENCE, PROGRAM_DISCARD, SMI_LIMIT, &result)) {
-        output_warn(TXT_RUN_PERSISTENCE_FAILED);
+        output_warn(TXT_LOCK_PERSISTENCE_FAILED);
     }
-    output_info(TXT_RUN_DEFAULT_CLOCKS);
+    output_info(TXT_LOCK_DEFAULT_CLOCKS);
 }
 
 // ---- The end.
@@ -1211,8 +1211,8 @@ static void finish(void)
 {
     const char *clocks = args_clocks_name(CLOCKS_NONE);
     char done[OUTPUT_MESSAGE_SIZE];
-    (void)snprintf(done, sizeof done, TXT_RUN_DONE, run.gen, clocks);
-    output_info(TXT_RUN_DONE, run.gen, clocks);
+    (void)snprintf(done, sizeof done, TXT_LOCK_DONE, run.gen, clocks);
+    output_info(TXT_LOCK_DONE, run.gen, clocks);
     // The run has succeeded.
     output_on_fail(nullptr);
     record_run(RESULT_DONE, done);
@@ -1222,9 +1222,9 @@ static void finish(void)
     if (isatty(STDOUT_FILENO) == 1) {
         char speed[PCIE_TEXT_SIZE];
         pcie_speed_text(speed, run.gen);
-        output_closing(TXT_RUN_READY, speed);
+        output_closing(TXT_LOCK_READY, speed);
     }
-    output_done(TXT_RUN_DONE, run.gen, clocks);
+    output_done(TXT_LOCK_DONE, run.gen, clocks);
 }
 
 void lock_command(const struct args *args)
@@ -1254,7 +1254,7 @@ void lock_command(const struct args *args)
         finish();
         return;
     }
-    output_info(TXT_RUN_WOULD_RECORD, RECORD_FILE);
+    output_info(TXT_LOCK_WOULD_RECORD, RECORD_FILE);
     pcie_close();
     output_closing(TXT_DRY_RUN_CLOSING);
     output_done(TXT_DRY_RUN_DONE);
@@ -1276,7 +1276,7 @@ void lock_command(const struct args *args)
  */
 static void check_unlock(const struct args *args)
 {
-    output_step(0, 0, run.dry_run ? TXT_RUN_STEP_CHECKS TXT_DRY_RUN_STEP : TXT_RUN_STEP_CHECKS);
+    output_step(0, 0, run.dry_run ? TXT_LOCK_STEP_CHECKS TXT_DRY_RUN_STEP : TXT_LOCK_STEP_CHECKS);
     if (host_driver_loaded()) {
         output_fail(RESULT_DRIVER_ALREADY_LOADED, TXT_UNLOCK_DRIVER_LOADED);
     }
@@ -1293,7 +1293,7 @@ static void check_unlock(const struct args *args)
 
     char list[EGPU_LIST_SIZE];
     egpu_join(list, run.egpu.functions, run.egpu.function_count);
-    output_info(TXT_RUN_GPU, run.egpu.gpu, list);
+    output_info(TXT_LOCK_GPU, run.egpu.gpu, list);
     egpu_join(list, run.egpu.path, run.egpu.path_length);
     output_info(TXT_EGPU_PATH, list);
 
@@ -1421,7 +1421,7 @@ void unlock_command(const struct args *args)
         runlock_take();
     }
     check_unlock(args);
-    output_step(0, 0, run.dry_run ? TXT_RUN_STEP_BEFORE TXT_DRY_RUN_STEP : TXT_RUN_STEP_BEFORE);
+    output_step(0, 0, run.dry_run ? TXT_LOCK_STEP_BEFORE TXT_DRY_RUN_STEP : TXT_LOCK_STEP_BEFORE);
     show_state();
     unlock_link();
     finish_unlock();

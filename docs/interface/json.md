@@ -15,7 +15,7 @@ What egpuctl prints on stdout with `--json`, which the tray reads: the lines (`o
 ```
 
 - A step gives a step line, a message an info line, a warning a warn line and a failure the result line; a program's output lines are messages (`docs/helper/programs.md`).
-- In a step line, `n` 0 is a step without a number, such as `TXT_RUN_STEP_CHECKS`, and `total` 0 a command without numbered steps.
+- In a step line, `n` 0 is a step without a number, such as `TXT_LOCK_STEP_CHECKS`, and `total` 0 a command without numbered steps.
 - Every run's last line is its result line, on success too, `"ok":true,"code":"done"` (`docs/helper/output.md`); `ok` is true exactly when `code` is `done`.
 - Each command's file gives its result line's text.
 - A command that reports data adds its members to its result line: `version` (`docs/interface/version.md`) and `status` (`docs/interface/status-json.md`).

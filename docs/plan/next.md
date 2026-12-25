@@ -17,7 +17,6 @@ A changelog starts with the first release.
 From the user's decisions of Dec 19.
 Their details were in the notes of that day's audit, which are gone, so when a step is planned the user confirms that its decision still stands, and agrees its scope.
 
-- The lock's texts, `TXT_RUN_…` in texts.h and `RUN_…` in the tests' copy, become `TXT_LOCK_…` and `LOCK_…`, as `lock.c` and `TXT_UNLOCK_…` are named; from the user's decision of Dec 24, and next.
 - The old CLOCKS `p0` and `low`, which `status` still reads from a lock record (`docs/interface/lock-record.md`), go, with interface version 2.
 - The alternative style in the printed help.
 - The code's wording follows the docs' (`.claude/rules/docs.md`), such as "laptop" and "dry run".

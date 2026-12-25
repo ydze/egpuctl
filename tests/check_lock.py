@@ -112,13 +112,13 @@ LOCKDOWN = ("lockdown", texts.PREFLIGHT_LOCKDOWN)
 NO_GPU = ("no-gpu", texts.EGPU_NO_GPU)
 
 # The failure when the GPU doesn't come back after the retrain.
-GPU_LOST = ("gpu-lost-after-retrain", texts.RUN_GPU_LOST)
+GPU_LOST = ("gpu-lost-after-retrain", texts.LOCK_GPU_LOST)
 
 # The failure in step 4 when nvidia doesn't load.
-LOAD_FAILED = ("driver-load-failed", texts.RUN_LOAD_FAILED)
+LOAD_FAILED = ("driver-load-failed", texts.LOCK_LOAD_FAILED)
 
 # The failure when the GPU stops answering after the driver loaded.
-GPU_LOST_AFTER_LOAD = ("gpu-lost-after-load", texts.RUN_GPU_LOST_AFTER_LOAD)
+GPU_LOST_AFTER_LOAD = ("gpu-lost-after-load", texts.LOCK_GPU_LOST_AFTER_LOAD)
 
 # The clocks of step 5 and of the run's last line: link --lock leaves them at the driver's
 # defaults; the clock command sets them.
@@ -221,22 +221,22 @@ PERSISTENCE = "-pm 1"
 SEVERAL = ("several-gpus", texts.EGPU_SEVERAL_GPUS.format(gpus="0000:03:00.0 0000:0a:00.0", more=""))
 
 # What the plan says of the lock record, at its end.
-WOULD_RECORD = texts.RUN_WOULD_RECORD.format(file=RECORD_FILE)
+WOULD_RECORD = texts.LOCK_WOULD_RECORD.format(file=RECORD_FILE)
 
 # H1's failure when the GPU went away or came back after the checks.
-GPU_GONE = ("gpu-changed", texts.RUN_GPU_GONE.format(gpu=GPU))
+GPU_GONE = ("gpu-changed", texts.LOCK_GPU_GONE.format(gpu=GPU))
 
 # H1's failure when the GPU no longer answers as an NVIDIA GPU.
-GPU_SILENT = ("gpu-changed", texts.RUN_GPU_SILENT.format(gpu=GPU))
+GPU_SILENT = ("gpu-changed", texts.LOCK_GPU_SILENT.format(gpu=GPU))
 
 # H1's failure when the port above the GPU is another one.
-PORT_MOVED = ("gpu-changed", texts.RUN_PORT_MOVED.format(port=PORT, gpu=GPU))
+PORT_MOVED = ("gpu-changed", texts.LOCK_PORT_MOVED.format(port=PORT, gpu=GPU))
 
 # H1's failure, the driver loaded, when the GPU went away or came back since the lock.
-GPU_GONE_LOADED = ("gpu-lost-after-load", texts.RUN_GPU_GONE_LOADED.format(gpu=GPU))
+GPU_GONE_LOADED = ("gpu-lost-after-load", texts.LOCK_GPU_GONE_LOADED.format(gpu=GPU))
 
 # H1's failure, the driver loaded, when the port changed since the lock.
-PORT_CHANGED_LOADED = ("gpu-lost-after-load", texts.RUN_PORT_CHANGED_LOADED.format(port=PORT, gpu=GPU))
+PORT_CHANGED_LOADED = ("gpu-lost-after-load", texts.LOCK_PORT_CHANGED_LOADED.format(port=PORT, gpu=GPU))
 
 # The failure while another egpuctl holds the run lock (H7).
 BUSY = ("busy", texts.RUNLOCK_BUSY)
@@ -253,7 +253,7 @@ def interrupted(name):
     Returns:
         The failure, as (result code, message).
     """
-    return ("interrupted", texts.RUN_INTERRUPTED.format(signal=name))
+    return ("interrupted", texts.LOCK_INTERRUPTED.format(signal=name))
 
 
 def interrupted_loaded(name):
@@ -267,7 +267,7 @@ def interrupted_loaded(name):
     Returns:
         The failure, as (result code, message).
     """
-    return ("interrupted", texts.RUN_INTERRUPTED_LOADED.format(signal=name))
+    return ("interrupted", texts.LOCK_INTERRUPTED_LOADED.format(signal=name))
 
 
 def check_lock(speed_name):
@@ -281,7 +281,7 @@ def check_lock(speed_name):
     Returns:
         The text.
     """
-    return texts.RUN_WOULD_CHECK_LOCK.format(speed=speed_name)
+    return texts.LOCK_WOULD_CHECK_LOCK.format(speed=speed_name)
 
 
 def would_write(device, write, now, then):
@@ -298,7 +298,7 @@ def would_write(device, write, now, then):
     Returns:
         The text, which says so when the write changes nothing.
     """
-    return texts.RUN_WOULD_WRITE.format(device=device, write=write, now=now, then=then, change=texts.RUN_NO_CHANGE if now == then else "")
+    return texts.LOCK_WOULD_WRITE.format(device=device, write=write, now=now, then=then, change=texts.LOCK_NO_CHANGE if now == then else "")
 
 
 def finished(gen):
@@ -313,7 +313,7 @@ def finished(gen):
     Returns:
         The text.
     """
-    return texts.RUN_DONE.format(gen=gen, clocks=CLOCKS)
+    return texts.LOCK_DONE.format(gen=gen, clocks=CLOCKS)
 
 
 # ---- run's messages, as (kind, ...), and what output.c makes of them
@@ -597,12 +597,12 @@ class Registers:
         """
         name, change = notation.split("=")
         if device in self.absent:
-            return False, warn(texts.RUN_CANNOT_WRITE.format(device=device, write=notation, why=texts.RUN_NO_REGISTER))
+            return False, warn(texts.LOCK_CANNOT_WRITE.format(device=device, write=notation, why=texts.LOCK_NO_REGISTER))
         now = self.read(device, name)
         if now is None:
-            return False, warn(texts.RUN_CANNOT_WRITE.format(device=device, write=notation, why=texts.RUN_NOT_ANSWERING))
+            return False, warn(texts.LOCK_CANNOT_WRITE.format(device=device, write=notation, why=texts.LOCK_NOT_ANSWERING))
         if device in self.read_only and not dry:
-            return False, warn(texts.RUN_CANNOT_WRITE.format(device=device, write=notation, why=texts.RUN_WRITE_REFUSED))
+            return False, warn(texts.LOCK_CANNOT_WRITE.format(device=device, write=notation, why=texts.LOCK_WRITE_REFUSED))
         value, mask = (int(part, 16) for part in change.split(":"))
         then = (now & ~mask) | (value & mask)
         if not dry:
@@ -666,9 +666,9 @@ def checks(path=LAPTOP, functions=LAPTOP_FUNCTIONS, dry=True, warnings=()):
         A list of messages.
     """
     return [
-        step(0, texts.RUN_STEP_CHECKS + (texts.DRY_RUN_STEP if dry else "")),
+        step(0, texts.LOCK_STEP_CHECKS + (texts.DRY_RUN_STEP if dry else "")),
         *map(warn, warnings),
-        info(texts.RUN_GPU.format(gpu=path[0], functions=" ".join(functions))),
+        info(texts.LOCK_GPU.format(gpu=path[0], functions=" ".join(functions))),
         info(texts.EGPU_PATH.format(path=" ".join(path))),
     ]
 
@@ -688,7 +688,7 @@ def before(system, path=LAPTOP, dry=True, unreadable=()):
     Returns:
         A list of messages.
     """
-    return ([step(0, texts.RUN_STEP_BEFORE + (texts.DRY_RUN_STEP if dry else ""))] + state_lines(Registers(system, unreadable), path))
+    return ([step(0, texts.LOCK_STEP_BEFORE + (texts.DRY_RUN_STEP if dry else ""))] + state_lines(Registers(system, unreadable), path))
 
 
 def functions_of(system, address):
@@ -743,7 +743,7 @@ def file_value(path):
     """Gives what egpuctl shows of a small sysfs file it read.
 
     That is the file without the line break at its end, printable ASCII as it is and any other
-    byte as '?', cut after 40 characters (args_show()); or RUN_UNREADABLE for one of 16 bytes or
+    byte as '?', cut after 40 characters (args_show()); or LOCK_UNREADABLE for one of 16 bytes or
     more, or with a NUL byte (sysfs_read()). It is needed for the plan's lines of power/control,
     and the warnings about power states. It is used by plan() and keep_awake_events().
 
@@ -756,7 +756,7 @@ def file_value(path):
     with open(path, "rb") as f:
         data = f.read()
     if len(data) >= 16 or b"\0" in data:
-        return texts.RUN_UNREADABLE
+        return texts.LOCK_UNREADABLE
     text = "".join(chr(b) if 0x20 <= b <= 0x7e else "?" for b in data.removesuffix(b"\n"))
     return text if len(text) <= 40 else text[:40] + "..."
 
@@ -772,7 +772,7 @@ def lock_title(gen):
     Returns:
         The title.
     """
-    return texts.RUN_STEP_LOCK.format(speed=speed(gen))
+    return texts.LOCK_STEP_LOCK.format(speed=speed(gen))
 
 
 def lock_write(gen):
@@ -841,7 +841,7 @@ def plan(system, gen=4, path=LAPTOP, smi=True, udevadm=True, unreadable=(), abse
         return title + texts.DRY_RUN_STEP
 
     # 1/5 keep_awake: power/control of the path, then of the GPU's functions
-    events.append(step(1, dry(texts.RUN_STEP_AWAKE)))
+    events.append(step(1, dry(texts.LOCK_STEP_AWAKE)))
     awake = set()
     for device in path + functions_of(system, path[0]):
         control = power_control(system, device)
@@ -852,7 +852,7 @@ def plan(system, gen=4, path=LAPTOP, smi=True, udevadm=True, unreadable=(), abse
         events.append(info(would_write(device, "power/control=on", now, "on")))
 
     # 2/5 each_link aspm_off_link
-    events.append(step(2, dry(texts.RUN_STEP_ASPM)))
+    events.append(step(2, dry(texts.LOCK_STEP_ASPM)))
     for port, child in links(system, path):
         devices = functions_of(system, child) + [port]
         for device in devices:
@@ -866,26 +866,26 @@ def plan(system, gen=4, path=LAPTOP, smi=True, udevadm=True, unreadable=(), abse
     events.append(step(3, dry(lock_title(gen))))
     for device in (port, gpu):
         if not write(device, lock_write(gen)):
-            return events, ("write-failed", texts.RUN_LNKCTL2_FAILED.format(device=device))
+            return events, ("write-failed", texts.LOCK_LNKCTL2_FAILED.format(device=device))
     if not write(port, RETRAIN):
-        return events, ("write-failed", texts.RUN_RETRAIN_FAILED.format(port=port))
+        return events, ("write-failed", texts.LOCK_RETRAIN_FAILED.format(port=port))
     events.append(info(check_lock(speed(gen))))
 
     # 4/5 the modules, then udevadm settle
-    events.append(step(4, dry(texts.RUN_STEP_DRIVER)))
+    events.append(step(4, dry(texts.LOCK_STEP_DRIVER)))
     for module in MODULES:
         parameter = f" {NVIDIA_PARAMETER}" if module == MODULES[0] else ""
         events.append(info(texts.PROGRAM_WOULD_RUN.format(command=f"modprobe {IGNORE_INSTALL} {module}{parameter}")))
     if udevadm:
         events.append(info(texts.PROGRAM_WOULD_RUN.format(command=f"udevadm {' '.join(SETTLE_AFTER_LOAD[1])}")))
-    events.append(info(texts.RUN_WOULD_CHECK_DRIVER))
+    events.append(info(texts.LOCK_WOULD_CHECK_DRIVER))
 
     # 5/5 the clocks, then the lock record
-    events.append(step(5, dry(texts.RUN_STEP_CLOCKS.format(clocks=CLOCKS))))
+    events.append(step(5, dry(texts.LOCK_STEP_CLOCKS.format(clocks=CLOCKS))))
     if not smi:
-        events.append(warn(texts.RUN_SMI_MISSING))
+        events.append(warn(texts.LOCK_SMI_MISSING))
     else:
-        events += [info(texts.PROGRAM_WOULD_RUN.format(command=f"nvidia-smi {PERSISTENCE}")), info(texts.RUN_WOULD_KEEP_CLOCKS)]
+        events += [info(texts.PROGRAM_WOULD_RUN.format(command=f"nvidia-smi {PERSISTENCE}")), info(texts.LOCK_WOULD_KEEP_CLOCKS)]
     events.append(info(WOULD_RECORD))
     return events, None
 
@@ -1113,11 +1113,11 @@ def keep_awake_events(system, path, awake):
         if os.path.isfile(control) and not os.path.islink(control):
             awake.append(device)
         else:
-            events.append(warn(texts.RUN_AWAKE_FAILED.format(device=device)))
+            events.append(warn(texts.LOCK_AWAKE_FAILED.format(device=device)))
     for device in path:
         state = os.path.join(system.sys, system.devices[device], "power_state")
         if os.path.exists(state) and file_value(state) != "D0":
-            events.append(warn(texts.RUN_NOT_D0.format(device=device, state=file_value(state))))
+            events.append(warn(texts.LOCK_NOT_D0.format(device=device, state=file_value(state))))
     return events
 
 
@@ -1215,24 +1215,24 @@ def model_run(system, gen=4, path=LAPTOP, unreadable=(), absent=(), read_only=()
         return (regs.read(gpu, LINK_STATUS) or 0) & 0xf
 
     # 1/5 keep_awake
-    events.append(step(1, texts.RUN_STEP_AWAKE))
+    events.append(step(1, texts.LOCK_STEP_AWAKE))
     events.extend(keep_awake_events(system, path, awake))
 
     # 2/5 each_link aspm_off_link, then each_link report_link
-    events.append(step(2, texts.RUN_STEP_ASPM))
+    events.append(step(2, texts.LOCK_STEP_ASPM))
     aspm_off_links()
     for link_port, child in links(system, path):
-        events.append(info(texts.RUN_LINK.format(port=link_port, device=child, port_aspm=aspm_words(regs.read(link_port, ASPM)), device_aspm=aspm_words(regs.read(child, ASPM)), device_l1ss=l1ss_words(regs.read(child, L1SS)))))
+        events.append(info(texts.LOCK_LINK.format(port=link_port, device=child, port_aspm=aspm_words(regs.read(link_port, ASPM)), device_aspm=aspm_words(regs.read(child, ASPM)), device_l1ss=l1ss_words(regs.read(child, L1SS)))))
 
     # 3/5 the lock, the journal synced before the retrain, where the fake journalctl acts, then
     # the retrain and the checks after it
     events.append(step(3, lock_title(gen)))
     for device in (port, gpu):
         if not write(device, lock):
-            return done(("write-failed", texts.RUN_LNKCTL2_FAILED.format(device=device)))
+            return done(("write-failed", texts.LOCK_LNKCTL2_FAILED.format(device=device)))
     lnkctl2 = [regs.read(port, LNKCTL2), regs.read(gpu, LNKCTL2)]
     if training(regs, port):
-        events.append(warn(texts.RUN_STILL_TRAINING))
+        events.append(warn(texts.LOCK_STILL_TRAINING))
     calls.extend(SYNC)
     for (device, name), value in (at_sync(system) if at_sync else {}).items():
         regs.set(device, name, value)
@@ -1240,21 +1240,21 @@ def model_run(system, gen=4, path=LAPTOP, unreadable=(), absent=(), read_only=()
     if changed_at_sync is not None:
         return done(changed_at_sync)
     if not write(port, RETRAIN):
-        return done(("write-failed", texts.RUN_RETRAIN_FAILED.format(port=port)))
+        return done(("write-failed", texts.LOCK_RETRAIN_FAILED.format(port=port)))
     if training(regs, port):
-        events.append(warn(texts.RUN_TRAINING_TIMEOUT))
+        events.append(warn(texts.LOCK_TRAINING_TIMEOUT))
     if not alive(system, regs, gpu, port):
         return done(GPU_LOST)
     if at_or_below_gen() > gen:
-        return done(("lock-not-taken", texts.RUN_LOCK_NOT_TAKEN.format(speed=speed(at_or_below_gen()))))
+        return done(("lock-not-taken", texts.LOCK_NOT_TAKEN.format(speed=speed(at_or_below_gen()))))
     if at_or_below_gen() < gen:
-        events.append(warn(texts.RUN_BELOW_GEN.format(speed=speed(at_or_below_gen()), wanted=speed(gen))))
+        events.append(warn(texts.LOCK_BELOW_GEN.format(speed=speed(at_or_below_gen()), wanted=speed(gen))))
     events.extend(state_lines(regs, path))
     if after_lock is not None:
         return done(after_lock)
 
     # 4/5 the journal synced, then the modules, where the fake modprobe acts as the driver
-    events.append(step(4, texts.RUN_STEP_DRIVER))
+    events.append(step(4, texts.LOCK_STEP_DRIVER))
     calls.extend(SYNC)
     calls.append(("modprobe", [IGNORE_INSTALL, MODULES[0], NVIDIA_PARAMETER]))
     said = load.output.rstrip("\n") if load is not None else ""
@@ -1273,7 +1273,7 @@ def model_run(system, gen=4, path=LAPTOP, unreadable=(), absent=(), read_only=()
         if module in load.fails:
             if said:
                 events.append(warn(said))
-            events.append(warn(texts.RUN_MODULE_FAILED.format(module=module)))
+            events.append(warn(texts.LOCK_MODULE_FAILED.format(module=module)))
         else:
             modules.append(module)
     if udevadm:
@@ -1284,34 +1284,34 @@ def model_run(system, gen=4, path=LAPTOP, unreadable=(), absent=(), read_only=()
     for i, device in enumerate((port, gpu)):
         value = regs.read(device, LNKCTL2)
         if value is None:
-            events.append(warn(texts.RUN_LNKCTL2_UNREADABLE.format(device=device)))
+            events.append(warn(texts.LOCK_LNKCTL2_UNREADABLE.format(device=device)))
         elif value & int(LOCK_MASK, 16) != LOCK_BITS | gen:
-            events.append(warn(texts.RUN_LNKCTL2_CHANGED.format(device=device)))
+            events.append(warn(texts.LOCK_LNKCTL2_CHANGED.format(device=device)))
             if write(device, lock):
                 lnkctl2[i] = regs.read(device, LNKCTL2)
     for device in (port, gpu):
         value = regs.read(device, ASPM)
         if value is not None and value & 3:
-            events.append(warn(texts.RUN_ASPM_BACK.format(device=device)))
+            events.append(warn(texts.LOCK_ASPM_BACK.format(device=device)))
             aspm_off_links()
             break
     if not alive(system, regs, gpu, port):
         return done(GPU_LOST_AFTER_LOAD)
     if at_or_below_gen() > gen:
-        events.append(warn(texts.RUN_ABOVE_LOCK.format(speed=speed(at_or_below_gen()))))
+        events.append(warn(texts.LOCK_ABOVE_LOCK.format(speed=speed(at_or_below_gen()))))
     events.extend(state_lines(regs, path))
     if load.interrupted is not None:
         return done(interrupted_loaded(load.interrupted))
 
     # 5/5 persistence mode through nvidia-smi; the clocks stay at driver defaults
-    events.append(step(5, texts.RUN_STEP_CLOCKS.format(clocks=CLOCKS)))
+    events.append(step(5, texts.LOCK_STEP_CLOCKS.format(clocks=CLOCKS)))
     if smi is None:
-        events.append(warn(texts.RUN_SMI_MISSING))
+        events.append(warn(texts.LOCK_SMI_MISSING))
     else:
         calls.append(smi_call(PERSISTENCE))
         if smi.pm:
-            events.append(warn(texts.RUN_PERSISTENCE_FAILED))
-        events.append(info(texts.RUN_DEFAULT_CLOCKS))
+            events.append(warn(texts.LOCK_PERSISTENCE_FAILED))
+        events.append(info(texts.LOCK_DEFAULT_CLOCKS))
     events.append(info(finished(gen)))
     calls.extend(SYNC)
     return done(None)
@@ -1812,7 +1812,7 @@ def first_step(system, dry):
     Returns:
         The events.
     """
-    return [step(0, texts.RUN_STEP_CHECKS + (texts.DRY_RUN_STEP if dry else ""))]
+    return [step(0, texts.LOCK_STEP_CHECKS + (texts.DRY_RUN_STEP if dry else ""))]
 
 
 def nothing(system, dry):
@@ -1935,7 +1935,7 @@ def loaded(text, seconds=fakesys.DRIVER_LOADED_AT):
     Returns:
         The failure, as (result code, message).
     """
-    when = "" if seconds is None else texts.RUN_LOADED_AT.format(seconds=int(seconds))
+    when = "" if seconds is None else texts.LOCK_LOADED_AT.format(seconds=int(seconds))
     return ("driver-already-loaded", text.format(when=when))
 
 
@@ -1977,12 +1977,12 @@ BOOT = fakesys.kernel_log(*fakesys.BOOT_LOG)
 
 # The calls of a run that stops before the block's check.
 EARLY = (SETTLE,)
-scenario("both blocks in place", driver_loaded(), first_step, fails=loaded(texts.RUN_LOADED))
-scenario("no block file", driver_loaded(block=False), first_step, fails=loaded(texts.RUN_LOADED_NO_BLOCK))
-scenario("no boot blacklist", driver_loaded(blacklist=False), first_step, fails=loaded(texts.RUN_LOADED_NO_BLACKLIST), calls=EARLY)
-scenario("neither", driver_loaded(block=False, blacklist=False), first_step, fails=loaded(texts.RUN_LOADED_NO_BLOCK))
-scenario("no box: the driver's check comes first, in the checks' order", driver_loaded(box=False), first_step, fails=loaded(texts.RUN_LOADED))
-scenario("a lock recorded already: the record stays as it was", then(driver_loaded(), lambda s: s.set_record(fakesys.record(inode=s.inode(GPU)))), first_step, fails=loaded(texts.RUN_LOADED), modes=(False,))
+scenario("both blocks in place", driver_loaded(), first_step, fails=loaded(texts.LOCK_LOADED))
+scenario("no block file", driver_loaded(block=False), first_step, fails=loaded(texts.LOCK_LOADED_NO_BLOCK))
+scenario("no boot blacklist", driver_loaded(blacklist=False), first_step, fails=loaded(texts.LOCK_LOADED_NO_BLACKLIST), calls=EARLY)
+scenario("neither", driver_loaded(block=False, blacklist=False), first_step, fails=loaded(texts.LOCK_LOADED_NO_BLOCK))
+scenario("no box: the driver's check comes first, in the checks' order", driver_loaded(box=False), first_step, fails=loaded(texts.LOCK_LOADED))
+scenario("a lock recorded already: the record stays as it was", then(driver_loaded(), lambda s: s.set_record(fakesys.record(inode=s.inode(GPU)))), first_step, fails=loaded(texts.LOCK_LOADED), modes=(False,))
 for name, log, seconds in (
     ("the kernel log doesn't say", BOOT, None),
     ("an empty kernel log", "", None),
@@ -1992,7 +1992,7 @@ for name, log, seconds in (
     ("a record with a caller field", BOOT + f"6,9,754123456,-,caller=T512;{fakesys.NVRM}\n", 754),
     ("no line break at the end", BOOT + f"6,9,99000001,-;{fakesys.NVRM}", 99),
 ):
-    scenario(f"the driver's time: {name}", driver_loaded(kernel_log=log), first_step, fails=loaded(texts.RUN_LOADED, seconds), modes=(True,))
+    scenario(f"the driver's time: {name}", driver_loaded(kernel_log=log), first_step, fails=loaded(texts.LOCK_LOADED, seconds), modes=(True,))
 
 
 def kernel_log_fifo(system):
@@ -2009,7 +2009,7 @@ def kernel_log_fifo(system):
     os.mkfifo(system.path("/dev/kmsg"))
 
 
-scenario("the driver's time: the kernel log is a FIFO", kernel_log_fifo, first_step, fails=loaded(texts.RUN_LOADED, None), modes=(True,))
+scenario("the driver's time: the kernel log is a FIFO", kernel_log_fifo, first_step, fails=loaded(texts.LOCK_LOADED, None), modes=(True,))
 
 print("== no eGPU, as egpu_find() finds none")
 
@@ -2058,8 +2058,8 @@ def bound(driver):
     return build
 
 
-scenario("bound to vfio-pci", bound("vfio-pci"), first_step, fails=("gpu-bound", texts.RUN_GPU_BOUND.format(driver="vfio-pci")), calls=EARLY)
-scenario("bound to a driver with control codes in its name", bound("bad\x1b[31mname"), first_step, fails=("gpu-bound", texts.RUN_GPU_BOUND.format(driver="bad?[31mname")), calls=EARLY)
+scenario("bound to vfio-pci", bound("vfio-pci"), first_step, fails=("gpu-bound", texts.LOCK_GPU_BOUND.format(driver="vfio-pci")), calls=EARLY)
+scenario("bound to a driver with control codes in its name", bound("bad\x1b[31mname"), first_step, fails=("gpu-bound", texts.LOCK_GPU_BOUND.format(driver="bad?[31mname")), calls=EARLY)
 
 
 def port_silent(system):
@@ -2074,7 +2074,7 @@ def port_silent(system):
     system.set_config(PORT, b"\xff" * fakesys.CONFIG_SIZE)
 
 
-scenario("the port reads as all ones", port_silent, first_step, fails=("port-unreadable", texts.RUN_PORT_UNREADABLE.format(port=PORT)), calls=EARLY)
+scenario("the port reads as all ones", port_silent, first_step, fails=("port-unreadable", texts.LOCK_PORT_UNREADABLE.format(port=PORT)), calls=EARLY)
 
 # A GPU in a slot below a root port, as in a desktop, with no switch above it: its two
 # functions.
@@ -2099,13 +2099,13 @@ def desktop(system):
     system.add_device(DESKTOP_AUDIO, ROOT_PORT, NVIDIA, 0x22eb, AUDIO, driver="snd_hda_intel", pcie=Pcie(TYPE_ENDPOINT, target=4, **link))
 
 
-scenario("a root port above the GPU", desktop, first_step, fails=("not-switch-port", texts.RUN_NOT_SWITCH_PORT.format(port=ROOT_PORT, kind=texts.PCIE_TYPE_ROOT_PORT)), calls=EARLY)
+scenario("a root port above the GPU", desktop, first_step, fails=("not-switch-port", texts.LOCK_NOT_SWITCH_PORT.format(port=ROOT_PORT, kind=texts.PCIE_TYPE_ROOT_PORT)), calls=EARLY)
 scenario("a root port above the GPU, --force", desktop, dry_run(path=DESKTOP, functions=[DESKTOP_GPU, DESKTOP_AUDIO]), args=("4", "--force"), modes=(True,))
 
 print("== USB4 low-power states and the block file: the warnings")
-scenario("CLx on", lambda s: fakesys.laptop(s, clx=True), dry_run(warnings=(texts.RUN_CLX_ON,)), modes=(True,))
-scenario("no block file", lambda s: (fakesys.laptop(s), s.set_block_file(None)), dry_run(warnings=(texts.RUN_NOT_BLOCKED,)), modes=(True,))
-scenario("CLx on and no block file", lambda s: (fakesys.laptop(s, clx=True), s.set_block_file(None)), dry_run(warnings=(texts.RUN_CLX_ON, texts.RUN_NOT_BLOCKED)), modes=(True,))
+scenario("CLx on", lambda s: fakesys.laptop(s, clx=True), dry_run(warnings=(texts.LOCK_CLX_ON,)), modes=(True,))
+scenario("no block file", lambda s: (fakesys.laptop(s), s.set_block_file(None)), dry_run(warnings=(texts.LOCK_NOT_BLOCKED,)), modes=(True,))
+scenario("CLx on and no block file", lambda s: (fakesys.laptop(s, clx=True), s.set_block_file(None)), dry_run(warnings=(texts.LOCK_CLX_ON, texts.LOCK_NOT_BLOCKED)), modes=(True,))
 
 print("== whether the block works, as modprobe --show-depends tells it: a warning in the checks, and a fourth explanation when the driver is loaded")
 # The warning when the block doesn't work.
@@ -2161,12 +2161,12 @@ def failing_check(system):
 
 scenario("the driver 620's softdeps: the block doesn't work, a warning", then(fakesys.laptop, driver_620()), dry_run(warnings=(SKIPPED, FIX)), modes=(True,), calls=FIRST_CHECK)
 scenario("the driver 620's softdeps and the softdep file: it works, nothing said", then(fakesys.laptop, driver_620(softdep=True)), dry_run(), modes=(True,))
-scenario("CLx on, and the check fails: both warnings, in the checks' order", then(lambda s: fakesys.laptop(s, clx=True), failing_check), dry_run(warnings=(texts.RUN_CLX_ON, UNCHECKED)), modes=(True,), calls=FIRST_CHECK)
-scenario("the driver loaded, both blocks in place, but the driver 620's softdeps: the fourth explanation", then(driver_loaded(), driver_620()), lambda s, dry: first_step(s, dry) + [warn(SKIPPED), warn(FIX)], fails=loaded(texts.RUN_LOADED_SKIPPED), calls=FIRST_CHECK)
-scenario("the driver loaded, and the check fails: its warning, then the third explanation", then(driver_loaded(), failing_check), lambda s, dry: first_step(s, dry) + [warn(UNCHECKED)], fails=loaded(texts.RUN_LOADED), calls=FIRST_CHECK, modes=(True,))
+scenario("CLx on, and the check fails: both warnings, in the checks' order", then(lambda s: fakesys.laptop(s, clx=True), failing_check), dry_run(warnings=(texts.LOCK_CLX_ON, UNCHECKED)), modes=(True,), calls=FIRST_CHECK)
+scenario("the driver loaded, both blocks in place, but the driver 620's softdeps: the fourth explanation", then(driver_loaded(), driver_620()), lambda s, dry: first_step(s, dry) + [warn(SKIPPED), warn(FIX)], fails=loaded(texts.LOCK_LOADED_SKIPPED), calls=FIRST_CHECK)
+scenario("the driver loaded, and the check fails: its warning, then the third explanation", then(driver_loaded(), failing_check), lambda s, dry: first_step(s, dry) + [warn(UNCHECKED)], fails=loaded(texts.LOCK_LOADED), calls=FIRST_CHECK, modes=(True,))
 
 print("== GEN above what the link supports")
-scenario("GEN 4 on a port of Gen3", laptop_with(**{PORT: dict(max_speed=3, speed=3)}), lambda s, dry: checks(dry=dry), fails=("gen-too-high", texts.RUN_GEN_TOO_HIGH.format(gen=4)))
+scenario("GEN 4 on a port of Gen3", laptop_with(**{PORT: dict(max_speed=3, speed=3)}), lambda s, dry: checks(dry=dry), fails=("gen-too-high", texts.LOCK_GEN_TOO_HIGH.format(gen=4)))
 scenario("GEN 3 on a port of Gen3", laptop_with(**{PORT: dict(max_speed=3, speed=3)}), dry_run(gen=3), args=("3",), modes=(True,))
 
 
@@ -2183,7 +2183,7 @@ def gpu_silent(system):
     system.set_config(GPU, b"\xff" * fakesys.CONFIG_SIZE)
 
 
-scenario("the GPU reads as all ones: its speed is 0, as one that can't be read", gpu_silent, lambda s, dry: checks(dry=dry), fails=("gen-too-high", texts.RUN_GEN_TOO_HIGH.format(gen=1)), args=("1",))
+scenario("the GPU reads as all ones: its speed is 0, as one that can't be read", gpu_silent, lambda s, dry: checks(dry=dry), fails=("gen-too-high", texts.LOCK_GEN_TOO_HIGH.format(gen=1)), args=("1",))
 
 print("== H1: the target checked again before the first write")
 
@@ -2200,7 +2200,7 @@ def gpu_not_nvidia(system):
     system.patch_config(GPU, fakesys.VENDOR_ID, 2, 0x1234)
 
 
-scenario("the GPU doesn't answer as NVIDIA's: nothing is written, and the run is recorded", gpu_not_nvidia, lambda s, dry: (checks(dry=dry) + before(s, dry=dry) + [step(1, texts.RUN_STEP_AWAKE + (texts.DRY_RUN_STEP if dry else ""))]), fails=GPU_SILENT, record=lambda s: record_of(s, 4, GPU_SILENT, None))
+scenario("the GPU doesn't answer as NVIDIA's: nothing is written, and the run is recorded", gpu_not_nvidia, lambda s, dry: (checks(dry=dry) + before(s, dry=dry) + [step(1, texts.LOCK_STEP_AWAKE + (texts.DRY_RUN_STEP if dry else ""))]), fails=GPU_SILENT, record=lambda s: record_of(s, 4, GPU_SILENT, None))
 
 # ---- systems for the dry run and the run
 
@@ -2321,16 +2321,16 @@ LAPTOP_PLAN = [
     would_write("0000:02:00.0", "CAP_EXP+30.w=0024:002f", "0004", "0024"),
     would_write("0000:03:00.0", "CAP_EXP+30.w=0024:002f", "0005", "0024"),
     would_write("0000:02:00.0", "CAP_EXP+10.w=0020:0020", "0040", "0060"),
-    texts.RUN_WOULD_CHECK_LOCK.format(speed=texts.PCIE_SPEED_GEN4),
+    texts.LOCK_WOULD_CHECK_LOCK.format(speed=texts.PCIE_SPEED_GEN4),
     texts.PROGRAM_WOULD_RUN.format(command="modprobe --ignore-install nvidia NVreg_DynamicPowerManagement=0x00"),
     texts.PROGRAM_WOULD_RUN.format(command="modprobe --ignore-install nvidia_modeset"),
     texts.PROGRAM_WOULD_RUN.format(command="modprobe --ignore-install nvidia_drm"),
     texts.PROGRAM_WOULD_RUN.format(command="modprobe --ignore-install nvidia_uvm"),
     texts.PROGRAM_WOULD_RUN.format(command="udevadm settle --timeout=30"),
-    texts.RUN_WOULD_CHECK_DRIVER,
+    texts.LOCK_WOULD_CHECK_DRIVER,
     texts.PROGRAM_WOULD_RUN.format(command="nvidia-smi -pm 1"),
-    texts.RUN_WOULD_KEEP_CLOCKS,
-    texts.RUN_WOULD_RECORD.format(file="/run/egpuctl/state.json"),
+    texts.LOCK_WOULD_KEEP_CLOCKS,
+    texts.LOCK_WOULD_RECORD.format(file="/run/egpuctl/state.json"),
 ]
 with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
     laptop_system = fakesys.laptop(fakesys.FakeSystem(os.path.join(folder, "root")))
@@ -2395,10 +2395,10 @@ LAPTOP_LOCKED = [
 ]
 
 # The lines of steps 4 and 5.
-LAPTOP_END = ([step(4, texts.RUN_STEP_DRIVER)] + [info(text) for text in LAPTOP_LOCKED] + [step(5, texts.RUN_STEP_CLOCKS.format(clocks="none")), info(texts.RUN_DEFAULT_CLOCKS), info(texts.RUN_DONE.format(gen=4, clocks="none"))])
+LAPTOP_END = ([step(4, texts.LOCK_STEP_DRIVER)] + [info(text) for text in LAPTOP_LOCKED] + [step(5, texts.LOCK_STEP_CLOCKS.format(clocks="none")), info(texts.LOCK_DEFAULT_CLOCKS), info(texts.LOCK_DONE.format(gen=4, clocks="none"))])
 
 # The lock record, without its inode, time and uptime.
-LAPTOP_RECORD = dict(v=1, version="1.0.0-dev", gpu=GPU, port=PORT, gen=4, clocks="none", ok=True, code="done", text=texts.RUN_DONE.format(gen=4, clocks="none"), port_lnkctl2=0x24, gpu_lnkctl2=0x24)
+LAPTOP_RECORD = dict(v=1, version="1.0.0-dev", gpu=GPU, port=PORT, gen=4, clocks="none", ok=True, code="done", text=texts.LOCK_DONE.format(gen=4, clocks="none"), port_lnkctl2=0x24, gpu_lnkctl2=0x24)
 with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
     laptop_system = fakesys.laptop(fakesys.FakeSystem(os.path.join(folder, "root")))
     stops = model_run(laptop_system)
@@ -2600,7 +2600,7 @@ def port_upstream(system):
 
 scenario("the GPU comes back at the sync", gpu_back_at_sync, **real_run(changed_at_sync=GPU_GONE))
 scenario("the GPU moves below another port at the sync", gpu_moved_at_sync, **real_run(changed_at_sync=PORT_MOVED), restore=gpu_moved_back)
-scenario("the port turns into an upstream port at the sync", writes_at_sync(port_upstream), **real_run(at_sync=port_upstream, changed_at_sync=("not-switch-port", texts.RUN_NOT_SWITCH_PORT.format(port=PORT, kind=texts.PCIE_TYPE_UPSTREAM))))
+scenario("the port turns into an upstream port at the sync", writes_at_sync(port_upstream), **real_run(at_sync=port_upstream, changed_at_sync=("not-switch-port", texts.LOCK_NOT_SWITCH_PORT.format(port=PORT, kind=texts.PCIE_TYPE_UPSTREAM))))
 
 print("== R3: Ctrl+C and termination signals held from the lock's first write until it is checked")
 
@@ -2754,7 +2754,7 @@ with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
     rc, out, _, _, calls = run([*DEFAULT_SIGNALS, egpuctl, "link", "--lock", "4"], system.root)
     recorded = os.path.lexists(record_path(system))
     loaded_all = all(os.path.isdir(os.path.join(system.sys, "module", m)) for m in MODULES)
-if (rc, calls[-1], recorded, loaded_all) == (128 + signal.SIGINT, smi_call(PERSISTENCE), False, True) and out.endswith(f"{texts.OUTPUT_BULLET}5/5 {texts.RUN_STEP_CLOCKS.format(clocks=CLOCKS)}\n".encode()):
+if (rc, calls[-1], recorded, loaded_all) == (128 + signal.SIGINT, smi_call(PERSISTENCE), False, True) and out.endswith(f"{texts.OUTPUT_BULLET}5/5 {texts.LOCK_STEP_CLOCKS.format(clocks=CLOCKS)}\n".encode()):
     ok("Ctrl+C in step 5: egpuctl ends at once, as signals are held only through step 4; the driver is loaded, and no lock record is written")
 else:
     fail("Ctrl+C in step 5", f"exit {rc}, last call {calls[-1:]}, recorded {recorded}, modules {loaded_all}, stdout ends {out[-60:]!r}")
@@ -2908,7 +2908,7 @@ members = json.loads(written)
 
 # What status must give of the record.
 want_lock = dict(state="applies", ok=True, code="done", text=finished(4), gen=4, clocks=CLOCKS, time=members.get("time"), uptime=members.get("uptime"), gpu=GPU)
-if (rc, lock, again[0], kept) == (0, want_lock, 1, written) and again[2].endswith(f"\n[X] {loaded(texts.RUN_LOADED, None)[1]}\n".encode()):
+if (rc, lock, again[0], kept) == (0, want_lock, 1, written) and again[2].endswith(f"\n[X] {loaded(texts.LOCK_LOADED, None)[1]}\n".encode()):
     ok("status finds the record of a run that locked the link, and it applies; a second run stops, the driver loaded, and leaves the record as it was")
 else:
     fail("the record as status reads it", f"exit {rc}, lock {lock}, second run {again[:3]}, record kept {kept == written}")
@@ -2957,7 +2957,7 @@ with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
     shown = b"".join(chunks)
 
 # The closing text for the lock at Gen4, as it follows the messages.
-ready = ("\n" + texts.RUN_READY.format(speed=speed(4)) + "\n").encode()
+ready = ("\n" + texts.LOCK_READY.format(speed=speed(4)) + "\n").encode()
 if (rc, shown, err, journal) == (0, want_out + ready, want_err, want_journal):
     ok("on a terminal, the closing text, after a blank line, and not in the journal")
 else:
