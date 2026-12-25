@@ -55,7 +55,7 @@ enum member : unsigned {
     MEMBER_PORT,
     /** "gen": the run's GEN. */
     MEMBER_GEN,
-    /** "clocks": the run's CLOCKS. */
+    /** "clocks": none, as the lock leaves them at the driver's defaults. */
     MEMBER_CLOCKS,
     /** "ok": whether the run succeeded. */
     MEMBER_OK,
@@ -302,9 +302,9 @@ static constexpr unsigned CLOCK_PAIR = BIT(CLOCK_MEMBER_MEMORY) | BIT(CLOCK_MEMB
  * @brief Takes @p member, the lock record's member @p which, into @p to, a struct record.
  *
  * @details Checks each member for its type and range: an address for gpu and port, 1 to 4 for
- * gen, a CLOCKS word for clocks, a 16-bit value for each Link Control 2, lock or unlock for
- * action. It is needed so that only a record of the right form is taken. It is given to
- * read_members() by parse().
+ * gen, none for clocks, as the lock leaves them at the driver's defaults, a 16-bit value for each
+ * Link Control 2, lock or unlock for action. It is needed so that only a record of the right form
+ * is taken. It is given to read_members() by parse().
  *
  * @param[out] to      The struct record that receives the member.
  * @param[in]  which   The member, an enum member.
@@ -320,7 +320,6 @@ static constexpr unsigned CLOCK_PAIR = BIT(CLOCK_MEMBER_MEMORY) | BIT(CLOCK_MEMB
     const bool string = member->type == JSON_STRING;
     const char *text = member->string;
     long long number = 0;
-    enum clocks clocks = CLOCKS_NONE;
     switch ((enum member)which) {
     case MEMBER_V:
         return take_int(member, EGPUCTL_INTERFACE_VERSION, EGPUCTL_INTERFACE_VERSION, &number);
@@ -343,7 +342,7 @@ static constexpr unsigned CLOCK_PAIR = BIT(CLOCK_MEMBER_MEMORY) | BIT(CLOCK_MEMB
         record->gen = (unsigned)number;
         return true;
     case MEMBER_CLOCKS:
-        return string && args_parse_clocks(text, &clocks) && copy(record->clocks, sizeof record->clocks, text);
+        return string && strcmp(text, args_clocks_name(CLOCKS_NONE)) == 0 && copy(record->clocks, sizeof record->clocks, text);
     case MEMBER_OK:
         return take_bool(member, &record->ok);
     case MEMBER_CODE:
@@ -653,8 +652,8 @@ enum record_verdict record_applies(const struct record *record, const char **dev
  * @brief Takes @p member, the clock record's member @p which, into @p to, a struct clock_record.
  *
  * @details Checks each member for its type and range: an address for gpu, low or none for clocks,
- * never run's p0, and 1 to NVIDIA_CLOCK_MAX for memory and graphics. It is needed so that only a
- * record of the right form is taken. It is given to read_members() by parse_clock_record().
+ * and 1 to NVIDIA_CLOCK_MAX for memory and graphics. It is needed so that only a record of the
+ * right form is taken. It is given to read_members() by parse_clock_record().
  *
  * @param[out] to      The struct clock_record that receives the member.
  * @param[in]  which   The member, an enum clock_member.
@@ -685,8 +684,7 @@ enum record_verdict record_applies(const struct record *record, const char **dev
     case CLOCK_MEMBER_INODE:
         return take_int(member, 0, LLONG_MAX, &record->inode);
     case CLOCK_MEMBER_CLOCKS:
-        // clock's CLOCKS: low or none, never run's p0, which clock has never written.
-        return string && args_parse_clocks(text, &clocks) && clocks != CLOCKS_P0 && copy(record->clocks, sizeof record->clocks, text);
+        return string && args_parse_clocks(text, &clocks) && copy(record->clocks, sizeof record->clocks, text);
     case CLOCK_MEMBER_MEMORY:
         if (!take_int(member, 1, NVIDIA_CLOCK_MAX, &number)) {
             return false;

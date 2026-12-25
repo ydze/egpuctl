@@ -1,13 +1,13 @@
 # The status test
 
 `tests/check_status.py`, CTest's `status`: `egpuctl status` on fake systems, on the terminal and with `--json`; stdout, stderr, journal and programs called compared byte for byte, the result line's data too.
-221 checks, about 37 s, most of it the fake modprobe's Python starting.
+223 checks, about 37 s, most of it the fake modprobe's Python starting.
 
 ## Its cases
 
 - Not root, lockdown.
 - The reference ready to lock, locked without a lock record and by egpuctl, the driver loaded without the lock, a GPU that reads as all ones and a port whose link is down, no box.
-- The lock record in every state, and 13 records it can't read.
+- The lock record in every state, and 14 records it can't read.
 - supergfxd enabled or running, another service, no systemctl.
 - The boot blacklist, and ten forms of the block file.
 - What nvidia-smi prints: a failure, two GPUs, values it can't read, stderr between its lines, a short line, nothing, 70,000 bytes, more than egpuctl reads, not installed.

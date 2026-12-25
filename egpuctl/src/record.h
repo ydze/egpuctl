@@ -24,7 +24,7 @@
  *   time, uptime     when the run ended: Unix time, for the tray; seconds since boot, for status
  *   gpu, inode       the GPU, and the inode number of its sysfs folder, which a replug changes
  *   port             the port above the GPU, which the lock sets too
- *   gen, clocks      the run's GEN and CLOCKS
+ *   gen, clocks      the run's GEN; "none", as the lock leaves the clocks at the driver's defaults
  *   ok, code, text   the run's result, as its result line gives it
  *   port_lnkctl2,    Link Control 2 of the port and of the GPU, as the run wrote it
  *   gpu_lnkctl2
@@ -107,7 +107,7 @@ struct record {
     bool unlock;
     /** The run's GEN. */
     unsigned gen;
-    /** The run's CLOCKS. */
+    /** "none", as the lock leaves the clocks at the driver's defaults. */
     char clocks[RECORD_WORD_SIZE];
     /** Whether the run succeeded. */
     bool ok;

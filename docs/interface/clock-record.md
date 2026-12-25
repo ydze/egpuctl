@@ -16,7 +16,7 @@ One JSON object on one line, members in this order, `text` left out:
 ```
 
 - `v`, `version`, `time`, `uptime`, `gpu` and `inode` as in the lock record, always there, as `clock` records itself only once it has found the GPU.
-- `clocks`: `low`, or `none` for `clock --lock none` and `clock --unlock`; never `p0`.
+- `clocks`: `low`, or `none` for `clock --lock none` and `clock --unlock`.
 - `memory` and `graphics`: for `low` and only for it, the clocks it locked or was to lock, in MHz, from 1 to 999999999.
 - `ok`, `code` and `text`: its result, as in the lock record.
 

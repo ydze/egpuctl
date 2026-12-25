@@ -174,7 +174,6 @@ static constexpr char PLAN[] = "--plan";
 static const char *const clocks_names[] = {
     [CLOCKS_NONE] = "none",
     [CLOCKS_LOW] = "low",
-    [CLOCKS_P0] = "p0",
 };
 
 /**
@@ -308,33 +307,6 @@ static bool is_help(const char *arg)
     return true;
 }
 
-/**
- * @brief Parses CLOCKS as clock --lock takes it: low or none.
- *
- * @details Accepts exactly `^(low|none)$`. run's p0, which pinned the GPU at high clocks, isn't
- * one: clock locks only the lowest clocks the driver lists, or puts the driver's defaults back. It
- * is needed so that clock --lock gets only what it knows how to do. It is used for the argument
- * after clock's --lock, or after --plan lock.
- *
- * @param[in]  arg     The argument.
- * @param[out] clocks  Receives CLOCKS_LOW or CLOCKS_NONE; set only on success.
- *
- * @retval true   @p arg is low or none.
- * @retval false  Otherwise.
- */
-[[nodiscard]] static bool parse_clocks(const char *arg, enum clocks *clocks)
-{
-    if (strcmp(arg, clocks_names[CLOCKS_LOW]) == 0) {
-        *clocks = CLOCKS_LOW;
-        return true;
-    }
-    if (strcmp(arg, clocks_names[CLOCKS_NONE]) == 0) {
-        *clocks = CLOCKS_NONE;
-        return true;
-    }
-    return false;
-}
-
 bool args_parse_clocks(const char *arg, enum clocks *clocks)
 {
     for (size_t i = 0; i < ARRAY_SIZE(clocks_names); i++) {
@@ -432,7 +404,7 @@ bool args_is_pci_address(const char *text)
         return bad;
     }
     args->bad_arg = argv[*i];
-    const bool ok = action->argument == TAKES_GEN ? parse_gen(argv[*i], &args->gen) : parse_clocks(argv[*i], &args->clocks);
+    const bool ok = action->argument == TAKES_GEN ? parse_gen(argv[*i], &args->gen) : args_parse_clocks(argv[*i], &args->clocks);
     return ok ? ARGS_OK : bad;
 }
 

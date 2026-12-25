@@ -91,40 +91,35 @@ constexpr size_t PCI_ADDRESS_SIZE = sizeof "0000:03:00.0";
  * @brief CLOCKS: what clock --lock takes, and what the lock record and the clock record keep.
  *
  * @details clock --lock takes low or none, and the clock record keeps that. link --lock leaves
- * the clocks at the driver's defaults, so its lock record says "none"; a lock record that the old
- * run command wrote with run 4 low or run 4 p0 says "low" or "p0", which status still reads.
+ * the clocks at the driver's defaults, so its lock record always says "none".
  */
 enum clocks {
     /** The driver's defaults. */
     CLOCKS_NONE,
     /**
-     * clock's low: the lowest memory clock the driver lists, and the lowest graphics clock it
-     * lists with it. In the lock record, run's low: graphics clocks 210-1000 MHz, the power limit
-     * at its minimum.
+     * The lowest memory clock the driver lists, and the lowest graphics clock it lists with it.
      */
     CLOCKS_LOW,
-    /** run's p0, in the lock record only: the GPU pinned at high clocks. */
-    CLOCKS_P0,
 };
 
 /**
- * @brief Parses CLOCKS as a record holds it: "low", "p0" or "none".
+ * @brief Parses CLOCKS: "low" or "none".
  *
- * @details Accepts exactly one of the three names, `^(low|p0|none)$`, and nothing else. It is
- * needed to read the CLOCKS member of a record, which the old run command may have written with
- * any of the three; clock --lock itself takes only low and none, which args_parse() checks. It is
- * used whenever a lock record or a clock record is read.
+ * @details Accepts exactly one of the two names, `^(low|none)$`, and nothing else. It is needed so
+ * that clock --lock gets only what it knows how to do, and status takes a clock record only with
+ * what clock writes. It is used for the argument after clock's --lock, or after --plan lock, and
+ * whenever a clock record is read.
  *
  * @param[in]  arg     NUL-terminated text to parse.
  * @param[out] clocks  Receives the value; set only on success.
  *
- * @retval true   @p arg is one of the three names.
+ * @retval true   @p arg is low or none.
  * @retval false  Otherwise.
  */
 [[nodiscard]] bool args_parse_clocks(const char *arg, enum clocks *clocks);
 
 /**
- * @brief Returns the name of a CLOCKS value: "low", "p0" or "none".
+ * @brief Returns the name of a CLOCKS value: "low" or "none".
  *
  * @details Gives the name args_parse_clocks() takes back. It is needed so that messages, JSON
  * lines and the records spell CLOCKS alike. It is used whenever a CLOCKS value is shown,

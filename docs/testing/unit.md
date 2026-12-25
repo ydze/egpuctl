@@ -21,7 +21,7 @@ They run nothing outside themselves, so they run directly, outside the fake syst
 - `pcie`: register values and masks, the register constants against libpci's, the words for every value of every field, masked writes and setpci's notation.
 - `record`: the three records of `docs/interface/lock-record.md` and `docs/interface/clock-record.md`.
     - The lock record: every member, its type and range and what comes together; the writer, record.h's line byte for byte; records with and without the GPU's members and the lock's read back as written, any byte of their text too, and a text of the longest length made only of characters that need escapes.
-    - The clock record the same way: every member, the pair only for `low` and together, `p0` refused, the writer byte for byte, round trips, and neither record read as the other.
+    - The clock record the same way: every member, the pair only for `low` and together, the writer byte for byte, round trips, and never read as a lock record.
     - The unlock's record: the writer byte for byte, whatever GEN and CLOCKS hold, a round trip, every member needed, neither GEN nor CLOCKS with it, `ok` false refused, `action` only `"lock"` or `"unlock"` and once, and a lock's record with `"action":"lock"` and without.
 - `sysfs`: the parsers of sysfs values, and `sysfs_write()`: the value replaces what was there whole; never through a link, into a folder or a FIFO, and never a new file; a write that stops partway, at a file size limit, fails.
 

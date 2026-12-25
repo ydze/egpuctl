@@ -8,8 +8,8 @@
  * members it doesn't know, a member twice, every wrong type and range and the ends of each range,
  * and the text it shows; then has record_format() write records and read them back as written,
  * with any byte in the text and the longest text that fits. The unlock's record, which has
- * "action" in place of gen and clocks, and the clock record get the same, and neither record is
- * read as the other. It is needed because status and the tray decide from these records what
+ * "action" in place of gen and clocks, and the clock record get the same, and a clock record isn't
+ * read as a lock record. It is needed because status and the tray decide from these records what
  * was done to the link and the clocks in this boot and whether it still holds: a record read
  * wrong, or one the writer can't read back, would tell the user a lock is in place that isn't.
  * It runs as CTest's test record; the check status reads records on fake systems and checks
@@ -575,13 +575,13 @@ static void check_clock_writer(void)
 }
 
 /**
- * @brief Checks the clock record: written, read, and told apart from the lock record.
+ * @brief Checks the clock record: written, read, and never taken for a lock record.
  *
  * @details Checks the writer, then reads the record of low with every member left out, of none
  * without the pair, the pair with low only and together, a failure for each, members in another
  * order, unknown or twice, every wrong type and range and the ends of each range, the text; and
- * neither record as the other. It is needed because status reads this record to show which
- * clocks are locked. It runs after check_unlock_record().
+ * that it isn't read as a lock record. It is needed because status reads this record to show
+ * which clocks are locked. It runs after check_unlock_record().
  */
 static void check_clock_record(void)
 {
@@ -625,7 +625,7 @@ static void check_clock_record(void)
     CLOCK_PARSE(make_clock(0, "\"memory\":405"), false);
     CLOCK_PARSE(make_clock(0, "\"clocks\":\"low\""), false);
 
-    // Types and ranges: p0 is run's, never clock's; 4294967476 is 180 + 2^32.
+    // Types and ranges; 4294967476 is 180 + 2^32.
     static const struct {
         /** The member the value replaces. */
         unsigned member;
@@ -662,7 +662,7 @@ static void check_clock_record(void)
         },
         {
             .member = C_CLOCKS,
-            .value = "\"clocks\":\"p0\"",
+            .value = "\"clocks\":\"fast\"",
         },
         {
             .member = C_CLOCKS,
@@ -763,11 +763,10 @@ static void check_clock_record(void)
     CLOCK_PARSE(make_clock(WITHOUT(C_TEXT), "\"text\":\"a\\nb\\u001b\\ufffd\""), true);
     CHECK(strcmp(clock_record.text, "a\nb??") == 0);
 
-    // Not a clock record: a lock record of a run that locked low, which has no pair
+    // Nothing, and a record without members
     CLOCK_PARSE("", false);
     CLOCK_PARSE("{}", false);
-    CLOCK_PARSE(make(WITHOUT(CLOCKS), "\"clocks\":\"low\""), false);
-    // ... nor is a clock record a lock record: it has no port and no GEN
+    // A clock record isn't a lock record: it has no port and no GEN
     PARSE(make_clock(0, nullptr), false);
     PARSE(make_clock(NO_PAIR | WITHOUT(C_CLOCKS), NONE), false);
 }
@@ -979,6 +978,10 @@ int main(void)
             .value = "\"clocks\":\"NONE\"",
         },
         {
+            .member = CLOCKS,
+            .value = "\"clocks\":\"low\"",
+        },
+        {
             .member = CODE,
             .value = "\"code\":\"\"",
         },
@@ -1040,14 +1043,6 @@ int main(void)
         {
             .member = GEN,
             .value = "\"gen\":1",
-        },
-        {
-            .member = CLOCKS,
-            .value = "\"clocks\":\"low\"",
-        },
-        {
-            .member = CLOCKS,
-            .value = "\"clocks\":\"p0\"",
         },
         {
             .member = PORT_LNKCTL2,

@@ -215,9 +215,10 @@ static const struct row grammar[] = {
 }
 
 /**
- * @brief Reads @p arg as CLOCKS as clock takes it: low or none.
+ * @brief Reads @p arg as CLOCKS: low or none.
  *
- * @details It is needed by the model of clock --lock. It is used by walk().
+ * @details It is needed by the model of clock --lock, and as the naive version
+ * args_parse_clocks() is checked against. It is used by walk() and check_words().
  *
  * @param[in]  arg     The argument.
  * @param[out] clocks  Receives the CLOCKS; left as it was on failure.
@@ -225,36 +226,10 @@ static const struct row grammar[] = {
  * @retval true   It is low or none.
  * @retval false  It isn't.
  */
-[[nodiscard]] static bool naive_clock_clocks(const char *arg, enum clocks *clocks)
-{
-    if (strcmp(arg, "low") == 0) {
-        *clocks = CLOCKS_LOW;
-    } else if (strcmp(arg, "none") == 0) {
-        *clocks = CLOCKS_NONE;
-    } else {
-        return false;
-    }
-    return true;
-}
-
-/**
- * @brief Reads @p arg as CLOCKS as the lock record keeps it: low, p0 or none.
- *
- * @details It is needed as the naive version args_parse_clocks() is checked against. It is used
- * by check_words().
- *
- * @param[in]  arg     The argument.
- * @param[out] clocks  Receives the CLOCKS; left as it was on failure.
- *
- * @retval true   It is low, p0 or none.
- * @retval false  It isn't.
- */
 [[nodiscard]] static bool naive_clocks(const char *arg, enum clocks *clocks)
 {
     if (strcmp(arg, "low") == 0) {
         *clocks = CLOCKS_LOW;
-    } else if (strcmp(arg, "p0") == 0) {
-        *clocks = CLOCKS_P0;
     } else if (strcmp(arg, "none") == 0) {
         *clocks = CLOCKS_NONE;
     } else {
@@ -362,7 +337,7 @@ static struct model refuse(struct model model, enum args_error error, int bad)
                 if (next == count) {
                     return refuse(m, bad, -1);
                 }
-                if (row->link ? !naive_gen(tokens[next]) : !naive_clock_clocks(tokens[next], &m.clocks)) {
+                if (row->link ? !naive_gen(tokens[next]) : !naive_clocks(tokens[next], &m.clocks)) {
                     return refuse(m, bad, next);
                 }
                 if (row->link) {
@@ -492,8 +467,8 @@ static void check_show(const char *arg)
  * @brief Checks args_is_pci_address() and args_parse_clocks() on @p arg, against naive versions.
  *
  * @details A CLOCKS it takes must also give its name back. It is needed because every address
- * egpuctl takes from outside, and every CLOCKS a record holds, is checked with these. It runs for
- * each argument.
+ * egpuctl takes from outside, and the CLOCKS of clock --lock and of a clock record, is checked with
+ * these. It runs for each argument.
  *
  * @param[in] arg  The argument.
  */

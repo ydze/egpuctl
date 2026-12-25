@@ -149,9 +149,10 @@ static void check_text(const char *text, size_t size)
  *
  * @details The version and the code are words; the times are not negative; the GPU's members come
  * together, and Link Control 2 only with them and always in a record of one that succeeded; an
- * unlock's record has neither GEN nor CLOCKS and is of one that succeeded; any other has both; ok
- * exactly when the code is done; and the text as check_text() checks it. It is needed so that
- * whatever the parser takes is a record egpuctl could have written. It is used by check_parse().
+ * unlock's record has neither GEN nor CLOCKS and is of one that succeeded; any other has a GEN, and
+ * none for CLOCKS; ok exactly when the code is done; and the text as check_text() checks it. It is
+ * needed so that whatever the parser takes is a record egpuctl could have written. It is used by
+ * check_parse().
  *
  * @param[in] r  The record.
  */
@@ -168,8 +169,7 @@ static void check_rules(const struct record *r)
     if (r->unlock) {
         FUZZ_CHECK(r->gen == 0 && r->clocks[0] == '\0' && r->ok);
     } else {
-        FUZZ_CHECK(r->gen >= 1 && r->gen <= 4);
-        FUZZ_CHECK(strcmp(r->clocks, "low") == 0 || strcmp(r->clocks, "p0") == 0 || strcmp(r->clocks, "none") == 0);
+        FUZZ_CHECK(r->gen >= 1 && r->gen <= 4 && strcmp(r->clocks, "none") == 0);
     }
     FUZZ_CHECK(is_word(r->code, sizeof r->code, "abcdefghijklmnopqrstuvwxyz-"));
     FUZZ_CHECK(r->ok == (strcmp(r->code, "done") == 0));
@@ -465,7 +465,6 @@ static void clean(char *text)
  */
 static void check_written(const uint8_t *data, size_t size)
 {
-    static const char *const clocks[] = { "none", "low", "p0" };
     struct bytes in = {
         .data = data,
         .size = size,
@@ -487,7 +486,7 @@ static void check_written(const uint8_t *data, size_t size)
     }
     if (!record.unlock) {
         record.gen = 1 + next_byte(&in) % 4u;
-        set_word(record.clocks, sizeof record.clocks, clocks[next_byte(&in) % 3]);
+        set_word(record.clocks, sizeof record.clocks, "none");
     }
     if (record.ok) {
         set_word(record.code, sizeof record.code, "done");

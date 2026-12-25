@@ -403,7 +403,7 @@ int main(void)
     PARSE(ARGV("link", "--lock", "4", "--JSON"), .error = ARGS_UNEXPECTED, .info = "link", .bad_arg = "--JSON");
     PARSE(ARGV("link", "--lock", "4", "-j"), .error = ARGS_UNEXPECTED, .info = "link", .bad_arg = "-j");
 
-    // clock --lock CLOCKS and --unlock: CLOCKS is low or none, not run's p0
+    // clock --lock CLOCKS and --unlock: CLOCKS is low or none, and no other word
     PARSE(ARGV("clock", "--lock", "low"), CLOCK_LOCK, .clocks = CLOCKS_LOW);
     PARSE(ARGV("clock", "--lock", "none"), CLOCK_LOCK, .clocks = CLOCKS_NONE);
     PARSE(ARGV("clock", "--unlock"), CLOCK_UNLOCK);
@@ -504,11 +504,10 @@ int main(void)
     PARSE(ARGV("system", "--dry-run", "--prepare"), .error = ARGS_UNEXPECTED, .info = "system", .bad_arg = "--dry-run");
     PARSE(ARGV("system", "--undo"), .error = ARGS_UNEXPECTED, .info = "system", .bad_arg = "--undo");
 
-    // CLOCKS as the lock record keeps it, and back
+    // CLOCKS as the records keep it, and back
     CHECK(strcmp(args_clocks_name(CLOCKS_NONE), "none") == 0);
     CHECK(strcmp(args_clocks_name(CLOCKS_LOW), "low") == 0);
-    CHECK(strcmp(args_clocks_name(CLOCKS_P0), "p0") == 0);
-    for (int i = CLOCKS_NONE; i <= CLOCKS_P0; i++) {
+    for (int i = CLOCKS_NONE; i <= CLOCKS_LOW; i++) {
         enum clocks parsed = CLOCKS_NONE;
         CHECK(args_parse_clocks(args_clocks_name((enum clocks)i), &parsed) && (int)parsed == i);
     }
