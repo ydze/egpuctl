@@ -2,7 +2,7 @@ command: egpuctl link --plan lock 4
 exit: 1
 timeline:
   run     udevadm settle --timeout=10
-  info    • Checks (dry run)
+  info    • Checks (plan)
   fail    The GPU is already bound to the 'vfio-pci' driver. Run 'sudo egpuctl system --prepare', reboot, then try again.
   run     journalctl --sync
   run     sync

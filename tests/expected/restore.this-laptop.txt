@@ -2,7 +2,7 @@ command: egpuctl system --restore
 exit: 0
 closing:
   • Done. Reboot to return to the normal setup. Note: without the link lock, the NVIDIA
-    driver loads at boot as before, and rendering on the eGPU will reset the laptop again.
+    driver loads at boot as before, and rendering on the eGPU will reset the computer again.
 timeline:
   info    • Removing the driver-autoload blocks
   info    Removed /etc/modprobe.d/egpuctl-block.conf

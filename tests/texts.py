@@ -19,8 +19,8 @@ Reviewer: Yuriy Dzera
 
 # The overview: what help, -h and --help print, and an unknown command on stderr.
 HELP = (
-    "egpuctl - keeps the NVIDIA eGPU stable on this AMD laptop by locking its PCIe link\n"
-    "speed before the NVIDIA driver loads.\n"
+    "egpuctl - keeps the NVIDIA eGPU stable on this AMD computer by locking its\n"
+    "PCIe link speed before the NVIDIA driver loads.\n"
     "\n"
     "  sudo egpuctl link --lock GEN        lock the link, then load the driver\n"
     "  sudo egpuctl link --unlock          unlock the link while no driver is loaded\n"
@@ -60,7 +60,7 @@ HELP_LINK = (
     "--unlock puts Link Control 2 of the port and the GPU back at the PCIe defaults:\n"
     "each at its own top speed, autonomous speed changes allowed. It refuses while a\n"
     "driver is at work on the GPU, as the link could then change speed, which resets\n"
-    "the laptop: reboot to unlock it then. It doesn't retrain the link, which keeps\n"
+    "the computer: reboot to unlock it then. It doesn't retrain the link, which keeps\n"
     "its speed until it next trains. Ctrl+C waits until both are written. It records\n"
     "the unlock in /run/egpuctl/state.json, in place of the lock.\n"
     "\n"
@@ -92,8 +92,8 @@ HELP_CLOCK = (
     "--unlock, as --lock none, puts both back to the driver's defaults. Run it once\n"
     "'egpuctl link --lock' has locked the link and loaded the driver. It stops if the\n"
     "driver isn't loaded, the GPU doesn't answer or the link isn't locked: waking the\n"
-    "GPU on a link that isn't locked could reset the laptop. Ctrl+C waits until both\n"
-    "clocks are set. It records what it set in /run/egpuctl/clocks.json, which\n"
+    "GPU on a link that isn't locked could reset the computer. Ctrl+C waits until\n"
+    "both clocks are set. It records what it set in /run/egpuctl/clocks.json, which\n"
     "'egpuctl status' shows.\n"
     "\n"
     "--plan lock and --plan unlock do every check, read the driver's list, and show\n"
@@ -119,7 +119,7 @@ HELP_STATUS = (
     "  - the driver autoload blocks: the boot blacklist, the block file in\n"
     "    /etc/modprobe.d and whether modprobe runs it (modprobe --show-depends),\n"
     "    and whether the NVIDIA driver is loaded\n"
-    "  - the PCI path from the GPU to the laptop, the link speed and width, and for\n"
+    "  - the PCI path from the GPU to the computer, the link speed and width, and for\n"
     "    the port above the GPU and the GPU itself: target speed, autonomous speed\n"
     "    changes, ASPM and L1 substates\n"
     "  - whether the GPU answers on the bus\n"
@@ -154,7 +154,7 @@ HELP_SYSTEM = (
     "--restore removes those blocks again: both files in /etc/modprobe.d and the\n"
     "kernel parameters, then it rebuilds the GRUB menu. Reboot afterwards. Without\n"
     "the link lock, the NVIDIA driver loads at boot as before, and rendering on the\n"
-    "eGPU will reset the laptop again. egpuctl itself comes with its package:\n"
+    "eGPU will reset the computer again. egpuctl itself comes with its package:\n"
     "'sudo pacman -R egpuctl' removes it.\n"
     "\n"
     "--plan prepare and --plan restore show what --prepare or --restore would\n"
@@ -309,7 +309,7 @@ HOST_UNCHECKED_NO_INSTALL = "Could not check the block: 'modprobe --show-depends
 # ---- Finding the eGPU
 
 # The PCI path; {path}: the addresses from the GPU up to the root port, with a space between.
-EGPU_PATH = "Path from GPU to the laptop: {path}"
+EGPU_PATH = "Path from GPU to the computer: {path}"
 
 # The failure when no NVIDIA GPU is on the bus.
 EGPU_NO_GPU = "No NVIDIA GPU on the PCI bus. Is the box on, plugged in and authorized? (boltctl list)"
@@ -509,7 +509,7 @@ STATUS_SMI_SKIPPED = "nvidia-smi not run: {why}"
 STATUS_SMI_NOT_ANSWERING = "the GPU doesn't answer"
 
 # Why: the link isn't locked.
-STATUS_SMI_NOT_LOCKED = "the link isn't locked, so waking the GPU could reset the laptop"
+STATUS_SMI_NOT_LOCKED = "the link isn't locked, so waking the GPU could reset the computer"
 
 # The text of the result line; {gpu}: the GPU.
 STATUS_DONE = "Status of the eGPU at {gpu}"
@@ -561,10 +561,10 @@ GRUB_LINE_WOULD_READ = "Line {number} would read: {line}"
 # ---- Dry runs: the plans of every command
 
 # What every title of a plan's step ends with.
-DRY_RUN_STEP = " (dry run)"
+DRY_RUN_STEP = " (plan)"
 
 # A plan's result.
-DRY_RUN_DONE = "Dry run: nothing was changed."
+DRY_RUN_DONE = "Plan: nothing was changed."
 
 # A plan's closing text on the terminal.
 DRY_RUN_CLOSING = OUTPUT_BULLET + DRY_RUN_DONE
@@ -657,7 +657,7 @@ RESTORE_DONE = "Done. Reboot to return to the normal setup."
 # The closing text on the terminal.
 RESTORE_CLOSING = OUTPUT_BULLET + RESTORE_DONE + (
     " Note: without the link lock, the NVIDIA\n"
-    "  driver loads at boot as before, and rendering on the eGPU will reset the laptop again."
+    "  driver loads at boot as before, and rendering on the eGPU will reset the computer again."
 )
 
 # ---- link --lock: steps, the checks then five
@@ -858,9 +858,9 @@ LOCK_DONE = "Setup finished: Gen{gen} lock, clocks={clocks}"
 LOCK_READY = OUTPUT_BULLET + (
     "Ready. The eGPU link is locked at {speed} and the NVIDIA driver is loaded.\n"
     "  Start games with prime-run (Steam launch options: prime-run %command%).\n"
-    "  If the laptop ever resets, after it boots again run:\n"
+    "  If the computer ever resets, after it boots again run:\n"
     "    sudo journalctl -b -1 -t egpuctl   (how far egpuctl got)\n"
-    '    sudo journalctl -b 0 -g "reset reason"   (why the laptop reset)'
+    '    sudo journalctl -b 0 -g "reset reason"   (why the computer reset)'
 )
 
 # ---- link: registers that can't be written (H3)
@@ -908,10 +908,10 @@ LOCK_WOULD_RECORD = "Would record how the run ended in {file}"
 UNLOCK_STEP = "Unlocking the GPU link"
 
 # The driver loaded.
-UNLOCK_DRIVER_LOADED = "The NVIDIA driver is loaded, so the link stays locked: unlocked, it could change speed, which resets the laptop. Reboot to unlock it."
+UNLOCK_DRIVER_LOADED = "The NVIDIA driver is loaded, so the link stays locked: unlocked, it could change speed, which resets the computer. Reboot to unlock it."
 
 # The GPU bound to a driver; {driver}: the driver.
-UNLOCK_GPU_BOUND = "The GPU is bound to the '{driver}' driver, so the link stays locked: unlocked, it could change speed, which resets the laptop. Reboot to unlock it."
+UNLOCK_GPU_BOUND = "The GPU is bound to the '{driver}' driver, so the link stays locked: unlocked, it could change speed, which resets the computer. Reboot to unlock it."
 
 # A Max Link Speed that can't be read; {device}: the device.
 UNLOCK_NO_MAX = "Cannot read the Max Link Speed of {device}, so its default target is unknown; nothing was changed."
@@ -956,7 +956,7 @@ CLOCK_NO_SMI = "nvidia-smi not found; clocks untouched"
 CLOCK_NOT_ANSWERING = "The GPU {gpu} doesn't answer on the bus; clocks untouched."
 
 # The link isn't locked; {gpu}: the GPU.
-CLOCK_NOT_LOCKED = "The link of the GPU {gpu} isn't locked, so waking the GPU could reset the laptop; clocks untouched."
+CLOCK_NOT_LOCKED = "The link of the GPU {gpu} isn't locked, so waking the GPU could reset the computer; clocks untouched."
 
 # The checks passed; {gpu}: the GPU.
 CLOCK_GPU = "GPU {gpu}: the driver is loaded, and the link is locked"

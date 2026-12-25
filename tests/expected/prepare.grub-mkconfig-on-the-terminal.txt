@@ -50,8 +50,8 @@ files changed:
   etc/modprobe.d/egpuctl-block.conf: a text file 644
       # Written by "egpuctl system --prepare"; removed by "egpuctl system --restore".
       # Keeps the NVIDIA driver from loading on its own, as the eGPU's link must be
-      # locked first: a change of link speed resets the laptop. These lines make every
-      # automatic load fail (udev's, and an app's through nvidia-modprobe);
+      # locked first: a change of link speed resets the computer. These lines make
+      # every automatic load fail (udev's, and an app's through nvidia-modprobe);
       # "egpuctl link --lock" locks the link, then loads the driver with
       # "modprobe --ignore-install", which skips them.
       install nvidia /bin/false

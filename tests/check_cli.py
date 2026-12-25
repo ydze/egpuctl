@@ -155,6 +155,12 @@ def logged(message):
 print("== help")
 for args in ([], ["help"], ["-h"], ["--help"]):
     check(" ".join(args) or "no command", [egpuctl] + args, 0, overview, calls=[])
+# The width of the general help, in columns; the checks above compare its text alone.
+overview_width = max(len(line) for line in texts.HELP.split("\n"))
+if overview_width > 80:
+    fail("the general help's width", f"a line of {overview_width} columns")
+else:
+    ok(f"the general help: widest {overview_width} columns")
 
 # Each command's help, as it prints it, by command.
 helps = {}

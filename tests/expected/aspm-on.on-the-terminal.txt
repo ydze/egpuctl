@@ -8,7 +8,7 @@ timeline:
   run     modprobe --show-depends nvidia_drm
   run     modprobe --show-depends nvidia_uvm
   info    GPU 0000:03:00.0 (functions: 0000:03:00.0 0000:03:00.1)
-  info    Path from GPU to the laptop: 0000:03:00.0 0000:02:00.0 0000:01:00.0 0000:00:01.1
+  info    Path from GPU to the computer: 0000:03:00.0 0000:02:00.0 0000:01:00.0 0000:00:01.1
   info    • Before
   info    GPU link now: 16GT/s (Gen4) x4   (GPU max 32GT/s (Gen5), port max 16GT/s (Gen4))
   info    0000:02:00.0: target 16GT/s (Gen4), autonomous speed changes on; ASPM L1; no L1 substates

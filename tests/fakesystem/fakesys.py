@@ -66,8 +66,8 @@ BLOCK_FILE = "egpuctl-block.conf"
 BLOCK_TEXT = (
     '# Written by "egpuctl system --prepare"; removed by "egpuctl system --restore".\n'
     "# Keeps the NVIDIA driver from loading on its own, as the eGPU's link must be\n"
-    "# locked first: a change of link speed resets the laptop. These lines make every\n"
-    "# automatic load fail (udev's, and an app's through nvidia-modprobe);\n"
+    "# locked first: a change of link speed resets the computer. These lines make\n"
+    "# every automatic load fail (udev's, and an app's through nvidia-modprobe);\n"
     '# "egpuctl link --lock" locks the link, then loads the driver with\n'
     '# "modprobe --ignore-install", which skips them.\n'
     "install nvidia /bin/false\n"

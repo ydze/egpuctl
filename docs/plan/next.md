@@ -18,4 +18,4 @@ From the user's decisions of Dec 19.
 Their details were in the notes of that day's audit, which are gone, so when a step is planned the user confirms that its decision still stands, and agrees its scope.
 
 - The alternative style in the printed help.
-- The code's wording follows the docs' (`.claude/rules/docs.md`), such as "laptop" and "dry run".
+- The names and comments in the code and the tests follow the docs' wording (`.claude/rules/docs.md`), as the printed texts do: "laptop" and "dry run" go, and the program stays the same byte for byte.
