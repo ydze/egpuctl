@@ -20,6 +20,6 @@ How each preset sets them up is in `docs/build/presets.md`, and the checks the a
 
 ## Deliberate faults
 
-- A step checks that its tests catch what they are for by breaking the code on purpose, each fault in a scratch build, and seeing the tests written for it fail.
+- A step checks that its tests catch what they are for by breaking the code on purpose, each fault in a scratch copy, and seeing the tests written for it fail (`.claude/skills/prove-tests/SKILL.md`).
 - Only a step that adds a test, or changes what one checks, needs them.
 - The commit message lists them, or says that the step had none, as one that only renames.

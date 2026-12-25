@@ -10,6 +10,7 @@ This file holds only what is built and why, the hard rules and where the rest of
 - Every session: this file, and `.claude/rules/user.md` and `.claude/rules/shell.md`, which load with it.
 - A kind of file: the rest of `.claude/rules/`, each file loaded by itself once Read, Edit or Write opens a file it covers.
 - A step of work, from its scope to its commit: the `step` skill.
+- Other procedures: the skills `prove-tests`, `computer`, for what the user runs and for a reset or a hang, and `audit`.
 - Facts: `docs/`, only what the task needs; `docs/index.md` lists each file and when to read it, so search it for the task's words, such as `grep -n -i lock docs/index.md`, rather than read it whole.
 
 ## Hard rules

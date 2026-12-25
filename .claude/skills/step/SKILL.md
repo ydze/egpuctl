@@ -15,7 +15,7 @@ Work is planned as many small steps, each reviewable in one sitting, so it sprea
 1. Start: read `docs/state.md` and `docs/plan/next.md`, then agree the step's scope with the user before any change, and, where next.md asks, that its decision still stands.
 2. What it touches: the docs the step needs, found in `docs/index.md` as CLAUDE.md says, each read with Read; of the map itself, only the rows the step changes, by their line numbers.
 3. Change: open each file with Read before changing it, so that its rules in `.claude/rules/` load; the docs the change makes untrue change with it.
-4. Check: `./tools/check.sh`, below.
+4. Check: where the step adds or changes a test, a text or what a run does, first `.claude/skills/prove-tests/SKILL.md`; then `./tools/check.sh`, below.
 5. Show and commit: the user sees the change, explained as `.claude/rules/user.md` says, and it is committed once they agree, below.
 6. Last: a line or two to the user on what the step needed that the brief didn't give, and what it read for nothing; `build/logs/context.log` lists each file the session loaded or read, so the brief can be fixed where it fell short.
 
@@ -23,7 +23,7 @@ Work is planned as many small steps, each reviewable in one sitting, so it sprea
 
 - Checked: a step is checked when `./tools/check.sh` passes.
 - The sandbox: the tests can't run inside Claude Code's (`docs/testing/harness.md`), so the user's settings run `./tools/check.sh`, `ctest` and `cmake --workflow` outside it; a test's script run by hand stays inside and fails with `unshare failed`, so one test alone runs as `ctest --preset dev -R '^NAME$'`.
-- Nothing reaches the real system before it passes every check in the build folder, and nothing is called ready before it passes the checks on the user's computer (`docs/testing/computer.md`).
+- Nothing reaches the real system before it passes every check in the build folder, and nothing is called ready before it passes the checks on the user's computer (`docs/testing/computer.md`), which `.claude/skills/computer/SKILL.md` runs.
 - Warnings: the release build allows compiler warnings, as the package's does (C1), and check.sh doesn't show them, at the user's wish; after it passes, `grep -rn ': warning: ' build/logs` finds any, as a compiler writes `FILE:LINE:COLUMN: warning: …`, and each is fixed.
 - Not chosen: check.sh printing the warnings it finds.
 - Done: when a step is checked, the user sees what changed, and it is committed once they agree.
