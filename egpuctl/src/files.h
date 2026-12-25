@@ -29,8 +29,8 @@
 #include <time.h>
 
 /**
- * @brief The longest file read whole: room for any /etc/default/grub (2.5 KB on this laptop) and
- * any block file someone would write.
+ * @brief The longest file read whole: room for any /etc/default/grub (2.5 KB on the user's
+ * computer) and any block file someone would write.
  */
 constexpr size_t FILES_SIZE = 65536;
 

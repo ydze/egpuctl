@@ -248,8 +248,8 @@ void output_on_fail(void (*hook)(enum result_code code, const char *text));
  * @brief Gets the journal onto the disk: journalctl --sync, then sync.
  *
  * @details Runs journalctl --sync, then sync, each with its time limit (R1). It is needed so that
- * a reset of the laptop still leaves the record of the run in the journal (R4). It is used before
- * a change that could reset the laptop, once a command has recorded how it ended, and on every
+ * a reset of the computer still leaves the record of the run in the journal (R4). It is used before
+ * a change that could reset the computer, once a command has recorded how it ended, and on every
  * failure.
  */
 void output_sync(void);

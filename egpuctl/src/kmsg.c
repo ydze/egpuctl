@@ -35,8 +35,8 @@ static constexpr size_t READ_SIZE = KMSG_LINE_SIZE;
  * @brief The most reads of the log, so the loop ends even if the kernel logs faster than egpuctl
  * reads.
  *
- * @details This laptop's log (128 KiB) holds a few thousand records; a log of 128 MiB, at the 32
- * bytes per record the kernel plans with, holds as many as this.
+ * @details The log on the user's computer (128 KiB) holds a few thousand records; a log of 128 MiB,
+ * at the 32 bytes per record the kernel plans with, holds as many as this.
  */
 static constexpr unsigned READS_MAX = 1u << 22u;
 

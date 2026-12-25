@@ -12,7 +12,7 @@
  * program runs or how, and a program that hangs, as one stuck in a driver does, must not hang
  * egpuctl. It is used to load the driver and wait for udev, to ask nvidia-smi, systemctl and
  * modprobe, to rebuild the GRUB menu, and to flush the journal before a step that could reset the
- * laptop.
+ * computer.
  *
  * @par How every program starts
  * Whatever egpuctl itself was started with:
@@ -104,9 +104,9 @@ constexpr size_t PROGRAM_ARGS_SIZE = 1024;
  * @brief The most output egpuctl keeps from one run, its NUL included: 64 KiB.
  *
  * @details modprobe's errors, nvidia-smi's numbers and the GRUB menu's rebuild log fit easily,
- * and so does nvidia-smi's list of the clocks the driver supports, about 18 KB on this laptop;
- * more is read and dropped, and marked (C2). Every struct program_result is static, as it is that
- * large.
+ * and so does nvidia-smi's list of the clocks the driver supports, about 18 KB on the user's
+ * computer; more is read and dropped, and marked (C2). Every struct program_result is static, as it
+ * is that large.
  */
 constexpr size_t PROGRAM_OUTPUT_SIZE = 65536;
 

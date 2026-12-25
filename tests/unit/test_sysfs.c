@@ -12,7 +12,7 @@
  * paths that just fit and one byte more. It is needed because egpuctl, as root, decides from
  * these values which devices to write, and writes power/control through this code: a value cut
  * short, or a file that isn't what it should be, must be an error (C2). It runs as CTest's test
- * sysfs; the check fakesys reads the fake laptop through sysfs.c.
+ * sysfs; the check fakesys reads the reference through sysfs.c.
  *
  * @see sysfs.h
  *

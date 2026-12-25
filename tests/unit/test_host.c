@@ -8,11 +8,11 @@
  * it; the block file, searched as grep -q '^install nvidia /bin/false' searches it, and compared
  * with what prepare writes byte for byte, as prepare compares it; the softdep file the same way,
  * with its name, which must sort before the files of the driver's own softdeps; and what
- * modprobe --show-depends printed on the laptop on Nov 28,
+ * modprobe --show-depends printed on the user's computer on Nov 28,
  * 2026, with every kind of line it could print and some it doesn't, for the block's check. It is
  * needed because status, the lock and prepare decide from these tests whether the driver is kept
  * from loading on its own: a test that says the block holds when it doesn't would let the driver
- * load before the lock, which resets the laptop. It runs as CTest's test host; the check status
+ * load before the lock, which resets the computer. It runs as CTest's test host; the check status
  * reads these files on fake systems, and the check blocks compares the block file prepare writes
  * with fakesys.py's copy.
  *
@@ -36,8 +36,8 @@
 
 /**
  * @name What modprobe --show-depends printed
- * What it printed on the laptop on Nov 28, 2026 for the four modules, in parts, as program.c
- * keeps it: the line breaks at the end removed. The check fakesys has the same lines.
+ * What it printed on the user's computer on Nov 28, 2026 for the four modules, in parts, as
+ * program.c keeps it: the line breaks at the end removed. The check fakesys has the same lines.
  */
 /** @{ */
 #define LIB "insmod /lib/modules/7.4.0-rc2-3-MANJARO"
@@ -226,7 +226,7 @@ int main(void)
     CHECK(strcmp(HOST_SOFTDEP_FILE, "/etc/modprobe.d/egpuctl-softdep.conf") == 0);
 
     // ---- what modprobe --show-depends printed
-    // The laptop before the softdep file: nvidia.ko's softdep, then nvidia itself, loaded
+    // The reference before the softdep file: nvidia.ko's softdep, then nvidia itself, loaded
     CHECK(VERDICT(CRYPTO NVIDIA_LOADED, HOST_DEPENDS_LOADS, "nvidia", NVIDIA_LOADED));
     // nvidia_drm loads nvidia as its dependency, before its own install line
     CHECK(VERDICT(DRM_HELPERS CRYPTO NVIDIA_LOADED "\ninstall /bin/false \ninstall /bin/false ", HOST_DEPENDS_LOADS, "nvidia", NVIDIA_LOADED));

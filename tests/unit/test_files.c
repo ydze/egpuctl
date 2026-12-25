@@ -12,7 +12,7 @@
  * writes have the user as owner; the check blocks writes root's files, on the fake system. It is
  * needed because prepare and restore write and remove files in /etc and /boot as root through this
  * code, and a file written in part, through a link or with the wrong owner or permissions could
- * stop the laptop from booting or let another user change what root runs (S6). It runs as CTest's
+ * stop the computer from booting or let another user change what root runs (S6). It runs as CTest's
  * test files.
  *
  * @see files.h

@@ -1,4 +1,4 @@
-"""The fake system the tests run on, laid out like the real one, and the laptop in it.
+"""The fake system the tests run on, laid out like the real one, and the reference in it.
 
 It builds, in a folder, the parts of /sys, /proc, /run, /dev, /etc, /usr and /boot that egpuctl
 reads or changes, and a fake for every program egpuctl runs; run.sh mounts them over the real
@@ -8,7 +8,7 @@ and nothing real is read, written or run. Every test that runs egpuctl builds it
 it, and so do the fuzz targets' seeds and fuzz_pcie.
 
     system = FakeSystem(folder)       # the block file and the parameters, no PCI devices
-    laptop(system, driver=False)      # this laptop with the eGPU connected
+    reference(system, driver=False)      # the reference with the eGPU connected
 
 Each PCI device has a config file, its configuration space, which egpuctl reads through libpci
 (config_space(), register_at()). Each program in /usr/bin that egpuctl runs has a fake, which
@@ -52,7 +52,7 @@ PROGRAMS = ("journalctl", "sync", "modprobe", "udevadm", "nvidia-smi", "systemct
 # The parameters prepare puts on the kernel's command line (GRUB_PARAMS in grub.h).
 PARAMS = "modprobe.blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm thunderbolt.clx=0"
 
-# The kernel's command line, /proc/cmdline, as this laptop boots with the parameters.
+# The kernel's command line, /proc/cmdline, as the reference boots with the parameters.
 CMDLINE = f"BOOT_IMAGE=/boot/vmlinuz-7.2-x86_64 root=UUID=00000000-0000-0000-0000-000000000000 rw {PARAMS} quiet splash"
 
 # The folders prepare and restore change, from the fake system's root; run.sh mounts each over the
@@ -96,8 +96,8 @@ SOFTDEP = (
     "softdep nvidia_uvm pre:\n"
 )
 
-# The NVIDIA driver 620 on the laptop (Nov 28, 2026), each with a softdep for nvidia that makes
-# modprobe skip its install line: nvidia-utils' /usr/lib/modprobe.d/nvidia-utils.conf, and
+# The NVIDIA driver 620 on the user's computer (Nov 28, 2026), each with a softdep for nvidia that
+# makes modprobe skip its install line: nvidia-utils' /usr/lib/modprobe.d/nvidia-utils.conf, and
 # nvidia.ko's own softdep, as depmod put it in modules.softdep (MODULE_SOFTDEP). The fake
 # modprobe's --show-depends reads both (kmod.py); egpuctl reads neither.
 NVIDIA_UTILS_CONF = (
@@ -128,7 +128,7 @@ JOURNAL_SOCKET = os.path.join("systemd", "journal", "dev-log")
 # The NVIDIA driver's first message, which link and status look for in the kernel log.
 NVRM = "NVRM: loading NVIDIA UNIX Open Kernel Module for x86_64  610.57.04  Release Build  (builduser@manjaro)  Sat Oct 24 10:00:00 UTC 2026"
 
-# When the driver loads in laptop(), in seconds after boot.
+# When the driver loads in reference(), in seconds after boot.
 DRIVER_LOADED_AT = 9.512345
 
 
@@ -154,7 +154,7 @@ def kernel_log(*records):
     return "".join(lines)
 
 
-# The start of this laptop's kernel log, as every fake system has it.
+# The start of the user's computer's kernel log, as every fake system has it.
 BOOT_LOG = (
     (0.0, "Linux version 7.2.9-1-MANJARO (builduser@manjaro) (gcc (GCC) 16.2.1) #1 SMP PREEMPT_DYNAMIC"),
     (0.0, f"Command line: {CMDLINE}"),
@@ -167,9 +167,9 @@ def grub_file(params=True):
     """Makes /etc/default/grub as Manjaro writes it, in part, with or without the parameters.
 
     The parameters go where prepare puts them: at the start of GRUB_CMDLINE_LINUX_DEFAULT, in line
-    6, which this laptop has in single quotes. It is needed so that prepare and restore edit a GRUB
-    file like the laptop's. It is used for every fake system, and by the tests of prepare and
-    restore.
+    6, which the reference has in single quotes. It is needed so that prepare and restore edit a
+    GRUB file like the reference's. It is used for every fake system, and by the tests of prepare
+    and restore.
 
     Args:
         params: whether the parameters are there.
@@ -615,16 +615,17 @@ def forget_calls(root):
     os.mkdir(folder)
 
 
-# What the laptop's nvidia-smi printed for --query-supported-clocks=memory,graphics --format=csv
-# on Dec 3, once the link was locked: a header, then 1651 pairs of clocks, the lowest last.
+# What the user's computer's nvidia-smi printed for --query-supported-clocks=memory,graphics
+# --format=csv on Dec 3, once the link was locked: a header, then 1651 pairs of clocks, the lowest
+# last.
 SUPPORTED_CLOCKS = os.path.join(HERE, "supported-clocks.csv")
 
 
 def supported_clocks():
-    """Gives the laptop's list of clocks as clock asks for it, --format=csv,noheader,nounits.
+    """Gives the reference's list of clocks as clock asks for it, --format=csv,noheader,nounits.
 
     SUPPORTED_CLOCKS without its header and its units. It is needed so that the fake nvidia-smi
-    answers clock with the laptop's own list. It is used by the tests of clock and the fuzz
+    answers clock with the user's computer's own list. It is used by the tests of clock and the fuzz
     targets' seeds.
 
     Returns:
@@ -638,7 +639,7 @@ def supported_clocks():
 def clock_record(**changes):
     """Makes a clock record's line, as egpuctl writes it (record.h).
 
-    clock --lock low on this laptop's eGPU, with the changes given. It is needed so that the
+    clock --lock low on the reference's eGPU, with the changes given. It is needed so that the
     tests can put a clock record in /run, and know what one must hold. It is used by the tests
     of status and clock.
 
@@ -656,7 +657,7 @@ def clock_record(**changes):
 def record(**changes):
     """Makes a lock record's line, as egpuctl writes it (record.h).
 
-    A run that locked this laptop's eGPU at Gen4, with the changes given. It is needed so that
+    A run that locked the reference's eGPU at Gen4, with the changes given. It is needed so that
     the tests can put a lock record in /run, and know what one must hold. It is used by the
     tests of status, the lock and the unlock.
 
@@ -671,14 +672,14 @@ def record(**changes):
     return json.dumps({k: v for k, v in members.items() if v is not None}, separators=(",", ":")) + "\n"
 
 
-# The text of an unlock's record on this laptop.
+# The text of an unlock's record on the reference.
 UNLOCKED_TEXT = "Link unlocked: Link Control 2 back at the defaults on 0000:02:00.0 and 0000:03:00.0"
 
 
 def unlock_record(**changes):
     """Makes an unlock's record, as egpuctl writes it (record.h).
 
-    link --unlock that unlocked this laptop's eGPU, with the changes given. It is needed so that
+    link --unlock that unlocked the reference's eGPU, with the changes given. It is needed so that
     the tests can put an unlock's record in /run, and know what one must hold. It is used by the
     tests of status and the unlock.
 
@@ -696,10 +697,10 @@ def unlock_record(**changes):
 class FakeSystem:
     """A fake system in a folder, with the block file and the parameters, without PCI devices.
 
-    It starts with the kernel's command line, lockdown off, the start of the laptop's kernel log,
-    the block file, the GRUB file and its menu, the folders prepare and restore change, and a fake
-    for each program egpuctl runs. A test then adds what it needs, devices (add_device(),
-    laptop()), files, records and the fakes' scripts, and runs a program on it through run.sh.
+    It starts with the kernel's command line, lockdown off, the start of the user's computer's
+    kernel log, the block file, the GRUB file and its menu, the folders prepare and restore change,
+    and a fake for each program egpuctl runs. A test then adds what it needs, devices (add_device(),
+    reference()), files, records and the fakes' scripts, and runs a program on it through run.sh.
 
     Attributes:
         root: the fake system's root, an absolute path.
@@ -874,7 +875,7 @@ class FakeSystem:
     def simulate(self, **scenario):
         """Has the hardware simulator, hardware.py, play the hardware's part in the runs.
 
-        It writes ROOT/hardware.json, with this laptop's GPU, the port above it and the box
+        It writes ROOT/hardware.json, with the reference's GPU, the port above it and the box
         unless the scenario says otherwise; run.sh starts the simulator when it is there. It is
         needed for the harness. It is used for each of its systems.
 
@@ -955,7 +956,7 @@ class FakeSystem:
         self.set_file(f"/etc/modprobe.d/{SOFTDEP_FILE}", text)
 
     def set_driver_620(self, utils=True, module=True):
-        """Puts the NVIDIA driver 620's softdeps for nvidia in place, as on the laptop, or not.
+        """Puts the NVIDIA driver 620's softdeps for nvidia in place, as on the reference, or not.
 
         It is needed for the tests of the block's check, as either softdep makes modprobe skip
         nvidia's install line. It is used by them.
@@ -1082,7 +1083,7 @@ class FakeSystem:
         """Shows a module as loaded: /sys/module/NAME, with its parameters.
 
         It is needed for the driver's modules and thunderbolt's clx parameter. It is used by
-        laptop(), and by the tests of a loaded driver.
+        reference(), and by the tests of a loaded driver.
 
         Args:
             name: the module's name.
@@ -1100,7 +1101,7 @@ class FakeSystem:
 
         Its folder under /sys/devices, its link in /sys/bus/pci/devices, its attributes, its
         config file, and its driver link if it has a driver. It is needed for every device of a
-        test's system. It is used by laptop(), and by the tests that build systems of their own.
+        test's system. It is used by reference(), and by the tests that build systems of their own.
 
         Args:
             address: its PCI address.
@@ -1225,7 +1226,7 @@ class FakeSystem:
         """Binds a device to a driver: its driver link, to /sys/bus/pci/drivers/DRIVER.
 
         It is needed because egpuctl reads a device's driver from that link. It is used by
-        add_device() and laptop().
+        add_device() and reference().
 
         Args:
             address: the device's PCI address.
@@ -1244,7 +1245,7 @@ BRIDGE, VGA, DISPLAY, AUDIO, USB = 0x060400, 0x030000, 0x038000, 0x040300, 0x0c0
 # Their vendor IDs.
 AMD, INTEL, NVIDIA = 0x1022, 0x8086, 0x10de
 
-# This laptop's eGPU path (sysfs on the user's machine, 2026-11-22): root port 00:01.1, the
+# The reference's eGPU path (sysfs on the user's machine, 2026-11-22): root port 00:01.1, the
 # box's switch with its upstream port 01:00.0 and downstream port 02:00.0, the GPU 03:00.0 and
 # its audio function 03:00.1.
 GPU, GPU_AUDIO, PORT, SWITCH, ROOT_PORT = ("0000:03:00.0", "0000:03:00.1", "0000:02:00.0", "0000:01:00.0", "0000:00:01.1")
@@ -1263,12 +1264,12 @@ TUNNEL = dict(max_speed=1, max_width=1, speed=1, width=1, target=1)
 GPU_LINK = dict(max_speed=5, max_width=8, speed=4, width=4)
 
 
-def laptop(system, box=True, driver=False, clx=False, locked=False):
-    """Adds this laptop's devices to a fake system, and the eGPU's box if it is connected.
+def reference(system, box=True, driver=False, clx=False, locked=False):
+    """Adds the reference's devices to a fake system, and the eGPU's box if it is connected.
 
     The root port the box hangs on, the internal bridge with the Radeon iGPU and the USB
     controller, the thunderbolt module; with the box, its switch and four downstream ports, the
-    GPU and its audio function. It is needed for every test that runs on this laptop. It is
+    GPU and its audio function. It is needed for every test that runs on the reference. It is
     used by the tests, the harness and the fuzz targets' seeds.
 
     Args:

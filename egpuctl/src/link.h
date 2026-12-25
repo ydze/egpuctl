@@ -101,7 +101,7 @@ void link_show(const struct egpu *egpu, const struct link_state *state);
  *
  * @details It does when Hardware Autonomous Speed Disable is set on both, so the link doesn't
  * change its speed on its own. It is needed because waking a GPU on a link that isn't locked can
- * change its speed, which resets the laptop. It is used by status and clock before they run
+ * change its speed, which resets the computer. It is used by status and clock before they run
  * nvidia-smi.
  *
  * @param[in] state  The registers, as link_read() read them.

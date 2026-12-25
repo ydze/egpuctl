@@ -10,7 +10,7 @@
  * the umask, so the tray can read the records. It is needed so that two runs never write the same
  * registers and files at once. link --lock, link --unlock, clock --lock, clock --unlock, system
  * --prepare and system --restore take it right after the preflight check, before anything else;
- * status and the dry runs (--plan), which change nothing, don't.
+ * status and the plans (--plan), which change nothing, don't.
  *
  * @see runlock.c
  *

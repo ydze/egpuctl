@@ -10,7 +10,7 @@
  * the parsers read, as root, what the command line, the kernel, the driver, GRUB and the records
  * give them, and an input no test thought of must neither crash them nor read wrong (S3, C5).
  * It is included by every fuzz target and by replay.c; each target builds two ways, as
- * tests/CMakeLists.txt says, and the seeds both builds start from come from this laptop's fake
+ * tests/CMakeLists.txt says, and the seeds both builds start from come from the reference's fake
  * system (seeds.py).
  *
  * @par The two builds

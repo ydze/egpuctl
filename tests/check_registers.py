@@ -7,7 +7,7 @@ because every decision egpuctl makes about the link rests on these registers, an
 makes is one of these writes, made as root on the user's hardware (H2, H3). It runs as CTest's test
 registers, in every build.
 
-On this laptop the words, put into egpuctl's lines, must give what the user's machine logged on
+On the reference the words, put into egpuctl's lines, must give what the user's machine logged on
 Nov 22, in texts.py's words. Then every word pcie.c has, and configuration spaces that are short,
 missing, all ones, or have capabilities that loop or point where no capability can be. libpci
 must print nothing, log nothing, run no program and keep no file open.
@@ -217,13 +217,13 @@ def scenario(name, build, devices, prefix=()):
     return printed
 
 
-# ---- this laptop
+# ---- the reference
 
-# The words the user's machine logged on Nov 22 for the port above this laptop's eGPU
-# (fakesys.laptop).
+# The words the user's machine logged on Nov 22 for the port above the reference's eGPU
+# (fakesys.reference).
 PORT_WORDS = dict(type=texts.PCIE_TYPE_DOWNSTREAM, max=speed(4), current=speed(4), link=link(4, 4), lnkctl2=lnkctl2(4), aspm=texts.PCIE_ASPM_OFF, l1ss=texts.PCIE_L1SS_NONE)
 
-# The words it logged for this laptop's eGPU.
+# The words it logged for the reference's eGPU.
 GPU_WORDS = dict(type=texts.PCIE_TYPE_ENDPOINT, max=speed(5), current=speed(4), link=link(4, 4), lnkctl2=lnkctl2(5), aspm=texts.PCIE_ASPM_OFF, l1ss=texts.PCIE_L1SS_NONE)
 
 # The link to the box, a USB4 tunnel: assumed, apart from ASPM and L1 substates.
@@ -288,11 +288,11 @@ def check_lines(name, words, want):
         fail(f"{name}: egpuctl's lines", "\n".join(f"got  {g}\nwant {w_}" for g, w_ in zip(got, want) if g != w_))
 
 
-print("== this laptop: the eGPU path, as the user's machine logged it on Nov 22")
+print("== the reference: the eGPU path, as the user's machine logged it on Nov 22")
 # The link inside the box, to its own controller, which is not the eGPU's.
 INSIDE = dict(max_speed=4, max_width=16, speed=4, width=16, target=4)
 
-# This laptop's devices ready to lock: (address, register values, pcie.c's words).
+# The reference's devices ready to lock: (address, register values, pcie.c's words).
 READY_TO_LOCK = [
     (ROOT_PORT, values(0x1022, Pcie(TYPE_ROOT_PORT, dll_reporting=True, dll_active=True, **fakesys.TUNNEL)), dict(TUNNEL_WORDS, type=texts.PCIE_TYPE_ROOT_PORT)),
     (SWITCH, values(INTEL, Pcie(TYPE_UPSTREAM, **fakesys.TUNNEL)), dict(TUNNEL_WORDS, type=texts.PCIE_TYPE_UPSTREAM)),
@@ -303,27 +303,27 @@ READY_TO_LOCK = [
     ("0000:63:00.0", values(0x1002, Pcie(TYPE_ENDPOINT, **INSIDE)), dict(PORT_WORDS, type=texts.PCIE_TYPE_ENDPOINT, link=link(4, 16))),
 ]
 
-# The words pcie_driver printed for this laptop, by (address, word).
-words = scenario("ready to lock", fakesys.laptop, READY_TO_LOCK)
+# The words pcie_driver printed for the reference, by (address, word).
+words = scenario("ready to lock", fakesys.reference, READY_TO_LOCK)
 check_lines("ready to lock", words, LOGGED_BEFORE)
 
-# This laptop's port and GPU locked, the driver loaded.
+# The reference's port and GPU locked, the driver loaded.
 LOCKED_DEVICES = [
     (PORT, values(INTEL, Pcie(TYPE_DOWNSTREAM, max_speed=4, max_width=4, speed=4, width=4, target=4, autonomous=False, dll_reporting=True, dll_active=True)), dict(PORT_WORDS, lnkctl2=LOCKED)),
     (GPU, values(NVIDIA, Pcie(TYPE_ENDPOINT, target=4, autonomous=False, **fakesys.GPU_LINK)), dict(GPU_WORDS, lnkctl2=LOCKED)),
     (GPU_AUDIO, values(NVIDIA, Pcie(TYPE_ENDPOINT, target=5, **fakesys.GPU_LINK)), GPU_WORDS),
 ]
-# The words pcie_driver printed for this laptop locked.
-words = scenario("locked, the driver loaded", lambda s: fakesys.laptop(s, driver=True, locked=True), LOCKED_DEVICES)
+# The words pcie_driver printed for the reference locked.
+words = scenario("locked, the driver loaded", lambda s: fakesys.reference(s, driver=True, locked=True), LOCKED_DEVICES)
 check_lines("locked", words, LOGGED_AFTER)
 
-# This laptop without the box: the root port alone, the port and the GPU gone.
+# The reference without the box: the root port alone, the port and the GPU gone.
 NO_BOX = [
     (ROOT_PORT, values(0x1022, Pcie(TYPE_ROOT_PORT, dll_reporting=True, **fakesys.TUNNEL)), dict(TUNNEL_WORDS, type=texts.PCIE_TYPE_ROOT_PORT)),
     (GPU, UNREADABLE, NO_WORDS),
     (PORT, UNREADABLE, NO_WORDS),
 ]
-scenario("no box", lambda s: fakesys.laptop(s, box=False), NO_BOX)
+scenario("no box", lambda s: fakesys.reference(s, box=False), NO_BOX)
 
 
 # ---- every word pcie.c has
@@ -558,7 +558,7 @@ L1SS_ON = Pcie(TYPE_ENDPOINT, max_speed=4, max_width=4, speed=4, width=4, target
 
 
 def with_l1ss(system):
-    """Builds this laptop, with an L1SS_ON device on the host bridge.
+    """Builds the reference, with an L1SS_ON device on the host bridge.
 
     It is needed so that every write the lock makes has a register to go to. It is used for one
     check.
@@ -566,7 +566,7 @@ def with_l1ss(system):
     Args:
         system: the FakeSystem to build on.
     """
-    fakesys.laptop(system)
+    fakesys.reference(system)
     system.add_device("0000:40:00.0", None, NVIDIA, 0x2d04, VGA, pcie=L1SS_ON)
 
 
@@ -586,7 +586,7 @@ LOCK_WRITES = [
     (GPU_AUDIO, "CAP_EXP+10.w", 0xffff, 0x0003, "written"),
     (GPU_AUDIO, "CAP_EXP+30.w", 0xffd0, 0x002f, "written"),
 ]
-write_scenario("the lock's writes on this laptop and on a device with L1 PM Substates", with_l1ss, LOCK_WRITES)
+write_scenario("the lock's writes on the reference and on a device with L1 PM Substates", with_l1ss, LOCK_WRITES)
 
 print("== writes that aren't made: a register that can't be read (H3), or that egpuctl never writes")
 # Writes to registers that can't be read, that aren't there, or that egpuctl never writes.
@@ -609,21 +609,21 @@ NOT_WRITTEN = [
     (PORT, "CAP_EXP+02.w", 0x0000, 0x00f0, "failed"),
     (PORT, "CAP_EXP+0c.l", 0x00000000, 0x0000000f, "failed"),
 ]
-write_scenario("not written", lambda s: (fakesys.laptop(s), without(s)), NOT_WRITTEN)
+write_scenario("not written", lambda s: (fakesys.reference(s), without(s)), NOT_WRITTEN)
 
 print("== a config file on a read-only mount: read as before, but not written")
-# This laptop's port and GPU, read through read-only mounts.
+# The reference's port and GPU, read through read-only mounts.
 READ_ONLY = [
     (PORT, values(INTEL, Pcie(TYPE_DOWNSTREAM, max_speed=4, max_width=4, speed=4, width=4, target=4, dll_reporting=True, dll_active=True)), PORT_WORDS),
     (GPU, values(NVIDIA, Pcie(TYPE_ENDPOINT, target=5, **fakesys.GPU_LINK)), GPU_WORDS),
 ]
-scenario("this laptop's GPU and port, read-only", fakesys.laptop, READ_ONLY, prefix=read_only(PORT, GPU))
+scenario("the reference's GPU and port, read-only", fakesys.reference, READ_ONLY, prefix=read_only(PORT, GPU))
 
 # The lock's writes, the GPU's config file on a read-only mount.
 READ_ONLY_LOCK = [
     (PORT, "CAP_EXP+30.w", 0x0024, 0x002f, "written"),
     (GPU, "CAP_EXP+30.w", 0x0024, 0x002f, "failed"),
 ]
-write_scenario("the lock on a read-only GPU", fakesys.laptop, READ_ONLY_LOCK, prefix=read_only(GPU))
+write_scenario("the lock on a read-only GPU", fakesys.reference, READ_ONLY_LOCK, prefix=read_only(GPU))
 
 finish()

@@ -1,6 +1,6 @@
 """Checks egpuctl status on fake systems, on the terminal and with --json.
 
-It builds this laptop in many states and runs status on each, on the terminal and with --json.
+It builds the reference in many states and runs status on each, on the terminal and with --json.
 stdout, stderr, the journal and the programs called are compared byte for byte with the lines
 status must show, written out here, and with --json the result line and its data too. It is
 needed because status is what the user and the tray read to know whether the link is locked and
@@ -42,8 +42,8 @@ from fakesys import EXP_AT, GPU, PORT, ROOT_PORT, SWITCH
 # The egpuctl built, as CTest gives it.
 egpuctl = sys.argv[1]
 
-# This laptop's PCI path, from the GPU up.
-LAPTOP = [GPU, PORT, SWITCH, ROOT_PORT]
+# The reference's PCI path, from the GPU up.
+REFERENCE = [GPU, PORT, SWITCH, ROOT_PORT]
 
 # The block file's path.
 BLOCK = "/etc/modprobe.d/egpuctl-block.conf"
@@ -64,7 +64,7 @@ MODULES = ("nvidia", "nvidia_modeset", "nvidia_drm", "nvidia_uvm")
 # The block's check: modprobe --show-depends for each module.
 SHOW = [("modprobe", ["--show-depends", module]) for module in MODULES]
 
-# The programs status runs on this laptop before nvidia-smi.
+# The programs status runs on the reference before nvidia-smi.
 CHECKED = (IS_ENABLED, IS_ACTIVE, *SHOW)
 
 # status's nvidia-smi query.
@@ -141,7 +141,7 @@ def skipped(asked, loaded):
     return texts.HOST_BLOCK_SKIPPED.format(module=asked, loaded=loaded)
 
 
-# pcie.c's words for this laptop's Link Control 2 of the port before the lock.
+# pcie.c's words for the reference's Link Control 2 of the port before the lock.
 PORT_TARGET = texts.PCIE_LNKCTL2.format(target=texts.PCIE_SPEED_GEN4, autonomous=texts.PCIE_AUTONOMOUS_ON)
 
 # pcie.c's words for the GPU's before the lock.
@@ -253,7 +253,7 @@ def blocks(blacklist=True, block=True, driver=False, checked=(info(WORKS),)):
 
 
 def link_lines(port=PORT_TARGET, gpu=GPU_TARGET, now=texts.PCIE_LINK.format(speed=texts.PCIE_SPEED_GEN4, width=4), gpu_max=texts.PCIE_SPEED_GEN5, gpu_aspm=texts.PCIE_ASPM_OFF):
-    """Gives show_state()'s lines for this laptop, with the values given.
+    """Gives show_state()'s lines for the reference, with the values given.
 
     It is needed so that each scenario says only the values that differ. It is used by
     link_state().
@@ -281,7 +281,7 @@ def link_state(lines=None, answers=True):
     It is needed by every run that finds the GPU. It is used for each of them.
 
     Args:
-        lines: the lines of show_state(), as link_lines() gives them, or None for this laptop's
+        lines: the lines of show_state(), as link_lines() gives them, or None for the reference's
             before the lock.
         answers: whether the GPU answers on the bus.
 
@@ -290,7 +290,7 @@ def link_state(lines=None, answers=True):
     """
     return [
         step(texts.STATUS_STEP_LINK),
-        info(texts.EGPU_PATH.format(path=" ".join(LAPTOP))),
+        info(texts.EGPU_PATH.format(path=" ".join(REFERENCE))),
         *(lines or link_lines()),
         info(texts.STATUS_ANSWERS) if answers else warn(texts.STATUS_NOT_ANSWERING),
     ]
@@ -310,15 +310,15 @@ def smi_lines(output):
     return [info(line) for line in output.splitlines()]
 
 
-# show_state() of this laptop locked.
+# show_state() of the reference locked.
 LOCKED_LINES = link_lines(port=LOCKED, gpu=LOCKED)
 
-# What status shows on this laptop ready to lock.
+# What status shows on the reference ready to lock.
 READY = lock(info(NO_RECORD)) + blocks() + link_state()
 
 # ---- the result line's data
 
-# The link in the result line's data, on this laptop.
+# The link in the result line's data, on the reference.
 LINK = dict(speed=4, width=4, gpu_max_speed=5, port_max_speed=4)
 
 # The port in the data, before the lock.
@@ -338,7 +338,7 @@ LOCKED_PORTS = (PORT_LOCKED, GPU_LOCKED)
 
 
 def data(lock=None, conflicts=(), blacklist=True, block=True, works=True, driver=False, answers=True, link=LINK, ports=(PORT_OPEN, GPU_OPEN), nvidia=None, clock=None):
-    """Gives the result line's data, by default for this laptop ready to lock.
+    """Gives the result line's data, by default for the reference ready to lock.
 
     It is needed so that each scenario says only the members that differ. It is used for every
     run that succeeds.
@@ -359,7 +359,7 @@ def data(lock=None, conflicts=(), blacklist=True, block=True, works=True, driver
     Returns:
         The data, as a dict in egpuctl's order.
     """
-    return dict(lock=lock or dict(state="none"), clock=clock or dict(state="none"), conflicts=list(conflicts), blocks=dict(boot_blacklist=blacklist, modprobe_block=block, modprobe_block_works=works if block else None), driver_loaded=driver, gpu=dict(address=GPU, answers=answers), path=LAPTOP, link=link, ports=list(ports), nvidia=nvidia)
+    return dict(lock=lock or dict(state="none"), clock=clock or dict(state="none"), conflicts=list(conflicts), blocks=dict(boot_blacklist=blacklist, modprobe_block=block, modprobe_block_works=works if block else None), driver_loaded=driver, gpu=dict(address=GPU, answers=answers), path=REFERENCE, link=link, ports=list(ports), nvidia=nvidia)
 
 
 def lock_data(state, **changes):
@@ -473,12 +473,12 @@ def printing(text):
     return "printf '%s' " + shlex.quote(text)
 
 
-# The fake nvidia-smi's default answer: the header and this laptop's values.
+# The fake nvidia-smi's default answer: the header and the reference's values.
 SMI_PRINTS = printing(f"{SMI_HEADER}\n{SMI_VALUES}\n")
 
 
-def locked_laptop(system, driver=True, smi=SMI_PRINTS):
-    """Builds this laptop, locked, with the driver loaded and the fake nvidia-smi.
+def locked_reference(system, driver=True, smi=SMI_PRINTS):
+    """Builds the reference, locked, with the driver loaded and the fake nvidia-smi.
 
     It is needed for the states where status runs nvidia-smi. It is used for each of them.
 
@@ -487,12 +487,12 @@ def locked_laptop(system, driver=True, smi=SMI_PRINTS):
         driver: whether the driver is loaded.
         smi: the fake nvidia-smi's script.
     """
-    fakesys.laptop(system, driver=driver, locked=True)
+    fakesys.reference(system, driver=driver, locked=True)
     system.add_program("nvidia-smi", smi)
 
 
 def with_record(locked=True, driver=False, inode=0, **changes):
-    """Gives a builder of this laptop with a lock record.
+    """Gives a builder of the reference with a lock record.
 
     It is needed for the lock record's states. It is used for each of them.
 
@@ -506,14 +506,14 @@ def with_record(locked=True, driver=False, inode=0, **changes):
         A function that builds the system on the FakeSystem it is given.
     """
     def build(system):
-        """Builds this laptop with the lock record on a fake system.
+        """Builds the reference with the lock record on a fake system.
 
         It is needed as the builder with_record() gives. It is used once per scenario.
 
         Args:
             system: the FakeSystem to build on.
         """
-        fakesys.laptop(system, driver=driver, locked=locked)
+        fakesys.reference(system, driver=driver, locked=locked)
         system.set_record(fakesys.record(inode=system.inode(GPU) + inode, **changes))
     return build
 
@@ -521,10 +521,10 @@ def with_record(locked=True, driver=False, inode=0, **changes):
 # ---- the scenarios
 
 print("== the preflight: root, then kernel lockdown")
-scenario("not root", fakesys.laptop, [], fails=("not-root", texts.PREFLIGHT_NOT_ROOT), calls=(), prefix=("/usr/bin/unshare", "--map-user=1000", "--map-group=1000"))
+scenario("not root", fakesys.reference, [], fails=("not-root", texts.PREFLIGHT_NOT_ROOT), calls=(), prefix=("/usr/bin/unshare", "--map-user=1000", "--map-group=1000"))
 for mode in ("integrity", "confidentiality"):
     def locked_down(system, mode=mode):
-        """Builds this laptop with kernel lockdown on, in a mode.
+        """Builds the reference with kernel lockdown on, in a mode.
 
         It is needed for the preflight, which stops at either mode. It is used for both.
 
@@ -532,13 +532,13 @@ for mode in ("integrity", "confidentiality"):
             system: the FakeSystem to build on.
             mode: the lockdown's mode.
         """
-        fakesys.laptop(system)
+        fakesys.reference(system)
         system.set_lockdown(mode)
     scenario(f"lockdown {mode}", locked_down, [], calls=(), fails=("lockdown", texts.PREFLIGHT_LOCKDOWN))
 
 
 def no_lockdown_file(system):
-    """Builds this laptop without the kernel's lockdown file, as a kernel without it has.
+    """Builds the reference without the kernel's lockdown file, as a kernel without it has.
 
     It is needed to show that status goes on, as such a kernel has no lockdown to refuse the
     writes. It is used for one scenario.
@@ -546,25 +546,25 @@ def no_lockdown_file(system):
     Args:
         system: the FakeSystem to build on.
     """
-    fakesys.laptop(system)
+    fakesys.reference(system)
     os.remove(os.path.join(system.sys, "kernel", "security", "lockdown"))
 
 
 scenario("no lockdown file: nothing stops it", no_lockdown_file, READY, data())
 
-print("== this laptop: ready to lock, locked without a record or by egpuctl, and the driver loaded without it")
-scenario("ready to lock", fakesys.laptop, READY, data())
-scenario("--gpu the eGPU", fakesys.laptop, READY, data(), args=("--gpu", GPU))
+print("== the reference: ready to lock, locked without a record or by egpuctl, and the driver loaded without it")
+scenario("ready to lock", fakesys.reference, READY, data())
+scenario("--gpu the eGPU", fakesys.reference, READY, data(), args=("--gpu", GPU))
 # The run locks taken, as another egpuctl would hold them, until the scenario has run.
 held = []
-scenario("while another egpuctl holds the run lock (H7): as ever, as status takes none", lambda system: (fakesys.laptop(system), held.append(system.hold_run_lock())), READY, data())
+scenario("while another egpuctl holds the run lock (H7): as ever, as status takes none", lambda system: (fakesys.reference(system), held.append(system.hold_run_lock())), READY, data())
 for holder in held:
     holder.close()
-scenario("locked without a record, the driver loaded: nvidia-smi's numbers", locked_laptop, lock(info(NO_RECORD)) + blocks(driver=True) + link_state(LOCKED_LINES) + smi_lines(f"{SMI_HEADER}\n{SMI_VALUES}"), data(driver=True, ports=LOCKED_PORTS, nvidia=NUMBERS), calls=(*CHECKED, SMI))
+scenario("locked without a record, the driver loaded: nvidia-smi's numbers", locked_reference, lock(info(NO_RECORD)) + blocks(driver=True) + link_state(LOCKED_LINES) + smi_lines(f"{SMI_HEADER}\n{SMI_VALUES}"), data(driver=True, ports=LOCKED_PORTS, nvidia=NUMBERS), calls=(*CHECKED, SMI))
 
 
 def locked_by_egpuctl(system):
-    """Builds this laptop locked by egpuctl, the driver loaded: its lock record applies.
+    """Builds the reference locked by egpuctl, the driver loaded: its lock record applies.
 
     It is needed for the states of a lock that succeeded, and for the clock record's. It is used
     for each of them.
@@ -572,16 +572,16 @@ def locked_by_egpuctl(system):
     Args:
         system: the FakeSystem to build on.
     """
-    locked_laptop(system)
+    locked_reference(system)
     system.set_record(fakesys.record(inode=system.inode(GPU)))
 
 
 scenario("locked by egpuctl, the driver loaded: the record applies", locked_by_egpuctl, lock(info(RECORDED), info(APPLIES)) + blocks(driver=True) + link_state(LOCKED_LINES) + smi_lines(f"{SMI_HEADER}\n{SMI_VALUES}"), data(lock=lock_data("applies"), driver=True, ports=LOCKED_PORTS, nvidia=NUMBERS), calls=(*CHECKED, SMI))
-scenario("the driver loaded without the lock: no nvidia-smi", lambda s: fakesys.laptop(s, driver=True), lock(info(NO_RECORD)) + blocks(driver=True) + link_state() + [warn(NOT_LOCKED)], data(driver=True))
+scenario("the driver loaded without the lock: no nvidia-smi", lambda s: fakesys.reference(s, driver=True), lock(info(NO_RECORD)) + blocks(driver=True) + link_state() + [warn(NOT_LOCKED)], data(driver=True))
 
 
 def gpu_gone_silent(system):
-    """Builds this laptop, locked, whose GPU's configuration space reads as all ones.
+    """Builds the reference, locked, whose GPU's configuration space reads as all ones.
 
     That is what a GPU gives once it fell off the bus. It is needed to show that status runs no
     nvidia-smi then. It is used for one scenario.
@@ -589,12 +589,12 @@ def gpu_gone_silent(system):
     Args:
         system: the FakeSystem to build on.
     """
-    locked_laptop(system)
+    locked_reference(system)
     system.set_config(GPU, b"\xff" * fakesys.CONFIG_SIZE)
 
 
 def port_link_down(system):
-    """Builds this laptop, locked, whose port above the GPU reports its link down.
+    """Builds the reference, locked, whose port above the GPU reports its link down.
 
     The port has no Data Link Layer Link Active. It is needed to show that status runs no
     nvidia-smi then. It is used for one scenario.
@@ -602,7 +602,7 @@ def port_link_down(system):
     Args:
         system: the FakeSystem to build on.
     """
-    locked_laptop(system)
+    locked_reference(system)
     # Gen4 x4, slot clock.
     system.patch_config(PORT, LINK_STATUS, 2, 0x1044)
 
@@ -612,9 +612,9 @@ scenario("the GPU reads as all ones", gpu_gone_silent, lock(info(NO_RECORD)) + b
 scenario("the port reports its link down", port_link_down, lock(info(NO_RECORD)) + blocks(driver=True) + link_state(LOCKED_LINES, answers=False) + [warn(NOT_ANSWERING)], data(driver=True, answers=False, ports=LOCKED_PORTS))
 
 print("== no box: the failure, after the blocks")
-scenario("no box", lambda s: fakesys.laptop(s, box=False), lock(info(NO_RECORD)) + blocks(), fails=NO_GPU)
-scenario("no box, --gpu", lambda s: fakesys.laptop(s, box=False), lock(info(NO_RECORD)) + blocks(), fails=("gpu-not-found", texts.EGPU_NOT_FOUND.format(address=GPU)), args=("--gpu", GPU))
-scenario("no box, the driver loaded", lambda s: fakesys.laptop(s, box=False, driver=True), lock(info(NO_RECORD)) + blocks(driver=True), fails=NO_GPU)
+scenario("no box", lambda s: fakesys.reference(s, box=False), lock(info(NO_RECORD)) + blocks(), fails=NO_GPU)
+scenario("no box, --gpu", lambda s: fakesys.reference(s, box=False), lock(info(NO_RECORD)) + blocks(), fails=("gpu-not-found", texts.EGPU_NOT_FOUND.format(address=GPU)), args=("--gpu", GPU))
+scenario("no box, the driver loaded", lambda s: fakesys.reference(s, box=False, driver=True), lock(info(NO_RECORD)) + blocks(driver=True), fails=NO_GPU)
 
 print("== the lock record: what the last run in this boot did, and whether it still applies")
 scenario("it applies", with_record(), lock(info(RECORDED), info(APPLIES)) + blocks() + link_state(LOCKED_LINES), data(lock=lock_data("applies"), ports=LOCKED_PORTS))
@@ -623,7 +623,7 @@ scenario("the run failed", with_record(locked=False, ok=False, code="gpu-lost-af
 
 
 def failed_early(system):
-    """Builds this laptop with the record of a run that stopped before it found the GPU.
+    """Builds the reference with the record of a run that stopped before it found the GPU.
 
     The record has no GPU and no lock. It is needed to show that status reads it as a failure
     all the same. It is used for one scenario.
@@ -631,7 +631,7 @@ def failed_early(system):
     Args:
         system: the FakeSystem to build on.
     """
-    fakesys.laptop(system)
+    fakesys.reference(system)
     system.set_record(fakesys.record(ok=False, code="no-gpu", text=NO_GPU[1], gpu=None, inode=None, port=None, port_lnkctl2=None, gpu_lnkctl2=None))
 
 
@@ -641,7 +641,7 @@ scenario("the GPU came back since: a new sysfs inode", with_record(inode=1), loc
 
 
 def gpu_gone(system):
-    """Builds this laptop without the box, but with a lock record of a GPU.
+    """Builds the reference without the box, but with a lock record of a GPU.
 
     It is needed to show that status says the lock is lost, then fails as without the box. It is
     used for one scenario.
@@ -649,7 +649,7 @@ def gpu_gone(system):
     Args:
         system: the FakeSystem to build on.
     """
-    fakesys.laptop(system, box=False)
+    fakesys.reference(system, box=False)
     system.set_record(fakesys.record(inode=4711))
 
 
@@ -657,7 +657,7 @@ scenario("the GPU has gone", gpu_gone, lock(info(RECORDED), warn(GPU_CHANGED)) +
 
 
 def gpu_reset(system, value=0x0005):
-    """Builds this laptop with a lock record, and the GPU's Link Control 2 back as it starts out.
+    """Builds the reference with a lock record, and the GPU's Link Control 2 back as it starts out.
 
     That is what a reset of the GPU leaves. It is needed to show that status says the lock is
     lost. It is used with the value after a reset, and with all ones.
@@ -695,7 +695,7 @@ def unlock_data(**changes):
 
 
 def with_unlock_record(locked=False, driver=False, box=True, inode=0):
-    """Gives a builder of this laptop with an unlock's record.
+    """Gives a builder of the reference with an unlock's record.
 
     It is needed for the unlock's record's states. It is used for each of them.
 
@@ -709,14 +709,14 @@ def with_unlock_record(locked=False, driver=False, box=True, inode=0):
         A function that builds the system on the FakeSystem it is given.
     """
     def build(system):
-        """Builds this laptop with the unlock's record on a fake system.
+        """Builds the reference with the unlock's record on a fake system.
 
         It is needed as the builder with_unlock_record() gives. It is used once per scenario.
 
         Args:
             system: the FakeSystem to build on.
         """
-        fakesys.laptop(system, locked=locked, driver=driver, box=box)
+        fakesys.reference(system, locked=locked, driver=driver, box=box)
         system.set_record(fakesys.unlock_record(inode=(system.inode(GPU) if box else 4711) + inode))
     return build
 
@@ -755,7 +755,7 @@ for name, text in (
     ("with action null", fakesys.unlock_record(action=None).replace('"ok"', '"action":null,"ok"')),
 ):
     def unreadable(system, text=text):
-        """Builds this laptop, locked, with a lock record status can't read.
+        """Builds the reference, locked, with a lock record status can't read.
 
         It is needed to show that any record status can't read gives the same warning, and
         nothing else changes. It is used for each record.
@@ -764,13 +764,13 @@ for name, text in (
             system: the FakeSystem to build on.
             text: the record, with "inode":0 where the GPU's inode goes.
         """
-        fakesys.laptop(system, locked=True)
+        fakesys.reference(system, locked=True)
         system.set_record(text.replace('"inode":0', f'"inode":{system.inode(GPU)}'))
     scenario(f"a record {name}", unreadable, lock(warn(UNREADABLE)) + blocks() + link_state(LOCKED_LINES), data(lock=dict(state="unreadable"), ports=LOCKED_PORTS))
 
 
 def record_link(system):
-    """Builds this laptop, locked, whose lock record is a link to a good record.
+    """Builds the reference, locked, whose lock record is a link to a good record.
 
     egpuctl doesn't follow it, as a link in /run/egpuctl is no record of its own. It is needed to
     show that status reads it as a record it can't read. It is used for one scenario.
@@ -778,14 +778,14 @@ def record_link(system):
     Args:
         system: the FakeSystem to build on.
     """
-    fakesys.laptop(system, locked=True)
+    fakesys.reference(system, locked=True)
     folder = os.path.join(system.run, "egpuctl")
     fakesys.write(os.path.join(folder, "real.json"), fakesys.record(inode=system.inode(GPU)))
     os.symlink("real.json", os.path.join(folder, "state.json"))
 
 
 def record_folder(system):
-    """Builds this laptop, locked, with a folder where the lock record goes.
+    """Builds the reference, locked, with a folder where the lock record goes.
 
     It is needed to show that status reads it as a record it can't read. It is used for one
     scenario.
@@ -793,7 +793,7 @@ def record_folder(system):
     Args:
         system: the FakeSystem to build on.
     """
-    fakesys.laptop(system, locked=True)
+    fakesys.reference(system, locked=True)
     os.makedirs(os.path.join(system.run, "egpuctl", "state.json"))
 
 
@@ -832,7 +832,7 @@ def clock_data(state, **changes):
 
 
 def with_clock_record(inode=0, **changes):
-    """Gives a builder of this laptop, locked by egpuctl, with a clock record.
+    """Gives a builder of the reference, locked by egpuctl, with a clock record.
 
     It is needed for the clock record's states. It is used for each of them.
 
@@ -844,7 +844,7 @@ def with_clock_record(inode=0, **changes):
         A function that builds the system on the FakeSystem it is given.
     """
     def build(system):
-        """Builds this laptop, locked by egpuctl, with the clock record on a fake system.
+        """Builds the reference, locked by egpuctl, with the clock record on a fake system.
 
         It is needed as the builder with_clock_record() gives. It is used once per scenario.
 
@@ -856,10 +856,10 @@ def with_clock_record(inode=0, **changes):
     return build
 
 
-# What status shows after the steps' first, on this laptop locked by egpuctl.
+# What status shows after the steps' first, on the reference locked by egpuctl.
 LOCKED_STATUS = blocks(driver=True) + link_state(LOCKED_LINES) + smi_lines(f"{SMI_HEADER}\n{SMI_VALUES}")
 
-# The result line's data on this laptop locked by egpuctl, but for the member clock.
+# The result line's data on the reference locked by egpuctl, but for the member clock.
 LOCKED_DATA = dict(lock=lock_data("applies"), driver=True, ports=LOCKED_PORTS, nvidia=NUMBERS)
 
 # The text of the record of clock --lock low that failed.
@@ -894,7 +894,7 @@ for name, text in (
     ("two lines", CLOCK_GOOD + CLOCK_GOOD),
 ):
     def unreadable_clock(system, text=text):
-        """Builds this laptop, locked by egpuctl, with a clock record status can't read.
+        """Builds the reference, locked by egpuctl, with a clock record status can't read.
 
         It is needed to show that any clock record status can't read gives the same warning,
         and nothing else changes. It is used for each record.
@@ -909,7 +909,7 @@ for name, text in (
 
 
 def clock_record_link(system):
-    """Builds this laptop, locked by egpuctl, whose clock record is a link to a good record.
+    """Builds the reference, locked by egpuctl, whose clock record is a link to a good record.
 
     egpuctl doesn't follow it. It is needed to show that status reads it as a record it can't
     read. It is used for one scenario.
@@ -929,7 +929,7 @@ print("== supergfxd, as systemctl tells: enabled, or running")
 
 
 def services(enabled=(), active=(), installed=True):
-    """Gives a builder of this laptop with services enabled or running, as systemctl tells them.
+    """Gives a builder of the reference with services enabled or running, as systemctl tells them.
 
     It is needed for the warning about supergfxd. It is used for each state of the services.
 
@@ -942,21 +942,21 @@ def services(enabled=(), active=(), installed=True):
         A function that builds the system on the FakeSystem it is given.
     """
     def build(system):
-        """Builds this laptop with the services on a fake system.
+        """Builds the reference with the services on a fake system.
 
         It is needed as the builder services() gives. It is used once per scenario.
 
         Args:
             system: the FakeSystem to build on.
         """
-        fakesys.laptop(system)
+        fakesys.reference(system)
         system.set_services(enabled=enabled, active=active)
         if not installed:
             system.add_program("systemctl", installed=False)
     return build
 
 
-# What status shows on this laptop ready to lock, with the warning about supergfxd.
+# What status shows on the reference ready to lock, with the warning about supergfxd.
 WARNED = lock(info(NO_RECORD), *map(warn, SUPERGFXD)) + blocks() + link_state()
 scenario("supergfxd enabled", services(enabled=["supergfxd.service"]), WARNED, data(conflicts=["supergfxd"]), calls=(IS_ENABLED, *SHOW))
 scenario("supergfxd running, not enabled", services(active=["supergfxd.service"]), WARNED, data(conflicts=["supergfxd"]))
@@ -967,7 +967,7 @@ print("== the driver autoload blocks: the boot blacklist on the command line, an
 
 
 def cmdline(text):
-    """Gives a builder of this laptop with a kernel command line.
+    """Gives a builder of the reference with a kernel command line.
 
     It is needed for the boot blacklist's check. It is used for each command line.
 
@@ -978,14 +978,14 @@ def cmdline(text):
         A function that builds the system on the FakeSystem it is given.
     """
     def build(system):
-        """Builds this laptop with the command line on a fake system.
+        """Builds the reference with the command line on a fake system.
 
         It is needed as the builder cmdline() gives. It is used once per scenario.
 
         Args:
             system: the FakeSystem to build on.
         """
-        fakesys.laptop(system)
+        fakesys.reference(system)
         system.set_cmdline(text)
     return build
 
@@ -995,7 +995,7 @@ scenario("the blacklist anywhere, as grep -F finds it", cmdline("rw xmodprobe.bl
 
 
 def block_file(text):
-    """Gives a builder of this laptop with a block file.
+    """Gives a builder of the reference with a block file.
 
     It is needed for the block file's check. It is used for each form of the file.
 
@@ -1006,20 +1006,20 @@ def block_file(text):
         A function that builds the system on the FakeSystem it is given.
     """
     def build(system):
-        """Builds this laptop with the block file on a fake system.
+        """Builds the reference with the block file on a fake system.
 
         It is needed as the builder block_file() gives. It is used once per scenario.
 
         Args:
             system: the FakeSystem to build on.
         """
-        fakesys.laptop(system)
+        fakesys.reference(system)
         system.set_block_file(text)
     return build
 
 
 def block_link(system):
-    """Builds this laptop whose block file is a link to the block's text.
+    """Builds the reference whose block file is a link to the block's text.
 
     modprobe follows the link. It is needed to show that status does too. It is used for one
     scenario.
@@ -1027,21 +1027,21 @@ def block_link(system):
     Args:
         system: the FakeSystem to build on.
     """
-    fakesys.laptop(system)
+    fakesys.reference(system)
     fakesys.write(os.path.join(system.modprobe_d, "real"), fakesys.BLOCK_TEXT)
     system.set_block_file(None)
     os.symlink("real", os.path.join(system.modprobe_d, fakesys.BLOCK_FILE))
 
 
 def block_folder(system):
-    """Builds this laptop with a folder where the block file goes.
+    """Builds the reference with a folder where the block file goes.
 
     It is needed to show that status reads it as no block. It is used for one scenario.
 
     Args:
         system: the FakeSystem to build on.
     """
-    fakesys.laptop(system)
+    fakesys.reference(system)
     system.set_block_file(None)
     os.makedirs(os.path.join(system.modprobe_d, fakesys.BLOCK_FILE))
 
@@ -1075,9 +1075,9 @@ print("== whether the block works, as modprobe --show-depends tells it")
 
 
 def changed(*changes, driver=False):
-    """Gives a builder of this laptop, then changes to it.
+    """Gives a builder of the reference, then changes to it.
 
-    It is needed for the states of the block's check, each a change or two to the laptop. It is
+    It is needed for the states of the block's check, each a change or two to the reference. It is
     used for each of them.
 
     Args:
@@ -1088,14 +1088,14 @@ def changed(*changes, driver=False):
         A function that builds the system on the FakeSystem it is given.
     """
     def build(system):
-        """Builds this laptop, then makes the changes, on a fake system.
+        """Builds the reference, then makes the changes, on a fake system.
 
         It is needed as the builder changed() gives. It is used once per scenario.
 
         Args:
             system: the FakeSystem to build on.
         """
-        fakesys.laptop(system, driver=driver)
+        fakesys.reference(system, driver=driver)
         for change in changes:
             change(system)
     return build
@@ -1165,7 +1165,7 @@ for name, build, checked, works, calls in (
 scenario("the boot of Nov 28: the driver 620 loaded at boot, past the block", changed(driver_620(), driver=True), lock(info(NO_RECORD)) + blocks(driver=True, checked=NVIDIA_SKIPPED) + link_state() + [warn(NOT_LOCKED)], data(driver=True, works=False), calls=CHECKED[:3])
 
 print("== nvidia-smi: what it prints, line by line, and its values for the JSON")
-# What status shows on this laptop locked without a record, the driver loaded, before nvidia-smi's
+# What status shows on the reference locked without a record, the driver loaded, before nvidia-smi's
 # lines.
 LOCKED_EVENTS = lock(info(NO_RECORD)) + blocks(driver=True) + link_state(LOCKED_LINES)
 
@@ -1183,11 +1183,11 @@ for name, script, lines, nvidia in (
     ("five values", printing(f"{SMI_HEADER}\n4, 4, P8, 210 MHz, 405 MHz\n"), f"{SMI_HEADER}\n4, 4, P8, 210 MHz, 405 MHz", None),
     ("nothing", "", "", None),
 ):
-    scenario(f"nvidia-smi: {name}", lambda s, script=script: locked_laptop(s, smi=script), LOCKED_EVENTS + smi_lines(lines), data(driver=True, ports=LOCKED_PORTS, nvidia=nvidia), calls=WITH_SMI)
+    scenario(f"nvidia-smi: {name}", lambda s, script=script: locked_reference(s, smi=script), LOCKED_EVENTS + smi_lines(lines), data(driver=True, ports=LOCKED_PORTS, nvidia=nvidia), calls=WITH_SMI)
 
 
 def no_smi(system):
-    """Builds this laptop, locked, the driver loaded, without nvidia-smi.
+    """Builds the reference, locked, the driver loaded, without nvidia-smi.
 
     It is needed to show that status then leaves out nvidia-smi's lines and says nothing of it,
     as nothing is wrong with the lock. It is used for one scenario.
@@ -1195,7 +1195,7 @@ def no_smi(system):
     Args:
         system: the FakeSystem to build on.
     """
-    locked_laptop(system)
+    locked_reference(system)
     system.add_program("nvidia-smi", installed=False)
 
 
@@ -1204,7 +1204,7 @@ scenario("nvidia-smi not installed: nothing said", no_smi, LOCKED_EVENTS, data(d
 print("== R2: nobody reads stdout; status still finishes, logs everything and exits with 0")
 with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
     system = fakesys.FakeSystem(os.path.join(folder, "root"))
-    fakesys.laptop(system)
+    fakesys.reference(system)
     _, _, want_journal = expected(READY, True, None, data())
     read_end, write_end = os.pipe()
     os.close(read_end)

@@ -22,7 +22,7 @@ As the hardware would:
     and its devices' registers and power/control as they start out.
   - When the NVIDIA driver loads (the fake modprobe says so), the driver may change registers.
     If the link isn't locked then, Link Control 2 of the port or the GPU allowing autonomous
-    speed changes, the laptop would reset once rendering starts: a hazard. The same at the end,
+    speed changes, the computer would reset once rendering starts: a hazard. The same at the end,
     if the driver loaded.
 Each write, each program a fake stands in for (program.sh says so) and each hardware event goes
 to /dev/log as a marker between the program's own messages: a datagram of \\x01 and a JSON
@@ -1013,7 +1013,7 @@ class Simulator:
             return
         self.driver_loaded = True
         for address in self.unlocked():
-            self.mark(hazard=f"the NVIDIA driver loads while {address} allows autonomous speed changes: the laptop would reset once rendering starts")
+            self.mark(hazard=f"the NVIDIA driver loads while {address} allows autonomous speed changes: the computer would reset once rendering starts")
         driver = self.scenario.get("driver", {})
         for address, register, value in driver.get("writes", ()):
             device = self.by_address[address]

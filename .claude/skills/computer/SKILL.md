@@ -14,7 +14,7 @@ This comes before anything else, the step in progress included.
 
 1. Stop: no retry, and no command that wakes the GPU; the hard rules in CLAUDE.md hold until the cause is understood.
 2. The journal, read-only: `sudo journalctl -b -1 -t egpuctl`, the boot before this one; where the user has booted more than once since, `journalctl --list-boots` gives the number to put in place of `-1`.
-3. How far it got: the last lines against the lock's steps (`docs/commands/lock-link.md`, `docs/commands/lock-driver.md`) and `tests/expected/lock-laptop.on-the-terminal.txt`, a whole run in order. The journal is synced right before the retrain and right before the driver loads, so a log that ends in step 3 points at the retrain, one that ends in step 4 at the driver's load, and a whole one at what came after the lock.
+3. How far it got: the last lines against the lock's steps (`docs/commands/lock-link.md`, `docs/commands/lock-driver.md`) and `tests/expected/lock-reference.on-the-terminal.txt`, a whole run in order. The journal is synced right before the retrain and right before the driver loads, so a log that ends in step 3 points at the retrain, one that ends in step 4 at the driver's load, and a whole one at what came after the lock.
 4. The kernel's side, read-only: `sudo journalctl -b -1 -k`, its last lines, for the link, the driver or USB4.
 5. The cause: said to be understood only when it explains every line; until then it is a guess, and called one.
 6. The fix: a step of its own, with the failure as a scenario of the harness where the simulator can play it (`docs/testing/simulator.md`), then a new build, below.
@@ -33,7 +33,7 @@ This comes before anything else, the step in progress included.
 Only where the step changed the lock, the unlock, `clock` or what they use, and only the command it changed.
 
 1. The state it needs: for the lock, a fresh boot, the box settled and the driver not loaded, which `sudo egpuctl status`, read-only, shows.
-2. The plan, which changes nothing: for the lock, `sudo egpuctl link --plan lock 4`. Each write is compared with `tests/expected/lock-laptop.plan-lock.txt` and `docs/hardware/egpu-readings.md`; one that neither explains stops it here.
+2. The plan, which changes nothing: for the lock, `sudo egpuctl link --plan lock 4`. Each write is compared with `tests/expected/lock-reference.plan-lock.txt` and `docs/hardware/egpu-readings.md`; one that neither explains stops it here.
 3. The real run: offered only once every line of the plan is explained; the first after a change to the lock is made as item 5 of `docs/testing/computer.md` says.
 4. After it: `sudo egpuctl status`, then what the user does with the GPU, in their own time.
 

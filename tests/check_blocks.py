@@ -1,25 +1,25 @@
 """Checks egpuctl system --prepare and --restore, and their plans, on fake systems.
 
---prepare puts the blocks in place, and --restore takes them away; their dry runs are system
+--prepare puts the blocks in place, and --restore takes them away; their plans are system
 --plan prepare and --plan restore. Each scenario builds a fake system and runs one of them on it,
 on the terminal and with --json, each on a fresh one. stdout, stderr, the journal, the programs
 called and every file in the folders prepare and restore change (/etc/default, /etc/modprobe.d
 and /boot, with their permissions) are compared with what they must be. What the GRUB file must
 become comes from sed and awk, run on a scratch copy of the file: an edit written another way
-than egpuctl's, as a second opinion. It is needed because these two commands change how the
-laptop boots: a wrong GRUB file can keep it from booting, and without the block the driver loads
+than egpuctl's, as a second opinion. It is needed because these two commands change how the computer
+boots: a wrong GRUB file can keep it from booting, and without the block the driver loads
 before the lock. It runs as CTest's test blocks, in every build.
 
 Prepare writes the softdep file too, which restore removes; the fake systems here start as prepare
-leaves the laptop, with both files, unless a scenario says otherwise, as for this laptop without the
-softdep file. Prepare compares each file with its text byte for byte, and says whether it created a
-file or replaced one with another text. A dry run must change no file and run no program. The
-failures come from the system, as they would on the laptop: a folder in the way of a file, a file
-bind-mounted onto itself, which can't be removed (EBUSY), and a file size limit (RLIMIT_FSIZE, with
-SIGXFSZ ignored), past which a write fails (EFBIG). Then the run lock (H7): --prepare and --restore
-stop with busy while another egpuctl holds it, before anything else, and link --lock started while
---prepare goes on does too; the dry runs take none. Last, R2: --prepare finishes when nobody reads
-what it prints.
+leaves the reference, with both files, unless a scenario says otherwise, as for the reference
+without the softdep file. Prepare compares each file with its text byte for byte, and says whether
+it created a file or replaced one with another text. A plan must change no file and run no program.
+The failures come from the system, as they would on the computer: a folder in the way of a file, a
+file bind-mounted onto itself, which can't be removed (EBUSY), and a file size limit (RLIMIT_FSIZE,
+with SIGXFSZ ignored), past which a write fails (EFBIG). Then the run lock (H7): --prepare and
+--restore stop with busy while another egpuctl holds it, before anything else, and link --lock
+started while --prepare goes on does too; the plans take none. Last, R2: --prepare finishes when
+nobody reads what it prints.
 
 Usage: check_blocks.py EGPUCTL
 
@@ -76,7 +76,7 @@ RESTORE_CALLS = [UPDATE_GRUB]
 PREPARE = texts.PREPARE_STEP
 
 # The step title of prepare's plan.
-PREPARE_DRY = texts.PREPARE_STEP_DRY
+PREPARE_PLAN = texts.PREPARE_STEP_PLAN
 
 # What prepare says when the block file is in place.
 IN_PLACE = texts.PREPARE_IN_PLACE.format(what=texts.PREPARE_BLOCK, file=BLOCK)
@@ -133,7 +133,7 @@ WOULD_UPDATE = texts.GRUB_WOULD_UPDATE.format(program="update-grub")
 BLOCKS = texts.RESTORE_STEP_BLOCKS
 
 # The step title of restore's plan.
-BLOCKS_DRY = texts.RESTORE_STEP_BLOCKS_DRY
+BLOCKS_PLAN = texts.RESTORE_STEP_BLOCKS_PLAN
 
 # What restore says when it removed the parameters from the GRUB file.
 REMOVED_PARAMS = texts.RESTORE_PARAMS_REMOVED.format(params=PARAMS)
@@ -534,7 +534,7 @@ def scenario(name, build, events, fails=None, calls=(), changes=None, command="p
         prefix: what goes before egpuctl's own command, such as size_limit()'s.
     """
     if plan:
-        closing, done = texts.DRY_RUN_CLOSING, texts.DRY_RUN_DONE
+        closing, done = texts.PLAN_CLOSING, texts.PLAN_DONE
     elif command == "restore":
         closing, done = texts.RESTORE_CLOSING, texts.RESTORE_DONE
     else:
@@ -543,7 +543,7 @@ def scenario(name, build, events, fails=None, calls=(), changes=None, command="p
     for json_mode in (False, True):
         with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
             system = fakesys.FakeSystem(os.path.join(folder, "root"))
-            # As prepare leaves the laptop.
+            # As prepare leaves the reference.
             system.set_softdep_file(fakesys.SOFTDEP)
             build(system)
             before = system.snapshot()
@@ -682,10 +682,10 @@ def restored(block=True, params=True):
     return changes
 
 
-# ---- fake systems: as prepare leaves the laptop unless a build changes them
+# ---- fake systems: as prepare leaves the reference unless a build changes them
 
 def as_prepare_leaves_it(system):
-    """Leaves the fake system as it starts: as prepare leaves the laptop.
+    """Leaves the fake system as it starts: as prepare leaves the reference.
 
     It is needed as the build of the scenarios that start there. It is used for each of them.
 
@@ -696,7 +696,7 @@ def as_prepare_leaves_it(system):
 
 
 def without_softdep(system):
-    """Builds this laptop without the softdep file: the block file and the parameters alone.
+    """Builds the reference without the softdep file: the block file and the parameters alone.
 
     It is needed to show that prepare adds the file and restore goes on without it. It is used
     for those scenarios.
@@ -736,7 +736,7 @@ def grub(text, mode=0o644, block=True):
     return build
 
 
-# This laptop before any prepare: no block file, no softdep file, no parameters.
+# The reference before any prepare: no block file, no softdep file, no parameters.
 fresh = grub(FRESH, block=False)
 
 
@@ -827,14 +827,14 @@ def program(name, script=None, installed=True):
 
 # ---- the scenarios
 
-print("== system --prepare: this laptop as prepare leaves it, without the softdep file, and a fresh one")
+print("== system --prepare: the reference as prepare leaves it, without the softdep file, and a fresh one")
 # What prepare says when everything is in place.
 ALL_IN_PLACE = [info(IN_PLACE), info(SOFTDEP_IN_PLACE), info(PARAMS_IN_PLACE), info(UP_TO_DATE)]
 
 # Prepare's messages when it has nothing to do.
 NOTHING_TO_DO = [step(PREPARE), *ALL_IN_PLACE]
 
-# Prepare's messages on a fresh laptop: everything written, the menu rebuilt.
+# Prepare's messages on a fresh computer: everything written, the menu rebuilt.
 FRESH_DONE = [
     step(PREPARE),
     info(CREATED),
@@ -847,9 +847,9 @@ FRESH_DONE = [
 # The fresh GRUB file's GRUB_CMDLINE_LINUX_DEFAULT line, once prepare added the parameters.
 FRESH_LINE = f"GRUB_CMDLINE_LINUX_DEFAULT='{PARAMS} quiet splash udev.log_priority=3'"
 
-# Prepare's plan on a fresh laptop.
-FRESH_DRY = [
-    step(PREPARE_DRY),
+# Prepare's plan on a fresh computer.
+FRESH_PLAN = [
+    step(PREPARE_PLAN),
     info(WOULD_CREATE),
     info(SOFTDEP_WOULD_CREATE),
     info(WOULD_ADD),
@@ -858,11 +858,11 @@ FRESH_DRY = [
     info(WOULD_UPDATE),
 ]
 scenario("as prepare leaves it: all in place", as_prepare_leaves_it, NOTHING_TO_DO)
-scenario("as prepare leaves it", as_prepare_leaves_it, [step(PREPARE_DRY), *ALL_IN_PLACE], plan=True)
+scenario("as prepare leaves it", as_prepare_leaves_it, [step(PREPARE_PLAN), *ALL_IN_PLACE], plan=True)
 scenario("without the softdep file: it is added", without_softdep, [step(PREPARE), info(IN_PLACE), info(SOFTDEP_CREATED), info(PARAMS_IN_PLACE), info(UP_TO_DATE)], changes=lambda before: {SOFTDEP: file_state(fakesys.SOFTDEP)})
-scenario("without the softdep file", without_softdep, [step(PREPARE_DRY), info(IN_PLACE), info(SOFTDEP_WOULD_CREATE), info(PARAMS_IN_PLACE), info(UP_TO_DATE)], plan=True)
-scenario("a fresh laptop", fresh, FRESH_DONE, calls=[UPDATE_GRUB], changes=prepared())
-scenario("a fresh laptop: what would change", fresh, FRESH_DRY, plan=True)
+scenario("without the softdep file", without_softdep, [step(PREPARE_PLAN), info(IN_PLACE), info(SOFTDEP_WOULD_CREATE), info(PARAMS_IN_PLACE), info(UP_TO_DATE)], plan=True)
+scenario("a fresh computer", fresh, FRESH_DONE, calls=[UPDATE_GRUB], changes=prepared())
+scenario("a fresh computer: what would change", fresh, FRESH_PLAN, plan=True)
 for build, args in (
     (fresh, ["--prepare"]),
     (fresh, ["--plan", "prepare"]),
@@ -934,9 +934,9 @@ for name, data in (
     ("over 64 KiB, too long to read", "#" * 70000 + "\n" + BLOCK_TEXT),
 ):
     scenario(f"a block file with {name}: replaced", put(BLOCK, data), REPLACES_BLOCK, changes=lambda before: {BLOCK: file_state(BLOCK_TEXT)})
-scenario("a block file with another text: what would change", put(BLOCK, "# mine\n"), [step(PREPARE_DRY), info(WOULD_REPLACE), info(SOFTDEP_IN_PLACE), info(PARAMS_IN_PLACE), info(UP_TO_DATE)], plan=True)
+scenario("a block file with another text: what would change", put(BLOCK, "# mine\n"), [step(PREPARE_PLAN), info(WOULD_REPLACE), info(SOFTDEP_IN_PLACE), info(PARAMS_IN_PLACE), info(UP_TO_DATE)], plan=True)
 scenario("no block file: created", put(BLOCK, None), CREATES_BLOCK, changes=lambda before: {BLOCK: file_state(BLOCK_TEXT)})
-scenario("no block file: what would change", put(BLOCK, None), [step(PREPARE_DRY), info(WOULD_CREATE), info(SOFTDEP_IN_PLACE), info(PARAMS_IN_PLACE), info(UP_TO_DATE)], plan=True)
+scenario("no block file: what would change", put(BLOCK, None), [step(PREPARE_PLAN), info(WOULD_CREATE), info(SOFTDEP_IN_PLACE), info(PARAMS_IN_PLACE), info(UP_TO_DATE)], plan=True)
 scenario("a link to its text: in place, as modprobe follows it", then(put("/etc/modprobe.d/real", BLOCK_TEXT), link(BLOCK, "real")), NOTHING_TO_DO)
 scenario("a link to another text: the link replaced, never followed (S6)", then(put("/etc/modprobe.d/real", "# mine\n"), link(BLOCK, "real")), REPLACES_BLOCK, changes=lambda before: {BLOCK: file_state(BLOCK_TEXT)})
 scenario("a dangling link: replaced by the file, created", link(BLOCK, "nowhere"), CREATES_BLOCK, changes=lambda before: {BLOCK: file_state(BLOCK_TEXT)})
@@ -967,7 +967,7 @@ scenario("a folder in its place: it can't be written", folder_at(SOFTDEP), [step
 # The softdep file with another text, and no block file: one created, the other replaced.
 OTHER_SOFTDEP = then(put(BLOCK, None), put(SOFTDEP, "# mine\nsoftdep nvidia pre:\n"))
 scenario("another softdep file and no block file: one created, the other replaced", OTHER_SOFTDEP, [step(PREPARE), info(CREATED), info(SOFTDEP_REPLACED), info(PARAMS_IN_PLACE), info(UP_TO_DATE)], changes=lambda before: {BLOCK: file_state(BLOCK_TEXT), SOFTDEP: file_state(fakesys.SOFTDEP)})
-scenario("another softdep file and no block file: what would change", OTHER_SOFTDEP, [step(PREPARE_DRY), info(WOULD_CREATE), info(SOFTDEP_WOULD_REPLACE), info(PARAMS_IN_PLACE), info(UP_TO_DATE)], plan=True)
+scenario("another softdep file and no block file: what would change", OTHER_SOFTDEP, [step(PREPARE_PLAN), info(WOULD_CREATE), info(SOFTDEP_WOULD_REPLACE), info(PARAMS_IN_PLACE), info(UP_TO_DATE)], plan=True)
 scenario("it can't be written: the block file written, as it comes first", then(put(BLOCK, None), put(SOFTDEP, None)), [step(PREPARE), info(CREATED), warn(texts.FILES_ERROR.format(file=SOFTDEP, reason="File too large"))], fails=("file-write-failed", texts.FILES_WRITE_FAILED.format(file=SOFTDEP)), changes=lambda before: {BLOCK: file_state(BLOCK_TEXT)}, prefix=size_limit(len(BLOCK_TEXT)))
 
 print("== system --prepare: the GRUB file, the parameters found as grep -F finds them and added as sed adds them")
@@ -1000,7 +1000,7 @@ for name, text in (
     ("bytes beyond ASCII and control codes", FRESH.encode() + "# Gr\u00fc\u00dfe \x1b[31m\0\n".encode()),
 ):
     scenario(f"{name}: as sed adds them", grub(text), ADDED_ONLY, calls=[UPDATE_GRUB], changes=prepared(block=False))
-scenario("two lines with odd bytes: each as it would read, control codes as '?'", grub(FRESH + "GRUB_CMDLINE_LINUX_DEFAULT='a\x1b[31m b'\r\n"), [step(PREPARE_DRY), info(IN_PLACE), info(SOFTDEP_IN_PLACE), info(WOULD_ADD), info(texts.GRUB_LINE_WOULD_READ.format(number=6, line=FRESH_LINE)), info(f"Line 22 would read: GRUB_CMDLINE_LINUX_DEFAULT='{PARAMS} a?[31m b'?"), info(WOULD_BACK_UP), info(WOULD_UPDATE)], plan=True)
+scenario("two lines with odd bytes: each as it would read, control codes as '?'", grub(FRESH + "GRUB_CMDLINE_LINUX_DEFAULT='a\x1b[31m b'\r\n"), [step(PREPARE_PLAN), info(IN_PLACE), info(SOFTDEP_IN_PLACE), info(WOULD_ADD), info(texts.GRUB_LINE_WOULD_READ.format(number=6, line=FRESH_LINE)), info(f"Line 22 would read: GRUB_CMDLINE_LINUX_DEFAULT='{PARAMS} a?[31m b'?"), info(WOULD_BACK_UP), info(WOULD_UPDATE)], plan=True)
 scenario("the parameters only in a comment: already in, as for grep -F", grub(FRESH + f"# {PARAMS}\n"), [step(PREPARE), info(IN_PLACE), info(SOFTDEP_IN_PLACE), info(PARAMS_IN_PLACE), *updating()], calls=[UPDATE_GRUB])
 scenario("the parameters in GRUB_CMDLINE_LINUX: already in, and in the menu", grub(FRESH.replace('GRUB_CMDLINE_LINUX=""', f'GRUB_CMDLINE_LINUX="{PARAMS}"')), NOTHING_TO_DO)
 scenario("a GRUB file only root reads: the new one and the backup keep its permissions", grub(FRESH, 0o600), ADDED_ONLY, calls=[UPDATE_GRUB], changes=prepared(block=False))
@@ -1049,7 +1049,7 @@ scenario("a byte longer: too long to edit (C2)", grub(padded(65537)), [step(PREP
 # A GRUB file of nearly 64 KiB of empty GRUB_CMDLINE_LINUX_DEFAULT lines: with the parameters
 # added to each, it is too long.
 EVERY_LINE = "GRUB_CMDLINE_LINUX_DEFAULT=''\n" * (65536 // 30)
-for plan, title in ((False, PREPARE), (True, PREPARE_DRY)):
+for plan, title in ((False, PREPARE), (True, PREPARE_PLAN)):
     scenario("every line of 64 KiB such a line: the edit doesn't fit (C2)", grub(EVERY_LINE), [step(title), info(IN_PLACE), info(SOFTDEP_IN_PLACE)], fails=EDIT_FAILED, plan=plan)
 
 print("== system --prepare: the backup")
@@ -1090,7 +1090,7 @@ NO_TOOL = ("no-grub-tool", texts.GRUB_NO_TOOL)
 
 # A build without update-grub and without grub-mkconfig.
 NO_GRUB_TOOL = then(program("update-grub", installed=False), program("grub-mkconfig", installed=False))
-for plan, title in ((False, PREPARE), (True, PREPARE_DRY)):
+for plan, title in ((False, PREPARE), (True, PREPARE_PLAN)):
     scenario("neither: the failure", then(STALE, NO_GRUB_TOOL), [step(title), *MENU_ONLY[1:]], fails=NO_TOOL, plan=plan)
 # What a failing update-grub prints.
 GRUB_ERROR = "/usr/bin/grub-probe: error: failed to get canonical path of `/dev/root'."
@@ -1103,8 +1103,8 @@ print("== system --prepare: the preflight")
 scenario("not root", fresh, [], fails=NOT_ROOT, prefix=AS_USER)
 scenario("kernel lockdown", then(fresh, lambda system: system.set_lockdown("integrity")), [], fails=LOCKDOWN)
 
-print("== system --restore: as prepare leaves the laptop, and without the softdep file")
-# Restore's messages as prepare leaves the laptop.
+print("== system --restore: as prepare leaves the reference, and without the softdep file")
+# Restore's messages as prepare leaves the reference.
 RESTORED = [
     step(BLOCKS),
     removed(BLOCK),
@@ -1125,9 +1125,9 @@ print("== system --plan restore: what --restore would change, and nothing change
 # What restore's plan says the GRUB_CMDLINE_LINUX_DEFAULT line would read, without the parameters.
 BARE = texts.GRUB_LINE_WOULD_READ.format(number=6, line=BARE_LINE.rstrip())
 
-# Restore's plan as prepare leaves the laptop.
+# Restore's plan as prepare leaves the reference.
 RESTORE_PLAN = [
-    step(BLOCKS_DRY),
+    step(BLOCKS_PLAN),
     would_remove(BLOCK),
     would_remove(SOFTDEP),
     info(WOULD_REMOVE_PARAMS),
@@ -1136,7 +1136,7 @@ RESTORE_PLAN = [
 ]
 restore("as prepare leaves it", as_prepare_leaves_it, RESTORE_PLAN, plan=True)
 restore("without the softdep file", without_softdep, [*RESTORE_PLAN[:2], info(NO_SOFTDEP), *RESTORE_PLAN[3:]], plan=True)
-restore("nothing to remove: the menu rebuilt all the same", fresh, [step(BLOCKS_DRY), info(NO_BLOCK), info(NO_SOFTDEP), info(NO_PARAMS), info(WOULD_UPDATE)], plan=True)
+restore("nothing to remove: the menu rebuilt all the same", fresh, [step(BLOCKS_PLAN), info(NO_BLOCK), info(NO_SOFTDEP), info(NO_PARAMS), info(WOULD_UPDATE)], plan=True)
 # The GRUB file as prepare leaves it, and a second line with the parameters and odd bytes.
 ODD = PREPARED + f"GRUB_CMDLINE_LINUX_DEFAULT='{PARAMS} a\x1b[31m b'\r\n"
 restore("two lines with the parameters, one with odd bytes: each as awk would leave it", grub(ODD), [*RESTORE_PLAN[:4], *would_read(ODD.encode()), info(WOULD_UPDATE)], plan=True)
@@ -1191,7 +1191,7 @@ def holding(system):
 
 
 scenario("while another egpuctl holds the lock: busy, before anything", then(fresh, holding), [], fails=BUSY)
-scenario("while another egpuctl holds the lock: as ever, as it takes none", then(fresh, holding), FRESH_DRY, plan=True)
+scenario("while another egpuctl holds the lock: as ever, as it takes none", then(fresh, holding), FRESH_PLAN, plan=True)
 restore("while another egpuctl holds the lock: busy, before anything", holding, [], fails=BUSY)
 restore("while another egpuctl holds the lock: as ever, as it takes none", holding, RESTORE_PLAN, plan=True)
 for holder in held:

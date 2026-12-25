@@ -1,9 +1,9 @@
 """Writes the seeds of the fuzz targets, the inputs each starts from, to FOLDER/NAME.
 
-Builds each target's seeds from this laptop's fake system (fakesystem/fakesys.py), so that each
-target starts from what egpuctl reads on the laptop: its command lines, sysfs values and paths,
-the lock record and the clock record, nvidia-smi's answers and its list of supported clocks, the
-kernel's command line, the block file and the softdep file, what modprobe --show-depends prints,
+Builds each target's seeds from the reference's fake system (fakesystem/fakesys.py), so that each
+target starts from what egpuctl reads on the user's computer: its command lines, sysfs values and
+paths, the lock record and the clock record, nvidia-smi's answers and its list of supported clocks,
+the kernel's command line, the block file and the softdep file, what modprobe --show-depends prints,
 the GRUB file, the kernel log and the eGPU path's configuration spaces. A few more sit at the
 limits egpuctl keeps (C2), so that inputs made from them cross them: the longest argument shown,
 the most devices on a path, the longest string the JSON reader keeps, a kernel log line longer
@@ -35,7 +35,7 @@ sys.path.insert(0, os.path.join(HERE, "..", "fakesystem"))
 import fakesys
 from fakesys import GPU, GPU_AUDIO, PORT, ROOT_PORT, SWITCH
 
-# The header line nvidia-smi printed on the laptop for status's query on Nov 22
+# The header line nvidia-smi printed on the user's computer for status's query on Nov 22
 # (docs/hardware/program-readings.md).
 SMI_HEADER = "pcie.link.gen.current, pcie.link.width.current, pstate, clocks.current.graphics [MHz], clocks.current.memory [MHz], power.draw [W]"
 
@@ -136,9 +136,9 @@ def sysfs_values():
 def paths():
     """Returns fuzz_egpu's seeds: resolved sysfs paths of devices.
 
-    The GPU's path on the laptop, the iGPU's, a root port's, and paths of more devices than any
+    The GPU's path on the reference, the iGPU's, a root port's, and paths of more devices than any
     path can have, EGPU_PATH_MAX (315), and of exactly that many. It is needed so that fuzz_egpu
-    starts from the laptop's path and from its limit. It is used by seeds().
+    starts from the reference's path and from its limit. It is used by seeds().
 
     Returns:
         A list of (what it is, bytes).
@@ -254,8 +254,8 @@ def json_lines():
 def smi_outputs():
     """Returns fuzz_nvidia's seeds: what nvidia-smi printed for status's query and clock's list.
 
-    status's query on the laptop, locked and idle, with values it doesn't support, and without a
-    GPU; then the laptop's list of supported clocks as clock asks for it, as program.c keeps it,
+    status's query on the reference, locked and idle, with values it doesn't support, and without a
+    GPU; then the reference's list of supported clocks as clock asks for it, as program.c keeps it,
     its lowest pairs, one pair, with its header, with Windows line breaks, with leading zeros and
     the highest clocks, values it doesn't support, and lists longer than the 65535 bytes egpuctl
     keeps of a program's output and just within them. It is needed so that fuzz_nvidia starts from
@@ -270,21 +270,21 @@ def smi_outputs():
         ("not supported", f"{SMI_HEADER}\n[Not Supported], [N/A], P0, 0 MHz, 0 MHz, [N/A]"),
         ("no GPU", "No devices were found"),
     ]
-    # clock's list of supported clocks: the laptop's, as it asks for it
-    laptop = fakesys.supported_clocks()
-    first = laptop.splitlines(keepends=True)
+    # clock's list of supported clocks: the reference's, as it asks for it
+    listed = fakesys.supported_clocks()
+    first = listed.splitlines(keepends=True)
     found += [
-        ("the laptop's clocks", laptop),
-        ("the laptop's clocks, as program.c keeps them", laptop.rstrip("\n")),
-        ("the laptop's lowest", "".join(first[-3:])),
+        ("the reference's clocks", listed),
+        ("the reference's clocks, as program.c keeps them", listed.rstrip("\n")),
+        ("the reference's lowest", "".join(first[-3:])),
         ("one pair", "405, 180"),
         ("with its header and units", open(fakesys.SUPPORTED_CLOCKS, encoding="ascii").read()),
         ("Windows line breaks", "".join(first[:20]).replace("\n", "\r\n")),
         ("leading zeros and the highest", "0405, 0180\n999999999, 999999999\n"),
         ("not supported", "[N/A], [N/A]"),
         # More than the 65535 bytes egpuctl keeps of a program's output, and just within them
-        ("over 64 KiB", laptop * 4),
-        ("just within 64 KiB", (laptop * 4)[:65535].rsplit("\n", 1)[0]),
+        ("over 64 KiB", listed * 4),
+        ("just within 64 KiB", (listed * 4)[:65535].rsplit("\n", 1)[0]),
     ]
     return [(name, text.encode()) for name, text in found]
 
@@ -292,10 +292,10 @@ def smi_outputs():
 def show_depends(scratch):
     """Returns what the fake modprobe's --show-depends prints for each of the four modules.
 
-    On the laptop with the NVIDIA driver 620, before the softdep file and after it, as program.c
-    keeps it: kmod.py's output, which check_fakesys.py compares with the laptop's own. Each fake
-    system is built in a folder of its own in SCRATCH, and removed. It is needed so that
-    fuzz_host starts from what host_parse_depends() reads on the laptop. It is used by
+    On the reference with the NVIDIA driver 620, before the softdep file and after it, as program.c
+    keeps it: kmod.py's output, which check_fakesys.py compares with the user's computer's own. Each
+    fake system is built in a folder of its own in SCRATCH, and removed. It is needed so that
+    fuzz_host starts from what host_parse_depends() reads on the user's computer. It is used by
     host_files().
 
     Args:
@@ -322,10 +322,10 @@ def show_depends(scratch):
 def host_files(scratch):
     """Returns fuzz_host's seeds: the kernel's command line, the block files and modprobe's output.
 
-    The laptop's command line; the block file as it is, without its line break, with more lines
+    The reference's command line; the block file as it is, without its line break, with more lines
     and with NUL bytes; another block; the softdep file with and without its line break; what
-    modprobe --show-depends prints on the laptop; and an install line that loads nvidia and a
-    builtin one. It is needed so that fuzz_host starts from what each of host.c's tests reads. It
+    modprobe --show-depends prints on the user's computer; and an install line that loads nvidia and
+    a builtin one. It is needed so that fuzz_host starts from what each of host.c's tests reads. It
     is used by seeds().
 
     Args:
@@ -353,7 +353,7 @@ def host_files(scratch):
 def grub_files():
     """Returns fuzz_grub's seeds: /etc/default/grub as egpuctl finds it, and GRUB's menu.
 
-    The file as the laptop has it and fresh, in double quotes, with Windows line breaks, without
+    The file as the reference has it and fresh, in double quotes, with Windows line breaks, without
     its last line break, with the parameters twice; the menu; and a file over several of the chunks
     the menu's search reads, in lines of digits that don't repeat, so that what straddles the end
     of a chunk is found there or nowhere. It is needed so that fuzz_grub starts from what each edit
@@ -365,7 +365,7 @@ def grub_files():
     grub = fakesys.grub_file()
     fresh = fakesys.grub_file(params=False)
     found = [
-        ("as the laptop has it", grub),
+        ("as the reference has it", grub),
         ("fresh", fresh),
         ("in double quotes", fresh.replace("DEFAULT='quiet splash udev.log_priority=3'", 'DEFAULT="quiet splash udev.log_priority=3"')),
         ("Windows line breaks", fresh.replace("\n", "\r\n")),
@@ -382,7 +382,7 @@ def grub_files():
 def kernel_logs():
     """Returns fuzz_kmsg's seeds: the kernel's log as /dev/kmsg gives it.
 
-    The laptop's boot with the driver loaded and without; a record with a caller field; and the
+    The reference's boot with the driver loaded and without; a record with a caller field; and the
     longest line kept, KMSG_LINE_SIZE, and one byte more, which is no record and is passed over.
     It is needed so that fuzz_kmsg starts from the log it reads, and from its limit. It is used by
     seeds().
@@ -406,7 +406,7 @@ def kernel_logs():
 def config_spaces(scratch):
     """Returns fuzz_pcie's seeds: configuration spaces of PCI devices.
 
-    Those of this laptop's eGPU path, as the fake system has them, and of a device with L1 PM
+    Those of the reference's eGPU path, as the fake system has them, and of a device with L1 PM
     Substates, of one without PCI Express, and the header alone. The fake system is built in a
     folder of its own in SCRATCH, and removed. It is needed so that fuzz_pcie starts from devices
     whose capabilities the reader finds. It is used by seeds().
@@ -419,7 +419,7 @@ def config_spaces(scratch):
     """
     folder = tempfile.mkdtemp(dir=scratch)
     try:
-        system = fakesys.laptop(fakesys.FakeSystem(os.path.join(folder, "root")))
+        system = fakesys.reference(fakesys.FakeSystem(os.path.join(folder, "root")))
         system.add_device("0000:40:00.0", None, fakesys.NVIDIA, 0x2d04, fakesys.VGA, pcie=fakesys.Pcie(fakesys.TYPE_ENDPOINT, max_speed=4, max_width=4, speed=4, width=4, target=4, aspm=3, l1ss=0x4000000f))
         found = []
         for address in (ROOT_PORT, SWITCH, PORT, GPU, GPU_AUDIO, "0000:40:00.0"):

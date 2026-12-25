@@ -9,9 +9,9 @@
  * from the lock's first write until the driver is checked (R3); the journal synced before the
  * retrain, before the driver loads and at the end (R4); and the lock record of how the run ended.
  * Every register write goes through one function, which writes only the bits under its mask (H2),
- * never writes a register it can't read (H3), and in a dry run shows the write instead, starting
+ * never writes a register it can't read (H3), and in a plan shows the write instead, starting
  * from what the run's earlier writes would have left (H6). link --unlock comes last, and uses the
- * lock's checks, writes and record. It runs for link --lock, link --unlock and their dry runs.
+ * lock's checks, writes and record. It runs for link --lock, link --unlock and their plans.
  *
  * @see lock.h
  *
@@ -145,8 +145,8 @@ static_assert(OUTPUT_MESSAGE_SIZE <= JSON_STRING_SIZE, "a message must fit the l
  * @details Static, as it is over 4 KB.
  */
 static struct {
-    /** Whether it is a dry run: link --plan lock, or --plan unlock. */
-    bool dry_run;
+    /** Whether it is a plan: link --plan lock, or --plan unlock. */
+    bool plan;
     /** Whether --force was given: the port above the GPU may be other than a switch's. */
     bool force;
     /** Whether it is link --unlock. */
@@ -170,11 +170,11 @@ static struct {
 } run;
 
 /**
- * @brief In a dry run, what it would have written so far to one device.
+ * @brief In a plan, what the run would have written so far to one device.
  *
  * @details The port and the GPU are the two devices the run writes more than once: the port's
  * Link Control in steps 2 and 3, the GPU's power/control twice in step 1, as part of the path and
- * as one of the GPU's functions. So each write the dry run shows starts from what the run would
+ * as one of the GPU's functions. So each write the plan shows starts from what the run would
  * find. Nothing else it shows is read again.
  */
 struct planned {
@@ -186,17 +186,17 @@ struct planned {
     uint32_t value[PCIE_REG_COUNT];
 };
 
-/** @brief In a dry run, what the port would hold. */
+/** @brief In a plan, what the port would hold. */
 static struct planned planned_port;
 
-/** @brief In a dry run, what the GPU would hold. */
+/** @brief In a plan, what the GPU would hold. */
 static struct planned planned_gpu;
 
 /**
- * @brief Gives the dry run's plan for the device at @p address.
+ * @brief Gives what the run would have written so far to the device at @p address, for a plan.
  *
  * @details It is needed so that only the port and the GPU are planned. It is used by every write
- * a dry run shows, and every read of a register it would have written.
+ * a plan shows, and every read of a register the run would have written.
  *
  * @param[in] address  The device's PCI address.
  *
@@ -413,7 +413,7 @@ static void check_port(void)
  */
 static void check(const struct args *args)
 {
-    output_step(0, STEPS, run.dry_run ? TXT_LOCK_STEP_CHECKS TXT_DRY_RUN_STEP : TXT_LOCK_STEP_CHECKS);
+    output_step(0, STEPS, run.plan ? TXT_LOCK_STEP_CHECKS TXT_PLAN_STEP : TXT_LOCK_STEP_CHECKS);
     if (host_driver_loaded()) {
         fail_driver_loaded();
     }
@@ -469,7 +469,7 @@ enum moment {
  * @details The GPU must be in the same sysfs folder, so it hasn't gone away or come back since:
  * the box drops and comes back while it starts, and then puts new devices at the same addresses,
  * with their registers as they start out. The GPU must answer with NVIDIA's vendor ID, still be
- * below the same port, and that port still a switch downstream port, unless --force. A dry run
+ * below the same port, and that port still a switch downstream port, unless --force. A plan
  * reads the same. It is needed so that the run never writes to a device that took the target's
  * place. It is used before each step's writes, before the retrain, before step 4's writes and
  * before the unlock's.
@@ -532,17 +532,17 @@ static void show_state(void)
  */
 static void show_before(void)
 {
-    output_step(0, STEPS, run.dry_run ? TXT_LOCK_STEP_BEFORE TXT_DRY_RUN_STEP : TXT_LOCK_STEP_BEFORE);
+    output_step(0, STEPS, run.plan ? TXT_LOCK_STEP_BEFORE TXT_PLAN_STEP : TXT_LOCK_STEP_BEFORE);
     show_state();
 }
 
-// ---- Writes: made, or in a dry run shown.
+// ---- Writes: made, or in a plan shown.
 
 /**
  * @brief Reads a register of the device at @p address as the run would find it.
  *
- * @details In a dry run, a register the run would have written so far reads as the write would
- * have left it. It is needed so that each write a dry run shows starts from what the run would
+ * @details In a plan, a register the run would have written so far reads as the write would
+ * have left it. It is needed so that each write a plan shows starts from what the run would
  * find (H6). It is used before every write, and where step 2 checks for L1 PM Substates.
  *
  * @param[in]  address  The device's PCI address.
@@ -566,7 +566,7 @@ static void show_before(void)
  *
  * @details It is used for the warning of a write that wasn't made.
  *
- * @param[in] status  How the write, or in a dry run the read, ended.
+ * @param[in] status  How the write, or in a plan the read, ended.
  *
  * @return The reason, a string that lives as long as the program.
  */
@@ -592,7 +592,7 @@ static void show_before(void)
  * @details A write changes only the bits in @p mask (H2), at the register's width. It reads the
  * register first, as setpci does; one that can't be read isn't written (H3), and a warning says
  * why, as it does for a write that fails. The writes themselves are silent: the steps show the
- * link once they are done. A dry run shows each one instead of making it, with what the register
+ * link once they are done. A plan shows each one instead of making it, with what the register
  * holds and what the write would leave there (H6). It is needed so that every write of link --lock
  * and link --unlock is made, or shown, the same way. It is used for each register write.
  *
@@ -600,9 +600,9 @@ static void show_before(void)
  * @param[in]  reg      The register.
  * @param[in]  value    The bits to write.
  * @param[in]  mask     The bits the write may change.
- * @param[out] written  Receives what the write left, or in a dry run would leave.
+ * @param[out] written  Receives what the write left, or in a plan would leave.
  *
- * @retval true   The register was written, or in a dry run would be.
+ * @retval true   The register was written, or in a plan would be.
  * @retval false  It wasn't: it can't be read, or the write failed.
  */
 [[nodiscard]] static bool write_register_value(const char address[static PCI_ADDRESS_SIZE], enum pcie_reg reg, uint32_t value, uint32_t mask, uint32_t *written)
@@ -611,12 +611,12 @@ static void show_before(void)
     pcie_write_text(write, reg, value, mask);
     uint32_t old = 0;
     *written = 0;
-    const enum pcie_status status = run.dry_run ? read_register(address, reg, &old) : pcie_write(address, reg, value, mask, written);
+    const enum pcie_status status = run.plan ? read_register(address, reg, &old) : pcie_write(address, reg, value, mask, written);
     if (status != PCIE_OK) {
         output_warn(TXT_LOCK_CANNOT_WRITE, address, write, why_not_written(status));
         return false;
     }
-    if (!run.dry_run) {
+    if (!run.plan) {
         return true;
     }
     const uint32_t result = pcie_masked(old, value, mask);
@@ -645,7 +645,7 @@ static void show_before(void)
  * @param[in] value    The bits to write.
  * @param[in] mask     The bits the write may change.
  *
- * @retval true   The register was written, or in a dry run would be.
+ * @retval true   The register was written, or in a plan would be.
  * @retval false  It wasn't.
  */
 [[nodiscard]] static bool write_register(const char address[static PCI_ADDRESS_SIZE], enum pcie_reg reg, uint32_t value, uint32_t mask)
@@ -660,8 +660,8 @@ static void show_before(void)
  * @brief Writes "on" to one device's power/control, so it stays out of runtime suspend.
  *
  * @details Only if the file is there and egpuctl may write it; otherwise the device is passed over
- * without a word. A write that fails is a warning, as the lock can still be made. A dry run shows
- * the write instead, from what the file holds or what the dry run would have written there. It is
+ * without a word. A write that fails is a warning, as the lock can still be made. A plan shows
+ * the write instead, from what the file holds or what the run would have written there. It is
  * needed so that no device on the path is suspended while the link is locked. It is used for each
  * device on the path and each function of the GPU.
  *
@@ -673,7 +673,7 @@ static void keep_device_awake(const char address[static PCI_ADDRESS_SIZE])
     if (!sysfs_path(path, "%s/%s/%s", DEVICES, address, POWER_CONTROL) || faccessat(AT_FDCWD, path, W_OK, AT_EACCESS) != 0) {
         return;
     }
-    if (!run.dry_run) {
+    if (!run.plan) {
         // "on" and a line break, as echo writes it; the kernel takes it with or without one.
         if (!sysfs_write(path, AWAKE_LINE)) {
             output_warn(TXT_LOCK_AWAKE_FAILED, address);
@@ -703,7 +703,7 @@ static void keep_device_awake(const char address[static PCI_ADDRESS_SIZE])
  *
  * @details A device without a power_state, which older kernels don't have, is passed over. It is
  * needed so that the user sees a device the writes didn't wake. It is used once the path is kept
- * awake, outside a dry run.
+ * awake, outside a plan.
  */
 static void check_full_power(void)
 {
@@ -728,7 +728,7 @@ static void check_full_power(void)
  * @brief Keeps every device on the path awake, then every function of the GPU.
  *
  * @details The GPU is in both lists, so it comes twice; the second "on" changes nothing. Then each
- * device on the path must be in D0; what it is in depends on these writes, so a dry run can't
+ * device on the path must be in D0; what it is in depends on these writes, so a plan can't
  * tell. It is used in step 1, and again in step 4 once the driver is loaded.
  */
 static void keep_path_awake(void)
@@ -739,7 +739,7 @@ static void keep_path_awake(void)
     for (size_t i = 0; i < run.egpu.function_count; i++) {
         keep_device_awake(run.egpu.functions[i]);
     }
-    if (!run.dry_run) {
+    if (!run.plan) {
         check_full_power();
     }
 }
@@ -751,7 +751,7 @@ static void keep_path_awake(void)
  */
 static void keep_awake(void)
 {
-    output_step(1, STEPS, run.dry_run ? TXT_LOCK_STEP_AWAKE TXT_DRY_RUN_STEP : TXT_LOCK_STEP_AWAKE);
+    output_step(1, STEPS, run.plan ? TXT_LOCK_STEP_AWAKE TXT_PLAN_STEP : TXT_LOCK_STEP_AWAKE);
     check_target(BEFORE_LOAD);
     keep_path_awake();
 }
@@ -791,7 +791,7 @@ static void aspm_off_link(const char port[static PCI_ADDRESS_SIZE], const char d
 /**
  * @brief Shows one link once ASPM and L1 substates are off.
  *
- * @details It is given to each_link() at the end of step 2, outside a dry run.
+ * @details It is given to each_link() at the end of step 2, outside a plan.
  *
  * @param[in] port    The port above the link.
  * @param[in] device  The device below it.
@@ -830,15 +830,15 @@ static void each_link(void (*action)(const char port[static PCI_ADDRESS_SIZE], c
  * @brief Step 2: ASPM and L1 substates off on every real link of the path, then each link as it is
  * now.
  *
- * @details In a dry run the links are as before, so it shows only the writes. It is used by
+ * @details In a plan the links are as before, so it shows only the writes. It is used by
  * lock_command(), after step 1.
  */
 static void aspm_off(void)
 {
-    output_step(2, STEPS, run.dry_run ? TXT_LOCK_STEP_ASPM TXT_DRY_RUN_STEP : TXT_LOCK_STEP_ASPM);
+    output_step(2, STEPS, run.plan ? TXT_LOCK_STEP_ASPM TXT_PLAN_STEP : TXT_LOCK_STEP_ASPM);
     check_target(BEFORE_LOAD);
     each_link(aspm_off_link);
-    if (!run.dry_run) {
+    if (!run.plan) {
         each_link(report_link);
     }
 }
@@ -976,16 +976,16 @@ static void check_lock(const char speed[static PCIE_TEXT_SIZE])
  * @details Link Control 2 on the port, then on the GPU; once the link has finished training,
  * Retrain Link on the port; then the GPU must answer, at GEN or below. Ctrl+C and termination
  * signals are held from here on (R3), and one that came stops the run at the end of this step. The
- * journal is synced before the retrain (R4), so a reset there still leaves a trace. A dry run
+ * journal is synced before the retrain (R4), so a reset there still leaves a trace. A plan
  * shows the writes, and what the run would then check. It is used by lock_command(), after step 2.
  */
 static void lock_link(void)
 {
     char speed[PCIE_TEXT_SIZE];
     pcie_speed_text(speed, run.gen);
-    output_step(3, STEPS, run.dry_run ? TXT_LOCK_STEP_LOCK TXT_DRY_RUN_STEP : TXT_LOCK_STEP_LOCK, speed);
+    output_step(3, STEPS, run.plan ? TXT_LOCK_STEP_LOCK TXT_PLAN_STEP : TXT_LOCK_STEP_LOCK, speed);
     check_target(BEFORE_LOAD);
-    if (run.dry_run) {
+    if (run.plan) {
         write_lock();
         retrain();
         output_info(TXT_LOCK_WOULD_CHECK_LOCK, speed);
@@ -1129,15 +1129,15 @@ static void check_driver(void)
  * settled and 2 s more, keeps the path awake again, restores the lock and turns ASPM off again
  * where the driver changed them, and checks the GPU. The journal is synced first (R4), and the
  * signals are still held (R3): one that came stops the run once the driver is checked; after that,
- * they act as they did before the lock. Before its writes, the target is checked again (H1). A dry
- * run shows the programs it would run. It is used by lock_command(), after step 3.
+ * they act as they did before the lock. Before its writes, the target is checked again (H1). A plan
+ * shows the programs it would run. It is used by lock_command(), after step 3.
  *
  * @warning Stops the run if the nvidia module doesn't load.
  */
 static void load_driver(void)
 {
-    if (run.dry_run) {
-        output_step(4, STEPS, TXT_LOCK_STEP_DRIVER TXT_DRY_RUN_STEP);
+    if (run.plan) {
+        output_step(4, STEPS, TXT_LOCK_STEP_DRIVER TXT_PLAN_STEP);
         for (size_t i = 0; i < ARRAY_SIZE(MODULES); i++) {
             program_would_run(PROGRAM_MODPROBE, MODULES[i]);
         }
@@ -1175,17 +1175,17 @@ static void load_driver(void)
  * @brief Step 5: persistence mode on, the clocks and the power left at the driver's defaults.
  *
  * @details The clocks are egpuctl clock's to set, once the link is locked. Without nvidia-smi, or
- * where it fails, a warning. A dry run shows the program it would run. It is used by
+ * where it fails, a warning. A plan shows the program it would run. It is used by
  * lock_command(), after step 4.
  */
 static void set_clocks(void)
 {
-    output_step(5, STEPS, run.dry_run ? TXT_LOCK_STEP_CLOCKS TXT_DRY_RUN_STEP : TXT_LOCK_STEP_CLOCKS, args_clocks_name(CLOCKS_NONE));
+    output_step(5, STEPS, run.plan ? TXT_LOCK_STEP_CLOCKS TXT_PLAN_STEP : TXT_LOCK_STEP_CLOCKS, args_clocks_name(CLOCKS_NONE));
     if (!program_installed(PROGRAM_NVIDIA_SMI)) {
         output_warn(TXT_LOCK_SMI_MISSING);
         return;
     }
-    if (run.dry_run) {
+    if (run.plan) {
         program_would_run(PROGRAM_NVIDIA_SMI, PERSISTENCE);
         output_info(TXT_LOCK_WOULD_KEEP_CLOCKS);
         return;
@@ -1229,12 +1229,12 @@ static void finish(void)
 
 void lock_command(const struct args *args)
 {
-    run.dry_run = args->plan;
+    run.plan = args->plan;
     run.force = args->force;
     run.gen = args->gen;
 
     host_preflight();
-    if (!run.dry_run) {
+    if (!run.plan) {
         runlock_take();
     }
     // So that a box plugged in just now has finished appearing.
@@ -1242,7 +1242,7 @@ void lock_command(const struct args *args)
     check(args);
     show_before();
     // From step 1 on, the run changes the system, so however it ends goes into the lock record.
-    if (!run.dry_run) {
+    if (!run.plan) {
         output_on_fail(record_run);
     }
     keep_awake();
@@ -1250,14 +1250,14 @@ void lock_command(const struct args *args)
     lock_link();
     load_driver();
     set_clocks();
-    if (!run.dry_run) {
+    if (!run.plan) {
         finish();
         return;
     }
     output_info(TXT_LOCK_WOULD_RECORD, RECORD_FILE);
     pcie_close();
-    output_closing(TXT_DRY_RUN_CLOSING);
-    output_done(TXT_DRY_RUN_DONE);
+    output_closing(TXT_PLAN_CLOSING);
+    output_done(TXT_PLAN_DONE);
 }
 
 // ---- link --unlock.
@@ -1266,7 +1266,7 @@ void lock_command(const struct args *args)
  * @brief The checks of link --unlock: everything before the first write.
  *
  * @details A driver at work on the GPU could change the link's speed once it is unlocked, which
- * resets the laptop, so then a reboot is the way back. Then the eGPU, as the lock finds it, with
+ * resets the computer, so then a reboot is the way back. Then the eGPU, as the lock finds it, with
  * the lock's checks of the GPU and the port. The Max Link Speed of both is read here, so a write
  * never waits on a value it lacks. It is used by unlock_command(), after the run lock.
  *
@@ -1276,7 +1276,7 @@ void lock_command(const struct args *args)
  */
 static void check_unlock(const struct args *args)
 {
-    output_step(0, 0, run.dry_run ? TXT_LOCK_STEP_CHECKS TXT_DRY_RUN_STEP : TXT_LOCK_STEP_CHECKS);
+    output_step(0, 0, run.plan ? TXT_LOCK_STEP_CHECKS TXT_PLAN_STEP : TXT_LOCK_STEP_CHECKS);
     if (host_driver_loaded()) {
         output_fail(RESULT_DRIVER_ALREADY_LOADED, TXT_UNLOCK_DRIVER_LOADED);
     }
@@ -1312,14 +1312,14 @@ static void check_unlock(const struct args *args)
  * port's was, then fails.
  *
  * @details Both ends or neither: the port gets back what it held before, under the lock's mask,
- * and the failure says whether it got there. A dry run that finds the GPU's register unreadable
+ * and the failure says whether it got there. A plan that finds the GPU's register unreadable
  * stops as the lock's does. It is used by unlock_link() where the GPU's write fails.
  *
  * @param[in] port_before  What the port's Link Control 2 held before the unlock.
  */
 [[noreturn]] static void undo_unlock(uint32_t port_before)
 {
-    if (run.dry_run) {
+    if (run.plan) {
         output_fail(RESULT_WRITE_FAILED, TXT_UNLOCK_FAILED, run.egpu.gpu);
     }
     output_warn(TXT_UNLOCK_GPU_FAILED, run.egpu.gpu, run.egpu.port);
@@ -1339,15 +1339,15 @@ static void check_unlock(const struct args *args)
  * the link keeps its speed until it next trains. From here to the end Ctrl+C and the termination
  * signals are held (R3), the journal is synced before the writes (R4), and the target is checked
  * again right before them (H1). A port's Link Control 2 that can't be read isn't written either,
- * so what it held is read first, for undo_unlock(). A dry run shows the writes. It is used by
+ * so what it held is read first, for undo_unlock(). A plan shows the writes. It is used by
  * unlock_command(), after the link is shown.
  *
  * @warning Stops it if the port's write fails, or after undo_unlock() if the GPU's does.
  */
 static void unlock_link(void)
 {
-    output_step(0, 0, run.dry_run ? TXT_UNLOCK_STEP TXT_DRY_RUN_STEP : TXT_UNLOCK_STEP);
-    if (!run.dry_run) {
+    output_step(0, 0, run.plan ? TXT_UNLOCK_STEP TXT_PLAN_STEP : TXT_UNLOCK_STEP);
+    if (!run.plan) {
         signals_hold();
         output_sync();
     }
@@ -1364,7 +1364,7 @@ static void unlock_link(void)
     }
     // Both written, for the record.
     run.locked = true;
-    if (!run.dry_run) {
+    if (!run.plan) {
         show_state();
     }
 }
@@ -1381,11 +1381,11 @@ static void unlock_link(void)
  */
 static void finish_unlock(void)
 {
-    if (run.dry_run) {
+    if (run.plan) {
         output_info(TXT_UNLOCK_WOULD_RECORD, RECORD_FILE);
         pcie_close();
-        output_closing(TXT_DRY_RUN_CLOSING);
-        output_done(TXT_DRY_RUN_DONE);
+        output_closing(TXT_PLAN_CLOSING);
+        output_done(TXT_PLAN_DONE);
         return;
     }
     const char *held = signals_held();
@@ -1412,16 +1412,16 @@ static void finish_unlock(void)
 
 void unlock_command(const struct args *args)
 {
-    run.dry_run = args->plan;
+    run.plan = args->plan;
     run.force = args->force;
     run.unlock = true;
 
     host_preflight();
-    if (!run.dry_run) {
+    if (!run.plan) {
         runlock_take();
     }
     check_unlock(args);
-    output_step(0, 0, run.dry_run ? TXT_LOCK_STEP_BEFORE TXT_DRY_RUN_STEP : TXT_LOCK_STEP_BEFORE);
+    output_step(0, 0, run.plan ? TXT_LOCK_STEP_BEFORE TXT_PLAN_STEP : TXT_LOCK_STEP_BEFORE);
     show_state();
     unlock_link();
     finish_unlock();

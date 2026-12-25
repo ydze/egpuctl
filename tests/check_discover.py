@@ -1,6 +1,6 @@
 """Checks finding the eGPU (egpu.c) on fake systems: the GPU, its port, its functions, its path.
 
-It builds fake systems: this laptop with and without the box, other devices in the way, several
+It builds fake systems: the reference with and without the box, other devices in the way, several
 GPUs, other ways to connect a GPU, and odd sysfs entries. On each, egpu_driver prints what it found
 (the GPU, the port above it, its functions and the PCI path), or stops with egpu_fail()'s message,
 which is checked on the terminal, as JSON and in the journal, with the journal's sync. It is needed
@@ -33,8 +33,8 @@ from fakesys import AMD, AUDIO, BRIDGE, DISPLAY, GPU, GPU_AUDIO, INTEL, NVIDIA, 
 # The test program egpu_driver, as CTest gives it.
 driver = sys.argv[1]
 
-# This laptop's PCI path, from the GPU up.
-LAPTOP = [GPU, PORT, SWITCH, ROOT_PORT]
+# The reference's PCI path, from the GPU up.
+REFERENCE = [GPU, PORT, SWITCH, ROOT_PORT]
 
 # PCI classes: a 3D controller, and a serial bus (UCSI).
 THREE_D, SERIAL = 0x030200, 0x0c8000
@@ -97,8 +97,8 @@ def found(gpu, port, functions, path):
     ).encode()
 
 
-# What egpu_driver prints for this laptop's eGPU.
-EGPU = found(GPU, PORT, [GPU, GPU_AUDIO], LAPTOP)
+# What egpu_driver prints for the reference's eGPU.
+EGPU = found(GPU, PORT, [GPU, GPU_AUDIO], REFERENCE)
 
 
 def scenario(name, build, address=None, out=None, fails=None):
@@ -145,17 +145,17 @@ def bus_link(system, address):
     return os.path.join(system.sys, "bus", "pci", "devices", address)
 
 
-print("== this laptop")
-scenario("the box connected", fakesys.laptop, out=EGPU)
-scenario("the driver loaded too", lambda s: fakesys.laptop(s, driver=True), out=EGPU)
-scenario("--gpu the eGPU", fakesys.laptop, GPU, out=EGPU)
-scenario("no box", lambda s: fakesys.laptop(s, box=False), fails=NO_GPU)
-scenario("no box, --gpu", lambda s: fakesys.laptop(s, box=False), GPU, fails=not_found(GPU))
+print("== the reference")
+scenario("the box connected", fakesys.reference, out=EGPU)
+scenario("the driver loaded too", lambda s: fakesys.reference(s, driver=True), out=EGPU)
+scenario("--gpu the eGPU", fakesys.reference, GPU, out=EGPU)
+scenario("no box", lambda s: fakesys.reference(s, box=False), fails=NO_GPU)
+scenario("no box, --gpu", lambda s: fakesys.reference(s, box=False), GPU, fails=not_found(GPU))
 scenario("an empty system", lambda s: None, fails=NO_GPU)
 
 
 def crowded(system, box=True):
-    """Builds this laptop with devices that are almost an NVIDIA GPU, and broken entries.
+    """Builds the reference with devices that are almost an NVIDIA GPU, and broken entries.
 
     They are an NVIDIA display controller, an NVIDIA USB controller, an AMD VGA controller, a
     vendor in capitals, a device without a class, a link that leads nowhere and a domain above
@@ -166,7 +166,7 @@ def crowded(system, box=True):
         system: the FakeSystem to build on.
         box: whether the box is connected.
     """
-    fakesys.laptop(system, box=box)
+    fakesys.reference(system, box=box)
     # Class 0x0380.
     system.add_device("0000:00:02.0", None, NVIDIA, 0x1aeb, DISPLAY)
     system.add_device("0000:00:03.0", None, NVIDIA, 0x1ad6, USB)
@@ -188,7 +188,7 @@ scenario("no box among them", lambda s: crowded(s, box=False), fails=NO_GPU)
 
 
 def two_gpus(system):
-    """Builds this laptop with a second GPU, a 3D controller, below another port of the switch.
+    """Builds the reference with a second GPU, a 3D controller, below another port of the switch.
 
     It is needed for the failure with several GPUs, and for --gpu picking either. It is used for
     four cases.
@@ -196,7 +196,7 @@ def two_gpus(system):
     Args:
         system: the FakeSystem to build on.
     """
-    fakesys.laptop(system)
+    fakesys.reference(system)
     system.add_device("0000:04:00.0", "0000:02:01.0", NVIDIA, 0x2d04, THREE_D)
 
 
@@ -221,11 +221,11 @@ scenario("two GPUs, --gpu neither", two_gpus, "0000:05:00.0", fails=not_found("0
 scenario("17 GPUs: the first 16 by address are listed", seventeen_gpus, fails=several(*[f"0000:{bus:02x}:00.0" for bus in range(0x10, 0x20)], more=True))
 
 print("== --gpu takes any device on the bus, so the user can name a GPU the search wouldn't count")
-scenario("--gpu the GPU's audio function", fakesys.laptop, GPU_AUDIO, out=found(GPU_AUDIO, PORT, [GPU, GPU_AUDIO], [GPU_AUDIO, PORT, SWITCH, ROOT_PORT]))
+scenario("--gpu the GPU's audio function", fakesys.reference, GPU_AUDIO, out=found(GPU_AUDIO, PORT, [GPU, GPU_AUDIO], [GPU_AUDIO, PORT, SWITCH, ROOT_PORT]))
 
 
 def turing(system):
-    """Builds this laptop with a GPU of four functions, as NVIDIA's Turing cards have.
+    """Builds the reference with a GPU of four functions, as NVIDIA's Turing cards have.
 
     They are VGA, audio, USB and USB-C (UCSI). It is needed to show that every function of the
     GPU is found, whatever its class. It is used for one case.
@@ -233,13 +233,13 @@ def turing(system):
     Args:
         system: the FakeSystem to build on.
     """
-    fakesys.laptop(system)
+    fakesys.reference(system)
     system.add_device("0000:03:00.2", PORT, NVIDIA, 0x1ad8, USB)
     system.add_device("0000:03:00.3", PORT, NVIDIA, 0x1ad9, SERIAL)
 
 
 def audio_link_dangles(system):
-    """Builds this laptop with the audio function's entry a link that leads nowhere.
+    """Builds the reference with the audio function's entry a link that leads nowhere.
 
     It is needed to show that a function whose entry can't be followed is left out, and the GPU
     still found. It is used for one case.
@@ -247,14 +247,14 @@ def audio_link_dangles(system):
     Args:
         system: the FakeSystem to build on.
     """
-    fakesys.laptop(system)
+    fakesys.reference(system)
     os.remove(bus_link(system, GPU_AUDIO))
     os.symlink("../../../devices/pci0000:00/nowhere", bus_link(system, GPU_AUDIO))
 
 
 print("== the GPU's functions")
-scenario("four functions", turing, out=found(GPU, PORT, [GPU, GPU_AUDIO, "0000:03:00.2", "0000:03:00.3"], LAPTOP))
-scenario("the audio function's link leads nowhere", audio_link_dangles, out=found(GPU, PORT, [GPU], LAPTOP))
+scenario("four functions", turing, out=found(GPU, PORT, [GPU, GPU_AUDIO, "0000:03:00.2", "0000:03:00.3"], REFERENCE))
+scenario("the audio function's link leads nowhere", audio_link_dangles, out=found(GPU, PORT, [GPU], REFERENCE))
 
 
 def daisy_chain(system):
@@ -307,7 +307,7 @@ scenario("a GPU on the host bridge", on_host_bridge, fails=("no-port-above-gpu",
 
 
 def gpu_link_dangles(system):
-    """Builds this laptop without the box, but with the GPU's entry left, a link that leads nowhere.
+    """Builds the reference without the box, but with the GPU entry left, a link to nowhere.
 
     It is needed to show that a GPU whose entry can't be followed isn't counted, as when the box
     has just gone. It is used with and without --gpu.
@@ -315,12 +315,12 @@ def gpu_link_dangles(system):
     Args:
         system: the FakeSystem to build on.
     """
-    fakesys.laptop(system, box=False)
+    fakesys.reference(system, box=False)
     os.symlink("../../../devices/pci0000:00/0000:00:01.1/0000:01:00.0/0000:02:00.0/" + GPU, bus_link(system, GPU))
 
 
 def gpu_link_misleads(system):
-    """Builds this laptop with the GPU's entry leading to its audio function's folder.
+    """Builds the reference with the GPU's entry leading to its audio function's folder.
 
     The kernel never does that. It is needed to show that a path that doesn't end in the GPU's
     own address stops egpuctl, rather than have it lock another device's link. It is used for
@@ -329,7 +329,7 @@ def gpu_link_misleads(system):
     Args:
         system: the FakeSystem to build on.
     """
-    fakesys.laptop(system)
+    fakesys.reference(system)
     target = os.readlink(bus_link(system, GPU_AUDIO))
     os.remove(bus_link(system, GPU))
     os.symlink(target, bus_link(system, GPU))

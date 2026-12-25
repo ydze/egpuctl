@@ -10,7 +10,7 @@
  * unreadable or failed. Its last line is how many more files it has open after pcie_close() than
  * at its start: "files +0", unless libpci leaks one per read or write. It is needed so that the
  * check can see pcie.c and libpci read and write the config files of fake devices, and compare the
- * words for the fake laptop with what the real one logged on Nov 22. It runs only from
+ * words for the reference with what the user's computer logged on Nov 22. It runs only from
  * check_registers.py, on fake systems, as CTest's test registers.
  *
  * @par Usage
@@ -137,7 +137,7 @@ static void print_registers(const char address[static PCI_ADDRESS_SIZE])
  * ASPM and L1 substates, as egpuctl's lines show them; Link Status and Link Control 2 are read
  * here and put in words as link and status do, the rest through pcie.c's own functions. It is
  * needed so that the check can compare these words, put into egpuctl's lines, with what the user's
- * laptop logged on Nov 22. It is used for every address given without --write, after
+ * computer logged on Nov 22. It is used for every address given without --write, after
  * print_registers().
  *
  * @param[in] address  The device's PCI address.

@@ -30,15 +30,15 @@ both):
   the install command, else "insmod PATH OPTIONS", or "builtin NAME" for one built into the
   kernel.
 
-The modules are this laptop's on kernel 7.4.0-rc2 with the NVIDIA driver 620 (MODULES), their
-files and dependencies as modprobe --show-depends printed them there on Nov 28, 2026, with
+The modules are the user's computer's on kernel 7.4.0-rc2 with the NVIDIA driver 620 (MODULES),
+their files and dependencies as modprobe --show-depends printed them there on Nov 28, 2026, with
 nvidia.ko's own softdep in modules.softdep. The test fakesys (check_fakesys.py) compares the
 model with what modprobe printed there.
 
 Usage: kmod.py ROOT [MODULE]
 
 Prints what modprobe prints, on stdout and stderr, and exits with its exit code: 0, or 1 for a
-module this laptop doesn't have.
+module the user's computer doesn't have.
 
 Author: Claude Code (Anthropic)
 Reviewer: Yuriy Dzera
@@ -47,7 +47,7 @@ import fnmatch
 import os
 import sys
 
-# The laptop's kernel: the name of its module folder.
+# The user's computer's kernel: the name of its module folder.
 KERNEL = "7.4.0-rc2-3-MANJARO"
 
 # The folders kmod reads its .conf files from, from the fake system's root.
@@ -59,8 +59,8 @@ MODULE_FOLDER = f"usr/lib/modules/{KERNEL}"
 # The modules nvidia_drm needs besides nvidia's own, in the order they load.
 DRM_HELPERS = ("wmi", "video", "cec", "drm_display_helper", "ttm", "drm_ttm_helper")
 
-# Each module this laptop has that the lock's modules lead to: name -> (its file in the module
-# folder, or None if it is built in; all its dependencies, in the order they load).
+# Each module the user's computer has that the lock's modules lead to: name -> (its file in the
+# module folder, or None if it is built in; all its dependencies, in the order they load).
 MODULES = {
     "nvidia": ("extramodules/nvidia.ko.zst", ()),
     "nvidia_modeset": ("extramodules/nvidia-modeset.ko.zst", ("nvidia",)),
@@ -72,7 +72,7 @@ MODULES = {
     "drm_display_helper": ("kernel/drivers/gpu/drm/display/drm_display_helper.ko.zst", ()),
     "ttm": ("kernel/drivers/gpu/drm/ttm/ttm.ko.zst", ()),
     "drm_ttm_helper": ("kernel/drivers/gpu/drm/drm_ttm_helper.ko.zst", ()),
-    # nvidia.ko's softdeps (modules.softdep on the laptop)
+    # nvidia.ko's softdeps (modules.softdep on the user's computer)
     "ecdh_generic": (None, ()),
     "ecdsa_generic": (None, ()),
     "hmac": (None, ()),
@@ -86,8 +86,8 @@ MODULES = {
     "gcm": ("kernel/crypto/gcm.ko.zst", ()),
 }
 
-# What a softdep's other names lead to, as kmod looks them up: an alias, or nothing on this
-# laptop (ghash_ce is ARM's).
+# What a softdep's other names lead to, as kmod looks them up: an alias, or nothing on the reference
+# (ghash_ce is ARM's).
 ALIASES = {"aes": ("aesni_intel", "padlock_aes"), "ghash": (), "ghash_ce": ()}
 
 
@@ -262,7 +262,7 @@ class Config:
 def lookup(name):
     """Finds the modules a softdep's name leads to.
 
-    It is needed because a softdep can name an alias, such as aes, or a module this laptop
+    It is needed because a softdep can name an alias, such as aes, or a module the user's computer
     doesn't have, such as ghash_ce. It is used on each name of a softdep line.
 
     Args:
@@ -339,9 +339,10 @@ class Probe:
 def show_depends(root, module):
     """Works out what modprobe --show-depends prints for a module on the fake system.
 
-    Each module in the list as print_action() prints it, or modprobe's error for a module this
-    laptop doesn't have. It is needed as the fake modprobe's answer, and the test fakesys
-    compares it with what the laptop's modprobe printed. It runs once for each --show-depends.
+    Each module in the list as print_action() prints it, or modprobe's error for a module the user's
+    computer doesn't have. It is needed as the fake modprobe's answer, and the test fakesys
+    compares it with what the user's computer's modprobe printed. It runs once for each
+    --show-depends.
 
     Args:
         root: the fake system's root.

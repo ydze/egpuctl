@@ -6,8 +6,7 @@
  * @details Implements grub.h. An edit is built line by line into a buffer the caller gives, and
  * every byte put into it is checked against its room, so that an edit that doesn't fit fails
  * whole instead of being cut (C2). The menu is rebuilt by update-grub or grub-mkconfig, run
- * through program.c with a time limit. It runs in system --prepare and --restore, and their dry
- * runs.
+ * through program.c with a time limit. It runs in system --prepare and --restore, and their plans.
  *
  * @see grub.h
  *
@@ -235,7 +234,7 @@ bool grub_menu_has_params(void)
     return files_contains(GRUB_MENU, GRUB_PARAMS);
 }
 
-void grub_update_menu(bool dry_run)
+void grub_update_menu(bool plan)
 {
     // update-grub is Manjaro's way to rebuild the menu; where it is missing, grub-mkconfig, which
     // update-grub runs itself.
@@ -250,7 +249,7 @@ void grub_update_menu(bool dry_run)
         program = PROGRAM_GRUB_MKCONFIG;
         args = grub_mkconfig;
     }
-    if (dry_run) {
+    if (plan) {
         output_info(TXT_GRUB_WOULD_UPDATE, program_name(program));
         return;
     }

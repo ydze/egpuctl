@@ -8,7 +8,7 @@
  * so it can't run while link --lock loads the driver. Then its checks: nvidia-smi runs only where
  * status would run it, on a GPU whose driver is loaded, that answers on the bus, and whose link is
  * locked, as waking a GPU on a link that isn't locked can change its speed, which resets the
- * laptop. Every nvidia-smi call has a time limit (R1). The journal is synced before the first
+ * computer. Every nvidia-smi call has a time limit (R1). The journal is synced before the first
  * change and at the end (R4). From the first change to the end, Ctrl+C and termination signals
  * are held (R3), so it never stops with one clock set and the other not: one that came is a
  * warning before the last message, and the command finishes as it would have. Once it has asked

@@ -1,4 +1,4 @@
-"""Runs a build of fuzz_pcie on a fake system with one PCI device, the laptop's GPU.
+"""Runs a build of fuzz_pcie on a fake system with one PCI device, the reference's GPU.
 
 Builds a fake system with the GPU at 0000:03:00.0, whose config file fuzz_pcie writes for each
 input (fuzz_pcie.c), and runs COMMAND on it through fakesystem/run.sh, in the test's namespace.

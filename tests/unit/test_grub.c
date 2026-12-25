@@ -10,7 +10,7 @@
  * buffer and a byte more, and a file whose every line would get the parameters. Each result here
  * is what those commands gave for the same bytes, run with LC_ALL=C. It is needed because prepare
  * and restore edit /etc/default/grub as root through this code, and a wrong edit can stop the
- * laptop from booting; a result cut to fit its buffer must be an error (C2). It runs as CTest's
+ * computer from booting; a result cut to fit its buffer must be an error (C2). It runs as CTest's
  * test grub; the check blocks runs the sed and the awk on the fake GRUB files of its scenarios
  * too.
  *

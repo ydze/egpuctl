@@ -155,7 +155,7 @@ int main(int argc, char *argv[])
         status_command(&args);
         return EXIT_DONE;
 
-    // --lock GEN or --unlock, or with --plan its dry run.
+    // --lock GEN or --unlock, or with --plan what either would do.
     case COMMAND_LINK:
         if (args.action == ACTION_UNLOCK) {
             unlock_command(&args);

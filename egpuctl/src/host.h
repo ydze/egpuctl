@@ -1,6 +1,6 @@
 /**
  * @file host.h
- * @brief The checks of the laptop around the eGPU: root and kernel lockdown, the driver autoload
+ * @brief The checks of the computer around the eGPU: root and kernel lockdown, the driver autoload
  * blocks, whether the driver is loaded, and software that fights over the eGPU.
  *
  * @details Checks that egpuctl runs as root and that kernel lockdown allows PCI register writes

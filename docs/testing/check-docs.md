@@ -9,6 +9,7 @@ A finding is a line `FILE:LINE: warning: TEXT`.
 - No comment at the end of a line of code, and none over 100 columns.
 - No line of code wrapped (`.claude/rules/lines.md`), by each language's signs below.
 - Nothing that names the script egpuctl replaced: "v4" nowhere, in code, texts or comments, in either case and inside a name too, and "egpu-linklock" nowhere either (`.claude/rules/comments.md`).
+- No "laptop" and no "dry run", in code, texts or comments, in either case and inside a name too, as `.claude/rules/docs.md` has other words for them; a "laptop GPU", modprobe's own dry run and the refused option `--dry-run` pass.
 
 ## C
 

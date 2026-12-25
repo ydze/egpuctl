@@ -265,7 +265,7 @@
 /** @} */
 
 /**
- * @name Laptop: supergfxd
+ * @name Host: supergfxd
  * Three warnings, one per line, when supergfxd is enabled or running (host.c).
  */
 /** @{ */
@@ -275,7 +275,7 @@
 /** @} */
 
 /**
- * @name Laptop: whether the block works
+ * @name Host: whether the block works
  * Whether the block for apps works, as "modprobe --show-depends" tells it (host.c): modprobe can
  * skip the block file's line even where the file has it.
  */
@@ -547,14 +547,14 @@
 /** @} */
 
 /**
- * @name Dry runs
- * The plans of every command (--plan): every step's title ends in TXT_DRY_RUN_STEP, and the
- * result is TXT_DRY_RUN_DONE, on the terminal after the bullet.
+ * @name Plans
+ * The plans of every command (--plan): every step's title ends in TXT_PLAN_STEP, and the
+ * result is TXT_PLAN_DONE, on the terminal after the bullet.
  */
 /** @{ */
-#define TXT_DRY_RUN_STEP " (plan)"
-#define TXT_DRY_RUN_DONE "Plan: nothing was changed."
-#define TXT_DRY_RUN_CLOSING TXT_OUTPUT_BULLET TXT_DRY_RUN_DONE
+#define TXT_PLAN_STEP " (plan)"
+#define TXT_PLAN_DONE "Plan: nothing was changed."
+#define TXT_PLAN_CLOSING TXT_OUTPUT_BULLET TXT_PLAN_DONE
 /** @} */
 
 /**
@@ -564,7 +564,7 @@
  */
 /** @{ */
 #define TXT_PREPARE_STEP "Blocking automatic loading of the NVIDIA driver"
-#define TXT_PREPARE_STEP_DRY TXT_PREPARE_STEP TXT_DRY_RUN_STEP
+#define TXT_PREPARE_STEP_PLAN TXT_PREPARE_STEP TXT_PLAN_STEP
 /** `%s`: TXT_PREPARE_BLOCK or TXT_PREPARE_SOFTDEP; `%s`: its file. */
 #define TXT_PREPARE_IN_PLACE "%s: already in place (%s)"
 #define TXT_PREPARE_BLOCK "Block for apps / nvidia-modprobe"
@@ -605,7 +605,7 @@
  */
 /** @{ */
 #define TXT_RESTORE_STEP_BLOCKS "Removing the driver-autoload blocks"
-#define TXT_RESTORE_STEP_BLOCKS_DRY TXT_RESTORE_STEP_BLOCKS TXT_DRY_RUN_STEP
+#define TXT_RESTORE_STEP_BLOCKS_PLAN TXT_RESTORE_STEP_BLOCKS TXT_PLAN_STEP
 /** `%s`: the file. */
 #define TXT_RESTORE_REMOVED "Removed %s"
 /** `%s`: the file. */
@@ -818,7 +818,7 @@
 #define TXT_LOCK_DONE "Setup finished: Gen%u lock, clocks=%s"
 /**
  * The closing text, when stdout is a terminal: how to use the eGPU, and where to look should the
- * laptop reset. `%s`: the speed of the lock.
+ * computer reset. `%s`: the speed of the lock.
  */
 #define TXT_LOCK_READY \
     TXT_OUTPUT_BULLET "Ready. The eGPU link is locked at %s and the NVIDIA driver is loaded.\n" \
@@ -878,7 +878,7 @@
 #define TXT_UNLOCK_STEP "Unlocking the GPU link"
 /**
  * A check: with a driver at work on the GPU, the link could change speed once unlocked, which
- * resets the laptop.
+ * resets the computer.
  */
 #define TXT_UNLOCK_DRIVER_LOADED "The NVIDIA driver is loaded, so the link stays locked: unlocked, it could change speed, which resets the computer. Reboot to unlock it."
 /** The same check. `%s`: the driver, as the GPU's driver link names it. */

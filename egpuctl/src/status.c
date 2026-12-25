@@ -228,7 +228,7 @@ static void show_blocks(void)
  * @brief Shows nvidia-smi's numbers, status's last lines, when it is safe to run it.
  *
  * @details Runs nvidia-smi only for a GPU that answers and whose link is locked. Waking a GPU
- * whose link isn't locked can change its speed, which resets the laptop, and one that doesn't
+ * whose link isn't locked can change its speed, which resets the computer, and one that doesn't
  * answer would keep nvidia-smi waiting; for either it says why instead. It is needed for the
  * link, P-state, clocks and power the driver reports. It is used last in status, when the driver
  * is loaded and nvidia-smi is installed.

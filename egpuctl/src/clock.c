@@ -62,7 +62,7 @@ static_assert(OUTPUT_MESSAGE_SIZE <= JSON_STRING_SIZE, "a message must fit the c
 /** @brief What the command was asked to do, and what it found. */
 static struct {
     /** Whether it is a plan. */
-    bool dry_run;
+    bool plan;
     /** Its CLOCKS: low, or none for --lock none and --unlock. */
     enum clocks clocks;
     /** The eGPU. */
@@ -136,7 +136,7 @@ static void record_clocks(enum result_code code, const char *text)
  *
  * @details The driver must be loaded, nvidia-smi installed, the eGPU found, and the GPU answering
  * on a locked link. No register is read after this, so pcie.c is closed. It is needed because
- * waking a GPU on a link that isn't locked can change its speed, which resets the laptop. It is
+ * waking a GPU on a link that isn't locked can change its speed, which resets the computer. It is
  * used first in the command, after the run lock.
  *
  * @param[in] args  The command line: the GPU given with --gpu, if any.
@@ -146,7 +146,7 @@ static void record_clocks(enum result_code code, const char *text)
  */
 static void check(const struct args *args)
 {
-    output_step(0, 0, task.dry_run ? TXT_CLOCK_STEP_CHECKS TXT_DRY_RUN_STEP : TXT_CLOCK_STEP_CHECKS);
+    output_step(0, 0, task.plan ? TXT_CLOCK_STEP_CHECKS TXT_PLAN_STEP : TXT_CLOCK_STEP_CHECKS);
     if (!host_driver_loaded()) {
         output_fail(RESULT_DRIVER_NOT_LOADED, TXT_CLOCK_NO_DRIVER);
     }
@@ -250,7 +250,7 @@ static void read_lowest(void)
 [[nodiscard]] static bool run_smi(const char *option, const char *value)
 {
     const char *const args[] = { "-i", task.egpu.gpu, option, value, nullptr };
-    if (task.dry_run) {
+    if (task.plan) {
         program_would_run(PROGRAM_NVIDIA_SMI, args);
         return true;
     }
@@ -340,7 +340,7 @@ static void lock_low(void)
     char graphics[RANGE_SIZE];
     (void)snprintf(memory, sizeof memory, "%u,%u", task.lowest.memory, task.lowest.memory);
     (void)snprintf(graphics, sizeof graphics, "%u,%u", task.lowest.graphics, task.lowest.graphics);
-    if (task.dry_run) {
+    if (task.plan) {
         (void)run_smi("-lmc", memory);
         (void)run_smi("-lgc", graphics);
         output_info(TXT_CLOCK_WOULD_UNDO);
@@ -367,7 +367,7 @@ static void lock_low(void)
  */
 static void reset(void)
 {
-    if (task.dry_run) {
+    if (task.plan) {
         (void)run_smi("-rmc", nullptr);
         (void)run_smi("-rgc", nullptr);
         return;
@@ -391,10 +391,10 @@ static void reset(void)
  */
 static void finish(void)
 {
-    if (task.dry_run) {
+    if (task.plan) {
         output_info(TXT_CLOCK_WOULD_RECORD, CLOCK_RECORD_FILE);
-        output_closing(TXT_DRY_RUN_CLOSING);
-        output_done(TXT_DRY_RUN_DONE);
+        output_closing(TXT_PLAN_CLOSING);
+        output_done(TXT_PLAN_DONE);
         return;
     }
     const char *held = signals_held();
@@ -420,15 +420,15 @@ static void finish(void)
 
 void clock_command(const struct args *args)
 {
-    task.dry_run = args->plan;
+    task.plan = args->plan;
     task.clocks = args->action == ACTION_LOCK ? args->clocks : CLOCKS_NONE;
 
     host_preflight();
-    if (!task.dry_run) {
+    if (!task.plan) {
         runlock_take();
     }
     check(args);
-    output_step(0, 0, task.dry_run ? TXT_CLOCK_STEP TXT_DRY_RUN_STEP : TXT_CLOCK_STEP, args_clocks_name(task.clocks));
+    output_step(0, 0, task.plan ? TXT_CLOCK_STEP TXT_PLAN_STEP : TXT_CLOCK_STEP, args_clocks_name(task.clocks));
     if (task.clocks == CLOCKS_LOW) {
         lock_low();
     } else {

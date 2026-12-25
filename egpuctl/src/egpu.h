@@ -12,7 +12,7 @@
  * the GPU or to a device on that path. It is used at the start of link, clock and status, before
  * they look at the hardware.
  *
- * @par The path on this laptop
+ * @par The path on the user's computer
  * The GPU's folder under /sys/devices, and what each device on its path is:
  * @verbatim
  *   /sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/0000:02:00.0/0000:03:00.0

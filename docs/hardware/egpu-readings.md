@@ -1,6 +1,6 @@
 # The eGPU's readings
 
-What was read of the eGPU path on the user's computer, with dates; the reference, `laptop()` in `tests/fakesystem/fakesys.py`, and the tests model it.
+What was read of the eGPU path on the user's computer, with dates; the reference, `reference()` in `tests/fakesystem/fakesys.py`, and the tests model it.
 
 ## The path
 

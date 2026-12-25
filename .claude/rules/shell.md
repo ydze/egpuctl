@@ -8,6 +8,7 @@ A hook, `tools/claude_hooks.py`, which `.claude/settings.json` sets up, refuses 
 - The folder: commands run from the project folder and name their files by path, such as `git -C` or `sed -n 1,20p tests/check_cli.py`; never after a `cd` into a subfolder, which leaves placeholders there.
 - Double quotes: the shell expands a variable and a backquote inside them too, so the hook refuses them there; a text that holds one, such as a commit message's, goes in single quotes.
 - Patterns: the shell is zsh, which expands an unquoted pattern itself and refuses the command where no file matches, so one meant for the program is quoted, such as `'--include=*.md'`.
+- `ctest` and `./tools/check.sh`, which the user's settings run outside the sandbox (`.claude/skills/step/SKILL.md`): bare, without a filter, as with one the rule doesn't match, and every test on the fake system fails inside the sandbox; ctest's whole output is in `build/PRESET/Testing/Temporary/LastTest.log`.
 - Logic that needs a loop: a script in the repository, such as `tools/check.sh`, run as one command.
 - Scratch files: in the session's scratchpad or in `build/`, written with the Write tool, not by a redirect.
 

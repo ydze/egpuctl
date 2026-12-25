@@ -1,10 +1,10 @@
-"""Checks what egpuctl does on a simulated laptop against what it must do: the harness.
+"""Checks what egpuctl does on a simulated computer against what it must do: the harness.
 
-Each scenario builds this laptop in some state and runs egpuctl on it, on the terminal, with
+Each scenario builds the reference in some state and runs egpuctl on it, on the terminal, with
 --json or as a plan; each run is a check. What a check must show is in a file of its own in
 tests/expected: the command, the exit code, what egpuctl printed besides its messages, its
 timeline, its lock record and every file of the fake system it changed. It is needed because the
-lock is what keeps the laptop from resetting: a change to any write, wait, program or message
+lock is what keeps the computer from resetting: a change to any write, wait, program or message
 egpuctl makes on the hardware shows as a difference here, and only an update the user has
 reviewed makes it the expected one. It runs as CTest's test harness, in every build, and by hand
 with --update after a change to egpuctl's texts.
@@ -17,8 +17,8 @@ logged, each program it ran, each write to a register or a power/control, and wh
 did, as hardware.py saw it.
 
 Whatever the expected files say, every check also holds egpuctl to rules of its own. It causes
-no hazard: the driver loading while the link allows autonomous speed changes, which would reset
-the laptop once rendering starts. What it printed is its messages by output.c's rules, on the
+no hazard: the driver loading while the link allows autonomous speed changes, which would reset the
+computer once rendering starts. What it printed is its messages by output.c's rules, on the
 terminal or as JSON lines. Its lock record is readable by all, with the inode number the
 simulator gave the GPU's folder and times within the run. H4: after the retrain, a slow
 retrain, a link that keeps training and udev's settle, egpuctl waits at least as long as the
@@ -95,8 +95,8 @@ WORKERS = min(10, os.cpu_count() or 1)
 # H4: how much longer than the lock needs egpuctl may wait at each point, in seconds.
 H4_SLACK = 0.5
 
-# The longest the lock on this laptop may take in all, in seconds: its waits take 2.4 s there,
-# and the rest is egpuctl's own work on the simulated laptop.
+# The longest the lock on the reference may take in all, in seconds: its waits take 2.4 s there,
+# and the rest is egpuctl's own work on the simulated computer.
 LOCK_TIME = 4.0
 
 # The lock record's path, from the fake system's root.
@@ -107,7 +107,7 @@ RECORD = "run/egpuctl/state.json"
 # by side.
 used, pending, files_lock = set(), [], threading.Lock()
 
-# ---- running egpuctl on a simulated laptop
+# ---- running egpuctl on a simulated computer
 
 
 def clocks():
@@ -833,7 +833,7 @@ def skeleton(text):
     return "\n".join(kept)
 
 
-# ---- the laptop, and the fakes the harness gives it
+# ---- the reference, and the fakes the harness gives it
 
 @dataclasses.dataclass
 class Modprobe:
@@ -855,7 +855,7 @@ class Modprobe:
     def fake(self):
         """Gives the fake's script.
 
-        It is needed for every laptop the harness builds. It is used by laptop().
+        It is needed for every system the harness builds. It is used by reference().
 
         Returns:
             The script, bash, as FakeSystem.add_program() takes it.
@@ -894,7 +894,7 @@ class Smi:
     def fake(self):
         """Gives the fake's script.
 
-        It is needed for every laptop the harness builds with nvidia-smi. It is used by laptop().
+        It is needed for every system the harness builds with nvidia-smi. It is used by reference().
 
         Returns:
             The script, bash, as FakeSystem.add_program() takes it.
@@ -902,8 +902,8 @@ class Smi:
         return f"case $1 in\n    -pm) exit {self.pm} ;;\n    --query-gpu=pcie.*) printf '%s' {shlex.quote(self.status)} ;;\nesac\n"
 
 
-def laptop(*changes, hardware=None, modprobe=Modprobe(), smi=Smi(), base=fakesys.laptop, **options):
-    """Gives a build of this laptop, changed, with its hardware simulated.
+def reference(*changes, hardware=None, modprobe=Modprobe(), smi=Smi(), base=fakesys.reference, **options):
+    """Gives a build of the reference, changed, with its hardware simulated.
 
     The build runs base with the options, then the changes; the fake modprobe and nvidia-smi are
     as given, and hardware.py simulates the hardware as hardware says. It is needed for every
@@ -914,16 +914,16 @@ def laptop(*changes, hardware=None, modprobe=Modprobe(), smi=Smi(), base=fakesys
         hardware: hardware.py's settings, as FakeSystem.simulate() takes them, or None for none.
         modprobe: the fake modprobe.
         smi: the fake nvidia-smi, or None for not installed.
-        base: the function that builds the laptop: fakesys.laptop() or desktop().
+        base: the function that builds the reference: fakesys.reference() or desktop().
         **options: base's arguments.
 
     Returns:
         A function that builds the system on the FakeSystem it is given.
     """
     def build(system):
-        """Builds the laptop on a fake system, as laptop() was told.
+        """Builds the reference on a fake system, as reference() was told.
 
-        It is needed as the build laptop() gives. It is used once per run.
+        It is needed as the build reference() gives. It is used once per run.
 
         Args:
             system: the FakeSystem to build on.
@@ -940,8 +940,8 @@ def laptop(*changes, hardware=None, modprobe=Modprobe(), smi=Smi(), base=fakesys
 def registers(**fields_by_address):
     """Gives a change that sets fields of devices' registers.
 
-    It is needed for the scenarios whose devices differ from this laptop's. It is used as a
-    change for laptop().
+    It is needed for the scenarios whose devices differ from the reference's. It is used as a
+    change for reference().
 
     Args:
         **fields_by_address: for each device's address, a dict {field: value}, as
@@ -967,7 +967,7 @@ def without(program):
     """Gives a change that uninstalls a fake program.
 
     It is needed for the scenarios without udevadm, update-grub and the like. It is used as a
-    change for laptop().
+    change for reference().
 
     Args:
         program: the program's name.
@@ -987,7 +987,7 @@ def desktop(system):
     """Builds a desktop: a GPU in a slot right below a root port, with no switch above it.
 
     It is needed to show the failure for a port that isn't an eGPU's, and --force. It is used as
-    laptop()'s base for that scenario.
+    reference()'s base for that scenario.
 
     Args:
         system: the FakeSystem to build on.
@@ -1065,7 +1065,7 @@ class Scenario:
         It is needed so that each run has a system of its own. It is used for every run.
 
         Args:
-            build: the build, as laptop() gives it.
+            build: the build, as reference() gives it.
 
         Returns:
             The FakeSystem.
@@ -1200,7 +1200,7 @@ class Scenario:
 
         After each point, egpuctl must wait at least as long as the lock needs there, and at
         most H4_SLACK s longer. It is needed because a lock that waits too little can fail, and
-        one that waits much longer holds the laptop up for nothing. It is used by the scenarios
+        one that waits much longer holds the computer up for nothing. It is used by the scenarios
         with the lock's waits.
 
         Args:
@@ -1373,11 +1373,11 @@ GPU_LOCK = lambda e: is_write(e, GPU, "CAP_EXP+30.w")
 AS_USER = ("/usr/bin/unshare", "--map-user=1000", "--map-group=1000")
 
 
-# -- this laptop, and the laptop changed
+# -- the reference, and the reference changed
 
-@scenario("lock-laptop", "this laptop, link --lock 4, with --json and the plan; its waits (H4)")
+@scenario("lock-reference", "the reference, link --lock 4, with --json and the plan; its waits (H4)")
 def _(s):
-    """Checks link --lock 4 on this laptop, with --json and its plan, and its waits.
+    """Checks link --lock 4 on the reference, with --json and its plan, and its waits.
 
     egpuctl must wait after the retrain and after udev's settle as long as the lock needs (H4),
     and take no longer than LOCK_TIME in all. It is needed because this is the run the user
@@ -1386,7 +1386,7 @@ def _(s):
     Args:
         s: the Scenario.
     """
-    runs = run_modes(s, laptop(), LOCK_4, modes=("terminal", "json", "plan"))
+    runs = run_modes(s, reference(), LOCK_4, modes=("terminal", "json", "plan"))
     points = (
         (*RETRAIN, 0.4),
         ("udev's settle once the driver is loaded", lambda e: e == ("call", "udevadm", "settle", "--timeout=30"), 2.0),
@@ -1405,7 +1405,7 @@ def _(s):
     Args:
         s: the Scenario.
     """
-    run_modes(s, laptop(), LOCK_3, ("terminal", "plan"))
+    run_modes(s, reference(), LOCK_3, ("terminal", "plan"))
 
 
 @scenario("aspm-on", "ASPM on everywhere: turned off, link by link")
@@ -1424,14 +1424,14 @@ def _(s):
         SWITCH: dict(aspm=1),
         ROOT_PORT: dict(aspm=2),
     }
-    run_modes(s, laptop(registers(**aspm)), LOCK_4, ("terminal", "plan"))
+    run_modes(s, reference(registers(**aspm)), LOCK_4, ("terminal", "plan"))
 
 
 def odd_power(system):
     """Sets power/control on, missing, odd and a folder, and power states but D0, and none.
 
     It is needed for the warnings about the path's power management. It is used as a change for
-    laptop() in that scenario.
+    reference() in that scenario.
 
     Args:
         system: the FakeSystem to change.
@@ -1454,7 +1454,7 @@ def _(s):
     Args:
         s: the Scenario.
     """
-    run_modes(s, laptop(odd_power), LOCK_4, ("terminal", "plan"))
+    run_modes(s, reference(odd_power), LOCK_4, ("terminal", "plan"))
 
 
 @scenario("no-smi-udevadm", "neither nvidia-smi nor udevadm installed: a warning, and no settle")
@@ -1466,13 +1466,13 @@ def _(s):
     Args:
         s: the Scenario.
     """
-    run_modes(s, laptop(without("udevadm"), smi=None), LOCK_4, ("terminal", "plan"))
+    run_modes(s, reference(without("udevadm"), smi=None), LOCK_4, ("terminal", "plan"))
 
 
 def second_gpu(system):
     """Adds a second NVIDIA GPU, below another of the switch's downstream ports.
 
-    It is needed for the scenario of two GPUs. It is used as a change for laptop().
+    It is needed for the scenario of two GPUs. It is used as a change for reference().
 
     Args:
         system: the FakeSystem to change.
@@ -1489,8 +1489,8 @@ def _(s):
     Args:
         s: the Scenario.
     """
-    run_modes(s, laptop(second_gpu), LOCK_4, ("terminal", "json"), label="no choice")
-    run_modes(s, laptop(second_gpu), (*LOCK_4, "--gpu", GPU), ("terminal", "plan"), label="--gpu")
+    run_modes(s, reference(second_gpu), LOCK_4, ("terminal", "json"), label="no choice")
+    run_modes(s, reference(second_gpu), (*LOCK_4, "--gpu", GPU), ("terminal", "plan"), label="--gpu")
 
 
 @scenario("root-port", "a root port above the GPU: the lock stops; --force goes on")
@@ -1502,7 +1502,7 @@ def _(s):
     Args:
         s: the Scenario.
     """
-    build = laptop(base=desktop, hardware=dict(gpu=DESKTOP_GPU, port=ROOT_PORT, box=None))
+    build = reference(base=desktop, hardware=dict(gpu=DESKTOP_GPU, port=ROOT_PORT, box=None))
     run_modes(s, build, LOCK_4, label="no --force")
     run_modes(s, build, (*LOCK_4, "--force"), ("terminal", "plan"), label="--force")
 
@@ -1519,7 +1519,7 @@ def _(s):
     Args:
         s: the Scenario.
     """
-    run_modes(s, laptop(hardware=dict(retrain="ignores")), LOCK_3, ("terminal", "json"))
+    run_modes(s, reference(hardware=dict(retrain="ignores")), LOCK_3, ("terminal", "json"))
 
 
 @scenario("below-gen", "the link trains below GEN: a warning, and on")
@@ -1532,7 +1532,7 @@ def _(s):
     Args:
         s: the Scenario.
     """
-    run_modes(s, laptop(hardware=dict(train_at=3)), LOCK_4)
+    run_modes(s, reference(hardware=dict(train_at=3)), LOCK_4)
 
 
 @scenario("gpu-dies", "the GPU dies at the retrain: a failure, and the driver isn't loaded")
@@ -1545,7 +1545,7 @@ def _(s):
     Args:
         s: the Scenario.
     """
-    run_modes(s, laptop(hardware=dict(retrain="dies")), LOCK_4, ("terminal", "json"))
+    run_modes(s, reference(hardware=dict(retrain="dies")), LOCK_4, ("terminal", "json"))
 
 
 @scenario("keeps-training", "the link keeps training: two warnings, after the waits (H4)", slow=True)
@@ -1558,7 +1558,7 @@ def _(s):
     Args:
         s: the Scenario.
     """
-    runs = run_modes(s, laptop(registers(**{PORT: dict(training=True)})), LOCK_4)
+    runs = run_modes(s, reference(registers(**{PORT: dict(training=True)})), LOCK_4)
     s.waits(runs["terminal"], (("the lock's writes", GPU_LOCK, 4.0), (*RETRAIN, 4.4)))
 
 
@@ -1572,7 +1572,7 @@ def _(s):
     Args:
         s: the Scenario.
     """
-    runs = run_modes(s, laptop(hardware=dict(training_ms=250)), LOCK_4)
+    runs = run_modes(s, reference(hardware=dict(training_ms=250)), LOCK_4)
     s.waits(runs["terminal"], ((*RETRAIN, 0.6),))
 
 
@@ -1589,7 +1589,7 @@ def _(s):
         s: the Scenario.
     """
     driver = dict(writes=[[PORT, "CAP_EXP+30.w", 0x0044], [GPU, "CAP_EXP+30.w", 0x0005], [GPU, "CAP_EXP+10.w", 0x0042]])
-    run_modes(s, laptop(hardware=dict(driver=driver)), LOCK_4)
+    run_modes(s, reference(hardware=dict(driver=driver)), LOCK_4)
 
 
 @scenario("driver-gen5", "the driver retrains the link at Gen5: a warning, and on")
@@ -1602,7 +1602,7 @@ def _(s):
     Args:
         s: the Scenario.
     """
-    run_modes(s, laptop(hardware=dict(driver=dict(speed=5))), LOCK_4)
+    run_modes(s, reference(hardware=dict(driver=dict(speed=5))), LOCK_4)
 
 
 @scenario("driver-link-down", "the link goes down as the driver loads: a failure before step 4's writes (H1)")
@@ -1615,7 +1615,7 @@ def _(s):
     Args:
         s: the Scenario.
     """
-    run_modes(s, laptop(hardware=dict(driver=dict(down=True))), LOCK_4)
+    run_modes(s, reference(hardware=dict(driver=dict(down=True))), LOCK_4)
 
 
 @scenario("nvidia-fails", "nvidia doesn't load: modprobe's message, then a failure")
@@ -1628,7 +1628,7 @@ def _(s):
         s: the Scenario.
     """
     output = "modprobe: ERROR: could not insert 'nvidia': No such device\n"
-    run_modes(s, laptop(modprobe=Modprobe(("nvidia",), output, 1)), LOCK_4, ("terminal", "json"))
+    run_modes(s, reference(modprobe=Modprobe(("nvidia",), output, 1)), LOCK_4, ("terminal", "json"))
 
 
 @scenario("uvm-fails", "nvidia_uvm doesn't load: modprobe's lines as one warning, another after it, and on")
@@ -1644,7 +1644,7 @@ def _(s):
         "modprobe: FATAL: Module nvidia_uvm not found in directory /lib/modules/7.2.9-1-MANJARO\n"
         "modprobe: a second line\n"
     )
-    run_modes(s, laptop(modprobe=Modprobe(("nvidia_uvm",), output, 1)), LOCK_4)
+    run_modes(s, reference(modprobe=Modprobe(("nvidia_uvm",), output, 1)), LOCK_4)
 
 
 @scenario("modprobe-fails", "modprobe fails, but the modules are there: loaded, by /sys/module")
@@ -1657,7 +1657,7 @@ def _(s):
     Args:
         s: the Scenario.
     """
-    run_modes(s, laptop(modprobe=Modprobe(exits=1)), LOCK_4)
+    run_modes(s, reference(modprobe=Modprobe(exits=1)), LOCK_4)
 
 
 # -- the checks before anything is written
@@ -1679,7 +1679,7 @@ def _(s):
         ("the kernel log doesn't say when", lambda system: system.set_kernel_log(fakesys.kernel_log(*fakesys.BOOT_LOG))),
     ):
         modes = ("terminal", "json") if label == "both blocks in place" else ("terminal",)
-        run_modes(s, laptop(change, driver=True), LOCK_4, modes, label=label)
+        run_modes(s, reference(change, driver=True), LOCK_4, modes, label=label)
 
 
 @scenario("checks-stop", "no box, a GPU bound to vfio-pci, the port all ones, GEN above the port: failures")
@@ -1693,10 +1693,10 @@ def _(s):
         s: the Scenario.
     """
     for label, build in (
-        ("no box", laptop(box=False)),
-        ("bound to vfio-pci", laptop(lambda system: system.bind(GPU, "vfio-pci"))),
-        ("the port all ones", laptop(lambda system: system.set_config(PORT, b"\xff" * fakesys.CONFIG_SIZE))),
-        ("a port of Gen3", laptop(registers(**{PORT: dict(max_speed=3, speed=3)}))),
+        ("no box", reference(box=False)),
+        ("bound to vfio-pci", reference(lambda system: system.bind(GPU, "vfio-pci"))),
+        ("the port all ones", reference(lambda system: system.set_config(PORT, b"\xff" * fakesys.CONFIG_SIZE))),
+        ("a port of Gen3", reference(registers(**{PORT: dict(max_speed=3, speed=3)}))),
     ):
         run_modes(s, build, LOCK_4, ("terminal", "json", "plan"), label=label)
 
@@ -1711,7 +1711,7 @@ def _(s):
     Args:
         s: the Scenario.
     """
-    run_modes(s, laptop(lambda system: system.set_block_file(None), clx=True), LOCK_4, ("terminal", "plan"))
+    run_modes(s, reference(lambda system: system.set_block_file(None), clx=True), LOCK_4, ("terminal", "plan"))
 
 
 @scenario("preflight", "not root, and kernel lockdown: stopped before anything")
@@ -1723,8 +1723,8 @@ def _(s):
     Args:
         s: the Scenario.
     """
-    run_modes(s, laptop(), LOCK_4, ("terminal", "json"), label="not root", prefix=AS_USER)
-    run_modes(s, laptop(lambda system: system.set_lockdown("integrity")), LOCK_4, ("terminal", "json"), label="lockdown")
+    run_modes(s, reference(), LOCK_4, ("terminal", "json"), label="not root", prefix=AS_USER)
+    run_modes(s, reference(lambda system: system.set_lockdown("integrity")), LOCK_4, ("terminal", "json"), label="lockdown")
 
 
 @scenario("l1ss", "L1 PM Substates: their enable bits turned off in Control 1")
@@ -1737,7 +1737,7 @@ def _(s):
     Args:
         s: the Scenario.
     """
-    run_modes(s, laptop(registers(**{GPU: dict(l1ss=0x4000000f), GPU_AUDIO: dict(l1ss=0x5), PORT: dict(l1ss=0x0), ROOT_PORT: dict(l1ss=0x3)})), LOCK_4)
+    run_modes(s, reference(registers(**{GPU: dict(l1ss=0x4000000f), GPU_AUDIO: dict(l1ss=0x5), PORT: dict(l1ss=0x0), ROOT_PORT: dict(l1ss=0x3)})), LOCK_4)
 
 
 @scenario("audio-silent", "a GPU function that doesn't answer: not written (H3)")
@@ -1745,12 +1745,12 @@ def _(s):
     """Checks a lock whose GPU audio function doesn't answer, and its plan.
 
     egpuctl doesn't write a register that doesn't answer (H3). It is needed because a write to
-    a device that is gone can reset the laptop. It runs once, from main().
+    a device that is gone can reset the computer. It runs once, from main().
 
     Args:
         s: the Scenario.
     """
-    silent = laptop(lambda system: system.set_config(GPU_AUDIO, b"\xff" * fakesys.CONFIG_SIZE))
+    silent = reference(lambda system: system.set_config(GPU_AUDIO, b"\xff" * fakesys.CONFIG_SIZE))
     run_modes(s, silent, LOCK_4, ("terminal", "plan"))
 
 
@@ -1814,7 +1814,7 @@ def _(s):
     Args:
         s: the Scenario.
     """
-    s.check("on a terminal", on_terminal(s, laptop(), LOCK_4))
+    s.check("on a terminal", on_terminal(s, reference(), LOCK_4))
 
 
 # -- signals, a box that comes back, writes refused, programs that hang, the run lock
@@ -1823,14 +1823,14 @@ def _(s):
 def _(s):
     """Checks a Ctrl+C during the lock's writes: egpuctl finishes the lock, then stops (R3).
 
-    It is needed because a lock written on one end only can reset the laptop. It runs once,
+    It is needed because a lock written on one end only can reset the computer. It runs once,
     from main().
 
     Args:
         s: the Scenario.
     """
     hold = dict(events=[dict(on=dict(write=[GPU, "CAP_EXP+30.w"]), do="signal", signal="INT")])
-    run_modes(s, laptop(hardware=hold), LOCK_4, ("terminal", "json"))
+    run_modes(s, reference(hardware=hold), LOCK_4, ("terminal", "json"))
 
 
 @scenario("ctrl-c-driver", "Ctrl+C while the driver loads: held to the end of step 4 (R3)")
@@ -1844,7 +1844,7 @@ def _(s):
         s: the Scenario.
     """
     hold = dict(events=[dict(on=dict(driver=["nvidia"]), do="signal", signal="INT")])
-    run_modes(s, laptop(hardware=hold), LOCK_4)
+    run_modes(s, reference(hardware=hold), LOCK_4)
 
 
 @scenario("replug", "the box drops and comes back during the lock: the lock stops before the retrain (H1)")
@@ -1852,13 +1852,13 @@ def _(s):
     """Checks a box that drops and comes back during the lock: egpuctl stops (H1).
 
     Loading the driver on the link, unlocked once the box came back, would be a hazard. It is
-    needed because that is what reset the laptop. It runs once, from main().
+    needed because that is what reset the computer. It runs once, from main().
 
     Args:
         s: the Scenario.
     """
     replug = dict(events=[dict(on=dict(write=[GPU, "CAP_EXP+30.w"]), do="replug")])
-    run_modes(s, laptop(hardware=replug), LOCK_4, ("terminal", "json"))
+    run_modes(s, reference(hardware=replug), LOCK_4, ("terminal", "json"))
 
 
 @scenario("refused", "the kernel refuses the port's writes: the lock stops at Link Control 2")
@@ -1871,7 +1871,7 @@ def _(s):
     Args:
         s: the Scenario.
     """
-    run_modes(s, laptop(hardware=dict(refuse=[PORT])), LOCK_4, ("terminal", "json"))
+    run_modes(s, reference(hardware=dict(refuse=[PORT])), LOCK_4, ("terminal", "json"))
 
 
 @scenario("settle-hangs", "udevadm settle hangs: stopped at its time limit, and on (R1)", slow=True)
@@ -1884,7 +1884,7 @@ def _(s):
     Args:
         s: the Scenario.
     """
-    hang = laptop(lambda system: system.add_program("udevadm", "[[ $2 == --timeout=10 ]] && exec sleep 20\n"))
+    hang = reference(lambda system: system.add_program("udevadm", "[[ $2 == --timeout=10 ]] && exec sleep 20\n"))
     runs = run_modes(s, hang, LOCK_4)
     took = gap_after(runs["terminal"], lambda e: e == ("call", "udevadm", "settle", "--timeout=10"))
     s.expect(f"R1: egpuctl stops it after 15 s, {took or 0:.1f} s", took is not None and 15 <= took < 17)
@@ -1900,7 +1900,7 @@ def _(s):
     Args:
         s: the Scenario.
     """
-    system = s.system(laptop())
+    system = s.system(reference())
     with system.hold_run_lock():
         got = s.launch(system, *LOCK_4)
     s.check("on the terminal", got)
@@ -1908,9 +1908,9 @@ def _(s):
 
 # -- status
 
-@scenario("status", "status, this laptop ready to lock; no box; supergfxd; a GPU that doesn't answer")
+@scenario("status", "status, the reference ready to lock; no box; supergfxd; a GPU that doesn't answer")
 def _(s):
-    """Checks status on this laptop ready to lock, and in three other states.
+    """Checks status on the reference ready to lock, and in three other states.
 
     It is needed because status is what the user reads before the lock. It runs once, from
     main().
@@ -1919,10 +1919,10 @@ def _(s):
         s: the Scenario.
     """
     for label, build in (
-        ("ready to lock", laptop()),
-        ("no box", laptop(box=False)),
-        ("supergfxd enabled", laptop(lambda system: system.set_services(enabled=("supergfxd.service",)))),
-        ("the GPU doesn't answer", laptop(lambda system: system.set_config(GPU, b"\xff" * fakesys.CONFIG_SIZE))),
+        ("ready to lock", reference()),
+        ("no box", reference(box=False)),
+        ("supergfxd enabled", reference(lambda system: system.set_services(enabled=("supergfxd.service",)))),
+        ("the GPU doesn't answer", reference(lambda system: system.set_config(GPU, b"\xff" * fakesys.CONFIG_SIZE))),
     ):
         s.check(label, s.egpuctl(build, "status"))
 
@@ -1937,7 +1937,7 @@ def _(s):
     Args:
         s: the Scenario.
     """
-    system = s.system(laptop())
+    system = s.system(reference())
     s.launch(system, *LOCK_4)
     with open(system.path("/" + RECORD), encoding="ascii") as f:
         record = json.load(f)
@@ -1950,22 +1950,22 @@ def _(s):
 def _(s):
     """Checks status with the driver loaded and no lock: no nvidia-smi.
 
-    It is needed because nvidia-smi wakes the GPU, which on an unlocked link can reset the
-    laptop. It runs once, from main().
+    It is needed because nvidia-smi wakes the GPU, which on an unlocked link can reset the computer.
+    It runs once, from main().
 
     Args:
         s: the Scenario.
     """
-    s.check("on the terminal", s.egpuctl(laptop(driver=True), "status"))
+    s.check("on the terminal", s.egpuctl(reference(driver=True), "status"))
 
 
 # -- system --prepare and --restore
 
 def fresh(system):
-    """Makes this laptop as it was before any prepare: no block file, no parameters.
+    """Makes the reference as it was before any prepare: no block file, no parameters.
 
-    The menu is built without them. It is needed for prepare's scenarios on a fresh laptop. It
-    is used as a change for laptop().
+    The menu is built without them. It is needed for prepare's scenarios on a fresh computer. It
+    is used as a change for reference().
 
     Args:
         system: the FakeSystem to change.
@@ -1982,19 +1982,19 @@ PREPARE = ("system", "--prepare")
 RESTORE = ("system", "--restore")
 
 
-@scenario("prepare", "system --prepare: on this laptop, on a fresh one, and with grub-mkconfig")
+@scenario("prepare", "system --prepare: on the reference, on a fresh one, and with grub-mkconfig")
 def _(s):
     """Checks system --prepare, on the terminal and with --json.
 
-    It is needed because prepare changes how the laptop boots. It runs once, from main().
+    It is needed because prepare changes how the computer boots. It runs once, from main().
 
     Args:
         s: the Scenario.
     """
     for label, build in (
-        ("this laptop", laptop()),
-        ("fresh", laptop(fresh)),
-        ("grub-mkconfig", laptop(fresh, without("update-grub"))),
+        ("the reference", reference()),
+        ("fresh", reference(fresh)),
+        ("grub-mkconfig", reference(fresh, without("update-grub"))),
     ):
         run_modes(s, build, PREPARE, ("terminal", "json"), label=label)
 
@@ -2013,19 +2013,19 @@ def _(s):
         ("no GRUB file", lambda system: system.set_file("/etc/default/grub", None)),
         ("no GRUB_CMDLINE_LINUX_DEFAULT", lambda system: system.set_file("/etc/default/grub", "GRUB_TIMEOUT=5\n")),
     ):
-        run_modes(s, laptop(fresh, change), PREPARE, ("terminal", "json"), label=label)
+        run_modes(s, reference(fresh, change), PREPARE, ("terminal", "json"), label=label)
 
 
-@scenario("restore", "system --restore: on this laptop")
+@scenario("restore", "system --restore: on the reference")
 def _(s):
-    """Checks system --restore, on this laptop.
+    """Checks system --restore, on the reference.
 
-    It is needed because restore changes how the laptop boots. It runs once, from main().
+    It is needed because restore changes how the computer boots. It runs once, from main().
 
     Args:
         s: the Scenario.
     """
-    s.check("this laptop", s.egpuctl(laptop(), *RESTORE))
+    s.check("the reference", s.egpuctl(reference(), *RESTORE))
 
 
 # -- the command line
@@ -2041,7 +2041,7 @@ def _(s):
     Args:
         s: the Scenario.
     """
-    system = s.system(laptop())
+    system = s.system(reference())
     known = {
         "egpuctl help": s.launch(system, "help").out,
         "egpuctl link help": s.launch(system, "link", "help").out,
@@ -2055,9 +2055,9 @@ def _(s):
         ("--help", ("--help",)),
         ("a word too many", ("link", "--lock", "4", "extra")),
     ):
-        s.check(label, s.egpuctl(laptop(), *args), known=known)
+        s.check(label, s.egpuctl(reference(), *args), known=known)
         if args[:1] == ("link",):
-            s.check(f"{label}, --json", s.egpuctl(laptop(), *args, "--json"), json_mode=True)
+            s.check(f"{label}, --json", s.egpuctl(reference(), *args, "--json"), json_mode=True)
 
 
 def main():

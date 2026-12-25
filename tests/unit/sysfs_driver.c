@@ -7,7 +7,7 @@
  * hex16 and hex24 (sysfs_read_hex() up to 0xffff and 0xffffff, as for a vendor and a class),
  * yes-no (sysfs_read_yes_no()), lockdown (whether the lockdown file's text blocks register
  * writes), kind and kind-follow (sysfs_kind()) and link-name (sysfs_link_name()). It is needed so
- * that the check can see sysfs.c read the fake laptop through the real paths, as egpuctl reads
+ * that the check can see sysfs.c read the reference through the real paths, as egpuctl reads
  * the real one. It runs only from check_fakesys.py, on a fake system, as CTest's test fakesys.
  *
  * @par Usage

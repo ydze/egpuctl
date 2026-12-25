@@ -4,10 +4,10 @@
  * JSON, and the driver's list of supported clocks.
  *
  * @details Gives nvidia_parse() what nvidia-smi prints for status's query, as program_run() keeps
- * it (its last line breaks removed): this laptop's values, values nvidia-smi can't read, the
+ * it (its last line breaks removed): the reference's values, values nvidia-smi can't read, the
  * longest value kept and one more, and every way the output can fail to be one GPU's values;
  * checks the names the JSON gives the values; then gives nvidia_lowest_clocks() a list as long as
- * this laptop's, lists with the lowest pair anywhere, numbers at their limits, lists cut short or
+ * the reference's, lists with the lowest pair anywhere, numbers at their limits, lists cut short or
  * empty, and lines it can't read, by where the first one starts. It is needed because status shows
  * these values, and clock --lock low locks the GPU at the pair it picks from the list: a pair read
  * wrong would lock clocks the driver doesn't offer. It runs as CTest's test nvidia; the check
@@ -118,10 +118,10 @@ static void check_list(int line, const char *output, bool cut, enum nvidia_list 
 #define BAD(output, at) check_list(__LINE__, output, false, NVIDIA_LIST_BAD_LINE, 0, 0, at)
 
 /**
- * @brief A list as long as this laptop's, about 18 KB, as make_long_list() writes it.
+ * @brief A list as long as the reference's, about 18 KB, as make_long_list() writes it.
  *
- * @details For each memory clock the laptop's driver lists, graphics clocks from its top down to
- * 180 MHz in steps of 7 and 8 MHz, as the driver lists them.
+ * @details For each memory clock the user's computer's driver lists, graphics clocks from its top
+ * down to 180 MHz in steps of 7 and 8 MHz, as the driver lists them.
  */
 static char long_list[PROGRAM_OUTPUT_SIZE];
 
@@ -129,7 +129,7 @@ static char long_list[PROGRAM_OUTPUT_SIZE];
  * @brief Writes the list into long_list.
  *
  * @details Writes the pairs one per line, without a line break after the last, as program_run()
- * keeps the output. It is needed to show that a list longer than 16 KB, as this laptop's is, is
+ * keeps the output. It is needed to show that a list longer than 16 KB, as the reference's is, is
  * read whole. It is used once, before the checks of the list.
  */
 static void make_long_list(void)
@@ -159,7 +159,7 @@ static void make_long_list(void)
  */
 int main(void)
 {
-    // This laptop, locked and idle, and values nvidia-smi can't read; then any header
+    // The reference, locked and idle, and values nvidia-smi can't read; then any header
     PARSE(HEADER "\n4, 4, P8, 210 MHz, 405 MHz, 9.87 W", "4 | 4 | P8 | 210 MHz | 405 MHz | 9.87 W");
     PARSE(HEADER "\n4, 4, P0, 2000 MHz, 13801 MHz, [N/A]", "4 | 4 | P0 | 2000 MHz | 13801 MHz | [N/A]");
     PARSE(HEADER "\n[Not Supported], [Not Supported], P8, 0 MHz, 0 MHz, [Unknown Error]", "[Not Supported] | [Not Supported] | P8 | 0 MHz | 0 MHz | [Unknown Error]");
@@ -200,7 +200,7 @@ int main(void)
         CHECK(strcmp(nvidia_value_name((enum nvidia_value)i), names[i]) == 0);
     }
 
-    // clock's list: this laptop's, the lowest pair last, as its driver lists it
+    // clock's list: the reference's, the lowest pair last, as its driver lists it
     make_long_list();
     CHECK(strlen(long_list) > 16384 && strlen(long_list) < PROGRAM_OUTPUT_SIZE - 1);
     LOWEST(long_list, 405, 180);

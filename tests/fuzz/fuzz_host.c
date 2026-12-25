@@ -1,6 +1,6 @@
 /**
  * @file fuzz_host.c
- * @brief Fuzz target of host.c: its tests of the laptop's driver blocks, each against a naive
+ * @brief Fuzz target of host.c: its tests of the computer's driver blocks, each against a naive
  * version, as grep or bash would make it, and its reader of what modprobe --show-depends printed.
  *
  * @details host_cmdline_blacklists() gets the input as /proc/cmdline, against grep -F for

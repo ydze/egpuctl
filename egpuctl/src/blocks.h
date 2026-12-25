@@ -5,10 +5,10 @@
  *
  * @details prepare puts the four things below in place, in that order, and restore takes them
  * away again. Both take the run lock (runlock.h) right after the preflight check, so no other
- * egpuctl changes the system meanwhile. Their dry runs, system --plan prepare and --plan restore,
+ * egpuctl changes the system meanwhile. Their plans, system --plan prepare and --plan restore,
  * read what they read and stop where they stop, but change nothing and take no run lock. The
  * blocks are needed because the NVIDIA driver must not load before link --lock has locked the
- * link: the driver can change the link's speed, which resets the laptop. prepare is run once,
+ * link: the driver can change the link's speed, which resets the computer. prepare is run once,
  * when egpuctl is set up, and restore when it is taken away.
  *
  * @par What prepare puts in place
@@ -46,7 +46,7 @@
  * the system up for link --lock. It is used by main() for system --prepare and system --plan
  * prepare.
  *
- * @param[in] args  The command line: whether it is a dry run.
+ * @param[in] args  The command line: whether it is a plan.
  *
  * @warning Stops where it can't go on: /etc/default/grub missing, unreadable or without
  * GRUB_CMDLINE_LINUX_DEFAULT, a file it can't write, or a GRUB menu it can't rebuild. What it
@@ -60,10 +60,10 @@ void blocks_prepare(const struct args *args);
  *
  * @details Removes the block file and the softdep file, removes the parameters from
  * /etc/default/grub and always rebuilds the GRUB menu. With args->plan it says what it would
- * change, and changes nothing. It is needed to undo system --prepare, so that the laptop boots as
+ * change, and changes nothing. It is needed to undo system --prepare, so that the computer boots as
  * it would without egpuctl. It is used by main() for system --restore and system --plan restore.
  *
- * @param[in] args  The command line: whether it is a dry run.
+ * @param[in] args  The command line: whether it is a plan.
  *
  * @warning Stops where it can't go on: a file it can't remove or write, /etc/default/grub
  * missing or unreadable, or a GRUB menu it can't rebuild. What it changed before that stays.

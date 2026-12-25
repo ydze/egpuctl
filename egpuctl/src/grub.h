@@ -9,9 +9,9 @@
  * The text functions take a file's bytes, any bytes, and read them line by line as sed and awk do:
  * a line ends at a line break, and the last one may have none. They are needed so that egpuctl
  * changes only the parameters in a file the user also edits, and leaves every other byte as it
- * was. They are used by system --prepare and --restore, and their dry runs.
+ * was. They are used by system --prepare and --restore, and their plans.
  *
- * @par The line on this laptop
+ * @par The line on the user's computer
  * After system --prepare, in one line:
  * @verbatim
  *   GRUB_CMDLINE_LINUX_DEFAULT='modprobe.blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm
@@ -60,7 +60,7 @@ constexpr size_t GRUB_EDITED_SIZE = 2 * FILES_SIZE;
  * @brief Gives the next line of @p text, from @p pos on.
  *
  * @details A line ends at a line break, which isn't part of it, and the last one may have none,
- * as sed and awk read lines. It is needed so that every function here, and the dry runs, read
+ * as sed and awk read lines. It is needed so that every function here, and the plans, read
  * the file's lines alike. It is used to go through the lines of the GRUB file, the old and the
  * edited.
  *
@@ -110,7 +110,7 @@ constexpr size_t GRUB_EDITED_SIZE = 2 * FILES_SIZE;
  * @brief Adds the parameters and a space after the opening quote of every line where they go.
  *
  * @details The rest is as it was, a last line without a line break too. It is needed so that the
- * next boot has the parameters. It is used by system --prepare and its dry run.
+ * next boot has the parameters. It is used by system --prepare and its plan.
  *
  * @param[in]  text           The file's text; any bytes.
  * @param[in]  length         Its length in bytes.
@@ -129,7 +129,7 @@ constexpr size_t GRUB_EDITED_SIZE = 2 * FILES_SIZE;
  * @details In every line, the first GRUB_PARAMS followed by a space goes with its space, as
  * prepare added them, or where there is none, the first GRUB_PARAMS alone; and every line ends
  * with a line break, the last one too. It is needed so that the next boot has neither the boot
- * blacklist nor thunderbolt.clx=0. It is used by system --restore and its dry run.
+ * blacklist nor thunderbolt.clx=0. It is used by system --restore and its plan.
  *
  * @param[in]  text           The file's text; any bytes.
  * @param[in]  length         Its length in bytes.
@@ -147,7 +147,7 @@ constexpr size_t GRUB_EDITED_SIZE = 2 * FILES_SIZE;
  *
  * @details Looks for GRUB_PARAMS as one run of bytes anywhere in the menu, which it reads a chunk
  * at a time, as it is too long to read whole. It is needed so that prepare rebuilds the menu only
- * when it must. It is used by system --prepare and its dry run.
+ * when it must. It is used by system --prepare and its plan.
  *
  * @retval true   The menu has them.
  * @retval false  It doesn't, or it can't be read.
@@ -163,10 +163,10 @@ constexpr size_t GRUB_EDITED_SIZE = 2 * FILES_SIZE;
  * the parameters, and always by system --restore, so that the menu matches the GRUB file
  * whatever it held, a part of the parameters too, which grub_menu_has_params() doesn't see.
  *
- * @param[in] dry_run  Whether only to say which it would run.
+ * @param[in] plan  Whether only to say which it would run.
  *
  * @warning Stops egpuctl if neither is installed, or it fails.
  */
-void grub_update_menu(bool dry_run);
+void grub_update_menu(bool plan);
 
 #endif

@@ -259,7 +259,7 @@ RUNLOCK_BUSY = "Another egpuctl link --lock, link --unlock, clock --lock, clock 
 # lock file.
 RUNLOCK_FAILED = "Could not take the run lock {file}"
 
-# ---- Laptop: supergfxd, three warnings, one per line
+# ---- Host: supergfxd, three warnings, one per line
 
 # The first.
 HOST_SUPERGFXD_1 = "supergfxd (ASUS GPU switching) is enabled. It treats the eGPU as a built-in laptop GPU:"
@@ -270,7 +270,7 @@ HOST_SUPERGFXD_2 = "it tries to load the driver, changes its power management an
 # The third.
 HOST_SUPERGFXD_3 = "Turn it off with:  sudo systemctl disable --now supergfxd"
 
-# ---- Laptop: whether the block works, as modprobe --show-depends tells it
+# ---- Host: whether the block works, as modprobe --show-depends tells it
 
 # The block works.
 HOST_BLOCK_WORKS = "The block works: modprobe would load none of nvidia, nvidia_modeset, nvidia_drm and nvidia_uvm (modprobe --show-depends)"
@@ -558,16 +558,16 @@ GRUB_UPDATE_FAILED = "Updating GRUB failed"
 # read.
 GRUB_LINE_WOULD_READ = "Line {number} would read: {line}"
 
-# ---- Dry runs: the plans of every command
+# ---- Plans: the plans of every command
 
 # What every title of a plan's step ends with.
-DRY_RUN_STEP = " (plan)"
+PLAN_STEP = " (plan)"
 
 # A plan's result.
-DRY_RUN_DONE = "Plan: nothing was changed."
+PLAN_DONE = "Plan: nothing was changed."
 
 # A plan's closing text on the terminal.
-DRY_RUN_CLOSING = OUTPUT_BULLET + DRY_RUN_DONE
+PLAN_CLOSING = OUTPUT_BULLET + PLAN_DONE
 
 # ---- system --prepare
 
@@ -575,7 +575,7 @@ DRY_RUN_CLOSING = OUTPUT_BULLET + DRY_RUN_DONE
 PREPARE_STEP = "Blocking automatic loading of the NVIDIA driver"
 
 # Its plan's step's title.
-PREPARE_STEP_DRY = PREPARE_STEP + DRY_RUN_STEP
+PREPARE_STEP_PLAN = PREPARE_STEP + PLAN_STEP
 
 # A file in place; {what}: PREPARE_BLOCK or PREPARE_SOFTDEP, {file}: its file.
 PREPARE_IN_PLACE = "{what}: already in place ({file})"
@@ -631,7 +631,7 @@ PREPARE_CLOSING = OUTPUT_BULLET + PREPARE_DONE + (
 RESTORE_STEP_BLOCKS = "Removing the driver-autoload blocks"
 
 # Its plan's step's title.
-RESTORE_STEP_BLOCKS_DRY = RESTORE_STEP_BLOCKS + DRY_RUN_STEP
+RESTORE_STEP_BLOCKS_PLAN = RESTORE_STEP_BLOCKS + PLAN_STEP
 
 # A file removed; {file}: the file.
 RESTORE_REMOVED = "Removed {file}"

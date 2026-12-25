@@ -4,9 +4,9 @@
  *
  * @details Implements blocks.h. Each change to the system has its function here, named after what
  * it does: a file put in place or removed, the parameters added or removed, the GRUB menu
- * rebuilt. Every step checks first, so that a second run changes nothing, and a dry run takes the
+ * rebuilt. Every step checks first, so that a second run changes nothing, and a plan takes the
  * same path but says what it would do. The files are read and written by files.c, the GRUB file
- * edited by grub.c. It runs for system --prepare and system --restore, and their dry runs.
+ * edited by grub.c. It runs for system --prepare and system --restore, and their plans.
  *
  * @see blocks.h
  *
@@ -54,8 +54,8 @@ static void warn_error(const char *path, int error)
  * @brief Reads /etc/default/grub whole into grub, or stops egpuctl.
  *
  * @details Reads the file whole, or stops egpuctl with the reason: the file missing, longer than
- * FILES_SIZE, or a read that failed. It is needed because both commands edit the file, and a dry
- * run shows the lines it would change. It is used by prepare and restore before the parameters
+ * FILES_SIZE, or a read that failed. It is needed because both commands edit the file, and a plan
+ * shows the lines it would change. It is used by prepare and restore before the parameters
  * are added or removed.
  *
  * @warning Stops egpuctl if the file is missing, too long or can't be read.
@@ -136,16 +136,16 @@ static const struct modprobe_file SOFTDEP_FILE = {
  *
  * @details Leaves a regular file whose text file->in_place() takes for this one, and otherwise
  * writes the file whole, root's and 0644: "Created" where no regular file was there, "Replaced"
- * where one with another text was. A dry run says which it would do. It is needed to put each
+ * where one with another text was. A plan says which it would do. It is needed to put each
  * file in place once, so that a second prepare changes nothing, and to say when it overwrites a
  * file. It is used by prepare, for the block file, then the softdep file.
  *
- * @param[in] file     The file.
- * @param[in] dry_run  Whether only to say what it would do.
+ * @param[in] file  The file.
+ * @param[in] plan  Whether only to say what it would do.
  *
  * @warning Stops egpuctl if the file can't be written.
  */
-static void put_file(const struct modprobe_file *file, bool dry_run)
+static void put_file(const struct modprobe_file *file, bool plan)
 {
     const enum files_status status = files_read(file->path, &block);
     if (status == FILES_OK && file->in_place(block.data, block.length)) {
@@ -154,7 +154,7 @@ static void put_file(const struct modprobe_file *file, bool dry_run)
     }
     // A regular file is there, one that may not have been prepare's, so the user is told it goes.
     const bool replaces = status != FILES_MISSING;
-    if (dry_run) {
+    if (plan) {
         output_info(replaces ? TXT_PREPARE_BLOCK_WOULD_REPLACE : TXT_PREPARE_BLOCK_WOULD_CREATE, file->path);
         return;
     }
@@ -167,14 +167,14 @@ static void put_file(const struct modprobe_file *file, bool dry_run)
 }
 
 /**
- * @brief For a dry run, shows each line of the GRUB file that the edit would change, as it would
+ * @brief For a plan, shows each line of the GRUB file that the edit would change, as it would
  * read.
  *
  * @details Both edits give one line for every line of the file, so the old file and edited are
  * read side by side; a line break that restore's edit adds at the end changes no line. Any byte
  * that isn't printable ASCII shows as '?', so no control code from the file reaches the terminal,
  * and a line too long for a message is cut where its message is, which marks the cut (C2). It is
- * needed so that a dry run shows exactly what the edit would do. It is used by the dry runs of
+ * needed so that a plan shows exactly what the edit would do. It is used by the plans of
  * prepare and restore.
  *
  * @param[in] length  How many bytes of edited hold the file as it would be.
@@ -209,16 +209,16 @@ static void show_changed_lines(size_t length)
  *
  * @details Where the file hasn't the parameters, it makes the backup, then writes the edited
  * file. The backup has the old file's bytes, owner, group, permissions and times, as cp -a makes
- * one. A dry run says what it would add, the lines it would change and the backup it would make.
+ * one. A plan says what it would add, the lines it would change and the backup it would make.
  * It is needed so that the next boot has the boot blacklist and thunderbolt.clx=0. It is used by
  * prepare, after the files in /etc/modprobe.d.
  *
- * @param[in] dry_run  Whether only to say what it would do.
+ * @param[in] plan  Whether only to say what it would do.
  *
  * @warning Stops egpuctl if the file has no GRUB_CMDLINE_LINUX_DEFAULT, or the backup or the
  * edit fails.
  */
-static void add_params(bool dry_run)
+static void add_params(bool plan)
 {
     if (grub_has_params(grub.data, grub.length)) {
         output_info(TXT_PREPARE_PARAMS_IN_PLACE, GRUB_FILE);
@@ -231,7 +231,7 @@ static void add_params(bool dry_run)
     if (!grub_add_params(grub.data, grub.length, edited, sizeof edited, &length)) {
         output_fail(RESULT_FILE_WRITE_FAILED, TXT_GRUB_EDIT_FAILED, GRUB_FILE);
     }
-    if (dry_run) {
+    if (plan) {
         output_info(TXT_PREPARE_PARAMS_WOULD_ADD, GRUB_PARAMS);
         show_changed_lines(length);
         output_info(TXT_PREPARE_BACKUP_WOULD, GRUB_BACKUP);
@@ -255,34 +255,34 @@ static void add_params(bool dry_run)
  * missing, as a rebuild takes seconds and rewrites a file in /boot. It is needed so that the
  * parameters take hold at the next boot. It is used last in prepare.
  *
- * @param[in] dry_run  Whether only to say what it would do.
+ * @param[in] plan  Whether only to say what it would do.
  */
-static void update_menu(bool dry_run)
+static void update_menu(bool plan)
 {
     if (grub_menu_has_params()) {
         output_info(TXT_GRUB_MENU_UP_TO_DATE);
         return;
     }
-    grub_update_menu(dry_run);
+    grub_update_menu(plan);
 }
 
 void blocks_prepare(const struct args *args)
 {
-    const bool dry_run = args->plan;
+    const bool plan = args->plan;
     host_preflight();
-    // H7: a dry run changes nothing, so it takes no run lock.
-    if (!dry_run) {
+    // H7: a plan changes nothing, so it takes no run lock.
+    if (!plan) {
         runlock_take();
     }
-    output_step(0, 0, dry_run ? TXT_PREPARE_STEP_DRY : TXT_PREPARE_STEP);
+    output_step(0, 0, plan ? TXT_PREPARE_STEP_PLAN : TXT_PREPARE_STEP);
     read_grub();
-    put_file(&BLOCK_FILE, dry_run);
-    put_file(&SOFTDEP_FILE, dry_run);
-    add_params(dry_run);
-    update_menu(dry_run);
-    if (dry_run) {
-        output_closing(TXT_DRY_RUN_CLOSING);
-        output_done(TXT_DRY_RUN_DONE);
+    put_file(&BLOCK_FILE, plan);
+    put_file(&SOFTDEP_FILE, plan);
+    add_params(plan);
+    update_menu(plan);
+    if (plan) {
+        output_closing(TXT_PLAN_CLOSING);
+        output_done(TXT_PLAN_DONE);
     } else {
         output_closing(TXT_PREPARE_CLOSING);
         output_done(TXT_PREPARE_DONE);
@@ -292,25 +292,25 @@ void blocks_prepare(const struct args *args)
 // ---- restore.
 
 /**
- * @brief Removes a file, or for a dry run says it would; where it isn't there, says so.
+ * @brief Removes a file, or for a plan says it would; where it isn't there, says so.
  *
  * @details Removes the file, or a link to one at its path, and says so. Where no file is there,
  * or a folder or a device is, it says there is nothing to remove and leaves the path alone. It is
  * needed for each file restore takes away. It is used by restore, for the block file and the
  * softdep file.
  *
- * @param[in] path     The file.
- * @param[in] dry_run  Whether only to say what it would do.
+ * @param[in] path  The file.
+ * @param[in] plan  Whether only to say what it would do.
  *
  * @warning Stops egpuctl if the file can't be removed.
  */
-static void remove_file(const char *path, bool dry_run)
+static void remove_file(const char *path, bool plan)
 {
     if (!files_is_file(path)) {
         output_info(TXT_RESTORE_BLOCK_ABSENT, path);
         return;
     }
-    if (dry_run) {
+    if (plan) {
         output_info(TXT_RESTORE_WOULD_REMOVE, path);
         return;
     }
@@ -326,15 +326,15 @@ static void remove_file(const char *path, bool dry_run)
  * @brief Removes the parameters from /etc/default/grub where they are.
  *
  * @details Where the file has the parameters, removes them from every line and writes the file
- * back. A dry run shows the lines it would change instead. It is needed so that the next boot has
+ * back. A plan shows the lines it would change instead. It is needed so that the next boot has
  * neither the boot blacklist nor thunderbolt.clx=0. It is used by restore, after the files in
  * /etc/modprobe.d.
  *
- * @param[in] dry_run  Whether only to say what it would do.
+ * @param[in] plan  Whether only to say what it would do.
  *
  * @warning Stops egpuctl if the edit fails.
  */
-static void remove_params(bool dry_run)
+static void remove_params(bool plan)
 {
     if (!grub_has_params(grub.data, grub.length)) {
         output_info(TXT_RESTORE_PARAMS_ABSENT, GRUB_FILE);
@@ -344,7 +344,7 @@ static void remove_params(bool dry_run)
     if (!grub_remove_params(grub.data, grub.length, edited, sizeof edited, &length)) {
         output_fail(RESULT_FILE_WRITE_FAILED, TXT_GRUB_EDIT_FAILED, GRUB_FILE);
     }
-    if (dry_run) {
+    if (plan) {
         output_info(TXT_RESTORE_PARAMS_WOULD_REMOVE, GRUB_PARAMS);
         show_changed_lines(length);
         return;
@@ -355,27 +355,27 @@ static void remove_params(bool dry_run)
 
 void blocks_restore(const struct args *args)
 {
-    const bool dry_run = args->plan;
+    const bool plan = args->plan;
     host_preflight();
-    // H7: a dry run changes nothing, so it takes no run lock.
-    if (!dry_run) {
+    // H7: a plan changes nothing, so it takes no run lock.
+    if (!plan) {
         runlock_take();
     }
 
-    output_step(0, 0, dry_run ? TXT_RESTORE_STEP_BLOCKS_DRY : TXT_RESTORE_STEP_BLOCKS);
-    remove_file(HOST_BLOCK_FILE, dry_run);
+    output_step(0, 0, plan ? TXT_RESTORE_STEP_BLOCKS_PLAN : TXT_RESTORE_STEP_BLOCKS);
+    remove_file(HOST_BLOCK_FILE, plan);
     // Prepare wrote the block file alone before the driver 620 called for the softdep file, so a
-    // laptop set up then has none, and restore says so as of a missing block file.
-    remove_file(HOST_SOFTDEP_FILE, dry_run);
+    // computer set up then has none, and restore says so as of a missing block file.
+    remove_file(HOST_SOFTDEP_FILE, plan);
     read_grub();
-    remove_params(dry_run);
+    remove_params(plan);
     // Always, even where the GRUB file had no parameters: the menu may still hold them, or a part
     // of them, and the rebuild makes it match the file.
-    grub_update_menu(dry_run);
+    grub_update_menu(plan);
 
-    if (dry_run) {
-        output_closing(TXT_DRY_RUN_CLOSING);
-        output_done(TXT_DRY_RUN_DONE);
+    if (plan) {
+        output_closing(TXT_PLAN_CLOSING);
+        output_done(TXT_PLAN_DONE);
     } else {
         output_closing(TXT_RESTORE_CLOSING);
         output_done(TXT_RESTORE_DONE);

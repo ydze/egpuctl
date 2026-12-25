@@ -7,11 +7,11 @@ journal and the programs called are compared byte for byte. Afterwards every fil
 system must be as it was, but for the run lock, the two config files where the unlock wrote
 them, and the lock record in /run/egpuctl, whose members are compared too. It is needed because
 the unlock writes the link's registers as root, where a write at the wrong moment resets the
-laptop, so it must refuse whenever the driver could be at work, write both ends or neither, and
+computer, so it must refuse whenever the driver could be at work, write both ends or neither, and
 change nothing when a check fails. It runs as CTest's test unlock, in every build.
 
 The scenarios: the preflight; the checks, which change nothing: a driver at work on the GPU, the
-eGPU, the port, the Max Link Speeds; the unlock on this laptop, locked, unlocked and with its link
+eGPU, the port, the Max Link Speeds; the unlock on the reference, locked, unlocked and with its link
 below full speed, over a lock's record; its plan; writes that fail, both ends or neither; the
 target checked again after the sync (H1); Ctrl+C and termination signals held from the first
 change to the end (R3); the run lock (H7), which a plan doesn't take; and a lock record that
@@ -45,8 +45,8 @@ from fakesys import AMD, AUDIO, BRIDGE, GPU, GPU_AUDIO, NVIDIA, PORT, ROOT_PORT,
 # The egpuctl built, as CTest gives it.
 egpuctl = sys.argv[1]
 
-# This laptop's PCI path, from the GPU up.
-LAPTOP = [GPU, PORT, SWITCH, ROOT_PORT]
+# The reference's PCI path, from the GPU up.
+REFERENCE = [GPU, PORT, SWITCH, ROOT_PORT]
 
 # The programs egpuctl runs to get the journal onto the disk: when it fails, and before and after
 # the writes.
@@ -68,7 +68,7 @@ LNKCTL2, L1SS = "CAP_EXP+30.w", "ECAP_L1PM+08.l"
 # speed changes.
 LOCK_MASK = 0x002f
 
-# The result of the unlock on this laptop.
+# The result of the unlock on the reference.
 UNLOCKED = texts.UNLOCK_DONE.format(port=PORT, gpu=GPU)
 
 # What a plan says of the record it would write.
@@ -314,9 +314,9 @@ def expected(events, json_mode, fails, done):
         if json_mode:
             out.append(result(True, "done", done).decode())
     elif json_mode:
-        out.append(result(True, "done", texts.DRY_RUN_DONE).decode())
+        out.append(result(True, "done", texts.PLAN_DONE).decode())
     else:
-        out.append(f"\n{texts.DRY_RUN_CLOSING}\n")
+        out.append(f"\n{texts.PLAN_CLOSING}\n")
     return "".join(out).encode(), "".join(err).encode(), journal
 
 
@@ -386,7 +386,7 @@ def speed(gen):
     return SPEEDS.get(gen, texts.PCIE_SPEED_UNKNOWN.format(value=gen))
 
 
-def state_lines(system, path=LAPTOP, lnkctl2=None):
+def state_lines(system, path=REFERENCE, lnkctl2=None):
     """Gives show_state()'s lines for a fake system as it is, but for Link Control 2 where given.
 
     It is needed for the lines the unlock shows before it writes, and after. It is used by
@@ -430,7 +430,7 @@ def state_lines(system, path=LAPTOP, lnkctl2=None):
     return lines
 
 
-def checks(path=LAPTOP, functions=(GPU, GPU_AUDIO), dry=False):
+def checks(path=REFERENCE, functions=(GPU, GPU_AUDIO), plan=False):
     """Gives the messages of the checks when they pass.
 
     It is needed by every run that gets past the checks. It is used for the unlocks and the
@@ -439,19 +439,19 @@ def checks(path=LAPTOP, functions=(GPU, GPU_AUDIO), dry=False):
     Args:
         path: the PCI path, from the GPU up.
         functions: the GPU's functions.
-        dry: whether it is a plan.
+        plan: whether it is a plan.
 
     Returns:
         The messages.
     """
     return [
-        step(texts.LOCK_STEP_CHECKS + (texts.DRY_RUN_STEP if dry else "")),
+        step(texts.LOCK_STEP_CHECKS + (texts.PLAN_STEP if plan else "")),
         info(texts.LOCK_GPU.format(gpu=path[0], functions=" ".join(functions))),
         info(texts.EGPU_PATH.format(path=" ".join(path))),
     ]
 
 
-def before(system, path=LAPTOP, dry=False):
+def before(system, path=REFERENCE, plan=False):
     """Gives the step Before: show_state()'s lines for the fake system as it is.
 
     It is needed by every run that gets past the checks. It is used for the unlocks and the
@@ -460,15 +460,15 @@ def before(system, path=LAPTOP, dry=False):
     Args:
         system: the FakeSystem.
         path: the PCI path, from the GPU up.
-        dry: whether it is a plan.
+        plan: whether it is a plan.
 
     Returns:
         The messages.
     """
-    return [step(texts.LOCK_STEP_BEFORE + (texts.DRY_RUN_STEP if dry else "")), *state_lines(system, path)]
+    return [step(texts.LOCK_STEP_BEFORE + (texts.PLAN_STEP if plan else "")), *state_lines(system, path)]
 
 
-def unlocking(system, path=LAPTOP):
+def unlocking(system, path=REFERENCE):
     """Gives the unlock's step when it succeeds, then show_state() of what it wrote.
 
     It is needed by every unlock that succeeds. It is used by unlock().
@@ -484,7 +484,7 @@ def unlocking(system, path=LAPTOP):
     return [step(texts.UNLOCK_STEP), *state_lines(system, path, {port: unlocked_value(system, port), gpu: unlocked_value(system, gpu)})]
 
 
-def unlock_plan(system, path=LAPTOP):
+def unlock_plan(system, path=REFERENCE):
     """Gives the plan's step and its two writes, then where it would record the unlock.
 
     It is needed by every plan that gets past the checks. It is used for each of them.
@@ -496,7 +496,7 @@ def unlock_plan(system, path=LAPTOP):
     Returns:
         The messages.
     """
-    events = [step(texts.UNLOCK_STEP + texts.DRY_RUN_STEP)]
+    events = [step(texts.UNLOCK_STEP + texts.PLAN_STEP)]
     for device in (path[1], path[0]):
         events.append(info(would_write(device, unlock_write(register(system, device, LINK_CAPABILITIES) & 0xf), register(system, device, LNKCTL2), unlocked_value(system, device))))
     return events + [info(WOULD_RECORD)]
@@ -504,8 +504,8 @@ def unlock_plan(system, path=LAPTOP):
 
 # ---- the fake system
 
-def laptop(locked=True, **changes):
-    """Gives a builder of this laptop, by default locked as link --lock leaves it.
+def reference(locked=True, **changes):
+    """Gives a builder of the reference, by default locked as link --lock leaves it.
 
     That is before the driver loads: link --unlock is for a link locked in a boot where the driver
     didn't load after it, as the unlock refuses while the driver could be at work. It is needed as
@@ -513,20 +513,20 @@ def laptop(locked=True, **changes):
 
     Args:
         locked: whether the link is locked.
-        **changes: the rest of fakesys.laptop()'s arguments, such as driver or box.
+        **changes: the rest of fakesys.reference()'s arguments, such as driver or box.
 
     Returns:
         A function that builds the system on the FakeSystem it is given.
     """
     def build(system):
-        """Builds this laptop on a fake system.
+        """Builds the reference on a fake system.
 
-        It is needed as the builder laptop() gives. It is used once per run.
+        It is needed as the builder reference() gives. It is used once per run.
 
         Args:
             system: the FakeSystem to build on.
         """
-        fakesys.laptop(system, locked=locked, **changes)
+        fakesys.reference(system, locked=locked, **changes)
     return build
 
 
@@ -534,7 +534,7 @@ def then(build, *changes):
     """Gives a builder that builds a system, then makes changes to it.
 
     It is needed to change one thing in a system a builder makes. It is used for the scenarios
-    that differ from the laptop in one way.
+    that differ from the reference in one way.
 
     Args:
         build: a function that builds the system.
@@ -656,7 +656,7 @@ def lock_files(system):
     }
 
 
-def unlocked_files(system, path=LAPTOP):
+def unlocked_files(system, path=REFERENCE):
     """Gives the config files of the port and the GPU as the unlock leaves them.
 
     It is needed to show that the unlock writes Link Control 2 and nothing else. It is used for
@@ -725,7 +725,7 @@ def clocks_now():
     return time.time(), time.clock_gettime(time.CLOCK_BOOTTIME)
 
 
-def recorded(system, path=LAPTOP):
+def recorded(system, path=REFERENCE):
     """Gives the unlock's record but its times, as link --unlock writes it on a fake system.
 
     It is needed for every unlock that succeeds, whose record the tray reads. It is used as
@@ -808,7 +808,7 @@ def scenario(name, build, events, calls=(), fails=None, done=None, record=None, 
                 ok(f"{label}: the files afterwards")
 
 
-def unlocked(path=LAPTOP):
+def unlocked(path=REFERENCE):
     """Gives the unlock's last message, which is also the text of its result line and its record.
 
     It is needed for every unlock that succeeds. It is used by unlock() and recorded().
@@ -822,7 +822,7 @@ def unlocked(path=LAPTOP):
     return texts.UNLOCK_DONE.format(port=path[1], gpu=path[0])
 
 
-def unlock(system, path=LAPTOP, functions=(GPU, GPU_AUDIO), end=()):
+def unlock(system, path=REFERENCE, functions=(GPU, GPU_AUDIO), end=()):
     """Gives the messages of an unlock that succeeds on a fake system.
 
     It is needed for every unlock that succeeds. It is used as scenario()'s events.
@@ -843,14 +843,14 @@ def unlock(system, path=LAPTOP, functions=(GPU, GPU_AUDIO), end=()):
 UNLOCK_CALLS = [*SYNC, *SYNC]
 
 print("== the preflight: root, then kernel lockdown, before anything")
-scenario("not root", laptop(), [], fails=("not-root", texts.PREFLIGHT_NOT_ROOT), locks=False, prefix=AS_USER)
-scenario("lockdown", then(laptop(), lambda s: s.set_lockdown("integrity")), [], fails=("lockdown", texts.PREFLIGHT_LOCKDOWN), locks=False)
+scenario("not root", reference(), [], fails=("not-root", texts.PREFLIGHT_NOT_ROOT), locks=False, prefix=AS_USER)
+scenario("lockdown", then(reference(), lambda s: s.set_lockdown("integrity")), [], fails=("lockdown", texts.PREFLIGHT_LOCKDOWN), locks=False)
 
-print("== the unlock on this laptop: Link Control 2 of the port, then of the GPU, at the defaults")
-scenario("locked by link --lock: unlocked", laptop(), unlock, UNLOCK_CALLS, done=UNLOCKED, record=recorded, changes=unlocked_files)
-scenario("--gpu the eGPU", laptop(), unlock, UNLOCK_CALLS, done=UNLOCKED, record=recorded, changes=unlocked_files, args=("--gpu", GPU))
-scenario("over the lock's record, which the unlock's replaces", then(laptop(), lambda s: s.set_record(fakesys.record(inode=s.inode(GPU)))), unlock, UNLOCK_CALLS, done=UNLOCKED, record=recorded, changes=unlocked_files)
-scenario("not locked: the same writes, which change nothing", laptop(locked=False), unlock, UNLOCK_CALLS, done=UNLOCKED, record=recorded)
+print("== the unlock on the reference: Link Control 2 of the port, then of the GPU, at the defaults")
+scenario("locked by link --lock: unlocked", reference(), unlock, UNLOCK_CALLS, done=UNLOCKED, record=recorded, changes=unlocked_files)
+scenario("--gpu the eGPU", reference(), unlock, UNLOCK_CALLS, done=UNLOCKED, record=recorded, changes=unlocked_files, args=("--gpu", GPU))
+scenario("over the lock's record, which the unlock's replaces", then(reference(), lambda s: s.set_record(fakesys.record(inode=s.inode(GPU)))), unlock, UNLOCK_CALLS, done=UNLOCKED, record=recorded, changes=unlocked_files)
+scenario("not locked: the same writes, which change nothing", reference(locked=False), unlock, UNLOCK_CALLS, done=UNLOCKED, record=recorded)
 
 
 def other_bits(system):
@@ -869,7 +869,7 @@ def other_bits(system):
         system.patch_config(device, offset, width, register(system, device, LNKCTL2) | 0x7050)
 
 
-scenario("the bits outside the lock's mask stay as they are", then(laptop(), other_bits), unlock, UNLOCK_CALLS, done=UNLOCKED, record=recorded, changes=unlocked_files)
+scenario("the bits outside the lock's mask stay as they are", then(reference(), other_bits), unlock, UNLOCK_CALLS, done=UNLOCKED, record=recorded, changes=unlocked_files)
 
 
 def link_at_gen3(system):
@@ -886,11 +886,11 @@ def link_at_gen3(system):
     system.patch_config(GPU, offset, width, register(system, GPU, LINK_STATUS) & ~0xf | 3)
 
 
-scenario("the link below what both ends can do: it stays there, as nothing retrains it", then(laptop(), link_at_gen3), lambda s: unlock(s, end=[info(speed_stays(speed(3), speed(4)))]), UNLOCK_CALLS, done=UNLOCKED, record=recorded, changes=unlocked_files)
+scenario("the link below what both ends can do: it stays there, as nothing retrains it", then(reference(), link_at_gen3), lambda s: unlock(s, end=[info(speed_stays(speed(3), speed(4)))]), UNLOCK_CALLS, done=UNLOCKED, record=recorded, changes=unlocked_files)
 
 print("== its plan: every check, and the two writes; no change, no run lock, no record")
-scenario("--plan unlock", laptop(), lambda s: checks(dry=True) + before(s, dry=True) + unlock_plan(s), plan=True)
-scenario("--plan unlock, not locked: no change", laptop(locked=False), lambda s: checks(dry=True) + before(s, dry=True) + unlock_plan(s), plan=True)
+scenario("--plan unlock", reference(), lambda s: checks(plan=True) + before(s, plan=True) + unlock_plan(s), plan=True)
+scenario("--plan unlock, not locked: no change", reference(locked=False), lambda s: checks(plan=True) + before(s, plan=True) + unlock_plan(s), plan=True)
 # A desktop's PCI path: a GPU right below a root port.
 DESKTOP = ["0000:01:00.0", ROOT_PORT]
 
@@ -916,15 +916,15 @@ def desktop(system):
 # The failure when the port above the GPU is a root port.
 NOT_SWITCH = ("not-switch-port", texts.LOCK_NOT_SWITCH_PORT.format(port=ROOT_PORT, kind=texts.PCIE_TYPE_ROOT_PORT))
 scenario("a root port above the GPU", desktop, [step("Checks")], fails=NOT_SWITCH)
-scenario("--plan unlock, a root port above the GPU", desktop, [step(texts.LOCK_STEP_CHECKS + texts.DRY_RUN_STEP)], fails=NOT_SWITCH, plan=True)
-scenario("--plan unlock --force, a root port above the GPU", desktop, lambda s: (checks(DESKTOP, DESKTOP_FUNCTIONS, dry=True) + before(s, DESKTOP, dry=True) + unlock_plan(s, DESKTOP)), plan=True, args=("--force",))
+scenario("--plan unlock, a root port above the GPU", desktop, [step(texts.LOCK_STEP_CHECKS + texts.PLAN_STEP)], fails=NOT_SWITCH, plan=True)
+scenario("--plan unlock --force, a root port above the GPU", desktop, lambda s: (checks(DESKTOP, DESKTOP_FUNCTIONS, plan=True) + before(s, DESKTOP, plan=True) + unlock_plan(s, DESKTOP)), plan=True, args=("--force",))
 scenario("--unlock --force, a root port above the GPU", desktop, lambda s: unlock(s, DESKTOP, DESKTOP_FUNCTIONS), UNLOCK_CALLS, done=unlocked(DESKTOP), record=lambda s: recorded(s, DESKTOP), changes=lambda s: unlocked_files(s, DESKTOP), args=("--force",))
 
 print("== the checks: a driver at work on the GPU, the eGPU, the Max Link Speeds; no change")
 
 
 def bound(driver):
-    """Gives a builder of this laptop, locked, with the GPU bound to a driver.
+    """Gives a builder of the reference, locked, with the GPU bound to a driver.
 
     It is needed for the check of a driver other than NVIDIA's bound to the GPU. It is used for
     vfio-pci.
@@ -936,14 +936,14 @@ def bound(driver):
         A function that builds the system on the FakeSystem it is given.
     """
     def build(system):
-        """Builds this laptop, locked, with the GPU bound to the driver.
+        """Builds the reference, locked, with the GPU bound to the driver.
 
         It is needed as the builder bound() gives. It is used once per run.
 
         Args:
             system: the FakeSystem to build on.
         """
-        fakesys.laptop(system, locked=True)
+        fakesys.reference(system, locked=True)
         system.bind(GPU, driver)
     return build
 
@@ -975,26 +975,26 @@ def max_speed_unreadable(device):
 
 
 for plan in (False, True):
-    checks_step = [step(texts.LOCK_STEP_CHECKS + (texts.DRY_RUN_STEP if plan else ""))]
+    checks_step = [step(texts.LOCK_STEP_CHECKS + (texts.PLAN_STEP if plan else ""))]
     word = "--plan unlock" if plan else "--unlock"
-    scenario(f"{word}: the driver loaded", laptop(driver=True), checks_step, fails=DRIVER_LOADED, plan=plan)
-    scenario(f"{word}: the driver loaded, not locked", laptop(locked=False, driver=True), checks_step, fails=DRIVER_LOADED, plan=plan)
+    scenario(f"{word}: the driver loaded", reference(driver=True), checks_step, fails=DRIVER_LOADED, plan=plan)
+    scenario(f"{word}: the driver loaded, not locked", reference(locked=False, driver=True), checks_step, fails=DRIVER_LOADED, plan=plan)
     scenario(f"{word}: the GPU bound to vfio-pci", bound("vfio-pci"), checks_step, fails=bound_to("vfio-pci"), plan=plan)
-    scenario(f"{word}: no box", laptop(box=False), checks_step, fails=NO_GPU, plan=plan)
-    scenario(f"{word}: --gpu an address not on the bus", laptop(), checks_step, fails=("gpu-not-found", texts.EGPU_NOT_FOUND.format(address="0000:04:00.0")), args=("--gpu", "0000:04:00.0"), plan=plan)
+    scenario(f"{word}: no box", reference(box=False), checks_step, fails=NO_GPU, plan=plan)
+    scenario(f"{word}: --gpu an address not on the bus", reference(), checks_step, fails=("gpu-not-found", texts.EGPU_NOT_FOUND.format(address="0000:04:00.0")), args=("--gpu", "0000:04:00.0"), plan=plan)
     for device in (PORT, GPU):
-        scenario(f"{word}: the Max Link Speed of {device} unreadable", then(laptop(), max_speed_unreadable(device)), checks(dry=plan), fails=no_max(device), plan=plan)
+        scenario(f"{word}: the Max Link Speed of {device} unreadable", then(reference(), max_speed_unreadable(device)), checks(plan=plan), fails=no_max(device), plan=plan)
 
 print("== writes that fail: both ends or neither")
-scenario("the port's write fails: nothing changed, the record as it was", then(laptop(), lambda s: s.set_record(fakesys.record(inode=s.inode(GPU)))), lambda s: (checks() + before(s) + [step(texts.UNLOCK_STEP), warn(cannot_write(PORT, unlock_write(4)))]), SYNC, fails=unlock_failed(PORT), prefix=read_only(PORT))
-scenario("the GPU's write fails: the port back as it was, the record as it was", then(laptop(), lambda s: s.set_record(fakesys.record(inode=s.inode(GPU)))), lambda s: (checks() + before(s) + [step(texts.UNLOCK_STEP), warn(cannot_write(GPU, unlock_write(5))), warn(texts.UNLOCK_GPU_FAILED.format(gpu=GPU, port=PORT))]), SYNC, fails=UNDONE, prefix=read_only(GPU))
-scenario("both writes fail", laptop(), lambda s: (checks() + before(s) + [step(texts.UNLOCK_STEP), warn(cannot_write(PORT, unlock_write(4)))]), SYNC, fails=unlock_failed(PORT), prefix=read_only(PORT, GPU))
+scenario("the port's write fails: nothing changed, the record as it was", then(reference(), lambda s: s.set_record(fakesys.record(inode=s.inode(GPU)))), lambda s: (checks() + before(s) + [step(texts.UNLOCK_STEP), warn(cannot_write(PORT, unlock_write(4)))]), SYNC, fails=unlock_failed(PORT), prefix=read_only(PORT))
+scenario("the GPU's write fails: the port back as it was, the record as it was", then(reference(), lambda s: s.set_record(fakesys.record(inode=s.inode(GPU)))), lambda s: (checks() + before(s) + [step(texts.UNLOCK_STEP), warn(cannot_write(GPU, unlock_write(5))), warn(texts.UNLOCK_GPU_FAILED.format(gpu=GPU, port=PORT))]), SYNC, fails=UNDONE, prefix=read_only(GPU))
+scenario("both writes fail", reference(), lambda s: (checks() + before(s) + [step(texts.UNLOCK_STEP), warn(cannot_write(PORT, unlock_write(4)))]), SYNC, fails=unlock_failed(PORT), prefix=read_only(PORT, GPU))
 
 print("== H1: the target checked again after the sync, right before the writes")
 
 
 def gpu_back_at_sync(system):
-    """Builds this laptop, locked, whose GPU goes away and comes back at the sync.
+    """Builds the reference, locked, whose GPU goes away and comes back at the sync.
 
     It comes back as the same files in a new folder, so with a new inode. It is needed for H1:
     the target is checked again right before the writes, and a GPU that changed is not written.
@@ -1003,7 +1003,7 @@ def gpu_back_at_sync(system):
     Args:
         system: the FakeSystem to build on.
     """
-    fakesys.laptop(system, locked=True)
+    fakesys.reference(system, locked=True)
     gpu = shlex.quote(f"/sys/{system.devices[GPU]}")
     system.add_program("journalctl", at_sync(f"cp -a {gpu} {gpu}.new && rm -rf {gpu} && mv {gpu}.new {gpu}\n"))
 
@@ -1020,7 +1020,7 @@ NOHUP = DEFAULT_SIGNALS + ("/usr/bin/bash", "-c", 'trap "" HUP; exec "$@"', "noh
 
 
 def signal_at_sync(name):
-    """Gives a builder of this laptop, locked, whose fake journalctl sends a signal at each sync.
+    """Gives a builder of the reference, locked, whose fake journalctl sends a signal at each sync.
 
     The first sync is the one right before the writes. It is needed for the checks of R3. It is
     used for SIGINT, SIGTERM and SIGHUP.
@@ -1032,14 +1032,14 @@ def signal_at_sync(name):
         A function that builds the system on the FakeSystem it is given.
     """
     def build(system):
-        """Builds this laptop, locked, with the fake journalctl that sends the signal.
+        """Builds the reference, locked, with the fake journalctl that sends the signal.
 
         It is needed as the builder signal_at_sync() gives. It is used once per run.
 
         Args:
             system: the FakeSystem to build on.
         """
-        fakesys.laptop(system, locked=True)
+        fakesys.reference(system, locked=True)
         system.add_program("journalctl", at_sync(f"kill -{name} $PPID\n"))
     return build
 
@@ -1064,13 +1064,13 @@ def holding(system):
     holders.append(system.hold_run_lock())
 
 
-scenario("--unlock while another egpuctl holds the run lock: busy", then(laptop(), holding), [], fails=BUSY, locks=True)
-scenario("--plan unlock while another egpuctl holds it: as ever", then(laptop(), holding), lambda s: checks(dry=True) + before(s, dry=True) + unlock_plan(s), plan=True)
+scenario("--unlock while another egpuctl holds the run lock: busy", then(reference(), holding), [], fails=BUSY, locks=True)
+scenario("--plan unlock while another egpuctl holds it: as ever", then(reference(), holding), lambda s: checks(plan=True) + before(s, plan=True) + unlock_plan(s), plan=True)
 for holder in holders:
     holder.close()
 
 print("== a lock record that can't be written: a warning; the result stands")
-scenario("the record's path a folder", then(laptop(), lambda s: os.makedirs(s.path(RECORD_FILE))), lambda s: unlock(s)[:-1] + [info(UNLOCKED), warn(texts.RECORD_WRITE_FAILED.format(file=RECORD_FILE, reason="Is a directory"))], UNLOCK_CALLS, done=UNLOCKED, changes=unlocked_files)
+scenario("the record's path a folder", then(reference(), lambda s: os.makedirs(s.path(RECORD_FILE))), lambda s: unlock(s)[:-1] + [info(UNLOCKED), warn(texts.RECORD_WRITE_FAILED.format(file=RECORD_FILE, reason="Is a directory"))], UNLOCK_CALLS, done=UNLOCKED, changes=unlocked_files)
 
 print(f"  ({scenarios} runs)")
 finish()

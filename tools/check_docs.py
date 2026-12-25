@@ -5,11 +5,11 @@ It reads C sources and headers, Python scripts and bash scripts, and reports eve
 breaks the rules of .claude/rules/: a file, function, class, type, constant, macro, field,
 enumerator or setting without its comment, a comment without the parts the rules ask for, a comment
 at the end of a line of code or over 100 columns, a character outside ASCII, a name of the script
-egpuctl replaced, and a line of code wrapped. It is needed because the rules cover hundreds of
-items across every source, and a rule kept only by care is soon broken: a finding here is one a
-review would otherwise have to catch by eye. It runs as the first of the checks of
-./tools/check.sh, so a step is done only when the rules hold; it can also be run on its own, on the
-folders or files given.
+egpuctl replaced, a word the docs replaced with another, and a line of code wrapped. It is needed
+because the rules cover hundreds of items across every source, and a rule kept only by care is soon
+broken: a finding here is one a review would otherwise have to catch by eye. It runs as the first of
+the checks of ./tools/check.sh, so a step is done only when the rules hold; it can also be run on
+its own, on the folders or files given.
 
 What the rules ask of each language is in .claude/rules/doxygen.md for C and in
 .claude/rules/scripts.md for Python and bash: Doxygen blocks in C, Google-style docstrings in
@@ -80,6 +80,11 @@ OLD_VERSION = re.compile(r"(?<![a-z0-9])v[4](?![0-9])", re.IGNORECASE)
 # The name of the script egpuctl replaced. An l is in brackets so that this file doesn't name it
 # too.
 OLD_NAME = re.compile(r"egpu-link[l]ock")
+
+# The words the docs don't use for a plan and for the user's computer, in text and in names, in
+# either case. A "laptop GPU" is a kind of GPU, and modprobe's dry run is kmod's own word. A letter
+# of each is in brackets here, so that the pattern doesn't match itself.
+OLD_WORDS = re.compile(r"lapto[p](?! GPU)|(?<!modprobe's )(?<!kmod's )dr[y][ _]run", re.IGNORECASE)
 
 
 def blank(out, start, end, filler):
@@ -653,6 +658,18 @@ class Source:
             for match in OLD_NAME.finditer(line):
                 self.report(number, f"'{match.group()}' names the script egpuctl replaced: give the real reason, or a name of egpuctl's own")
 
+    def check_words(self):
+        """Reports every place that uses a word the docs replaced with another.
+
+        They are refused on every line, in code, texts and comments alike. It is needed because one
+        thing with two names reads as two things, and the docs, the printed texts and the code are
+        read side by side (the table of words in .claude/rules/docs.md). It is used by each
+        language's checks.
+        """
+        for number, line in enumerate(self.lines, 1):
+            for match in OLD_WORDS.finditer(line):
+                self.report(number, f"'{match.group()}' isn't the docs' word: see the table of words in .claude/rules/docs.md")
+
     def check_comment_width(self, numbers):
         """Reports each of the lines given that is over COMMENT_COLUMNS wide.
 
@@ -749,6 +766,7 @@ class CSource(Source):
         """
         self.check_file_block()
         self.check_old_names()
+        self.check_words()
         self.check_comment_layout()
         self.check_blocks()
         self.check_groups()
@@ -1327,6 +1345,7 @@ class PythonSource(Source):
             if token.type == tokenize.COMMENT and not self.lines[token.start[0] - 1][:token.start[1]].strip():
                 self.comment_lines.add(token.start[0])
         self.check_old_names()
+        self.check_words()
         self.check_module_docstring()
         self.check_definitions()
         self.check_module_names()
@@ -1584,6 +1603,7 @@ class BashSource(Source):
         """
         self.check_first_comment()
         self.check_old_names()
+        self.check_words()
         self.check_comments()
         self.check_wrapped_lines()
         self.check_functions()

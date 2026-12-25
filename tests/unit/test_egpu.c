@@ -3,7 +3,7 @@
  * @brief Unit test of the parts of egpu.c that don't read sysfs: the PCI path taken from a sysfs
  * path, and addresses joined for a message.
  *
- * @details Gives egpu_parse_path() the paths realpath() gives on this laptop, paths whose parts
+ * @details Gives egpu_parse_path() the paths realpath() gives on the reference, paths whose parts
  * aren't all PCI addresses, paths realpath() never gives, and the deepest path that fits, and
  * one device more; then joins addresses with egpu_join(), to the longest list that fits its
  * buffer. It is needed because egpuctl finds the port above the GPU, and every device it turns
@@ -74,7 +74,7 @@ static void check_path(int line, const char *path, bool want_ok, const char *wan
  */
 int main(void)
 {
-    // This laptop: realpath() of /sys/bus/pci/devices/0000:03:00.0, and of its audio function
+    // The reference: realpath() of /sys/bus/pci/devices/0000:03:00.0, and of its audio function
     PATH("/sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/0000:02:00.0/0000:03:00.0", true, "0000:03:00.0 0000:02:00.0 0000:01:00.0 0000:00:01.1");
     PATH("/sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/0000:02:00.0/0000:03:00.1", true, "0000:03:00.1 0000:02:00.0 0000:01:00.0 0000:00:01.1");
 

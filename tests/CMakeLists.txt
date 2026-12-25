@@ -43,7 +43,7 @@ add_test(NAME output COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_D
 # egpuctl as the user and the tray see it: help, version, errors, JSON.
 add_test(NAME cli COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_cli.py $<TARGET_FILE:egpuctl>)
 
-# sysfs.c reading this laptop's fake system through the real paths.
+# sysfs.c reading the reference's fake system through the real paths.
 add_test(NAME fakesys COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_fakesys.py $<TARGET_FILE:sysfs_driver>)
 
 # Finding the eGPU (egpu.c) on fake systems: the GPU, its functions and the PCI path above it.
@@ -77,7 +77,7 @@ add_test(NAME blocks COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_D
 # every write, which changes nothing, the run lock (H7) and the lock record.
 add_test(NAME lock COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_lock.py $<TARGET_FILE:egpuctl>)
 
-# The harness: egpuctl on a simulated laptop (fakesystem/hardware.py), each run against its
+# The harness: egpuctl on a simulated computer (fakesystem/hardware.py), each run against its
 # expected file in expected/: what it prints, logs, runs and writes, and every file afterwards.
 add_test(NAME harness COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_harness.py $<TARGET_FILE:egpuctl>)
 

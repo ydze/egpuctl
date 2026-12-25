@@ -1,15 +1,15 @@
 /**
  * @file host.c
- * @brief Implementation of host.h: the checks of the laptop, made from sysfs, /proc and what
+ * @brief Implementation of host.h: the checks of the computer, made from sysfs, /proc and what
  * systemctl and modprobe say.
  *
  * @details Implements host.h. The checks read their files with sysfs.c's safe reads into one
  * buffer, large enough for any kernel command line or block file; systemctl and modprobe run
  * through program.c, with short time limits. Judging what "modprobe --show-depends" printed is
  * kept apart from running it, so that the unit tests and the fuzzer can give it any output.
- * Keeping the checks of the laptop in one file is needed so that every command judges the laptop
- * alike, and a review finds each check in one place. It runs whenever a command checks the laptop
- * around the eGPU.
+ * Keeping the checks of the computer in one file is needed so that every command judges the
+ * computer alike, and a review finds each check in one place. It runs whenever a command checks the
+ * computer around the eGPU.
  *
  * @see host.h
  *

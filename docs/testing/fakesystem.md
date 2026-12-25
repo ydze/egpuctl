@@ -21,7 +21,7 @@ Its fake programs are in `docs/testing/fake-programs.md`, and the hardware simul
 ## fakesys.py
 
 - It builds the trees: PCI devices with their /sys/devices folders, the /sys/bus/pci/devices links and the driver links, modules and their parameters, lockdown, the kernel command line.
-- `laptop()` builds the reference, the user's computer as `docs/hardware/egpu-readings.md` has it.
+- `reference()` builds the reference, the user's computer as `docs/hardware/egpu-readings.md` has it.
 - Each fake device has a `config` file, its configuration space: the header, and for a PCI Express device power management, MSI and PCI Express capabilities, then AER and, if it has one, L1 PM Substates.
 - `Pcie` describes a device's link registers; the tests can patch any byte, cut the file short or remove it.
 - `set_pcie()` changes a device's link registers, ASPM or L1 PM Substates say, and makes its config file again, keeping its `Pcie` in `system.pcie`; `set_power_control()` changes or removes its power/control; `set_power_state()` sets a device's power_state.
@@ -33,4 +33,4 @@ Its fake programs are in `docs/testing/fake-programs.md`, and the hardware simul
 - The rest of what prepare and restore change, as on the user's computer: a Manjaro GRUB file with the parameters in line 6, in single quotes (`grub_file()`), and a menu built from it; no backup.
 - `set_file()`, `set_link()` and `set_folder()` put anything at a real path, and `snapshot()` gives every file in the folders prepare and restore change, with its permissions.
 - A lock record in its /run, which a test writes with `set_record()`, built by `record()`.
-- A kernel log, ROOT/dev/kmsg: a regular file of /dev/kmsg's lines (`kernel_log()`), a few boot records with a dictionary, and with `laptop(driver=True)` the driver's first message at 9.5 s after boot.
+- A kernel log, ROOT/dev/kmsg: a regular file of /dev/kmsg's lines (`kernel_log()`), a few boot records with a dictionary, and with `reference(driver=True)` the driver's first message at 9.5 s after boot.
