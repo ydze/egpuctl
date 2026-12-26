@@ -3,8 +3,8 @@
  * @brief Implementation of link.h: the link's registers read once, shown in pcie.c's words, and
  * checked.
  *
- * @details Implements link.h. The registers are read through pcie.c, in the order they are shown,
- * and pcie.c turns each into words. It runs in status, clock, link --lock and link --unlock.
+ * @details Implements link.h. The registers are read through pcie.c, which also turns each into
+ * words. It runs in status, clock, link --lock and link --unlock.
  *
  * @see link.h
  *
@@ -77,8 +77,8 @@ static void max_speed_text(char text[static PCIE_TEXT_SIZE], const struct link_d
 /**
  * @brief Shows one device's line: Link Control 2, ASPM and L1 substates, in pcie.c's words.
  *
- * @details The device, then the three in that order, as TXT_LINK_DEVICE lays them out. It is
- * needed so that each end of the link shows alike. It is used by link_show(), for the port, then
+ * @details The device, then the three in that order, as TXT_LINK_DEVICE lays them out. It is needed
+ * so that each end of the link is shown alike. It is used by link_show(), for the port, then
  * the GPU.
  *
  * @param[in] address  The device's PCI address.
@@ -116,7 +116,7 @@ bool link_alive(const struct egpu *egpu)
     if (pcie_read(egpu->gpu, PCIE_REG_VENDOR_ID, &vendor) != PCIE_OK || vendor != EGPU_VENDOR_NVIDIA || pcie_read(egpu->port, PCIE_REG_LINK_CAPABILITIES, &capabilities) != PCIE_OK) {
         return false;
     }
-    // The port can't tell, so the GPU's answer has to do.
+    // Where the port can't report an active link, the GPU's answer is enough.
     if ((capabilities & PCIE_LINK_CAPABILITIES_DLL_ACTIVE_REPORTING) == 0) {
         return true;
     }

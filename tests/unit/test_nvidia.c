@@ -5,14 +5,14 @@
  *
  * @details Gives nvidia_parse() what nvidia-smi prints for status's query, as program_run() keeps
  * it (its last line breaks removed): the reference's values, values nvidia-smi can't read, the
- * longest value kept and one more, and every way the output can fail to be one GPU's values;
- * checks the names the JSON gives the values; then gives nvidia_lowest_clocks() a list as long as
- * the reference's, lists with the lowest pair anywhere, numbers at their limits, lists cut short or
- * empty, and lines it can't read, by where the first one starts. It is needed because status shows
- * these values, and clock --lock low locks the GPU at the pair it picks from the list: a pair read
- * wrong would lock clocks the driver doesn't offer. It runs as CTest's test nvidia; the check
- * status runs the query on fake systems, the check clock the list, and fuzz_nvidia fuzzes both
- * readers.
+ * longest value kept and one a byte longer, and every way the output can fail to be one GPU's
+ * values; checks the names the JSON gives the values; then gives nvidia_lowest_clocks() a list as
+ * long as the reference's, lists with the lowest pair anywhere, numbers at their limits, lists cut
+ * short or empty, and lines it can't read, with where the first one starts. It is needed because
+ * status shows these values, and clock --lock low locks the GPU at the pair it picks from the list:
+ * a pair read wrong would lock clocks the driver doesn't offer. It runs as CTest's test nvidia; on
+ * fake systems, the check status runs the query and the check clock reads the list, and fuzz_nvidia
+ * fuzzes both readers.
  *
  * @see nvidia.h
  *
@@ -80,7 +80,7 @@ static struct program_result result;
  * checks the verdict, then the pair for NVIDIA_LIST_OK, or none, and where the bad line starts
  * for NVIDIA_LIST_BAD_LINE, or 0. A failure prints the output, what it got and what it wanted. It
  * is needed so that each list is one line of the test. It is used through LOWEST() and BAD(), and
- * directly for the lists that aren't any.
+ * directly for an empty list and one cut short.
  *
  * @param[in] line      The test's line, which a failure names.
  * @param[in] output    The list, as program_run() keeps it.
@@ -165,7 +165,7 @@ int main(void)
     PARSE(HEADER "\n[Not Supported], [Not Supported], P8, 0 MHz, 0 MHz, [Unknown Error]", "[Not Supported] | [Not Supported] | P8 | 0 MHz | 0 MHz | [Unknown Error]");
     PARSE("a, b, c, d, e, f\n1, 2, 3, 4, 5, 6", "1 | 2 | 3 | 4 | 5 | 6");
 
-    // The longest value kept, and one more
+    // The longest value kept, and one a byte longer
     PARSE(HEADER "\n4, 4, P8, 210 MHz, 405 MHz, 0123456789012345678901234567890", "4 | 4 | P8 | 210 MHz | 405 MHz | 0123456789012345678901234567890");
     PARSE(HEADER "\n4, 4, P8, 210 MHz, 405 MHz, 01234567890123456789012345678901", nullptr);
 
@@ -232,7 +232,7 @@ int main(void)
     check_list(__LINE__, "405, 180", true, NVIDIA_LIST_CUT, 0, 0, 0);
     check_list(__LINE__, "", true, NVIDIA_LIST_CUT, 0, 0, 0);
 
-    // Lines that aren't "MEMORY, GRAPHICS": the first one is where it starts
+    // Lines that aren't "MEMORY, GRAPHICS", with where the first one starts
     BAD("No devices were found", 0);
     BAD("memory [MHz], graphics [MHz]\n405, 180", 0);
     BAD("405 MHz, 180 MHz", 0);

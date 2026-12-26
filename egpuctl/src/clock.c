@@ -95,8 +95,8 @@ static void copy(char *to, size_t size, const char *text)
  *
  * @details @p code and @p text are as the command's result line gives them. A record that can't be
  * written is a warning; the command's own result stands. It is needed so that status and the tray
- * see what the command set. It is output_fail()'s hook once a change is asked for, and the
- * command's last word when it succeeds.
+ * see what the command set. It is output_fail()'s hook once a change is asked for, and is called at
+ * the end of a command that succeeds.
  *
  * @param[in] code  The command's result.
  * @param[in] text  Its result line's text.
@@ -136,8 +136,8 @@ static void record_clocks(enum result_code code, const char *text)
  *
  * @details The driver must be loaded, nvidia-smi installed, the eGPU found, and the GPU answering
  * on a locked link. No register is read after this, so pcie.c is closed. It is needed because
- * waking a GPU on a link that isn't locked can change its speed, which resets the computer. It is
- * used first in the command, after the run lock.
+ * waking a GPU on a link that isn't locked can change the link's speed, which resets the computer.
+ * It is used first in the command, after the run lock.
  *
  * @param[in] args  The command line: the GPU given with --gpu, if any.
  *
@@ -308,9 +308,9 @@ static void begin_changes(void)
  * fails.
  *
  * @details low locks both clocks or neither: where the memory clock or the graphics clock couldn't
- * be locked, both go back, the memory clock too where it was the one that failed, as nvidia-smi
- * may have set it partway. The failure then says whether they got there. It is used by lock_low()
- * where -lmc or -lgc fails.
+ * be locked, both go back, the memory clock too where it was the one that failed, as nvidia-smi may
+ * have changed it before it failed. The failure then says whether they got there. It is used by
+ * lock_low() where -lmc or -lgc fails.
  *
  * @param[in] memory  Whether the memory clock failed; the graphics clock if false.
  */

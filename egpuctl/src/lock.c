@@ -4,14 +4,14 @@
  * which shares the lock's checks.
  *
  * @details Implements lock.h. link --lock runs its checks, then its five steps, with these around
- * them: the run lock before anything else (H7); the target checked again before each step's
- * writes, before the retrain and before step 4's writes (H1); Ctrl+C and termination signals held
- * from the lock's first write until the driver is checked (R3); the journal synced before the
- * retrain, before loading the driver and at the end (R4); and the lock record of how the run ended.
- * Every register write goes through one function, which writes only the bits under its mask (H2),
- * never writes a register it can't read (H3), and in a plan shows the write instead, starting
- * from what the run's earlier writes would have left (H6). link --unlock comes last, and uses the
- * lock's checks, writes and record. It runs for link --lock, link --unlock and their plans.
+ * them: the run lock taken before the checks (H7); the target checked again before the writes of
+ * steps 1 to 4 and before the retrain (H1); Ctrl+C and termination signals held from the lock's
+ * first write until the driver is checked (R3); the journal synced before the retrain, before
+ * loading the driver and at the end (R4); and the lock record of how the run ended. Every register
+ * write goes through one function, which writes only the bits under its mask (H2), never writes a
+ * register it can't read (H3), and in a plan shows the write instead, starting from what the run's
+ * earlier writes would have left (H6). link --unlock comes last, and uses the lock's checks, writes
+ * and record. It runs for link --lock, link --unlock and their plans.
  *
  * @see lock.h
  *
@@ -78,8 +78,8 @@ static constexpr unsigned SETTLE_AFTER_LOAD_LIMIT = 35;
 
 /**
  * @name A device's power files in sysfs
- * The file that keeps a device out of runtime suspend, what does it, and the line written there;
- * and the file that tells the device's power state, and the state of a device at work.
+ * The file that can keep a device out of runtime suspend, the value that does so, and the line that
+ * writes it; then the file that tells the device's power state, and the state of a device at work.
  */
 /** @{ */
 static constexpr char POWER_CONTROL[] = "power/control";
@@ -175,7 +175,7 @@ static struct {
  * @details The port and the GPU are the two devices the run writes more than once: the port's
  * Link Control in steps 2 and 3, the GPU's power/control twice in step 1, as part of the path and
  * as one of the GPU's functions. So each write the plan shows starts from what the run would
- * find. Nothing else it shows is read again.
+ * find. The run writes nothing else twice, so nothing else is kept.
  */
 struct planned {
     /** Whether power/control would hold "on". */
@@ -260,8 +260,7 @@ static void pause_for(long milliseconds)
 /**
  * @brief Copies @p text into a buffer of @p size bytes.
  *
- * @details The record's buffers fit what goes into them. It is used to fill the record and the
- * last message.
+ * @details The record's buffers fit what goes into them. It is used to fill the record.
  *
  * @param[out] to    Receives the text.
  * @param[in]  size  The size of @p to.
@@ -277,9 +276,8 @@ static void copy(char *to, size_t size, const char *text)
  *
  * @details @p code and @p text are as the run's result line gives them. A record that can't be
  * written is a warning; the run's own result stands. It is needed so that status and the tray see
- * what the run did. It is output_fail()'s hook from step 1 on, and the run's last word when it
- * succeeds; it is also the last word of link --unlock, which records only an unlock that
- * succeeded.
+ * what the run did. It is output_fail()'s hook from step 1 on, and is called at the end of a run
+ * that succeeds; link --unlock records only an unlock that succeeded.
  *
  * @param[in] code  The run's result.
  * @param[in] text  Its result line's text.
@@ -347,7 +345,7 @@ static void record_run(enum result_code code, const char *text)
 }
 
 /**
- * @brief Stops the run if the GPU is bound to a driver, whichever: if its driver link is there.
+ * @brief Stops the run if the GPU is bound to any driver, which its driver link in sysfs shows.
  *
  * @details The driver is named by the last part of where the link leads; it is "" if that can't be
  * read, as the link alone says the GPU is bound. It is needed because a driver at work on the GPU
@@ -365,7 +363,7 @@ static void check_unbound(void)
     (void)sysfs_link_name(link, name, sizeof name);
     char shown[ARGS_SHOWN_SIZE];
     args_show(shown, name);
-    // A driver at work on the GPU could change its speed once the link is unlocked.
+    // A driver at work on the GPU could change the link's speed once it is unlocked.
     if (run.unlock) {
         output_fail(RESULT_GPU_BOUND, TXT_UNLOCK_GPU_BOUND, shown);
     }
@@ -402,9 +400,9 @@ static void check_port(void)
  *
  * @details Checks that the driver isn't loaded, finds the eGPU and keeps its sysfs inode for H1,
  * checks that the GPU is unbound and the port a switch's, warns where thunderbolt.clx is on or the
- * block file is missing, shows the eGPU and its path, and checks that both ends can run at GEN. It
- * is needed so that the run changes nothing unless all of these hold. It is used by lock_command(),
- * before the link is shown.
+ * block file is missing or doesn't work, shows the eGPU and its path, and checks that both ends can
+ * run at GEN. It is needed so that the run changes nothing unless all of these hold. It is used by
+ * lock_command(), before the link is shown.
  *
  * @param[in] args  The command line: the GPU given with --gpu, if any.
  *
@@ -471,13 +469,14 @@ enum moment {
  * with their registers as they start out. The GPU must answer with NVIDIA's vendor ID, still be
  * below the same port, and that port still a switch downstream port, unless --force. A plan
  * reads the same. It is needed so that the run never writes to a device that took the target's
- * place. It is used before each step's writes, before the retrain, before step 4's writes and
- * before the unlock's.
+ * place. It is used before the writes of steps 1 to 4, before the retrain and before the unlock's
+ * writes.
  *
  * @param[in] moment  Whether the driver is loaded yet.
  *
- * @warning Stops the run where the target changed: before the load, the failure says the box is
- * to settle first; after it, the lock is lost, so the failure says to reboot.
+ * @warning Stops the run where the target changed: before the load, the failure says to run the
+ * command again once the box has settled; after it, the lock is lost, so the failure says to
+ * reboot.
  */
 static void check_target(enum moment moment)
 {
@@ -727,9 +726,9 @@ static void check_full_power(void)
 /**
  * @brief Keeps every device on the path awake, then every function of the GPU.
  *
- * @details The GPU is in both lists, so it comes twice; the second "on" changes nothing. Then each
- * device on the path must be in D0; what it is in depends on these writes, so a plan can't
- * tell. It is used in step 1, and again in step 4 once the driver is loaded.
+ * @details The GPU is in both lists, so it comes twice; the second "on" changes nothing. Then it
+ * warns of each device on the path that isn't in D0; a plan can't tell, as that depends on these
+ * writes. It is used in step 1, and again in step 4 once the driver is loaded.
  */
 static void keep_path_awake(void)
 {
@@ -827,8 +826,7 @@ static void each_link(void (*action)(const char port[static PCI_ADDRESS_SIZE], c
 }
 
 /**
- * @brief Step 2: ASPM and L1 substates off on every real link of the path, then each link as it is
- * now.
+ * @brief Step 2: ASPM and L1 substates off on every real link of the path, then each link shown.
  *
  * @details In a plan the links are as before, so it shows only the writes. It is used by
  * lock_command(), after step 1.
@@ -876,8 +874,8 @@ static void aspm_off(void)
  * @details From the first Link Control 2 write until the driver is checked, Ctrl+C and the
  * signals that ask a program to end are held (signals.h), so none of them stops the run halfway
  * through the lock or the driver's load. One that came stops the run here, before what comes next:
- * the driver's load at the end of step 3, the clocks once the driver is loaded and checked. It is
- * used at the end of steps 3 and 4.
+ * at the end of step 3, the driver's load; at the end of step 4, with the driver loaded and
+ * checked, step 5. It is used at the end of steps 3 and 4.
  *
  * @param[in] loaded  Whether the driver is loaded: at the end of step 4.
  *
@@ -1015,8 +1013,8 @@ static void lock_link(void)
  *
  * @details modprobe's stdout and stderr are kept. The module is loaded when its folder is in
  * /sys/module, which the kernel makes for a module it has loaded, and modprobe ended by itself,
- * within its time limit (R1). Otherwise what modprobe printed, if anything, is a warning: all of
- * it, in one, as modprobe printed it. It is used in step 4, for each module.
+ * within its time limit (R1). Otherwise all that modprobe printed, if anything, goes into one
+ * warning, as modprobe printed it. It is used in step 4, for each module.
  *
  * @param[in] args  modprobe's arguments, one row of MODULES.
  *
@@ -1084,8 +1082,8 @@ static void restore_lock(void)
 /**
  * @brief Turns ASPM and L1 substates off again where the driver turned ASPM on.
  *
- * @details Where ASPM is on again on the port or the GPU, they go off again on every real link of
- * the path, as in step 2. It is used in step 4, once the driver is loaded.
+ * @details Where ASPM is on again on the port or the GPU, ASPM and L1 substates go off again on
+ * every real link of the path, as in step 2. It is used in step 4, once the driver is loaded.
  */
 static void aspm_off_again(void)
 {
@@ -1101,8 +1099,8 @@ static void aspm_off_again(void)
 }
 
 /**
- * @brief The checks once the driver is loaded: the GPU must still answer, and a link above GEN is
- * a warning; then the link as it is now.
+ * @brief The checks once the driver is loaded: the GPU must still answer, and a link above GEN is a
+ * warning; then the link is shown.
  *
  * @details It is used at the end of step 4.
  *
@@ -1125,12 +1123,12 @@ static void check_driver(void)
 /**
  * @brief Step 4: the driver loaded, and what it undid put back.
  *
- * @details Loads the modules, in MODULES's order, the first with runtime D3 off; once udev has
- * settled and 2 s more, keeps the path awake again, restores the lock and turns ASPM off again
- * where the driver changed them, and checks the GPU. The journal is synced first (R4), and the
- * signals are still held (R3): one that came stops the run once the driver is checked; after that,
- * they act as they did before the lock. Before its writes, the target is checked again (H1). A plan
- * shows the programs it would run. It is used by lock_command(), after step 3.
+ * @details Loads the modules, in MODULES's order, the first with runtime D3 off; 2 s after udev has
+ * settled, keeps the path awake again, restores the lock and turns ASPM off again where the driver
+ * changed them, and checks the GPU. The journal is synced first (R4), and the signals are still
+ * held (R3): one that came stops the run once the driver is checked; after that, they act as they
+ * did before the lock. Before its writes, the target is checked again (H1). A plan shows the
+ * programs it would run. It is used by lock_command(), after step 3.
  *
  * @warning Stops the run if the nvidia module doesn't load.
  */
@@ -1174,9 +1172,9 @@ static void load_driver(void)
 /**
  * @brief Step 5: persistence mode on, the clocks and the power left at the driver's defaults.
  *
- * @details The clocks are egpuctl clock's to set, once the link is locked. Without nvidia-smi, or
- * where it fails, a warning. A plan shows the program it would run. It is used by
- * lock_command(), after step 4.
+ * @details The command clock sets the clocks, once the link is locked. Without nvidia-smi, or where
+ * it fails, it only warns. A plan shows the program it would run. It is used by lock_command(),
+ * after step 4.
  */
 static void set_clocks(void)
 {
@@ -1267,8 +1265,9 @@ void lock_command(const struct args *args)
  *
  * @details A driver at work on the GPU could change the link's speed once it is unlocked, which
  * resets the computer, so then a reboot is the way back. Then the eGPU, as the lock finds it, with
- * the lock's checks of the GPU and the port. The Max Link Speed of both is read here, so a write
- * never waits on a value it lacks. It is used by unlock_command(), after the run lock.
+ * the lock's checks of the GPU and the port. The Max Link Speed of both is read here, so one that
+ * can't be read stops it before the first write. It is used by unlock_command(), after the run
+ * lock.
  *
  * @param[in] args  The command line: the GPU given with --gpu, if any.
  *
@@ -1338,9 +1337,10 @@ static void check_unlock(const struct args *args)
  * changes allowed, as a device starts out. Both or neither (undo_unlock()). There is no retrain:
  * the link keeps its speed until it next trains. From here to the end Ctrl+C and the termination
  * signals are held (R3), the journal is synced before the writes (R4), and the target is checked
- * again right before them (H1). A port's Link Control 2 that can't be read isn't written either,
- * so what it held is read first, for undo_unlock(). A plan shows the writes. It is used by
- * unlock_command(), after the link is shown.
+ * again right before them (H1). What the port's Link Control 2 holds is read before it is written,
+ * for undo_unlock(); how that read ends isn't checked, as a register that can't be read isn't
+ * written either (H3). A plan shows the writes. It is used by unlock_command(), after the link is
+ * shown.
  *
  * @warning Stops it if the port's write fails, or after undo_unlock() if the GPU's does.
  */
@@ -1354,7 +1354,8 @@ static void unlock_link(void)
     check_target(BEFORE_LOAD);
     uint32_t port_before = 0;
     (void)pcie_read(run.egpu.port, PCIE_REG_LINK_CONTROL_2, &port_before);
-    // The Max Link Speed field is as wide as the Target Link Speed field, and below bit 5.
+    // The two fields are the same bits, so a Max Link Speed never sets bit 5, Hardware Autonomous
+    // Speed Disable.
     static_assert(PCIE_LINK_CAPABILITIES_MAX_LINK_SPEED == PCIE_LINK_CONTROL_2_TARGET_LINK_SPEED, "a Max Link Speed fits Target Link Speed");
     if (!write_register_value(run.egpu.port, PCIE_REG_LINK_CONTROL_2, run.port_max, PCIE_LINK_CONTROL_2_LOCK, &run.port_lnkctl2)) {
         output_fail(RESULT_WRITE_FAILED, TXT_UNLOCK_FAILED, run.egpu.port);

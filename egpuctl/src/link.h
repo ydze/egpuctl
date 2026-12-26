@@ -6,8 +6,8 @@
  * come from the same values; shows them in pcie.c's words; tells whether the GPU answers on the
  * bus, and whether Link Control 2 holds a lock on both ends of the link. It is needed so that the
  * user sees what the lock changes, and so that nothing wakes a GPU whose link isn't locked.
- * It is used by status, and by link --lock and link --unlock before and after they change the
- * link.
+ * It is used by status, by link --lock and link --unlock before and after they change the link, and
+ * by clock for its checks.
  *
  * @see link.c
  *
@@ -101,8 +101,8 @@ void link_show(const struct egpu *egpu, const struct link_state *state);
  *
  * @details It does when Hardware Autonomous Speed Disable is set on both, so the link doesn't
  * change its speed on its own. It is needed because waking a GPU on a link that isn't locked can
- * change its speed, which resets the computer. It is used by status and clock before they run
- * nvidia-smi.
+ * change the link's speed, which resets the computer. It is used by status and clock before they
+ * run nvidia-smi.
  *
  * @param[in] state  The registers, as link_read() read them.
  *

@@ -61,9 +61,10 @@ struct nvidia_numbers {
  * @brief Runs the query: nvidia-smi --query-gpu=... --format=csv.
  *
  * @details nvidia-smi prints a header line, then a line of values for each GPU; @p result gets
- * stdout and stderr in the order written, so that an error nvidia-smi prints can be shown where it
- * came. It is needed for the numbers status shows. It is used by status once the driver is loaded,
- * the GPU answers and its link is locked, as only then may nvidia-smi wake the GPU.
+ * stdout and stderr in the order written, so that an error nvidia-smi prints can be shown in its
+ * place among the other lines. It is needed for the numbers status shows. It is used by status once
+ * the driver is loaded, the GPU answers and its link is locked, as only then may nvidia-smi wake
+ * the GPU.
  *
  * @param[out] result  Receives what nvidia-smi printed, and how it ended.
  *
@@ -76,9 +77,10 @@ struct nvidia_numbers {
  * @brief Reads what the query printed as one GPU's values.
  *
  * @details Takes the header line, then exactly one line of values, each line NVIDIA_VALUES cells
- * that ", " splits, and each value printable ASCII that fits NVIDIA_VALUE_SIZE. It is needed so
- * that status shows, and puts in its JSON, only values nvidia-smi printed for one GPU. It is used
- * by status after nvidia_query(), and by the unit tests and the fuzzer, which give it any text.
+ * with ", " between them, and each value printable ASCII that fits NVIDIA_VALUE_SIZE. It is needed
+ * so that status shows, and puts in its JSON, only values nvidia-smi printed for one GPU. It is
+ * used by status after nvidia_query(), and by the unit tests and the fuzzer, which give it any
+ * text.
  *
  * @param[in]  output   What the query printed, NUL-terminated.
  * @param[out] numbers  Receives the values; empty when it fails.
@@ -131,7 +133,7 @@ enum nvidia_list {
  * @details Reads what nvidia-smi --query-supported-clocks=memory,graphics
  * --format=csv,noheader,nounits printed on stdout: one line for each pair of clocks the driver
  * supports, "MEMORY, GRAPHICS", each clock a whole number of MHz from 1 to NVIDIA_CLOCK_MAX, in
- * decimal, as `^[0-9]+$` finds it. The lowest memory clock listed is taken, and the lowest
+ * decimal digits alone (`^[0-9]+$`). The lowest memory clock listed is taken, and the lowest
  * graphics clock listed with it; nothing else counts, not even the order. It is needed so that
  * clock --lock low locks only clocks the driver says it supports. It is used by clock --lock low,
  * and by the unit tests and the fuzzer, which give it any list.

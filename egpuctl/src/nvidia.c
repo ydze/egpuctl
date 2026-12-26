@@ -6,7 +6,7 @@
  * @details Implements nvidia.h. The query runs nvidia-smi with fixed arguments and a time limit;
  * the readers split what it printed at nvidia-smi's own separators, a comma and a space, and
  * refuse anything else: a cell that is empty, too long or not printable ASCII, a number that
- * doesn't fit, a line more or a line less. Reading strictly is needed because these values are
+ * doesn't fit, a line too many or too few. Reading strictly is needed because these values are
  * shown, put in JSON and, for clock, written to the GPU through nvidia-smi. It runs in status and
  * in clock --lock low.
  *
@@ -104,7 +104,7 @@ bool nvidia_parse(const char *output, struct nvidia_numbers *numbers)
     *numbers = (struct nvidia_numbers){};
     const char *newline = strchr(output, '\n');
     if (newline == nullptr) {
-        // No line of values: an error message, say.
+        // No line of values, as in an error message.
         return false;
     }
     const char *values = newline + 1;

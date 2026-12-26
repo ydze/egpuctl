@@ -3,15 +3,15 @@
  * @brief link --lock GEN, which locks the eGPU's link and loads the driver, and link --unlock.
  *
  * @details link --lock runs its checks, shows the link before, then the five steps below. It takes
- * no CLOCKS: clock sets them, once the link is locked. First it takes the run lock (H7), so no
- * other egpuctl changes the system meanwhile. Before each step's writes, before the retrain and
- * before step 4's writes, it checks that the GPU and the port above it are still what the checks
- * found (H1). From the first Link Control 2 write until the driver is checked, Ctrl+C and
- * termination signals are held (R3): one that came during the lock stops the run at the end of
- * step 3, before loading the driver; one that came while the driver loaded stops it at the end of
- * step 4, before the clocks. The journal is synced before the retrain, before loading the driver
- * and at the end (R4). From step 1 on, how the run ended goes into the lock record (record.h), on
- * success or failure; a run that stops in its checks changed nothing and leaves the record as it
+ * no CLOCKS: clock sets them, once the link is locked. Before its checks it takes the run lock
+ * (H7), so no other egpuctl changes the system meanwhile. Before the writes of steps 1 to 4 and
+ * before the retrain, it checks that the GPU and the port above it are still what the checks found
+ * (H1). From the first Link Control 2 write until the driver is checked, Ctrl+C and termination
+ * signals are held (R3): one that came during the lock stops the run at the end of step 3, before
+ * loading the driver; one that came while the driver loaded stops it at the end of step 4, before
+ * step 5. The journal is synced before the retrain, before loading the driver and at the end
+ * (R4). From step 1 on, how the run ended goes into the lock record (record.h), on success or
+ * failure; a run that stops in its checks changed nothing and leaves the record as it
  * was. A plan (link --plan lock GEN) does every check, then shows each write the five steps
  * would make, with its device, register, what is there now and what the write would leave there
  * (H6), and the programs they would run; it changes nothing, takes no run lock and writes no
@@ -63,15 +63,15 @@ void lock_command(const struct args *args);
  * mask: the target at the device's own Max Link Speed, hardware autonomous speed changes allowed,
  * as the device starts out. Its checks are the lock's where they apply: root and lockdown, the
  * run lock (H7), the eGPU, the GPU unbound, the port a switch downstream port unless --force; then
- * the link before. From the first change to the end, Ctrl+C and termination signals are held
- * (R3): one that came is a warning, and the unlock finishes. The journal is synced, the target
+ * it shows the link as it is. From the first change to the end, Ctrl+C and termination signals are
+ * held (R3): one that came is a warning, and the unlock finishes. The journal is synced, the target
  * checked again (H1), then the port's Link Control 2 written, then the GPU's: both or neither, as
  * the port gets its old value back where the GPU's can't be written. It doesn't retrain the link,
  * which keeps its speed until it next trains. Once both are written it records the unlock in the
- * lock record, and syncs the journal (R4); one that fails leaves the record as it was. Its plan,
- * link --plan unlock, does every check and shows the two writes, changing nothing. It is needed to
- * take the lock away without a reboot. It is used by main() for link --unlock and link --plan
- * unlock.
+ * lock record, and syncs the journal (R4); an unlock that fails leaves the record as it was. Its
+ * plan, link --plan unlock, does every check and shows the two writes, changing nothing. It is
+ * needed to take the lock away without a reboot. It is used by main() for link --unlock and link
+ * --plan unlock.
  *
  * @param[in] args  The command line: --gpu, --force and whether it is a plan.
  *

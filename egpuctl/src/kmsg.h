@@ -101,8 +101,8 @@ void kmsg_scan_begin(struct kmsg_scan *scan, const char *text);
  * @brief Feeds the next @p length bytes of the log to the search.
  *
  * @details Gathers the bytes into lines, and looks at each line once it is whole; once a record
- * is found, the rest is ignored. It is needed because a read() may split the log anywhere, as the
- * tests' fake log is read. It is used for every piece of the log read.
+ * is found, the rest is ignored. It is needed because a read() may split the log anywhere, as it
+ * does the tests' fake log. It is used for every piece of the log read.
  *
  * @param[in,out] scan    The search.
  * @param[in]     data    The bytes; not NUL-terminated.
@@ -113,7 +113,7 @@ void kmsg_scan_feed(struct kmsg_scan *scan, const char *data, size_t length);
 /**
  * @brief Ends the search: the log has ended.
  *
- * @details Looks at a last line without a line break too, as grep counts it. It is needed so
+ * @details Looks at a last line without a line break too, as grep does. It is needed so
  * that a log that ends without a line break is read whole. It is used after the last piece.
  *
  * @param[in,out] scan  The search.

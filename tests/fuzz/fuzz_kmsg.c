@@ -8,9 +8,9 @@
  * first, PRIORITY,SEQUENCE,MICROSECONDS, and then the message after the first ';'. The scanner,
  * given the log whole and in pieces of random sizes, is checked against a search of the whole log:
  * the first record whose message holds the text, a line longer than KMSG_LINE_SIZE passed over,
- * and a last line without its line break counted too. The text is the one link looks for, "NVRM:
- * loading NVIDIA" (DRIVER_LOADING in lock.c), and a short one, which more lines hold. It is needed
- * because link and status tell the user when the driver loaded from this log, which reaches
+ * and a last line without its line break counted too. The text is the one link --lock looks for,
+ * "NVRM: loading NVIDIA" (DRIVER_LOADING in lock.c), and a short one, which more lines hold. It is
+ * needed because link --lock tells the user from this log when the driver loaded; the log reaches
  * egpuctl in reads of any size and holds whatever any driver wrote, and a line no test thought of
  * must neither overrun the scanner's line nor give the wrong time (C2, C5). It runs in the test
  * fuzz and in tools/fuzz.sh, as fuzz.h says.
@@ -30,7 +30,7 @@
 /** @brief The scanner; static, as it keeps a line of KMSG_LINE_SIZE bytes. */
 static struct kmsg_scan scan;
 
-/** @brief The texts the scanner looks for: link's, and a short one that more lines hold. */
+/** @brief The texts the scanner looks for: link --lock's, and a short one that more lines hold. */
 static const char *const texts[] = { "NVRM: loading NVIDIA", "N" };
 
 /**

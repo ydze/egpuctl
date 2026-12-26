@@ -7,18 +7,19 @@
  * driver's defaults, as below. It never sets the power limit. First it takes the run lock (H7),
  * so it can't run while link --lock loads the driver. Then its checks: nvidia-smi runs only where
  * status would run it, on a GPU whose driver is loaded, that answers on the bus, and whose link is
- * locked, as waking a GPU on a link that isn't locked can change its speed, which resets the
+ * locked, as waking a GPU on a link that isn't locked can change the link's speed, which resets the
  * computer. Every nvidia-smi call has a time limit (R1). The journal is synced before the first
  * change and at the end (R4). From the first change to the end, Ctrl+C and termination signals
  * are held (R3), so it never stops with one clock set and the other not: one that came is a
  * warning before the last message, and the command finishes as it would have. Once it has asked
  * nvidia-smi to change a clock, how it ended goes into the clock record (record.h), on success or
- * failure; one that stops before, in its checks or on the driver's list, changed nothing and
- * leaves the record as it was. Its plan (clock --plan lock CLOCKS, clock --plan unlock) does every
- * check, reads the driver's list for low, and shows the nvidia-smi calls it would make; it changes
- * nothing, takes no run lock and writes no record. It is needed to hold the GPU at its lowest
- * clocks when the user asks for them, apart from the lock, and to give them back to the driver. It
- * is run from a terminal or the tray, once link --lock has locked the link and loaded the driver.
+ * failure; a command that stops before that, in its checks or as it reads the driver's list,
+ * changed nothing and leaves the record as it was. Its plan (clock --plan lock CLOCKS, clock --plan
+ * unlock) does every check, reads the driver's list for low, and shows the nvidia-smi calls it
+ * would make; it changes nothing, takes no run lock and writes no record. It is needed to hold the
+ * GPU at its lowest clocks when the user asks for them, apart from the lock, and to give them back
+ * to the driver. It is run from a terminal or the tray, once link --lock has locked the link and
+ * loaded the driver.
  *
  * @par What each command does
  * @verbatim

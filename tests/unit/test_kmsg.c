@@ -6,12 +6,12 @@
  * @details Gives kmsg_parse_line() records' first lines as the kernel writes them, with a caller
  * field, a continuation, an empty message, NUL bytes and the largest time, and lines it must
  * refuse; then feeds the scanner logs in pieces of every size and split at every byte, and a log
- * whose lines are longer than any record in a few sizes of pieces and split around its lines.
+ * with a line longer than any record in pieces of a few sizes and split around its line breaks.
  * The scanner must find the first record whose message has the text, in whole seconds, and never
  * the text in a dictionary line, in a line that isn't a record or across two lines. It is needed
- * because link and status tell the user when the driver loaded from this time, and the kernel's
- * log reaches egpuctl in reads of any size, which can split a line anywhere. It runs as CTest's
- * test kmsg; the check run reads a fake /dev/kmsg through the real path.
+ * because link --lock tells the user from this time when the driver loaded, and the kernel's log
+ * reaches egpuctl in reads of any size, which can split a line anywhere. It runs as CTest's
+ * test kmsg; the check lock reads a fake /dev/kmsg through the real path.
  *
  * @see kmsg.h
  *
@@ -111,7 +111,7 @@ static bool scan_log(const char *log, size_t length, size_t piece, size_t split,
  * @brief The longest log that check_scan() feeds in pieces of every size and splits at every
  * byte.
  *
- * @details A longer log is fed in pieces of a few sizes, and split around its lines, as every
+ * @details A longer log is fed in pieces of a few sizes, and split around its line breaks, as every
  * size would take too long.
  */
 static constexpr size_t SMALL = 2048;
@@ -191,7 +191,7 @@ static void check_scan(int line, const char *log, size_t length, const char *tex
 /** @brief Checks the scan of the string literal @p log with check_scan(). */
 #define SCAN(log, text, found, seconds) check_scan(__LINE__, log, sizeof (log) - 1, text, found, seconds)
 
-/** @brief The text link and status look for: the start of the driver's first message. */
+/** @brief The text link --lock looks for: the start of the driver's first message. */
 static constexpr char NVRM[] = "NVRM: loading NVIDIA";
 
 /** @brief The start of a log, as the kernel writes it, with a dictionary after one record. */

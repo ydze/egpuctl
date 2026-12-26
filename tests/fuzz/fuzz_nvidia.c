@@ -10,9 +10,9 @@
  * end removed, whole and cut. It is checked against a reader that splits the lines first, matches
  * each with ^[0-9]+, [0-9]+$ through regex.h, and then picks the lowest memory clock, and the
  * lowest graphics clock with it, in two passes over all the pairs. It is needed because status
- * shows these values, and clock --lock low locks the GPU's clocks at the pair it picks as root:
- * an output no test thought of must neither overrun a buffer nor give a pair the GPU doesn't
- * list (C2, C5). It runs in the test fuzz and in tools/fuzz.sh, as fuzz.h says.
+ * shows these values, and clock --lock low, which runs as root, locks the GPU's clocks at the pair
+ * it picks: an output no test thought of must neither overrun a buffer nor give a pair the GPU
+ * doesn't list (C2, C5). It runs in the test fuzz and in tools/fuzz.sh, as fuzz.h says.
  *
  * @see nvidia.h
  *
