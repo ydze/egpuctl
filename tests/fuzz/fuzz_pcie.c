@@ -160,7 +160,7 @@ static size_t config_length;
 }
 
 /**
- * @brief Finds a capability as libpci 3.15 follows its lists.
+ * @brief Finds a capability as libpci 3.15 does, by following the device's lists.
  *
  * @details Follows the normal capabilities from 0x34 while the Status register says there are
  * any, and, if they hold a PCI Express capability, the extended ones from 0x100; each list stops

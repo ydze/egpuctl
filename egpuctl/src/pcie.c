@@ -108,9 +108,9 @@ static struct pci_access *libpci;
  * @brief Stops egpuctl with libpci's error message, as a failure with the result code pci-error.
  *
  * @details Formats libpci's message and fails with it; a message too long for its buffer is cut,
- * and says so (C2). As egpuctl uses libpci, its only error is running out of memory, and libpci
- * expects this handler not to return. It is needed because libpci's own handler would print to
- * stderr and exit by itself, outside egpuctl's output and result codes. Its noreturn is GNU's,
+ * and says so (C2). With the calls egpuctl makes, libpci's only error is running out of memory, and
+ * libpci expects this handler not to return. It is needed because libpci's own handler would print
+ * to stderr and exit by itself, outside egpuctl's output and result codes. Its noreturn is GNU's,
  * not C23's, because libpci's pointer to it has that as part of its type, which clang checks. It
  * is used by libpci when it meets an error.
  *
@@ -148,11 +148,11 @@ static struct pci_access *libpci;
 /**
  * @brief Gives libpci's state, opening libpci on the first call.
  *
- * @details Opens libpci with its sysfs method alone, as /sys/bus/pci: left to choose, libpci
- * could fall back to I/O ports or /dev/mem, past the kernel. It isn't opened writeable: a read
- * opens a device's config file read-only, and only a write, pci_write_word() or pci_write_long(),
- * has libpci open it for writing. It is needed so that libpci is set up once, with egpuctl's
- * handlers, before any access. It is used at the start of every read and write.
+ * @details Opens libpci with its sysfs method alone, which uses /sys/bus/pci: left to choose,
+ * libpci could fall back to I/O ports or /dev/mem, past the kernel. It isn't opened writeable: a
+ * read opens a device's config file read-only, and only a write, pci_write_word() or
+ * pci_write_long(), has libpci open it for writing. It is needed so that libpci is set up once,
+ * with egpuctl's handlers, before any access. It is used at the start of every read and write.
  *
  * @return libpci's state. Should libpci be out of memory, egpuctl stops instead.
  */
@@ -207,7 +207,7 @@ void pcie_close(void)
 /**
  * @brief Gives libpci's device for @p address.
  *
- * @details Splits the address into its domain, bus, device and function. libpci doesn't look
+ * @details Splits the address into its domain, bus, device and function. libpci doesn't check
  * whether the device is there; its config file is opened at the first read. It is needed because
  * libpci names a device by those numbers. It is used at the start of every read and write.
  *
@@ -260,8 +260,8 @@ void pcie_close(void)
  * @brief Finds the capability for @p place: where it starts, and where the part of the
  * configuration space it must lie in ends.
  *
- * @details libpci follows the device's own pointers to the capability, and one that points
- * outside its part, into the header say, is malformed: no register of it is there. A device
+ * @details libpci follows the device's own pointers to the capability, and one that points outside
+ * its part, such as into the header, is malformed: no register of it is there. A device
  * without the capability is told from one that doesn't answer by its Vendor ID. It is needed so
  * that a register is read only where it can be. It is used for every register outside the
  * header.
@@ -272,7 +272,7 @@ void pcie_close(void)
  * @param[out] end     Receives where its part of the configuration space ends.
  *
  * @retval PCIE_OK          The capability starts at @p start, before @p end.
- * @retval PCIE_ABSENT      The device answers, but hasn't the capability.
+ * @retval PCIE_ABSENT      The device answers, but doesn't have the capability.
  * @retval PCIE_UNREADABLE  The device doesn't answer, or the capability lies outside its part.
  */
 [[nodiscard]] static enum pcie_status find(struct pci_dev *device, enum place place, unsigned *start, unsigned *end)
@@ -303,7 +303,7 @@ void pcie_close(void)
  *                     success.
  *
  * @retval PCIE_OK          The register is at @p pos.
- * @retval PCIE_ABSENT      The device answers, but hasn't the register's capability.
+ * @retval PCIE_ABSENT      The device answers, but doesn't have the register's capability.
  * @retval PCIE_UNREADABLE  The device doesn't answer, or the capability is malformed.
  */
 [[nodiscard]] static enum pcie_status locate(struct pci_dev *device, enum pcie_reg reg, unsigned *pos)

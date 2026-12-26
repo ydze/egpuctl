@@ -4,7 +4,7 @@
  * a device that doesn't answer (H3), and put in words.
  *
  * @details Reads the registers egpuctl uses, each at its width; writes the three the lock writes,
- * as setpci's masked writes do; and puts their values in words, and writes in setpci's notation.
+ * as setpci's masked writes do; and gives their values in words, and a write in setpci's notation.
  * libpci reads a device's configuration space from /sys/bus/pci/devices/ADDRESS/config, where the
  * kernel gives it to root, and finds the device's capabilities in it. Each read is done afresh:
  * libpci looks for the capability again, then reads the register, so a device that went away reads
@@ -63,7 +63,7 @@ constexpr unsigned PCIE_REG_COUNT = PCIE_REG_L1SS_CONTROL_1 + 1;
 enum pcie_status {
     /** Read, or written. */
     PCIE_OK,
-    /** The device answers, but hasn't the register's capability. */
+    /** The device answers, but doesn't have the register's capability. */
     PCIE_ABSENT,
     /**
      * The device doesn't answer: the read failed or gave all ones, which is what a device that
@@ -80,15 +80,15 @@ enum pcie_status {
  * @details Finds the register's capability afresh, then reads the register at its width (H2). A
  * device that doesn't answer gives all ones, and so does a read libpci couldn't make, so all ones
  * is never taken for a value (H3). It is needed so that egpuctl only ever acts on a value the
- * device holds now. It is used for every register egpuctl looks at: in link's checks and steps,
- * in status, and when the lock record is checked.
+ * device holds now. It is used for every register egpuctl looks at: in link's checks and steps, in
+ * clock's checks, in status, and when the lock record is checked.
  *
  * @param[in]  address  The device's PCI address.
  * @param[in]  reg      The register.
  * @param[out] value    Receives the register's value; 0 unless the read worked.
  *
  * @retval PCIE_OK          The value is in @p value.
- * @retval PCIE_ABSENT      The device answers, but hasn't the register's capability.
+ * @retval PCIE_ABSENT      The device answers, but doesn't have the register's capability.
  * @retval PCIE_UNREADABLE  @p address isn't a PCI address, the device doesn't answer, or its
  *                          capability is malformed.
  */
@@ -112,7 +112,7 @@ enum pcie_status {
  * @param[out] written  Receives the value written, as the lock record keeps it; 0 if none was.
  *
  * @retval PCIE_OK            The register was written with @p written.
- * @retval PCIE_ABSENT        Not written: the device hasn't the register's capability.
+ * @retval PCIE_ABSENT        Not written: the device doesn't have the register's capability.
  * @retval PCIE_UNREADABLE    Not written: the device doesn't answer, as pcie_read() reports it.
  * @retval PCIE_WRITE_FAILED  The write failed, or @p reg isn't one egpuctl writes.
  *
@@ -214,8 +214,8 @@ void pcie_write_text(char text[static PCIE_TEXT_SIZE], enum pcie_reg reg, uint32
  * @brief Writes a link speed in words: "16GT/s (Gen4)".
  *
  * @details Names the generations 1 to 5; any other speed is "unknown (N)". It is needed so that
- * every message shows a speed alike, as a rate and its generation. It is used for the speed to
- * lock at, the speed a link trained at, the highest speeds of the GPU and the port, and a link's
+ * every message shows a speed the same way, as a rate and its generation. It is used for the speed
+ * to lock at, the speed a link trained at, the highest speeds of the GPU and the port, and a link's
  * target speed.
  *
  * @param[out] text   Receives the words.
@@ -289,9 +289,9 @@ void pcie_l1ss_text(char text[static PCIE_TEXT_SIZE], uint32_t control_1);
  * @brief Reads the Device/Port Type of the device at @p address.
  *
  * @details Reads PCI Express Capabilities and takes its Device/Port Type field. It is needed to
- * check that the port above the GPU is a switch downstream port, where the lock goes, and to find
- * the links on the path. It is used in link's checks, before link --lock's steps that write
- * (H1), and when link --lock turns off ASPM on each link.
+ * check that the port above the GPU is a switch downstream port, as an eGPU's is, and to find
+ * the links on the path. It is used in link's checks, each time the target is checked again before
+ * a write (H1), and when link --lock turns off ASPM on each link.
  *
  * @param[in]  address  The device's PCI address.
  * @param[out] type     Receives the Device/Port Type; set only on success.
@@ -330,7 +330,7 @@ void pcie_l1ss_text(char text[static PCIE_TEXT_SIZE], uint32_t control_1);
 [[nodiscard]] unsigned pcie_current_speed(const char address[static PCI_ADDRESS_SIZE]);
 
 /**
- * @brief Writes a Link Status already read in words, or the word for one that couldn't be.
+ * @brief Writes in words a Link Status already read, or the word for one that couldn't be read.
  *
  * @details With @p status PCIE_OK, writes as pcie_link_text() does; otherwise "unreadable". It is
  * needed so that a register read once can be both judged and shown. It is used when link and
@@ -343,7 +343,7 @@ void pcie_l1ss_text(char text[static PCIE_TEXT_SIZE], uint32_t control_1);
 void pcie_link_words(char text[static PCIE_TEXT_SIZE], enum pcie_status status, uint32_t link_status);
 
 /**
- * @brief Writes a Link Control 2 already read in words, or the words for one that couldn't be.
+ * @brief Writes in words a Link Control 2 already read, or the words for one that couldn't be read.
  *
  * @details With @p status PCIE_OK, writes as pcie_lnkctl2_text() does; otherwise "LnkCtl2
  * unreadable". It is needed so that a register read once can be both judged and shown. It is used
@@ -356,8 +356,8 @@ void pcie_link_words(char text[static PCIE_TEXT_SIZE], enum pcie_status status, 
 void pcie_lnkctl2_words(char text[static PCIE_TEXT_SIZE], enum pcie_status status, uint32_t link_control_2);
 
 /**
- * @brief Writes the ASPM Control of a Link Control already read in words, or the words for one
- * that couldn't be.
+ * @brief Writes in words the ASPM Control of a Link Control already read, or the words for one that
+ * couldn't be read.
  *
  * @details With @p status PCIE_OK, writes as pcie_aspm_text() does; otherwise "ASPM ?". It is
  * needed so that a register read once can be both judged and shown. It is used when link and
@@ -370,8 +370,8 @@ void pcie_lnkctl2_words(char text[static PCIE_TEXT_SIZE], enum pcie_status statu
 void pcie_aspm_words(char text[static PCIE_TEXT_SIZE], enum pcie_status status, uint32_t link_control);
 
 /**
- * @brief Writes an L1 PM Substates Control 1 already read in words, or the words for one that
- * couldn't be.
+ * @brief Writes in words an L1 PM Substates Control 1 already read, or the words for one that
+ * couldn't be read.
  *
  * @details With @p status PCIE_OK, writes as pcie_l1ss_text() does; otherwise "no L1 substates",
  * for a device without the capability, and for one that doesn't answer too. It is needed so that a

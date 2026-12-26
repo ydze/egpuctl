@@ -4,13 +4,13 @@
  * written, the parsers and paths.
  *
  * @details Makes files, folders, links and a FIFO in a scratch folder in /tmp and reads them
- * through sysfs.c: values that just fit their buffer and one byte more, a NUL inside a value, a
- * folder, a link, a FIFO and a file that can't be read; a procfs file, which says it is empty;
- * what is at each path; where links point; sysfs_write(), whose value replaces what was there
- * whole and never goes through a link, into a folder or a FIFO, into a new file, or in part at a
- * file size limit; then the parsers on every form the kernel writes and many it doesn't, and
- * paths that just fit and one byte more. It is needed because egpuctl, as root, decides from
- * these values which devices to write, and writes power/control through this code: a value cut
+ * through sysfs.c: values that just fit their buffer and ones a byte longer, a NUL inside a value,
+ * a folder, a link, a FIFO and a file that can't be read; a procfs file, which says it is empty;
+ * what is at each path; where links point; sysfs_write(), which replaces all that was there with
+ * the value, never writes through a link, into a folder or a FIFO, or into a new file, and reports
+ * a write that stops partway; then the parsers on every form the kernel writes and many it doesn't,
+ * and paths that just fit and one a byte longer. It is needed because egpuctl, as root, decides
+ * from these values which devices to write, and writes power/control through this code: a value cut
  * short, or a file that isn't what it should be, must be an error (C2). It runs as CTest's test
  * sysfs; the check fakesys reads the reference through sysfs.c.
  *
@@ -194,8 +194,9 @@ int main(void)
         abort();
     }
 
-    // Reading. Only the kernel's one line break goes; a value just fits with its NUL, and one
-    // byte more is too long, the line break needing room too; a file in the path is ENOTDIR.
+    // Reading: only the kernel's one line break is removed; a value fits where its line break, if
+    // it has one, and its NUL fit too, and one a byte longer is too long; a path that goes through
+    // a file gives ENOTDIR.
     MAKE("vendor", "0x10de\n");
     MAKE("class", "0x030000\n");
     MAKE("empty", "");
@@ -283,7 +284,7 @@ int main(void)
     CHECK(sysfs_link_name(at("vendor"), name, sizeof name) == SYSFS_UNREADABLE);
     CHECK(sysfs_link_name(at("missing"), name, sizeof name) == SYSFS_MISSING);
 
-    // Writing, as the lock writes on to power/control: the value replaces what was there, whole,
+    // Writing, as the lock writes "on" to power/control: the value replaces what was there, whole,
     // so the file holds "on\n" alone, without the "o\n" left of "auto\n".
     MAKE("control", "auto\n");
     CHECK(sysfs_write(at("control"), "on\n"));

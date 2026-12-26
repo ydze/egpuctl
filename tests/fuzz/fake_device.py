@@ -9,8 +9,8 @@ tools/fuzz.sh, through check_fuzz.py.
 
 Usage: fake_device.py COMMAND [ARGS...]
 
-COMMAND's output passes through. Exits with COMMAND's exit code, or with 1 if anything reached
-the fake journal, as nothing should: libpci logs nothing.
+COMMAND's output passes through. Exits with COMMAND's exit code, or with 1 where that is 0 but
+something reached the fake journal, as nothing should: libpci logs nothing.
 
 Author: Claude Code (Anthropic)
 Reviewer: Yuriy Dzera

@@ -7,8 +7,8 @@
  * links to under /sys/devices for its path. The GPUs found are kept sorted by address, so what
  * egpuctl lists doesn't depend on the order the folder is read in. Keeping the search in one file
  * is needed so that every command finds the GPU the same way, and a review finds each test in one
- * place. It runs at the start of link, clock and status, and again when link --lock checks the
- * target (H1).
+ * place. It runs at the start of link, clock and status, and again when link --lock or link
+ * --unlock checks the target (H1).
  *
  * @see egpu.h
  *
@@ -108,10 +108,10 @@ static void add_gpu(struct egpu *egpu, const char address[static PCI_ADDRESS_SIZ
  *
  * @details Reads every entry of the folder, adds each NVIDIA GPU to egpu->gpus, and takes the GPU
  * into egpu->gpu if it is the only one. A folder that couldn't be read to its end may hide a GPU,
- * so it counts as none. It is needed because without --gpu, egpuctl works on the one NVIDIA GPU
- * there is. It is used by egpu_find() when no --gpu is given.
+ * so then none counts as found. It is needed because without --gpu, egpuctl works on the one NVIDIA
+ * GPU there is. It is used by egpu_find() when no --gpu is given.
  *
- * @param[in,out] egpu  Receives the GPUs found and, if there is one, the GPU.
+ * @param[in,out] egpu  Receives the GPUs found and, if there is only one, the GPU.
  *
  * @retval EGPU_FOUND         The one GPU is in egpu->gpu.
  * @retval EGPU_NO_GPU        None was found, or the folder couldn't be read to its end.

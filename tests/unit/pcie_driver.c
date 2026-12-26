@@ -83,12 +83,12 @@ static int open_files(void)
 /**
  * @brief Gives the word the driver prints for how a read or a write ended.
  *
- * @details Maps each enum pcie_status to a word of its own. It is needed so that the check reads
- * a register that gave no value by the reason. It is used for every read or write that failed.
+ * @details Maps each enum pcie_status to a word of its own. It is needed so that the check can tell
+ * why a register gave no value. It is used for every read or write that failed.
  *
  * @param[in] status  How the read or the write ended.
  *
- * @return "ok", "absent", "unreadable" or "failed"; "?" for a value the enum hasn't.
+ * @return "ok", "absent", "unreadable" or "failed"; "?" for a value the enum doesn't have.
  */
 static const char *status_name(enum pcie_status status)
 {

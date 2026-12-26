@@ -141,9 +141,9 @@ enum sysfs_kind {
  *
  * @details Reads the file at @p path as sysfs_read() does and parses its text with
  * sysfs_parse_hex(): "0x" and lowercase hexadecimal digits, as the kernel writes them, up to
- * @p max. It is needed because egpuctl tells the GPU and its functions from other devices by
- * these numbers, and a number read wrong would make it pick the wrong device. It is used when
- * egpuctl looks for the eGPU among the PCI devices.
+ * @p max. It is needed because egpuctl tells the GPU from other devices by these numbers, and a
+ * number read wrong would make it pick the wrong device. It is used when egpuctl looks for the eGPU
+ * among the PCI devices.
  *
  * @param[in]  path   Absolute path of the file.
  * @param[in]  max    Largest value accepted.
@@ -160,8 +160,8 @@ enum sysfs_kind {
  *
  * @details Reads the file at @p path as sysfs_read() does and accepts exactly "Y" or "N", as the
  * kernel writes a boolean parameter. It is needed so that a parameter that can't be read, or
- * holds anything else, is told apart from "N". It is used in the checks before link locks or
- * unlocks, which warn when thunderbolt's CLx low-power states are on.
+ * holds anything else, is told apart from "N". It is used in the checks of link --lock, which warn
+ * when thunderbolt's CLx low-power states are on.
  *
  * @param[in]  path   Absolute path of the parameter's file.
  * @param[out] value  Receives true for "Y" and false for "N"; set only on success.
@@ -173,7 +173,7 @@ enum sysfs_kind {
 [[nodiscard]] enum sysfs_status sysfs_read_yes_no(const char *path, bool *value);
 
 /**
- * @brief Tells what is at @p path: nothing, a regular file, a directory, a link or else.
+ * @brief Tells what is at @p path: nothing, a regular file, a directory, a link or something else.
  *
  * @details Looks at @p path with lstat(), or with stat() when @p follow_link is set, and maps the
  * file's type to an enum sysfs_kind. It is needed because the kernel shows a device or a loaded

@@ -7,7 +7,7 @@ Part 1, practices (`docs/plan/next.md`), one item at a time; the first is Englis
 - Looks for: sentences that are unclear or wrong, in what egpuctl prints, in the docs and in the comments; a wrong fact found on the way counts too.
 - Not a finding: a sentence that is only plain, or that could be put another way.
 - Fixed in its batch: the user asked for the fixes with the item, so a batch is read, fixed, checked and shown as one change, with no list of findings first.
-- Found often, so looked for in the batches left: "but for a plan" (except for one), "hasn't the parameters", "a link, say", "as ever", "a line break more" (an extra one), "its speed" where it can be the GPU's or the link's, "last word" (the last thing a run does), "one more" (a byte longer).
+- Found often, so looked for in the batches left: "but for a plan" (except for one), "hasn't the parameters", "a link, say", "as ever", "a line break more" (an extra one), "its speed" where it can be the GPU's or the link's, "last word" (the last thing a run does), "one more" (a byte longer), "or else" at a sentence's end (or something else), "each of its own size" (allocated at exactly its size).
 - Out of date in some comments, so looked for too: the check `run`, now `lock`, and `status` as a reader of the kernel log, which only `link --lock` reads.
 - Left out: `tests/expected/`, as its files hold only what `egpuctl/src/texts.h` prints, and `tests/fakesystem/supported-clocks.csv`, which is numbers.
 
@@ -17,7 +17,7 @@ Part 1, practices (`docs/plan/next.md`), one item at a time; the first is Englis
 | 2 | CLAUDE.md, README.md, `.claude/`; in `docs/`: its own files, `plan/`, `requirements/`, `hardware/`, `interface/` | 111 | Yes |
 | 3 | In `docs/`: `helper/`, `commands/`, `build/`, `testing/`, `tray/` | 137 | Yes |
 | 4 | `lock.*`, `link.*`, `clock.*`, `nvidia.*`, `kmsg.*`, `signals.*`, `runlock.*`, with their unit tests and fuzz targets | 170 | Yes |
-| 5 | `pcie.*`, `pcie_regs.h`, `egpu.*`, `sysfs.*`, with theirs and their drivers | 174 | |
+| 5 | `pcie.*`, `pcie_regs.h`, `egpu.*`, `sysfs.*`, with theirs and their drivers | 174 | Yes |
 | 6 | `record.*`, `json.*`, `output.*`, with theirs and the output driver | 205 | |
 | 7 | `args.*`, `main.c`, `exit_codes.h`, `status.*`, `blocks.*`, `files.*`, `grub.*`, `host.*`, `program.*` | 163 | |
 | 8 | The unit tests and fuzz targets of batch 7, and the rest of `tests/unit/` and `tests/fuzz/` | 186 | |

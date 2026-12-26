@@ -4,10 +4,10 @@
  * path, and addresses joined for a message.
  *
  * @details Gives egpu_parse_path() the paths realpath() gives on the reference, paths whose parts
- * aren't all PCI addresses, paths realpath() never gives, and the deepest path that fits, and
- * one device more; then joins addresses with egpu_join(), to the longest list that fits its
- * buffer. It is needed because egpuctl finds the port above the GPU, and every device it turns
- * runtime power management off on, from this path alone: an address read wrong, or a path cut
+ * aren't all PCI addresses, paths realpath() never gives, the deepest path that fits, and one a
+ * device deeper; then joins addresses with egpu_join(), to the longest list that fits its
+ * buffer. It is needed because egpuctl finds the port above the GPU, and every device whose runtime
+ * power management it turns off, from this path alone: an address read wrong, or a path cut
  * short, would make it write the registers of another device (C2). It runs as CTest's test egpu;
  * the check discover tests finding the eGPU itself, on fake systems.
  *

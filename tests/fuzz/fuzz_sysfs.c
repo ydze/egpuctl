@@ -4,13 +4,13 @@
  * link made from the input.
  *
  * @details Checks sysfs_parse_hex(), sysfs_parse_yes_no() and sysfs_lockdown_blocks_writes() on
- * the input as text, each against a naive version; then writes the input to a file and makes a
- * link to it as text in a scratch folder in /tmp, and checks sysfs_read(), sysfs_read_hex(),
- * sysfs_read_yes_no() and sysfs_link_name() on them, into buffers of several sizes, each of its
- * own size. It is needed because egpuctl reads the PCI devices' attributes, the driver bound to
- * the GPU and the kernel's settings through these functions as root, and a file or a link no test
- * thought of must neither overrun a buffer nor read wrong (C2, C5). It runs in the test fuzz and
- * in tools/fuzz.sh, as fuzz.h says.
+ * the input as text, each against a naive version; then, in a scratch folder in /tmp, writes the
+ * input to a file and makes a link that points to the input as text, and checks sysfs_read(),
+ * sysfs_read_hex(), sysfs_read_yes_no() and sysfs_link_name() on them, into buffers of several
+ * sizes, each allocated at exactly its size. It is needed because egpuctl reads the PCI devices'
+ * attributes, the driver bound to the GPU and the kernel's settings through these functions as
+ * root, and a file or a link no test thought of must neither overrun a buffer nor read wrong (C2,
+ * C5). It runs in the test fuzz and in tools/fuzz.sh, as fuzz.h says.
  *
  * @see sysfs.h
  *
@@ -32,7 +32,7 @@ static char folder[] = "/tmp/egpuctl-fuzz-sysfs.XXXXXX";
 /** @brief The file the input is written to, in the scratch folder. */
 static char file_path[sizeof folder + 8];
 
-/** @brief The link to the input as text, in the scratch folder. */
+/** @brief The link that points to the input as text, in the scratch folder. */
 static char link_path[sizeof folder + 8];
 
 /**
@@ -104,7 +104,7 @@ int LLVMFuzzerInitialize(int *, char ***)
 }
 
 /**
- * @brief The test of the kernel's lockdown, by a search of its own.
+ * @brief sysfs_lockdown_blocks_writes() written another way.
  *
  * @details Looks for "[integrity]" or "[confidentiality]" anywhere in the text, one after the
  * other, as grep would. It is needed as the naive version sysfs_lockdown_blocks_writes() is
@@ -212,10 +212,11 @@ static void write_file(const uint8_t *data, size_t size)
 /**
  * @brief Checks sysfs_read() and the values read with it on the input as a file.
  *
- * @details Reads the file into buffers of several sizes, each of its own size, and checks the
- * result and the text against naive_read(); a buffer of size 0 must stay untouched. Then reads it
- * as egpu.c and lock.c read values, as hex and as Y or N. It is needed because every attribute
- * egpuctl reads comes through sysfs_read(). It runs for each input, after check_parsers().
+ * @details Reads the file into buffers of several sizes, each allocated at exactly its size, and
+ * checks the result and the text against naive_read(); a buffer of size 0 must stay untouched. Then
+ * reads it as egpu.c and lock.c read values, as hex and as Y or N. It is needed because every
+ * attribute egpuctl reads comes through sysfs_read(). It runs for each input, after
+ * check_parsers().
  *
  * @param[in] data  The input.
  * @param[in] size  Its size in bytes.
@@ -225,7 +226,7 @@ static void check_read(const uint8_t *data, size_t size)
     write_file(data, size);
     const size_t sizes[] = { 0, 1, 2, 3, 8, 32, size, size + 1, size + 2, 4096 };
     for (size_t i = 0; i < sizeof sizes / sizeof sizes[0]; i++) {
-        // So that a buffer of size 0 is one that mustn't be touched
+        // For size 0, a buffer of one byte, which must stay as it is
         char *text = fuzz_copy("Z", 1);
         if (sizes[i] > 0) {
             free(text);
@@ -268,9 +269,9 @@ static void check_read(const uint8_t *data, size_t size)
  * @brief Checks sysfs_link_name() on a link to @p target.
  *
  * @details Makes the link, if one can be made, and reads its name into buffers of several sizes,
- * each of its own size: the last part of where it points, its trailing slashes aside, or too
- * long, or malformed where there is no such part; a buffer of size 0 must stay untouched. It is
- * needed because link names the driver bound to the GPU from its link in sysfs. It runs for each
+ * each allocated at exactly its size: the last part of where it points, its trailing slashes aside,
+ * or too long, or malformed where there is no such part; a buffer of size 0 must stay untouched. It
+ * is needed because link names the driver bound to the GPU from its link in sysfs. It runs for each
  * input, last.
  *
  * @param[in] target  The input as text, which the link points to.
@@ -278,7 +279,7 @@ static void check_read(const uint8_t *data, size_t size)
 static void check_link(const char *target)
 {
     (void)unlink(link_path);
-    // No such link can be made
+    // A target no link can have
     if (target[0] == '\0' || strlen(target) >= PATH_MAX || symlink(target, link_path) != 0) {
         return;
     }

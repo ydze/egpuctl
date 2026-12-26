@@ -7,8 +7,8 @@
  * hex16 and hex24 (sysfs_read_hex() up to 0xffff and 0xffffff, as for a vendor and a class),
  * yes-no (sysfs_read_yes_no()), lockdown (whether the lockdown file's text blocks register
  * writes), kind and kind-follow (sysfs_kind()) and link-name (sysfs_link_name()). It is needed so
- * that the check can see sysfs.c read the reference through the real paths, as egpuctl reads
- * the real one. It runs only from check_fakesys.py, on a fake system, as CTest's test fakesys.
+ * that the check can see sysfs.c read the reference through the real paths, as egpuctl reads the
+ * real system. It runs only from check_fakesys.py, on a fake system, as CTest's test fakesys.
  *
  * @par Usage
  * @verbatim
@@ -37,7 +37,7 @@
  * @param[in] status  How the read ended.
  *
  * @return "ok", "missing", "unreadable", "too-long" or "malformed"; "?" for a value the enum
- *         hasn't.
+ *         doesn't have.
  */
 static const char *status_name(enum sysfs_status status)
 {
@@ -59,7 +59,7 @@ static const char *status_name(enum sysfs_status status)
  *
  * @param[in] kind  What sysfs_kind() found.
  *
- * @return "absent", "file", "directory", "link" or "other"; "?" for a value the enum hasn't.
+ * @return "absent", "file", "directory", "link" or "other"; "?" for a value the enum doesn't have.
  */
 static const char *kind_name(enum sysfs_kind kind)
 {

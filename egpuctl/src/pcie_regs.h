@@ -32,15 +32,15 @@
 
 /**
  * @name Configuration space
- * The sizes of its parts, each counted from its start: the header, the PCI-compatible part, then
- * the extended configuration space.
+ * The sizes of its parts, each counted from the start of the space: the header, the PCI-compatible
+ * part, then the extended configuration space.
  */
 /** @{ */
 /** The header, the same in every device; the capabilities follow it. */
 constexpr unsigned PCIE_CONFIG_HEADER_SIZE = 0x40;
 /** The PCI-compatible part, where the PCI Express capability lies. */
 constexpr unsigned PCIE_CONFIG_COMPATIBLE_SIZE = 0x100;
-/** All of it: the extended configuration space, where the extended capabilities lie, follows. */
+/** All of it, with the extended configuration space, where the extended capabilities lie. */
 constexpr unsigned PCIE_CONFIG_SIZE = 0x1000;
 /** @} */
 

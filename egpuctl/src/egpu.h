@@ -5,12 +5,12 @@
  *
  * @details Finds the one NVIDIA GPU on the PCI bus, or the one --gpu names, lists the functions of
  * its device, and works out the PCI path from it up to the root port, whose second device is the
- * port right above the GPU, where the lock goes. It all comes from sysfs: /sys/bus/pci/devices has
- * an entry for every PCI device, named by its address, with the device's vendor and class in it,
- * and each entry links to the device's folder under /sys/devices, whose path runs through every
- * bridge above the device. It is needed because every register egpuctl reads or writes belongs to
- * the GPU or to a device on that path. It is used at the start of link, clock and status, before
- * they look at the hardware.
+ * port right above the GPU: the lock goes on both. It all comes from sysfs: /sys/bus/pci/devices
+ * has an entry for every PCI device, named by its address, with the device's vendor and class in
+ * it, and each entry links to the device's folder under /sys/devices, whose path runs through every
+ * bridge above the device. It is needed because every register egpuctl reads or writes belongs to a
+ * device on that path, the GPU included, or to another function of one. It is used at the start of
+ * link, clock and status, before they look at the hardware.
  *
  * @par The path on the user's computer
  * The GPU's folder under /sys/devices, and what each device on its path is:
@@ -108,8 +108,8 @@ enum egpu_result {
  * search wouldn't count. Then it checks that the GPU is on the bus, lists its device's functions,
  * and takes the PCI path from the end of its resolved sysfs path. It is needed because every
  * command that looks at the hardware works on that GPU and the devices above it. It is used at the
- * start of link, clock and status, and by link --lock again to check that the GPU and the port
- * above it are still the same (H1).
+ * start of link, clock and status, and again by link --lock and link --unlock to check that the GPU
+ * and the port above it are still the same (H1).
  *
  * @param[in]  address  --gpu's address, as args_parse() checked it, or "" to search the bus.
  * @param[out] egpu     Receives what was found; after a failure, what egpu_fail() needs.
@@ -139,8 +139,8 @@ enum egpu_result {
  *
  * @details Looks in /sys/bus/pci/devices for functions 0 to 7 of the device, the device itself
  * included, and gives those that are there in order. It is needed because a device can have other
- * functions, such as the GPU's audio, which link --lock keeps awake and turns ASPM off on along
- * with the device. It is used when egpu_find() finds the eGPU, and when link --lock turns off ASPM
+ * functions, such as the GPU's audio, and link --lock has to keep them awake and turn their ASPM
+ * off too. It is used when egpu_find() finds the eGPU, and when link --lock turns off ASPM
  * on each link of the path, for the device below each port.
  *
  * @param[in]  address    Any function of the device.
