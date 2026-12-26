@@ -1,6 +1,6 @@
 command: egpuctl link --lock 4 --json
 exit: 1
-result: false gpu-changed The GPU 0000:03:00.0 went away or came back since the checks. Nothing more is written, and the driver was NOT loaded. Run it again once the box has settled.
+result: false gpu-changed The GPU 0000:03:00.0 has gone away or come back since the checks. Nothing more was written, and the driver was NOT loaded. Run the command again once the box has settled.
 steps: 5
 timeline:
   run     udevadm settle --timeout=10
@@ -10,7 +10,7 @@ timeline:
   run     modprobe --show-depends nvidia_drm
   run     modprobe --show-depends nvidia_uvm
   info    GPU 0000:03:00.0 (functions: 0000:03:00.0 0000:03:00.1)
-  info    Path from GPU to the computer: 0000:03:00.0 0000:02:00.0 0000:01:00.0 0000:00:01.1
+  info    Path from the GPU to the computer: 0000:03:00.0 0000:02:00.0 0000:01:00.0 0000:00:01.1
   info    • Before
   info    GPU link now: 16GT/s (Gen4) x4   (GPU max 32GT/s (Gen5), port max 16GT/s (Gen4))
   info    0000:02:00.0: target 16GT/s (Gen4), autonomous speed changes on; ASPM off; no L1 substates
@@ -36,10 +36,10 @@ timeline:
   hw      the box drops off the bus and comes back: new devices, their registers as they start out
   run     journalctl --sync
   run     sync
-  fail    The GPU 0000:03:00.0 went away or came back since the checks. Nothing more is written, and the driver was NOT loaded. Run it again once the box has settled.
+  fail    The GPU 0000:03:00.0 has gone away or come back since the checks. Nothing more was written, and the driver was NOT loaded. Run the command again once the box has settled.
   run     journalctl --sync
   run     sync
-lock record: {"v":1,"version":"1.0.0-dev","time":"<time>","uptime":"<uptime>","gpu":"0000:03:00.0","inode":"<inode>","port":"0000:02:00.0","gen":4,"clocks":"none","ok":false,"code":"gpu-changed","text":"The GPU 0000:03:00.0 went away or came back since the checks. Nothing more is written, and the driver was NOT loaded. Run it again once the box has settled.","port_lnkctl2":36,"gpu_lnkctl2":36}
+lock record: {"v":1,"version":"1.0.0-dev","time":"<time>","uptime":"<uptime>","gpu":"0000:03:00.0","inode":"<inode>","port":"0000:02:00.0","gen":4,"clocks":"none","ok":false,"code":"gpu-changed","text":"The GPU 0000:03:00.0 has gone away or come back since the checks. Nothing more was written, and the driver was NOT loaded. Run the command again once the box has settled.","port_lnkctl2":36,"gpu_lnkctl2":36}
 files changed:
   run/egpuctl: folder 755
   run/egpuctl/lock: a text file 600

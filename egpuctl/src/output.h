@@ -80,12 +80,12 @@ enum result_code {
     RESULT_GPU_BOUND,
     /** port-unreadable: "Cannot read the PCIe capability of ...". */
     RESULT_PORT_UNREADABLE,
-    /** not-switch-port: "... not an eGPU switch port. Stopping...". */
+    /** not-switch-port: "..., the port above the GPU, is not an eGPU switch port ...". */
     RESULT_NOT_SWITCH_PORT,
     /** gen-too-high: "Gen... is above what this link supports". */
     RESULT_GEN_TOO_HIGH,
     /**
-     * gpu-changed: "The GPU ... went away or came back since the checks", new in egpuctl: the
+     * gpu-changed: "The GPU ... has gone away or come back since the checks", new in egpuctl: the
      * target changed before a write (H1).
      */
     RESULT_GPU_CHANGED,
@@ -96,9 +96,12 @@ enum result_code {
     RESULT_WRITE_FAILED,
     /** gpu-lost-after-retrain: "The GPU did not come back ...". */
     RESULT_GPU_LOST_AFTER_RETRAIN,
-    /** lock-not-taken: "The link is at ...; the lock did not take". */
+    /** lock-not-taken: "The link is at ..., so the lock did not take effect". */
     RESULT_LOCK_NOT_TAKEN,
-    /** interrupted: "Stopped by SIGINT, held until the lock was done", new in egpuctl (R3). */
+    /**
+     * interrupted: "Stopped by SIGINT, which was held until the lock was done", new in egpuctl
+     * (R3).
+     */
     RESULT_INTERRUPTED,
     /** driver-load-failed: "Loading the nvidia module failed ...". */
     RESULT_DRIVER_LOAD_FAILED,

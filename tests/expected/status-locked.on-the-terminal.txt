@@ -3,7 +3,7 @@ exit: 0
 timeline:
   info    • Link lock
   info    In this boot: Setup finished: Gen4 lock, clocks=none (<uptime> s after boot)
-  info    The lock still applies: the same GPU, and Link Control 2 still holds it
+  info    The lock still applies: the GPU is the same, and Link Control 2 still holds the lock
   run     systemctl is-enabled supergfxd.service
   run     systemctl is-active supergfxd.service
   info    • Driver autoload blocks
@@ -16,7 +16,7 @@ timeline:
   info    The block works: modprobe would load none of nvidia, nvidia_modeset, nvidia_drm and nvidia_uvm (modprobe --show-depends)
   info    NVIDIA driver: loaded
   info    • eGPU link state
-  info    Path from GPU to the computer: 0000:03:00.0 0000:02:00.0 0000:01:00.0 0000:00:01.1
+  info    Path from the GPU to the computer: 0000:03:00.0 0000:02:00.0 0000:01:00.0 0000:00:01.1
   info    GPU link now: 16GT/s (Gen4) x4   (GPU max 32GT/s (Gen5), port max 16GT/s (Gen4))
   info    0000:02:00.0: target 16GT/s (Gen4), autonomous speed changes OFF; ASPM off; no L1 substates
   info    0000:03:00.0: target 16GT/s (Gen4), autonomous speed changes OFF; ASPM off; no L1 substates

@@ -229,7 +229,7 @@ static void check_writer(void)
     // A run that failed after the lock, and one that failed before it
     written.ok = false;
     (void)snprintf(written.code, sizeof written.code, "lock-not-taken");
-    (void)snprintf(written.text, sizeof written.text, "The link is at 32GT/s (Gen5); the lock did not take. The driver was NOT loaded.");
+    (void)snprintf(written.text, sizeof written.text, "The link is at 32GT/s (Gen5), so the lock did not take effect. The driver was NOT loaded.");
     written.port_lnkctl2 = 0x64;
     written.gpu_lnkctl2 = 0xffff;
     ROUND_TRIP(&written, &written);

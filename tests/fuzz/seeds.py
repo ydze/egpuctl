@@ -169,7 +169,7 @@ def records():
     """
     found = [
         ("locked", fakesys.record()),
-        ("failed after the lock", fakesys.record(ok=False, code="lock-not-taken", text="The link is at 32GT/s (Gen5); the lock did not take. The driver was NOT loaded.")),
+        ("failed after the lock", fakesys.record(ok=False, code="lock-not-taken", text="The link is at 32GT/s (Gen5), so the lock did not take effect. The driver was NOT loaded.")),
         ("failed before the lock", fakesys.record(ok=False, code="gpu-changed", port_lnkctl2=None, gpu_lnkctl2=None, text="The GPU 0000:03:00.0 went away\n\"?\"")),
         ("without the GPU", fakesys.record(ok=False, code="write-failed", gpu=None, inode=None, port=None, port_lnkctl2=None, gpu_lnkctl2=None)),
         ("from a later egpuctl", fakesys.record(more="a member this egpuctl doesn't know")),

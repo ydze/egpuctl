@@ -3,7 +3,7 @@ exit: 1
 timeline:
   run     udevadm settle --timeout=10
   info    • Checks
-  fail    0000:00:01.1 above the GPU is a root port, not an eGPU switch port. Stopping.
+  fail    0000:00:01.1, the port above the GPU, is not an eGPU switch port (its type: root port). Stopping.
   run     journalctl --sync
   run     sync
 lock record: as it was

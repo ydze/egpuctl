@@ -6,9 +6,9 @@
  * string literals, in groups by the command or the part of the program that shows them. The code
  * prints a text as a literal format string, so the compiler checks every placeholder against the
  * values printed with it (-Wformat); and the texts are compiled in because a program that runs as
- * root takes no instructions from files (S2). In one place, they can also be read and changed as
- * a whole, so that egpuctl speaks with one voice. It is used wherever egpuctl prints something: on
- * the terminal, in the journal and in JSON lines.
+ * root takes no instructions from files (S2). Having them all in one place also lets them be read
+ * and changed as a whole, so that egpuctl speaks with one voice. It is used wherever egpuctl
+ * prints something: on the terminal, in the journal and in JSON lines.
  *
  * @par Conventions
  * No text ends with a line break: the code that prints it adds one. In a text of several lines,
@@ -28,8 +28,8 @@
 
 /**
  * @name Help
- * The overview, then one text per command, each starting with its synopsis: what help, -h and
- * --help show, and COMMAND help.
+ * The overview, which help, -h and --help show, then one text per command, which COMMAND help
+ * shows; each command's text starts with its synopsis.
  */
 /** @{ */
 
@@ -57,33 +57,34 @@
     "sudo egpuctl link --plan lock GEN [--json] [--gpu ADDRESS] [--force]\n" \
     "sudo egpuctl link --plan unlock [--json] [--gpu ADDRESS] [--force]\n" \
     "\n" \
-    "--lock locks the eGPU's PCIe link, then loads the NVIDIA driver by hand. Run it\n" \
-    "after logging in, once the box has settled. In this order, it:\n" \
+    "--lock locks the eGPU's PCIe link, then loads the NVIDIA driver. Run it after\n" \
+    "logging in, once the box has settled. In this order, it:\n" \
     "  1. keeps every port on the eGPU path out of runtime suspend\n" \
     "  2. turns off ASPM and L1 substates on the eGPU's PCIe links\n" \
     "  3. locks the GPU link to one PCIe speed and disables autonomous speed changes\n" \
-    "    (Link Control 2), retrains it, and checks the GPU still answers\n" \
+    "    (Link Control 2), retrains it, and checks that the GPU still answers\n" \
     "  4. loads the driver with runtime D3 off and re-checks that nothing was undone\n" \
     "  5. turns on persistence mode, and leaves clocks and power at driver defaults\n" \
     "If a check before step 4 fails, it stops without loading the driver. Ctrl+C\n" \
-    "during step 3 or 4 waits until that step's checks are done, then stops the run\n" \
-    "there. It records how the run ended in /run/egpuctl/state.json, which 'egpuctl\n" \
-    "status' shows. Every message also goes to the journal (journalctl -t egpuctl).\n" \
+    "during step 3 or 4 stops the run only once that step's checks are done. How the\n" \
+    "run ended is recorded in /run/egpuctl/state.json, which 'egpuctl status' shows.\n" \
+    "Every message also goes to the journal (journalctl -t egpuctl).\n" \
     "\n" \
-    "--unlock puts Link Control 2 of the port and the GPU back at the PCIe defaults:\n" \
-    "each at its own top speed, autonomous speed changes allowed. It refuses while a\n" \
-    "driver is at work on the GPU, as the link could then change speed, which resets\n" \
-    "the computer: reboot to unlock it then. It doesn't retrain the link, which keeps\n" \
-    "its speed until it next trains. Ctrl+C waits until both are written. It records\n" \
-    "the unlock in /run/egpuctl/state.json, in place of the lock.\n" \
+    "--unlock sets Link Control 2 of the port and the GPU back to the PCIe defaults:\n" \
+    "each at its own top speed, with autonomous speed changes allowed. It refuses\n" \
+    "while a driver is at work on the GPU, because the unlocked link could change\n" \
+    "speed, which resets the computer; in that case, reboot to unlock the link. It\n" \
+    "doesn't retrain the link, which keeps its speed until it next trains. Ctrl+C no\n" \
+    "longer stops it once the writes begin. The unlock is recorded in\n" \
+    "/run/egpuctl/state.json, in place of the lock.\n" \
     "\n" \
     "--plan lock and --plan unlock do every check and show each register write\n" \
     "--lock or --unlock would make, with its old and new value, and the programs it\n" \
     "would run, but change nothing.\n" \
     "\n" \
     "  GEN\n" \
-    "    1, 2, 3 or 4: the PCIe generation to lock the link at; the link runs through\n" \
-    "    USB4, but its speed is PCIe's (4: 16 GT/s)\n" \
+    "    1, 2, 3 or 4: the PCIe generation to lock the link at (4 is 16 GT/s); the\n" \
+    "    link runs through USB4, but GEN is a PCIe generation, not a USB4 one\n" \
     "  --json\n" \
     "    print JSON lines instead of text (for egpuctl-tray)\n" \
     "  --gpu ADDRESS\n" \
@@ -97,22 +98,24 @@
     "sudo egpuctl clock --plan lock CLOCKS [--json] [--gpu ADDRESS]\n" \
     "sudo egpuctl clock --plan unlock [--json] [--gpu ADDRESS]\n" \
     "\n" \
-    "--lock locks the GPU's graphics clock and its memory clock with nvidia-smi, at\n" \
-    "clocks from the driver's own list of the clocks it supports: both, or neither,\n" \
-    "as it puts both back to the driver's defaults if either can't be locked.\n" \
-    "--unlock, as --lock none, puts both back to the driver's defaults. Run it once\n" \
-    "'egpuctl link --lock' has locked the link and loaded the driver. It stops if the\n" \
-    "driver isn't loaded, the GPU doesn't answer or the link isn't locked: waking the\n" \
-    "GPU on a link that isn't locked could reset the computer. Ctrl+C waits until\n" \
-    "both clocks are set. It records what it set in /run/egpuctl/clocks.json, which\n" \
-    "'egpuctl status' shows.\n" \
+    "--lock uses nvidia-smi to lock the GPU's graphics clock and memory clock at\n" \
+    "values from the driver's own list of supported clocks. It locks both or neither:\n" \
+    "if either can't be locked, it puts both back to the driver's defaults. --unlock\n" \
+    "puts both back to the driver's defaults, the same as --lock none.\n" \
+    "\n" \
+    "Run either one after 'egpuctl link --lock' has locked the link and loaded the\n" \
+    "driver. It stops if the driver isn't loaded, the GPU doesn't answer or the link\n" \
+    "isn't locked: waking the GPU on a link that isn't locked could reset the\n" \
+    "computer. Ctrl+C no longer stops it once it starts to set the clocks. What it\n" \
+    "set is recorded in /run/egpuctl/clocks.json, which 'egpuctl status' shows.\n" \
     "\n" \
     "--plan lock and --plan unlock do every check, read the driver's list, and show\n" \
     "the nvidia-smi calls --lock or --unlock would make, but change nothing.\n" \
     "\n" \
     "  CLOCKS\n" \
     "    low: the lowest memory clock the driver lists, and the lowest graphics clock\n" \
-    "    it lists with that one; none: the driver's defaults, as --unlock\n" \
+    "    it lists for that memory clock\n" \
+    "    none: the driver's defaults, the same as --unlock\n" \
     "  --json\n" \
     "    print JSON lines instead of text (for egpuctl-tray)\n" \
     "  --gpu ADDRESS\n" \
@@ -126,7 +129,7 @@
     "    the clocks the last 'egpuctl clock' set, from /run/egpuctl/clocks.json\n" \
     "  - a warning if supergfxd (ASUS GPU switching) is enabled or running\n" \
     "  - the driver autoload blocks: the boot blacklist, the block file in\n" \
-    "    /etc/modprobe.d and whether modprobe runs it (modprobe --show-depends),\n" \
+    "    /etc/modprobe.d and whether modprobe obeys it (modprobe --show-depends),\n" \
     "    and whether the NVIDIA driver is loaded\n" \
     "  - the PCI path from the GPU to the computer, the link speed and width, and for\n" \
     "    the port above the GPU and the GPU itself: target speed, autonomous speed\n" \
@@ -150,8 +153,8 @@
     "afterwards. It sets up:\n" \
     "  - /etc/modprobe.d/egpuctl-block.conf, which makes every automatic attempt to\n" \
     "    load the driver fail (udev, and apps that load it through nvidia-modprobe)\n" \
-    "  - /etc/modprobe.d/egpuctl-softdep.conf, without which modprobe skips that\n" \
-    "    block for a module with a softdep, as the NVIDIA driver 620 has one\n" \
+    "  - /etc/modprobe.d/egpuctl-softdep.conf, needed because modprobe skips that\n" \
+    "    block for a module with a softdep, and the NVIDIA driver 620 has one\n" \
     "  - kernel parameters in /etc/default/grub: a boot blacklist for the driver, and\n" \
     "    USB4 low-power states (CLx) off\n" \
     "Before it changes /etc/default/grub, it saves a copy as grub.egpuctl-backup next\n" \
@@ -161,7 +164,7 @@
     "--restore removes those blocks again: both files in /etc/modprobe.d and the\n" \
     "kernel parameters, then it rebuilds the GRUB menu. Reboot afterwards. Without\n" \
     "the link lock, the NVIDIA driver loads at boot as before, and rendering on the\n" \
-    "eGPU will reset the computer again. egpuctl itself comes with its package:\n" \
+    "eGPU will reset the computer again. egpuctl itself stays installed:\n" \
     "'sudo pacman -R egpuctl' removes it.\n" \
     "\n" \
     "--plan prepare and --plan restore show what --prepare or --restore would\n" \
@@ -174,8 +177,8 @@
     "egpuctl help\n" \
     "egpuctl COMMAND help\n" \
     "\n" \
-    "Shows the overview, or what COMMAND does: link, clock, status, system, help or\n" \
-    "version. -h and --help do the same as help."
+    "Shows the overview, or what COMMAND does. COMMAND is link, clock, status,\n" \
+    "system, help or version. -h and --help do the same as help."
 
 #define TXT_HELP_VERSION \
     "egpuctl version [--json]\n" \
@@ -238,7 +241,7 @@
 /** `%s`: the command; `%s`: the action given first; `%s`: the one after it. */
 #define TXT_ARGS_TWO_ACTIONS "egpuctl %s takes one action at a time, not both %s and %s"
 /** `%s`: the TXT_ARGS_PLANS_ text for the command. */
-#define TXT_ARGS_BAD_PLAN "--plan needs what to plan after it: %s"
+#define TXT_ARGS_BAD_PLAN "--plan must be followed by %s"
 #define TXT_ARGS_PLANS_LINK "lock or unlock"
 #define TXT_ARGS_PLANS_CLOCK "lock or unlock"
 #define TXT_ARGS_PLANS_SYSTEM "prepare or restore"
@@ -250,7 +253,7 @@
  */
 /** @{ */
 #define TXT_PREFLIGHT_NOT_ROOT "Please run with sudo."
-#define TXT_PREFLIGHT_LOCKDOWN "Kernel lockdown is on (usually because of Secure Boot), which blocks PCI register writes."
+#define TXT_PREFLIGHT_LOCKDOWN "Kernel lockdown is on, usually because of Secure Boot, and it blocks PCI register writes."
 /** @} */
 
 /**
@@ -269,8 +272,8 @@
  * Three warnings, one per line, when supergfxd is enabled or running (host.c).
  */
 /** @{ */
-#define TXT_HOST_SUPERGFXD_1 "supergfxd (ASUS GPU switching) is enabled. It treats the eGPU as a built-in laptop GPU:"
-#define TXT_HOST_SUPERGFXD_2 "it tries to load the driver, changes its power management and starts nvidia-powerd."
+#define TXT_HOST_SUPERGFXD_1 "supergfxd (ASUS GPU switching) is enabled or running. It treats the eGPU as a built-in laptop GPU:"
+#define TXT_HOST_SUPERGFXD_2 "it tries to load the driver, changes the eGPU's power management and starts nvidia-powerd."
 #define TXT_HOST_SUPERGFXD_3 "Turn it off with:  sudo systemctl disable --now supergfxd"
 /** @} */
 
@@ -287,12 +290,12 @@
  * After TXT_HOST_BLOCK_SKIPPED, where prepare would change the block file or the softdep file.
  * `%s`: the block file; `%s`: the softdep file.
  */
-#define TXT_HOST_BLOCK_FIX "'sudo egpuctl system --prepare', then a reboot, should fix it: it writes %s, and %s, without which modprobe skips the install line of a module with a softdep"
+#define TXT_HOST_BLOCK_FIX "Running 'sudo egpuctl system --prepare', then rebooting, should fix it: prepare writes %s and %s, and without the second, modprobe skips the install line of a module with a softdep"
 /**
  * After TXT_HOST_BLOCK_SKIPPED, where both files are as prepare writes them. `%s`: the module
  * asked for.
  */
-#define TXT_HOST_BLOCK_FIX_OTHER "Both files of system --prepare are in place, so something else gets past the block: see what 'modprobe --show-depends %s' prints"
+#define TXT_HOST_BLOCK_FIX_OTHER "Both files that 'sudo egpuctl system --prepare' writes are in place, so the cause is something else: see what 'modprobe --show-depends %s' prints"
 #define TXT_HOST_UNCHECKED_NO_MODPROBE "Could not check the block: modprobe isn't installed"
 /** `%s`: the module asked for; `%d`: modprobe's exit code. */
 #define TXT_HOST_UNCHECKED_EXIT "Could not check the block: 'modprobe --show-depends %s' exited with %d"
@@ -304,7 +307,7 @@
 /** `%s`: the module asked for. */
 #define TXT_HOST_UNCHECKED_CUT "Could not check the block: 'modprobe --show-depends %s' printed more than egpuctl reads"
 /** `%s`: the module asked for; `%s`: the line, as args_show() shows it. */
-#define TXT_HOST_UNCHECKED_LINE "Could not check the block: 'modprobe --show-depends %s' printed '%s', which egpuctl can't judge"
+#define TXT_HOST_UNCHECKED_LINE "Could not check the block: 'modprobe --show-depends %s' printed '%s', which egpuctl doesn't understand"
 /** `%s`: the module asked for. */
 #define TXT_HOST_UNCHECKED_NO_INSTALL "Could not check the block: 'modprobe --show-depends %s' printed no install line"
 /** @} */
@@ -315,7 +318,7 @@
  */
 /** @{ */
 /** `%s`: the PCI path from the GPU up to the root port, as egpu_join() writes it. */
-#define TXT_EGPU_PATH "Path from GPU to the computer: %s"
+#define TXT_EGPU_PATH "Path from the GPU to the computer: %s"
 #define TXT_EGPU_NO_GPU "No NVIDIA GPU on the PCI bus. Is the box on, plugged in and authorized? (boltctl list)"
 /** `%s`: the GPUs found, with a space between; `%s`: TXT_EGPU_MORE_GPUS or "". */
 #define TXT_EGPU_SEVERAL_GPUS "Several NVIDIA GPUs found (%s%s). Choose one: sudo egpuctl ... --gpu <address>"
@@ -442,8 +445,8 @@
 #define TXT_RECORD_NONE "In this boot: no lock recorded ('sudo egpuctl link --lock 4' locks the link and loads the driver)"
 /** `%s`: the record's file. */
 #define TXT_RECORD_UNREADABLE "The lock record %s can't be read"
-#define TXT_RECORD_APPLIES "The lock still applies: the same GPU, and Link Control 2 still holds it"
-#define TXT_RECORD_GPU_CHANGED "The lock is lost: the GPU went away or came back since. Don't use the eGPU; reboot."
+#define TXT_RECORD_APPLIES "The lock still applies: the GPU is the same, and Link Control 2 still holds the lock"
+#define TXT_RECORD_GPU_CHANGED "The lock is lost: the GPU has gone away or come back since then. Don't use the eGPU; reboot."
 /** `%s`: the device; `%s`: what its Link Control 2 holds now, in pcie.c's words. */
 #define TXT_RECORD_LNKCTL2_CHANGED "The lock is lost: Link Control 2 of %s no longer holds it (%s). Don't use the eGPU; reboot."
 /**
@@ -464,7 +467,7 @@
 #define TXT_CLOCK_RECORD_FAILED "In this boot, the last clock command FAILED (%lld s after boot): %s"
 /** `%s`: the record's file. */
 #define TXT_CLOCK_RECORD_UNREADABLE "The clock record %s can't be read"
-#define TXT_CLOCK_RECORD_GPU_CHANGED "Those clocks no longer apply: the GPU went away or came back since"
+#define TXT_CLOCK_RECORD_GPU_CHANGED "Those clocks no longer apply: the GPU has gone away or come back since then"
 /**
  * A warning, as the clock command's own result stands. `%s`: the record's file; `%s`: why, in
  * the C library's words.
@@ -652,7 +655,7 @@
 #define TXT_LOCK_LOADED_NO_BLOCK \
     "The NVIDIA driver is already loaded%s.\n" \
     "  The boot blacklist only stops automatic loading. Apps that use the NVIDIA libraries load\n" \
-    "  the driver through NVIDIA's helper (nvidia-modprobe), and that ignores the blacklist.\n" \
+    "  the driver through NVIDIA's helper, nvidia-modprobe, which ignores the blacklist.\n" \
     "  Fix: run 'sudo egpuctl system --prepare', which blocks that too, then reboot."
 #define TXT_LOCK_LOADED_NO_BLACKLIST \
     "The NVIDIA driver is already loaded%s.\n" \
@@ -661,8 +664,8 @@
     "  then reboot."
 #define TXT_LOCK_LOADED \
     "The NVIDIA driver is already loaded%s, so the link can't be changed safely.\n" \
-    "  If you already set up the eGPU in this boot, there is nothing to do: 'sudo egpuctl status'\n" \
-    "  shows the state. Otherwise send the output of:\n" \
+    "  If you have already set up the eGPU in this boot, there is nothing to do: 'sudo egpuctl status'\n" \
+    "  shows the state. Otherwise, report this with the output of:\n" \
     "    journalctl -b -o short-monotonic | grep -m8 -iE 'nvidia|NVRM|egpuctl'"
 /**
  * Both blocks in place, but modprobe gets past the one for apps, which the warnings before it
@@ -686,8 +689,8 @@
 /** `%s`: the port above the GPU. */
 #define TXT_LOCK_PORT_UNREADABLE "Cannot read the PCIe capability of %s"
 /** `%s`: the port; `%s`: its Device/Port Type, as pcie_type_text() names it. */
-#define TXT_LOCK_NOT_SWITCH_PORT "%s above the GPU is a %s, not an eGPU switch port. Stopping."
-#define TXT_LOCK_CLX_ON "USB4 low-power states (CLx) are still enabled; 'sudo egpuctl system --prepare' + reboot turns them off"
+#define TXT_LOCK_NOT_SWITCH_PORT "%s, the port above the GPU, is not an eGPU switch port (its type: %s). Stopping."
+#define TXT_LOCK_CLX_ON "USB4 low-power states (CLx) are still enabled; run 'sudo egpuctl system --prepare' and reboot to turn them off"
 #define TXT_LOCK_NOT_BLOCKED "Driver autoload is not fully blocked; run 'sudo egpuctl system --prepare' and reboot"
 /** `%s`: the GPU; `%s`: its functions, with a space between. */
 #define TXT_LOCK_GPU "GPU %s (functions: %s)"
@@ -703,8 +706,8 @@
  */
 /** @{ */
 /** Ends each of the texts after it. */
-#define TXT_LOCK_CHANGED_END " Nothing more is written, and the driver was NOT loaded. Run it again once the box has settled."
-#define TXT_LOCK_GPU_GONE "The GPU %s went away or came back since the checks." TXT_LOCK_CHANGED_END
+#define TXT_LOCK_CHANGED_END " Nothing more was written, and the driver was NOT loaded. Run the command again once the box has settled."
+#define TXT_LOCK_GPU_GONE "The GPU %s has gone away or come back since the checks." TXT_LOCK_CHANGED_END
 #define TXT_LOCK_GPU_SILENT "The GPU %s no longer answers as an NVIDIA GPU." TXT_LOCK_CHANGED_END
 #define TXT_LOCK_PORT_MOVED "%s is no longer the port above the GPU %s." TXT_LOCK_CHANGED_END
 /** @} */
@@ -742,11 +745,11 @@
 #define TXT_LOCK_LNKCTL2_FAILED "Could not write Link Control 2 on %s"
 /** `%s`: the device. */
 #define TXT_LOCK_RETRAIN_FAILED "Could not trigger link retraining on %s"
-#define TXT_LOCK_STILL_TRAINING "Link was still training before the retrain"
-#define TXT_LOCK_TRAINING_TIMEOUT "Link did not report training finished within 4 s"
-#define TXT_LOCK_GPU_LOST "The GPU did not come back after retraining. The driver was NOT loaded. Reboot (box connected) before trying again."
+#define TXT_LOCK_STILL_TRAINING "The link was still training before the retrain"
+#define TXT_LOCK_TRAINING_TIMEOUT "The link did not report the end of training within 4 s"
+#define TXT_LOCK_GPU_LOST "The GPU did not come back after retraining. The driver was NOT loaded. Reboot with the box connected before trying again."
 /** `%s`: the speed the link is at now. */
-#define TXT_LOCK_NOT_TAKEN "The link is at %s; the lock did not take. The driver was NOT loaded."
+#define TXT_LOCK_NOT_TAKEN "The link is at %s, so the lock did not take effect. The driver was NOT loaded."
 /** `%s`: the speed the link is at now; `%s`: the speed GEN asks for. */
 #define TXT_LOCK_BELOW_GEN "The link trained at %s, below the requested %s"
 /** @} */
@@ -758,8 +761,8 @@
  * such as "SIGINT".
  */
 /** @{ */
-#define TXT_LOCK_INTERRUPTED "Stopped by %s, held until the lock was done: the link is locked, but the driver was NOT loaded."
-#define TXT_LOCK_INTERRUPTED_LOADED "Stopped by %s, held until the driver was checked: the link is locked and the driver is loaded, but persistence mode and the clocks were not set."
+#define TXT_LOCK_INTERRUPTED "Stopped by %s, which was held until the lock was done: the link is locked, but the driver was NOT loaded."
+#define TXT_LOCK_INTERRUPTED_LOADED "Stopped by %s, which was held until the driver was checked: the link is locked and the driver is loaded, but persistence mode and the clocks were not set."
 /** @} */
 
 /**
@@ -792,8 +795,8 @@
 /** @{ */
 /** Ends each of the texts after it. */
 #define TXT_LOCK_LOST_END " The driver is loaded, so the lock is lost: nothing more is written. Don't use the eGPU; reboot."
-#define TXT_LOCK_GPU_GONE_LOADED "The GPU %s went away or came back since the lock." TXT_LOCK_LOST_END
-#define TXT_LOCK_PORT_CHANGED_LOADED "%s, the port above the GPU %s, changed since the lock." TXT_LOCK_LOST_END
+#define TXT_LOCK_GPU_GONE_LOADED "The GPU %s has gone away or come back since the lock." TXT_LOCK_LOST_END
+#define TXT_LOCK_PORT_CHANGED_LOADED "%s, the port above the GPU %s, has changed since the lock." TXT_LOCK_LOST_END
 /** @} */
 
 /**
@@ -823,7 +826,7 @@
 #define TXT_LOCK_READY \
     TXT_OUTPUT_BULLET "Ready. The eGPU link is locked at %s and the NVIDIA driver is loaded.\n" \
     "  Start games with prime-run (Steam launch options: prime-run %%command%%).\n" \
-    "  If the computer ever resets, after it boots again run:\n" \
+    "  If the computer ever resets, run these once it has booted again:\n" \
     "    sudo journalctl -b -1 -t egpuctl   (how far egpuctl got)\n" \
     "    sudo journalctl -b 0 -g \"reset reason\"   (why the computer reset)"
 /** @} */
@@ -860,7 +863,7 @@
 /** Stands in for what a file holds when it can't be read. */
 #define TXT_LOCK_UNREADABLE "unreadable"
 /** `%s`: the speed to lock at. */
-#define TXT_LOCK_WOULD_CHECK_LOCK "Would then wait for the link to train and check that the GPU answers, at %s or below"
+#define TXT_LOCK_WOULD_CHECK_LOCK "Would then wait for the link to train, and check that the GPU answers and that the link is at %s or below"
 #define TXT_LOCK_WOULD_CHECK_DRIVER "Would then keep the path awake, restore the lock and turn ASPM off again where the driver changed them, and check that the GPU still answers"
 /** What step 5 would do with the clocks. */
 #define TXT_LOCK_WOULD_KEEP_CLOCKS "Would leave clocks and power at driver defaults"
@@ -880,9 +883,9 @@
  * A check: with a driver at work on the GPU, the link could change speed once unlocked, which
  * resets the computer.
  */
-#define TXT_UNLOCK_DRIVER_LOADED "The NVIDIA driver is loaded, so the link stays locked: unlocked, it could change speed, which resets the computer. Reboot to unlock it."
+#define TXT_UNLOCK_DRIVER_LOADED "The NVIDIA driver is loaded, so the link stays locked: once unlocked, it could change speed, which resets the computer. Reboot to unlock it."
 /** The same check. `%s`: the driver, as the GPU's driver link names it. */
-#define TXT_UNLOCK_GPU_BOUND "The GPU is bound to the '%s' driver, so the link stays locked: unlocked, it could change speed, which resets the computer. Reboot to unlock it."
+#define TXT_UNLOCK_GPU_BOUND "The GPU is bound to the '%s' driver, so the link stays locked: once unlocked, it could change speed, which resets the computer. Reboot to unlock it."
 /** A check. `%s`: the device. */
 #define TXT_UNLOCK_NO_MAX "Cannot read the Max Link Speed of %s, so its default target is unknown; nothing was changed."
 /**
@@ -896,14 +899,14 @@
  */
 #define TXT_UNLOCK_GPU_FAILED "Could not write Link Control 2 on %s; putting %s back as it was"
 /** `%s`: the GPU; `%s`: the port. */
-#define TXT_UNLOCK_UNDONE "Could not unlock the link: Link Control 2 of %s couldn't be written, and %s is back as it was, so the link stays as it was."
+#define TXT_UNLOCK_UNDONE "Could not unlock the link: Link Control 2 of %s couldn't be written, so %s was put back as it was, and the link hasn't changed."
 /** `%s`: the port; `%s`: the GPU; `%s`: the port. */
 #define TXT_UNLOCK_NOT_UNDONE "Could not unlock the link, nor put %s back as it was: Link Control 2 of %s couldn't be written, so only %s is unlocked. 'sudo egpuctl link --lock 4' locks both ends again; a reboot unlocks both."
 /**
  * R3: Ctrl+C or a termination signal came during the unlock, and was held until both ends were
  * written; a warning before the last message. `%s`: the signal, such as "SIGINT".
  */
-#define TXT_UNLOCK_HELD "%s came while egpuctl unlocked the link; held until both ends were back at the defaults"
+#define TXT_UNLOCK_HELD "%s came while egpuctl was unlocking the link; it was held until both ends were back at the defaults"
 /** Nothing retrains the link. `%s`: the speed it is at; `%s`: the highest both ends can do. */
 #define TXT_UNLOCK_SPEED_STAYS "The link stays at %s until it trains again, at a reboot or a replug; both ends can do %s"
 /**
@@ -925,7 +928,7 @@
 #define TXT_CLOCK_STEP_CHECKS "Checks"
 /** `%s`: CLOCKS, "low" or "none". */
 #define TXT_CLOCK_STEP "Clocks: %s"
-#define TXT_CLOCK_NO_DRIVER "The NVIDIA driver isn't loaded, so there are no clocks to set: 'sudo egpuctl link --lock 4' locks the link and loads it."
+#define TXT_CLOCK_NO_DRIVER "The NVIDIA driver isn't loaded, so there are no clocks to set: 'sudo egpuctl link --lock 4' locks the link and loads the driver."
 #define TXT_CLOCK_NO_SMI "nvidia-smi not found; clocks untouched"
 /** `%s`: the GPU. */
 #define TXT_CLOCK_NOT_ANSWERING "The GPU %s doesn't answer on the bus; clocks untouched."
@@ -943,7 +946,7 @@
 /** @{ */
 #define TXT_CLOCK_LIST_FAILED "Could not read the clocks the driver supports (nvidia-smi --query-supported-clocks); clocks untouched"
 #define TXT_CLOCK_LIST_CUT "The list of the clocks the driver supports is longer than egpuctl reads; clocks untouched"
-#define TXT_CLOCK_LIST_EMPTY "The driver lists no clocks it supports; clocks untouched"
+#define TXT_CLOCK_LIST_EMPTY "The driver's list of supported clocks is empty; clocks untouched"
 /** `%s`: the line, as args_show() shows it. */
 #define TXT_CLOCK_LIST_BAD_LINE "The list of the clocks the driver supports has a line egpuctl can't read, '%s'; clocks untouched"
 /** `%u`: the lowest memory clock; `%u`: the lowest graphics clock listed with it, both in MHz. */
@@ -992,9 +995,9 @@
  * a warning before the last message of a command that succeeded. `%s`: the signal, such as
  * "SIGINT".
  */
-#define TXT_CLOCK_HELD_LOW "%s came while egpuctl set the clocks; held until both were locked"
+#define TXT_CLOCK_HELD_LOW "%s came while egpuctl was setting the clocks; it was held until both were locked"
 /** As TXT_CLOCK_HELD_LOW, for none and --unlock. */
-#define TXT_CLOCK_HELD_NONE "%s came while egpuctl set the clocks; held until both were back at the driver's defaults"
+#define TXT_CLOCK_HELD_NONE "%s came while egpuctl was setting the clocks; it was held until both were back at the driver's defaults"
 /**
  * The last message, and the text of the result line and of the clock record. `%u`: the memory
  * clock; `%u`: the graphics clock, in MHz.
