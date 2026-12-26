@@ -5,7 +5,7 @@ description: Runs one step of work on egpuctl from agreeing its scope to its com
 
 # A step
 
-Work is planned as many small steps, each reviewable in one sitting, so it spreads across sessions.
+Work is planned and split into steps, each reviewable in one sitting, so it spreads across sessions.
 
 - Development steps: the steps of `docs/plan/next.md`, taken one at a time and in order; each ends with something that builds and runs.
 - Other work: numbered steps of its own, in a plan of its own.
