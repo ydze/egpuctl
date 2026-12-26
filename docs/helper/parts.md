@@ -16,6 +16,6 @@ What egpuctl uses for each thing it reads or changes, and the file that describe
 
 - A value is read whole into a fixed buffer, and one that doesn't fit is an error, never a cut value.
 - Only a regular file is read or written, and a FIFO can't make an open hang.
-- A link at the end of a path isn't followed, but by `sysfs_read_followed()`, which reads the block file.
+- A link at the end of a path isn't followed, except by `sysfs_read_followed()`, which reads the block file.
 - The parsers accept exactly what the kernel writes, such as `0x10de` in lowercase hex.
 - `sysfs_write()` writes `on` and a line break into `power/control`, only into a regular file that is there, never through a link.

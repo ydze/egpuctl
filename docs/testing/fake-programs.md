@@ -15,7 +15,7 @@ The fakes of the programs egpuctl runs, on every fake system (`docs/testing/fake
 
 - systemctl answers `is-enabled` and `is-active` for the services a test names (`set_services()`), and fails for any other, as for a service that isn't installed.
 - update-grub and grub-mkconfig build the menu from the GRUB file's `GRUB_CMDLINE_LINUX` lines (`menu()`), as the real ones would put them in, and print what the real ones print.
-- modprobe answers `--show-depends` apart (program.sh): with the test's `modprobe-show-depends.sh` where it has one (`set_show_depends()`), else through `kmod.py`.
+- modprobe answers `--show-depends` separately from its loads (program.sh): with the test's `modprobe-show-depends.sh` where it has one (`set_show_depends()`), else through `kmod.py`.
     - `kmod.py` works out what kmod 34 prints from the fake system's configuration by kmod's own rules: the fake /etc/modprobe.d and, where a test puts them, `/usr/lib/modprobe.d/nvidia-utils.conf` and nvidia.ko's softdep in `modules.softdep` under ROOT (`set_driver_620()`).
     - It has the user's computer's modules on 7.4-rc2, their files and dependencies as its modprobe printed them.
     - So prepare's softdep file changes what status finds, and a test's modprobe.sh sees only the loads.

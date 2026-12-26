@@ -17,7 +17,7 @@ How `pcie.c` reads and writes PCI registers, through libpci.
 ## Reads
 
 - Each read starts afresh: libpci looks for the capability again, then reads the register.
-- The result is a value, `absent` (the device answers but hasn't the capability) or `unreadable`: the read failed or gave all ones (H3), or the capability lies where none can be.
+- The result is a value, `absent` (the device answers but doesn't have the capability) or `unreadable`: the read failed or gave all ones (H3), or the capability lies where none can be.
 - A standard capability must lie between 0x40 and 0xff, an extended one between 0x100 and 0xfff, and the register within that part, so a malformed device can't point a read, or later a write, into the header.
 
 ## Writes
@@ -29,9 +29,9 @@ How `pcie.c` reads and writes PCI registers, through libpci.
 
 ## Words for values
 
-- `pcie_speed_text()`, `pcie_type_text()`, `pcie_link_text()`, `pcie_lnkctl2_text()`, `pcie_aspm_text()` and `pcie_l1ss_text()`, and the `pcie_*_words()` that also give words for a register that can't be read: `TXT_PCIE_LINK_UNREADABLE`, `TXT_PCIE_LNKCTL2_UNREADABLE`, `TXT_PCIE_ASPM_UNREADABLE` and `TXT_PCIE_L1SS_NONE`.
-- `pcie_port_type()`, `pcie_max_speed()` and `pcie_current_speed()` give 0 then.
-- The lines built from them, `show_state()` and `report_link()`, come with the commands that print them.
+- The words come from `pcie_speed_text()`, `pcie_type_text()`, `pcie_link_text()`, `pcie_lnkctl2_text()`, `pcie_aspm_text()` and `pcie_l1ss_text()`, and from the `pcie_*_words()`, which also give words for a register that can't be read: `TXT_PCIE_LINK_UNREADABLE`, `TXT_PCIE_LNKCTL2_UNREADABLE`, `TXT_PCIE_ASPM_UNREADABLE` and `TXT_PCIE_L1SS_NONE`.
+- `pcie_port_type()`, `pcie_max_speed()` and `pcie_current_speed()` give 0 for a register that can't be read.
+- The lines built from them are made by `link_show()` in `link.c` and `report_link()` in `lock.c`.
 
 ## libpci
 

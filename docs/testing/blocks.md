@@ -16,12 +16,12 @@
     - replaced, "Replaced …", where its text differs at all (more line breaks at its end, none, a NUL byte, a line changed, Windows line breaks, its first line missing, empty, over 64 KiB, a link to another text), and the plan of one, "Would replace …";
     - created where there is none, a dangling link too, and its plan, "Would create …";
     - a link to its text in place; a folder in its place.
-- The softdep file replaced in seven forms (more line breaks at its end, none, a NUL byte, a line changed, its softdeps alone, the block file's text, a link to another text), a link to its text in place, a folder in its place, one that can't be written after the block file is, and one with another text beside no block file, the one replaced as the other is created, with its plan.
+- The softdep file replaced in seven forms (more line breaks at its end, none, a NUL byte, a line changed, its softdeps alone, the block file's text, a link to another text), a link to its text in place, a folder in its place, one that can't be written after the block file is, and one with another text where there is no block file, so the softdep file is replaced and the block file created, with its plan.
 - The GRUB file missing, a folder, a link, without its line, with either quote, with Windows line breaks and odd bytes, 64 KiB and a byte more, an edit that doesn't fit.
 - The backup old, a link, a folder.
 - The menu missing, stale, a link, long; update-grub missing, neither tool, update-grub failing.
 - The parameters wherever awk removes them.
-- Restore removing the softdep file, a link to it, a folder left, saying it isn't there without it, and one that can't be removed.
+- Restore and the softdep file: removed, a link to it removed, a folder in its place left alone, a message where it isn't there, and one that can't be removed.
 - A file that can't be written (a size limit) or removed (mounted onto itself).
 - Not root, lockdown.
 - The run lock: prepare and restore stop with `busy` while another egpuctl holds it, the plans don't take it, and a lock started from the fake update-grub while prepare goes on stops with `busy`.

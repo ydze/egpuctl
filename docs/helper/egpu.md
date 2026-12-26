@@ -8,7 +8,7 @@ How `egpu.c` finds the GPU, the port above it, its functions and its PCI path, f
 ## The search
 
 - It reads `vendor` and `class` of every entry in `/sys/bus/pci/devices` whose name is a full PCI address, as `--gpu` takes one, and counts vendor `0x10de` with class `0x0300xx` or `0x0302xx`.
-- A GPU in a PCI domain above `ffff` doesn't fit, so it isn't counted.
+- A GPU in a PCI domain above `ffff` has a longer address, so it isn't counted.
 - A device whose vendor or class can't be read doesn't count, and a folder that can't be read to its end counts as no GPU.
 - The GPUs found are sorted by address; `TXT_EGPU_SEVERAL_GPUS` lists the first 16, then `TXT_EGPU_MORE_GPUS`, and names `--gpu`.
 

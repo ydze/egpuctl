@@ -6,7 +6,7 @@ How `program.c` runs the programs egpuctl needs (S4, R1).
 
 - Only the programs in one table, each by its absolute path in `/usr/bin` (on Manjaro `/bin`, `/sbin` and `/usr/sbin` lead there): `journalctl`, `sync`, `modprobe`, `udevadm`, `nvidia-smi`, `systemctl`, `update-grub` and `grub-mkconfig`.
 - The first argument is the program's name, as a shell passes it: `/usr/bin/modprobe` is a link to kmod, which acts by that name.
-- `program_installed()` tells whether one is there: a regular file egpuctl may execute. One it can't execute counts as missing, so egpuctl never starts a program only to fail: `TXT_LOCK_SMI_MISSING`, say, or grub-mkconfig in place of update-grub.
+- `program_installed()` tells whether one is there: a regular file egpuctl may execute. One it can't execute counts as missing, so egpuctl never tries to start a program that can't run: it gives `TXT_LOCK_SMI_MISSING`, for example, or runs grub-mkconfig in place of update-grub.
 - `sync` is a program here, not a call to `sync()`: a sync that hangs on a disk then has a time limit like everything else (R1), and the tests never flush the real disks.
 - The journal's sync is `journalctl --sync` (10 s) then `sync` (60 s); each command's other programs have their limits in its file under `docs/commands/`.
 
@@ -21,7 +21,7 @@ How `program.c` runs the programs egpuctl needs (S4, R1).
 ## Its output
 
 - As the caller asks: discarded, stdout alone, or stdout and stderr in the order written.
-- egpuctl keeps up to 64 KiB (the driver's list of clocks is 18 KB on the user's computer; every result is static), as bash's `$(...)` gives it: NUL bytes dropped, trailing line breaks removed.
+- egpuctl keeps up to 64 KiB, as bash's `$(...)` gives it: NUL bytes dropped, trailing line breaks removed; the longest it needs, the driver's list of clocks, is 18 KB on the user's computer.
 - More is read to the end and dropped, and the result says it was cut (C2).
 - `program_show_output()` shows each line a program printed as a message, so it reaches the journal and the JSON too: status's and clock's nvidia-smi, prepare's and restore's update-grub; a last line that was cut says so (C2).
 - `program_would_run()` gives a plan's `TXT_PROGRAM_WOULD_RUN`, for the lock's plan, restore's and clock's.

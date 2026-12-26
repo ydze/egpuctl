@@ -15,8 +15,8 @@ egpuctl-tray's design in C++23, Qt 6 and KDE Frameworks 6; what it shows is in t
 ## The records
 
 - The tray reads both records as strictly as `status` does (`docs/interface/lock-record.md`, `docs/interface/clock-record.md`).
-- A record it can't read, a damaged file say, is shown as unreadable and counts as no lock: no Locked state, and no nvidia-smi.
-- With the driver loaded that is Driver loaded, no lock; without it, Ready, and Start writes a new record.
+- A record it can't read, such as a damaged file, is shown as unreadable and counts as no lock: no Locked state, and no nvidia-smi.
+- With the driver loaded, the state is then "Driver loaded, no lock"; without it, "Ready", and Start writes a new record.
 
 ## Code
 

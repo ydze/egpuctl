@@ -25,7 +25,7 @@ The top `CMakeLists.txt`, what the whole build shares, and `egpuctl/CMakeLists.t
 
 - `option(EGPUCTL_ANALYZE … OFF)`, for the analyze preset: `-fanalyzer` in the flags target, and clang-tidy on every source through `CMAKE_C_CLANG_TIDY`, given GCC's command line minus `-fanalyzer`.
 - The analyzer has room to follow each function's paths, `--param=analyzer-bb-explosion-factor=50 --param=analyzer-max-enodes-per-program-point=32` (`EGPUCTL_ANALYZER_FLAGS`, which clang-tidy's command line leaves out too).
-- At its own limits it gave up early in 8 of the 18 sources egpuctl had when the limits were set, with these in none; they cost about 20 s more, mostly in two long unit tests.
+- At its own limits it gave up early in 8 of the 18 sources egpuctl had when these were set; with these it gives up in none, for about 20 s more, mostly in two long unit tests.
 - `option(EGPUCTL_FUZZ … OFF)`, for the fuzz preset: the fuzz targets linked with libFuzzer (`-fsanitize=fuzzer`) instead of `tests/fuzz/replay.c`, and no test `fuzz`.
 
 ## Installing

@@ -5,7 +5,7 @@ Each target of `tests/fuzz` (`docs/testing/fuzzing.md`) checks what egpuctl's co
 - `fuzz_args`: the grammar written out a second time.
     - A command line `args_parse()` takes rebuilds into exactly the arguments given, each option at most once.
     - One it refuses names an argument it was given, or none, with a reason that fits that one; `--json` is seen even then.
-    - And `args_show()`, and naive `args_is_pci_address()` and `args_parse_clocks()`.
+    - It also checks what `args_show()` keeps of an argument, and `args_is_pci_address()` and `args_parse_clocks()` against naive versions.
     - The model walks the arguments as the grammar reads them, the actions and `--plan` with them, and must find the same result, the same argument at fault, and the same action, GEN, CLOCKS and options.
 - `fuzz_sysfs`: the hex, Y/N and lockdown parsers, and `sysfs_read()` and `sysfs_link_name()` on a file and a link made from the input, into buffers of several sizes.
 - `fuzz_egpu`: `egpu_parse_path()` against one that splits the whole path first, to more devices than any path has, and `egpu_join()`.
@@ -14,7 +14,7 @@ Each target of `tests/fuzz` (`docs/testing/fuzzing.md`) checks what egpuctl's co
     - Records as the lock fills them are written and read back as written; the clock record the same way; and the unlock's record, which has neither GEN nor CLOCKS and is always of one that succeeded.
 - `fuzz_nvidia`: `nvidia_parse()` against a naive splitter, its values rebuilding the line.
     - And `nvidia_lowest_clocks()` on the input as program.c keeps a program's output, whole and cut, against a reading that splits the lines first, matches each with `^[0-9]+, [0-9]+$` through regex.h and picks the lowest pair in two passes.
-    - Its inputs go to 72,000 bytes, past what program.c keeps.
+    - Its inputs are up to 72,000 bytes long, more than program.c keeps.
 - `fuzz_host`: the tests on the command line and the block file against naive versions of grep, and prepare's comparison of the block file and the softdep file against cmp's, byte by byte.
     - And `host_parse_depends()` on the input without its NUL bytes, as program.c keeps modprobe's output, against a reading that splits the lines first and reads each with regular expressions (regex.h): the verdict, the module and the very line that decided it.
 - `fuzz_grub`: the search and edits against `grep -F`, `grep -E`, sed and awk written again, the expression through regex.h, each edit into buffers with room, just enough and a byte short, and restore after prepare giving the file back.

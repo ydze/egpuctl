@@ -15,7 +15,7 @@ The cases of the `lock` test (`docs/testing/lock.md`) that lock, without `--plan
 - H1 once the driver is loaded: the GPU not answering, the GPU coming back, the port turning into an upstream port.
 - R3 while the driver loads: Ctrl+C from modprobe, held until the checks of step 4 are done; Ctrl+C in step 5, which ends egpuctl at once, the driver loaded and no record written.
 - Step 5: persistence mode failing; neither udevadm nor nvidia-smi installed.
-- H7: a run while another egpuctl holds the lock, `busy`; a plan while it does, as ever; `link --lock`, `system --prepare` and `system --restore` started from the fake udevadm while a run goes on, each `busy`.
+- H7: a run while another egpuctl holds the lock, `busy`; a plan while it does, which runs as usual; `link --lock`, `system --prepare` and `system --restore` started from the fake udevadm while a run goes on, each `busy`.
 - The lock record: umask 077 and `/run/egpuctl` closed to others, both made right; the record a link, replaced; a folder where it goes, a warning and the run's own result.
     - `/run/egpuctl` a link and the lock a link or a folder, which stop the run before anything; a record that a run stopping in its checks leaves as it was; status reading back a run's record, which applies, and a second run leaving it.
 - The closing text, on a terminal (a pty), and never in the journal.

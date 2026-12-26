@@ -9,7 +9,7 @@ What `./tools/check.sh` runs, the sanitizers and the analyzers among it, and the
     2. `tools/check_brief.py` on the brief: CLAUDE.md, `docs/`, `.claude/rules/` and `.claude/skills/` (`.claude/rules/docs.md`).
     3. The analyze build, from clean.
     4. The dev, sanitize and release workflows: each configures, builds and runs every test.
-- Logs go to `build/logs/`, and it ends with one line per check.
+- Logs go to `build/logs/`; it prints a line for each check as it finishes, and a last one that sums up.
 
 ## Sanitizers and analyzers
 
@@ -22,4 +22,4 @@ How each preset sets them up is in `docs/build/presets.md`, and the checks the a
 
 - A step checks that its tests catch what they are for by breaking the code on purpose, each fault in a scratch copy, and seeing the tests written for it fail (`.claude/skills/prove-tests/SKILL.md`).
 - Only a step that adds a test, or changes what one checks, needs them.
-- The commit message lists them, or says that the step had none, as one that only renames.
+- The commit message lists them, or says that the step had none, as for a step that only renames.

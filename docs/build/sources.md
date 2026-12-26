@@ -7,7 +7,7 @@ The files in `egpuctl/src/`, a C file and its header for each part, and what eac
 | `egpuctl/src/main.c` | Checks the arguments, then runs one command |
 | `egpuctl/src/args.c`, `args.h` | The command table and the argument grammar (S3) |
 | `egpuctl/src/output.c`, `output.h` | The messages, the journal, the JSON lines, the result codes |
-| `egpuctl/src/json.c`, `json.h` | One JSON line, built in a fixed buffer, and the lock record read back |
+| `egpuctl/src/json.c`, `json.h` | JSON: a line built in a fixed buffer, and a flat object read back, for the two records |
 | `egpuctl/src/kmsg.c`, `kmsg.h` | The kernel log, /dev/kmsg as dmesg reads it: when the driver loaded |
 | `egpuctl/src/sysfs.c`, `sysfs.h` | Small files from /sys and /proc, read safely; power/control written |
 | `egpuctl/src/egpu.c`, `egpu.h` | Finding the eGPU: the GPU, its functions and its PCI path |

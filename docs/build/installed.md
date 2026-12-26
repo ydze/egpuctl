@@ -1,6 +1,6 @@
 # What is installed
 
-The files the package installs, what egpuctl makes outside it, and how all of it goes again.
+The files the package installs, what egpuctl makes outside it, and how to remove all of it.
 
 ## Installed files
 

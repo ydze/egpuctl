@@ -4,8 +4,8 @@ What happens while the tray runs the helper; the calls themselves, through pkexe
 
 ## Clocks
 
-- The state stays Locked while a clock command runs and after it, as a clock command never hides the lock (`docs/interface/clock-record.md`).
-- The result comes as a notification, and the tooltip and the details window show the clock record: the clocks locked low, at the driver's defaults, or the last clock command FAILED and why.
+- The state stays Locked while a clock command runs and after it, as a clock command never overwrites the lock record (`docs/interface/clock-record.md`).
+- The result comes as a notification, and the tooltip and the details window show the clock record: the clocks locked low or at the driver's defaults, or that the last clock command failed, and why.
 - A replug makes the clock record stale along with the lock, which Lock lost covers.
 
 ## One call at a time

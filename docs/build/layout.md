@@ -4,7 +4,7 @@ What the repository, `~/Projects/egpuctl/`, holds; one CMake project builds both
 The helper's source files are in `docs/build/sources.md`.
 
 - `CLAUDE.md`: what is built and why, the hard rules, where the rest of the brief is.
-- `.claude/rules/`: the brief's rules, how to work and each kind of file's (`.claude/rules/docs.md`).
+- `.claude/rules/`: the brief's rules, on how to work and on each kind of file (`.claude/rules/docs.md`).
 - `.claude/skills/`: the brief's procedures, such as `.claude/skills/step/SKILL.md`.
 - `.claude/settings.json`: Claude Code's hooks for the project, which run `tools/claude_hooks.py`; JSON has no comments, so `.claude/rules/shell.md` and the tool's own docstring explain them.
 - `CMakeLists.txt`, `CMakePresets.json`: the top CMake file and the presets.
@@ -24,17 +24,17 @@ With the tray come `egpuctl-tray/`, the C++23 tray, and in `packaging/` `egpuctl
 ## tests/
 
 - `tests/unit/`: the unit tests in C, and small driver programs for the checks.
-- `tests/fuzz/`: the fuzz targets (`fuzz_*.c`, `tests/fuzz/fuzz.h`), one per parser or two, and the register reader; `tests/fuzz/replay.c`, their `main()` without libFuzzer; `tests/fuzz/seeds.py`, their seeds from the reference; `tests/fuzz/fake_device.py`, `fuzz_pcie`'s fake system.
-- `check_*.py`: the checks of the program, such as `tests/check_status.py`; `tests/check_harness.py`, egpuctl on the hardware simulator against `tests/expected/`; `tests/check_fuzz.py`, which runs the fuzz targets, replayed or with libFuzzer; `tests/check_package.py`, the package file, which `tools/package.sh` runs.
+- `tests/fuzz/`: the fuzz targets (`fuzz_*.c`, `tests/fuzz/fuzz.h`), one for each parser or two, and one for the register reader; `tests/fuzz/replay.c`, their `main()` without libFuzzer; `tests/fuzz/seeds.py`, their seeds from the reference; `tests/fuzz/fake_device.py`, `fuzz_pcie`'s fake system.
+- `check_*.py`: the checks of the program, such as `tests/check_status.py`; `tests/check_harness.py`, which compares egpuctl's runs on the hardware simulator with `tests/expected/`; `tests/check_fuzz.py`, which runs the fuzz targets, replayed or with libFuzzer; `tests/check_package.py`, which checks the package file for `tools/package.sh`.
 - `tests/testlib.py`: what the checks share, running a program on the fake system and reporting each check.
 - `tests/texts.py`: every text of texts.h the checks compare, as they expect it.
 - `tests/expected/`: the harness's expected files, one per check.
 - `tests/.clang-tidy`: the checks the tests leave out.
 - `tests/fakesystem/`: the fake system the tests run on, `run.sh`, `fakesys.py` and `listener.py`, and:
     - `tests/fakesystem/program.sh`: every fake program.
-    - `tests/fakesystem/stuck.py`: one stuck in the kernel.
+    - `tests/fakesystem/stuck.py`: a program stuck in the kernel.
     - `tests/fakesystem/hardware.py`: the hardware simulator.
-    - `tests/fakesystem/group.py`: a process group of its own.
+    - `tests/fakesystem/group.py`: starts a program in a process group of its own.
     - `tests/fakesystem/kmod.py`: the fake modprobe's `--show-depends`.
     - `tests/fakesystem/supported-clocks.csv`: the user's computer's list of clocks.
 
@@ -44,5 +44,5 @@ With the tray come `egpuctl-tray/`, the C++23 tray, and in `packaging/` `egpuctl
 - `tools/check_docs.py`: the documentation comments and the code's layout, in C, Python and bash, against `.claude/rules/`.
 - `tools/check_brief.py`: the brief, against the rules of `.claude/rules/docs.md` that a program can check.
 - `tools/claude_hooks.py`: Claude Code's hooks, the shell rules enforced and what a session loads and reads logged in `build/logs/context.log`.
-- `tools/fuzz.sh`: every fuzz target with libFuzzer, for minutes.
+- `tools/fuzz.sh`: every fuzz target with libFuzzer, for a minute or longer.
 - `tools/package.sh`: the package built from master and checked, in `build/package`.

@@ -11,7 +11,7 @@
 
 ## The start and the checks
 
-1. The preflight (`docs/commands/preflight.md`), then, but for a plan, the run lock (H7).
+1. The preflight (`docs/commands/preflight.md`), then, except for a plan, the run lock (H7).
 2. `TXT_LOCK_STEP_CHECKS`, in this order:
     1. The driver loaded: `TXT_UNLOCK_DRIVER_LOADED` (`driver-already-loaded`).
     2. The eGPU, found as the lock finds it, `--gpu` too, with its failures.
@@ -20,13 +20,13 @@
     5. `TXT_LOCK_GPU` and the path; then the Max Link Speed of the port and of the GPU, read before anything changes: one that reads as 0 stops it, `TXT_UNLOCK_NO_MAX` (`write-failed`).
 3. `TXT_LOCK_STEP_BEFORE`: `show_state()`, as for the lock.
 
-No udevadm settle, block's check or the lock's two warnings, which are about the driver to come.
+It runs neither udevadm settle nor the block's check, and gives neither of the lock's two warnings, as these are about the driver still to load.
 
 ## The unlock
 
 `TXT_UNLOCK_STEP`, in this order:
 
-1. Ctrl+C and the termination signals held from here to the end (R3, `signals.c`), at the user's request, as stopping halfway is the one way to break both or neither.
+1. Ctrl+C and the termination signals held from here to the end (R3, `signals.c`), at the user's request, as stopping halfway would break the both-or-neither rule below.
 2. The journal's sync (R4), then the target checked again (H1, `docs/commands/lock-recheck.md`), with the lock's texts and `gpu-changed`.
 3. The two writes, silent as the lock's (`docs/commands/lock-link.md`), then `show_state()`.
 

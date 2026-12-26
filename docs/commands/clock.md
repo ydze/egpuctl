@@ -1,12 +1,12 @@
 # clock --lock and clock --unlock
 
 `clock --lock CLOCKS` and `clock --unlock`, as `clock.c` does them: the GPU's memory and graphics clocks locked at the lowest the driver lists, `low`, or back at the driver's defaults, `none`, which `--unlock` does too.
-Both clocks or neither, the user's rule.
+Either both clocks are set or neither is, at the user's request.
 The power limit is never touched, nor persistence mode, which stays the lock's.
 
 ## The start and the checks
 
-1. The preflight (`docs/commands/preflight.md`), then, but for a plan, the run lock (H7), so `clock` can't set the clocks while `link --lock` loads the driver, nor two clock commands run at once.
+1. The preflight (`docs/commands/preflight.md`), then, except for a plan, the run lock (H7), so `clock` can't set the clocks while `link --lock` loads the driver, nor two clock commands run at once.
 2. `TXT_CLOCK_STEP_CHECKS`, so that nvidia-smi runs only where `status` would run it (`docs/commands/status.md`), in this order:
     1. The driver loaded, else `TXT_CLOCK_NO_DRIVER` (`driver-not-loaded`).
     2. nvidia-smi installed, else `TXT_CLOCK_NO_SMI` (`no-nvidia-smi`).
@@ -48,8 +48,8 @@ Then the failure, `TXT_CLOCK_LOCK_UNDONE`, or where a reset failed too `TXT_CLOC
 ## Held signals (R3)
 
 - At the user's request, so the both-or-neither rule holds: without the hold, Ctrl+C between `-lmc` and `-lgc` could leave the memory clock locked alone.
-- From right after the journal's sync before the first change to the end, Ctrl+C and the termination signals are held, as for the unlock (`signals.c`).
-- Where a change fails, the failure, both clocks back as ever, the signal dropped.
+- Ctrl+C and the termination signals are held from right before the first change, after the journal's sync, to the end, as for the unlock (`signals.c`).
+- Where a change fails, both clocks go back as they always do, the command ends with that failure, and the signal is dropped.
 - Before that sync, while `low` reads the driver's list, Ctrl+C ends `clock` at once and leaves no record, as nothing has changed.
 
 ## The end

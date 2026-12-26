@@ -6,7 +6,7 @@
 - makepkg writes the version `pkgver()` gives into the PKGBUILD it runs, so the tracked one stays as it is.
 - makepkg's clone of the repository, its work and the package stay there too, whatever makepkg.conf says (`BUILDDIR`, `PKGDEST`, `SRCDEST` and `PKGEXT=.pkg.tar.zst`).
 - It takes about 3.5 minutes, most of it the tests.
-- It prints one line per check, as `tools/check.sh` does, with the logs in `build/logs/package.log` and `package-contents.log`, and says when the working tree has changes `master` hasn't, which aren't in the package.
+- It prints one line per check, as `tools/check.sh` does, with the logs in `build/logs/package.log` and `package-contents.log`, and says when the working tree has changes that aren't in `master`, and so aren't in the package.
 - Its last line is the command the user runs to install the file it checked: `sudo pacman -U …/build/package/egpuctl-1.0.0dev.r21.g1a2b3c4-1-x86_64.pkg.tar.zst`.
 - Not chosen: `makepkg -sri` in `packaging/`, which would leave the PKGBUILD's version changed in git and makepkg's files in `packaging/`, and install a package nobody had checked.
 

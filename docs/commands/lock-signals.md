@@ -9,6 +9,6 @@ How `link --lock` holds Ctrl+C and the termination signals, SIGINT, SIGTERM, SIG
 - A signal egpuctl ignores, as under nohup, or one blocked when egpuctl started, wouldn't have stopped it, so it doesn't count.
 - At the end of step 4 the signal mask from before is back.
 - A failure inside the window ends the run with its own message, the signal dropped.
-- The unlock and clock finish what they started instead, but the lock stops at the end of a step, as a run stopped after the lock with the driver not loaded is a state of its own.
+- The unlock and clock finish what they started instead; the lock can stop at the end of a step, as a locked link with the driver not loaded is a sound state to leave.
 - The window holds the syncs and the programs of steps 3 and 4 too, so a program that hangs holds Ctrl+C for its time limit (`docs/helper/programs.md`, `docs/commands/lock-driver.md`), with 4 s more to stop it.
 - Outside the window, Ctrl+C ends egpuctl at once, in step 5 too.

@@ -12,7 +12,7 @@ How egpuctl's output looks on the terminal and in the journal, and how `output.c
 | A failure | a blank line and `[X] text`, on stderr | `FAIL: text`, at error level |
 
 - A numbered step prints as `• 1/5 Title`; a step without a number as `• Title`.
-- The bullet, `TXT_OUTPUT_BULLET`, is two columns wide, so the messages under a step, indented by two, line up with its title.
+- The bullet with its space, `TXT_OUTPUT_BULLET`, is two columns wide, so the messages under a step, indented by two, line up with its title.
 
 ## How output.c does it
 

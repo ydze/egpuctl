@@ -13,7 +13,7 @@ Longer than 64 KiB: `TXT_FILES_TOO_LONG` (`file-read-failed`).
 ## The block file
 
 - In place when it holds `HOST_BLOCK_TEXT` (`host.h`) byte for byte, a link followed: `TXT_PREPARE_IN_PLACE` with `TXT_PREPARE_BLOCK`.
-- Otherwise written with that text, root's and 0644: `TXT_PREPARE_BLOCK_CREATED` where no regular file was there, `TXT_PREPARE_BLOCK_REPLACED` where one was, with another text, or too long or unreadable. A file with a line break or a NUL byte more is written anew too.
+- Otherwise written with that text, root's and 0644: `TXT_PREPARE_BLOCK_CREATED` where no regular file was there, `TXT_PREPARE_BLOCK_REPLACED` where one was, with another text, or too long or unreadable. A file with an extra line break or NUL byte is written anew too.
 - The text: a comment that names the commands that write and remove the file, and says why the driver must not load on its own and how `link --lock` loads it; then the block file's four install lines (`docs/hardware/driver-block.md`).
 - Each line of it, as of the softdep file's text, is within 80 columns.
 - No folder is made: `/etc/modprobe.d` comes with kmod, which modprobe needs anyway; without it, `TXT_FILES_WRITE_FAILED`.
@@ -30,9 +30,9 @@ Right after the block file, the same way:
 ## The kernel parameters
 
 - In place when they are anywhere in the GRUB file, as `grep -F` finds them, in a comment too: `TXT_PREPARE_PARAMS_IN_PLACE`.
-- Otherwise a line must start with `GRUB_CMDLINE_LINUX_DEFAULT=` and a quote, else `TXT_GRUB_NO_CMDLINE` (`no-grub-cmdline`), after the block file.
-- The edit (`grub.c`) puts the parameters and a space after the quote of every such line, and leaves a last line without a line break so; the `blocks` test checks it against sed.
-- It is made in memory, in 128 KiB, else `TXT_GRUB_EDIT_FAILED`, and written whole, so the file can't come out without the parameters.
+- Otherwise a line must start with `GRUB_CMDLINE_LINUX_DEFAULT=` and a quote, else `TXT_GRUB_NO_CMDLINE` (`no-grub-cmdline`), once the block file and the softdep file are written.
+- The edit (`grub.c`) puts the parameters and a space after the quote of every such line, and leaves a last line that has no line break as it is; the `blocks` test checks it against sed.
+- It is made in memory, in a buffer of 128 KiB; where the new text doesn't fit, the run fails with `TXT_GRUB_EDIT_FAILED`; where it does, the file is written whole, so it can't come out without the parameters.
 - Then the backup, `/etc/default/grub.egpuctl-backup`, a copy of the old file, and the new file, each written as `docs/helper/files.md` writes an edited file and its backup: `TXT_PREPARE_PARAMS_ADDED` and `TXT_PREPARE_BACKUP_MADE`.
 
 ## The GRUB menu

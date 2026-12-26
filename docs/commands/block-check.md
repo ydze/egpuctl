@@ -18,8 +18,8 @@ Its stderr isn't read, as kmod warns there about configuration lines it passes o
 
 `host_parse_depends()`: the block works for MODULE when modprobe exits with 0, the output has an install line and every install line runs `/bin/false` (alone or before its options), and no line loads one of the four: an insmod of its file, by kmod's name for it (the file's name up to its first `.`, `-` read as `_`, as `path_to_modname()`), or `builtin`.
 
-- Can't be judged: a line kmod doesn't print, an install line that runs anything else, or no install line.
-- A module loaded wins over a line it can't judge; the first of each counts.
+- Can't be judged: a line in none of kmod's three forms, an install line that runs anything else, or no install line.
+- A line that loads one of the four wins over a line it can't judge; of each kind, the first counts.
 - Not chosen: "the last line is `install /bin/false`", as `modprobe nvidia_drm` loads nvidia, its dependency, before it gets to its own install line, and a post softdep puts its modules' lines after the module's own.
 - egpuctl can't tell a dependency's install line from the module's own, as kmod prints no name with them, so any of the four loaded counts, even one kmod would never reach: with only nvidia's line in the block file, nvidia_modeset counts as loaded, though nvidia's failing install line stops that load first. The block prepare writes has all four.
 

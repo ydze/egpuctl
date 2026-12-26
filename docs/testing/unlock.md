@@ -16,6 +16,6 @@
 - The port's write failing (a read-only mount), nothing changed and the lock's record kept; the GPU's write failing, the port back as it was and the record kept; both failing.
 - H1: the GPU coming back at the sync, nothing written.
 - R3: SIGINT and SIGTERM at the sync, held, both written and then the warning; SIGHUP ignored as under nohup.
-- `busy` while another egpuctl holds the run lock, the plan as ever; and a folder where the record goes.
+- `busy` while another egpuctl holds the run lock, but the plan runs as usual; and a folder where the unlock's record goes.
 
 Not staged: the rollback's own write failing, which needs the port's first write to work and its second to fail; it is covered by review.

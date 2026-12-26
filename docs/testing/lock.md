@@ -16,7 +16,7 @@ Its cases that lock are in `docs/testing/lock-cases.md`.
 ## The checks, with --plan and without
 
 - The command line; not root and lockdown; udevadm missing or failing.
-- The driver loaded, with each of its three explanations, and its time from the kernel log in eight forms (none, an empty log, the text in a dictionary line or in a line that isn't a record, two records, a caller field, no last line break, a FIFO).
+- The driver loaded, with three of its four explanations (the fourth is below), and its time from the kernel log in eight forms (none, an empty log, the text in a dictionary line or in a line that isn't a record, two records, a caller field, no last line break, a FIFO).
 - No box, several GPUs and `--gpu`; a GPU bound to a driver, with control codes in its name; the port all ones, or a root port, and `--force`; CLx and the block file; GEN above the link's speed.
 - H1 before the first write: a GPU whose config space doesn't say NVIDIA, which nothing is written to.
 - Without `--plan`, all five steps, the run lock and the lock record.
@@ -25,10 +25,10 @@ Its cases that lock are in `docs/testing/lock-cases.md`.
 
 - Its cases: the reference with four GENs, ASPM on everywhere, L1 PM Substates, the lock in place already, power/control on, missing or odd, nvidia-smi missing, a GPU function that doesn't answer or has no PCI Express capability, and the port's or the GPU's Link Control 2 unreadable.
 - The plan it must show comes from a Python model of the lock's rules over the fake registers, itself checked against the reference's plan written out by hand, in texts.py's words.
-- A plan changes no file of the fake system, and a run that fails its checks none but the run lock's.
+- A plan changes no file of the fake system, and a run that fails its checks changes none but the run lock's.
 
 ## The block's check
 
 - In every run that gets to it, in the programs called: the model's list for the reference has its four calls after udevadm settle, 17 programs in all.
 - Its own cases: the driver 620's softdeps, a warning; with the softdep file, nothing said; CLx on and a check that fails, both warnings in their order.
-- The driver loaded with both blocks in place and the driver 620's softdeps, the fourth explanation after the check's warnings; and with a check that fails, its warning and the third explanation.
+- The driver loaded with both blocks in place and the driver 620's softdeps, the fourth explanation, `TXT_LOCK_LOADED_SKIPPED`, after the check's warnings; and with a check that fails, its warning, then `TXT_LOCK_LOADED`.

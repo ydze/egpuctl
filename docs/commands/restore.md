@@ -6,8 +6,8 @@ It runs in one step, `TXT_RESTORE_STEP_BLOCKS`.
 
 ## The blocks
 
-- The block file: removed, `TXT_RESTORE_REMOVED`, or `TXT_RESTORE_BLOCK_ABSENT`.
-- Then the softdep file the same way: removed where it is a file, a link followed (a link to one goes), or `TXT_RESTORE_BLOCK_ABSENT`.
+- The block file: where it is a file, or a link to one, it is removed, the link itself and not what it leads to, `TXT_RESTORE_REMOVED`; otherwise `TXT_RESTORE_BLOCK_ABSENT`.
+- Then the softdep file the same way.
 - Then the GRUB file, read as prepare reads it (`docs/commands/prepare.md`). Where it has the parameters, the edit (`grub.c`): in every line the first "PARAMS " goes, or where there is none, the first "PARAMS", and every line ends with a line break; the `blocks` test checks it against awk.
 - The GRUB file is written whole, as `docs/helper/files.md` writes an edited file, without a backup: `TXT_RESTORE_PARAMS_REMOVED`; where it lacks them, `TXT_RESTORE_PARAMS_ABSENT`.
 - Then the GRUB menu is rebuilt, always, as prepare rebuilds it.
@@ -23,4 +23,4 @@ It shows what going back to the stock setup would remove.
 
 - Its step: `TXT_RESTORE_STEP_BLOCKS_PLAN`.
 - Its "Would" lines: `TXT_RESTORE_WOULD_REMOVE` for each file restore would remove, `TXT_RESTORE_PARAMS_WOULD_REMOVE` with `TXT_GRUB_LINE_WOULD_READ` for each line the edit would change, and `TXT_GRUB_WOULD_UPDATE`.
-- A line where the edit only adds a line break at the end of the file isn't one that changes.
+- A last line to which the edit only adds a line break doesn't count as changed.

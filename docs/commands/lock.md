@@ -1,11 +1,11 @@
 # link --lock
 
 `link --lock GEN`, the lock, as `lock.c` does it: it locks the GPU's link at GEN, then loads the driver (`docs/hardware/link-fix.md`).
-Its plan is in `docs/commands/lock-plan.md`, H1, its target checked again, in `docs/commands/lock-recheck.md`, R3, its held signals, in `docs/commands/lock-signals.md`, and its record in `docs/commands/lock-record.md`.
+Its plan is in `docs/commands/lock-plan.md`; how it checks its target again (H1), in `docs/commands/lock-recheck.md`; its held signals (R3), in `docs/commands/lock-signals.md`; and its record, in `docs/commands/lock-record.md`.
 
 ## Outline
 
-1. The start: the preflight (`docs/commands/preflight.md`), then, but for a plan, the run lock (`docs/helper/runlock.md`); then udevadm settle.
+1. The start: the preflight (`docs/commands/preflight.md`), then, except for a plan, the run lock (`docs/helper/runlock.md`); then udevadm settle.
 2. `TXT_LOCK_STEP_CHECKS`, then `TXT_LOCK_STEP_BEFORE`.
 3. Five steps, `• 1/5 …` to `• 5/5 …`, 1 to 3 in `docs/commands/lock-link.md`, 4 and 5 in `docs/commands/lock-driver.md`:
     1. `TXT_LOCK_STEP_AWAKE`: the path kept awake.
@@ -26,9 +26,9 @@ After the run lock, `udevadm settle --timeout=10`, so that a box plugged in just
 
 In this order:
 
-1. The driver loaded (`/sys/module/nvidia` is a folder): one of three failures (`fail_driver_loaded()`, `driver-already-loaded`): `TXT_LOCK_LOADED_NO_BLOCK` where the block file is missing, else `TXT_LOCK_LOADED_NO_BLACKLIST` where the boot blacklist is, else `TXT_LOCK_LOADED`, both in place.
+1. The driver loaded (`/sys/module/nvidia` is a folder): one of four failures (`fail_driver_loaded()`, `driver-already-loaded`): `TXT_LOCK_LOADED_NO_BLOCK` where the block file is missing, else `TXT_LOCK_LOADED_NO_BLACKLIST` where the boot blacklist is; with both in place, `TXT_LOCK_LOADED_SKIPPED` where modprobe gets past the block, else `TXT_LOCK_LOADED`.
     - Each says when the driver loaded, `TXT_LOCK_LOADED_AT`: the first record in the kernel log whose message holds "NVRM: loading NVIDIA", in whole seconds since boot (`kmsg.c`). A log that can't be read, or has no such record, gives no time.
-    - With both blocks in place, the block's check comes first (`docs/commands/block-check.md`): where modprobe gets past the block, its warnings, then a fourth explanation, `TXT_LOCK_LOADED_SKIPPED`, which says "may", as a lock earlier in this boot loads the driver too. Where it can't tell, its warning, then `TXT_LOCK_LOADED`.
+    - With both blocks in place, the block's check comes first (`docs/commands/block-check.md`): where modprobe gets past the block, its warnings, then `TXT_LOCK_LOADED_SKIPPED`, which says that the driver "may" have loaded on its own, as a lock earlier in this boot loads the driver too. Where it can't tell, its warning, then `TXT_LOCK_LOADED`.
 2. The eGPU, found as `status` finds it (`docs/helper/egpu.md`), with its failures.
 3. The GPU bound to a driver, its `driver` entry a link: `TXT_LOCK_GPU_BOUND` (`gpu-bound`), with the last part of where the link leads, its control codes shown as `?`.
 4. The port above the GPU: `TXT_LOCK_PORT_UNREADABLE` (`port-unreadable`); then, unless `--force`, a port that isn't a switch downstream port (PCIe port type 6): `TXT_LOCK_NOT_SWITCH_PORT` (`not-switch-port`).

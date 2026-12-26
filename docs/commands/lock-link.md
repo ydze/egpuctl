@@ -7,7 +7,7 @@ Steps 1 to 3 of `link --lock` (`docs/commands/lock.md`), as `lock.c` makes them:
 - They are silent: what they did shows in the lines that follow them, and a plan shows each one instead (`docs/commands/lock-plan.md`).
 - A register that can't be read isn't written (H3): the warning `TXT_LOCK_CANNOT_WRITE`, with `TXT_LOCK_NOT_ANSWERING` (all ones, or its capability where none can be) or `TXT_LOCK_NO_REGISTER` (no PCI Express capability).
 - A write that fails gives the same warning, with `TXT_LOCK_WRITE_REFUSED`.
-- After either, ASPM and L1 substates go on, and the lock and the retrain stop with `TXT_LOCK_LNKCTL2_FAILED` or `TXT_LOCK_RETRAIN_FAILED` (`write-failed`), so the driver never loads without the lock.
+- After either, the run goes on where the write was for ASPM or L1 substates, and stops where it was for the lock or the retrain, with `TXT_LOCK_LNKCTL2_FAILED` or `TXT_LOCK_RETRAIN_FAILED` (`write-failed`), so the driver never loads without the lock.
 
 ## 1/5, the path awake
 

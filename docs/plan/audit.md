@@ -7,13 +7,14 @@ Part 1, practices (`docs/plan/next.md`), one item at a time; the first is Englis
 - Looks for: sentences that are unclear or wrong, in what egpuctl prints, in the docs and in the comments; a wrong fact found on the way counts too.
 - Not a finding: a sentence that is only plain, or that could be put another way.
 - Fixed in its batch: the user asked for the fixes with the item, so a batch is read, fixed, checked and shown as one change, with no list of findings first.
+- Found often, so looked for in the batches left: "but for a plan" (except for one), "hasn't the parameters", "a link, say", "as ever", "a line break more" (an extra one).
 - Left out: `tests/expected/`, as its files hold only what `egpuctl/src/texts.h` prints, and `tests/fakesystem/supported-clocks.csv`, which is numbers.
 
 | Batch | What it covers | KB | Done |
 | --- | --- | --- | --- |
 | 1 | Printed texts: `texts.h`, `tests/texts.py` | 94 | Yes |
 | 2 | CLAUDE.md, README.md, `.claude/`; in `docs/`: its own files, `plan/`, `requirements/`, `hardware/`, `interface/` | 111 | Yes |
-| 3 | In `docs/`: `helper/`, `commands/`, `build/`, `testing/`, `tray/` | 137 | |
+| 3 | In `docs/`: `helper/`, `commands/`, `build/`, `testing/`, `tray/` | 137 | Yes |
 | 4 | `lock.*`, `link.*`, `clock.*`, `nvidia.*`, `kmsg.*`, `signals.*`, `runlock.*`, with their unit tests and fuzz targets | 170 | |
 | 5 | `pcie.*`, `pcie_regs.h`, `egpu.*`, `sysfs.*`, with theirs and their drivers | 174 | |
 | 6 | `record.*`, `json.*`, `output.*`, with theirs and the output driver | 205 | |

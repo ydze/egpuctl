@@ -13,7 +13,7 @@ Steps 4 and 5 of `link --lock` (`docs/commands/lock.md`), as `lock.c` makes them
 3. `udevadm settle --timeout=30`, with a limit of 35 s, where udevadm is installed; then 2 s.
 4. The target checked again (H1, `docs/commands/lock-recheck.md`).
 5. `keep_path_awake()`: step 1's writes and warnings again, without its title or its check of the target.
-6. Link Control 2 of the port and the GPU (`restore_lock()`): one that can't be read gives the warning `TXT_LOCK_LNKCTL2_UNREADABLE`; where the lock's bits aren't the lock, the warning `TXT_LOCK_LNKCTL2_CHANGED`, and the lock written again, a write that fails only warning.
+6. Link Control 2 of the port and the GPU (`restore_lock()`): one that can't be read gives the warning `TXT_LOCK_LNKCTL2_UNREADABLE`; where its bits under the lock's mask no longer hold the lock, the warning `TXT_LOCK_LNKCTL2_CHANGED`, and the lock is written again; a write that fails only gives a warning.
 7. ASPM (`aspm_off_again()`): where the port's or the GPU's is on, the warning `TXT_LOCK_ASPM_BACK`, and step 2's writes on every link again.
 8. `check_driver()`: `link_alive()`, else `TXT_LOCK_GPU_LOST_AFTER_LOAD` (`gpu-lost-after-load`); a speed above GEN, the warning `TXT_LOCK_ABOVE_LOCK`; last `show_state()`.
 

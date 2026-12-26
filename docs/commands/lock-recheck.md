@@ -16,7 +16,7 @@ The failures, with the code `gpu-changed`: `TXT_LOCK_GPU_GONE`, `TXT_LOCK_GPU_SI
 
 ## Once the driver is loaded
 
-The lock is lost when the target changed, so the failures say to reboot, with the code `gpu-lost-after-load`, whose next step is a reboot:
+The lock is lost when the target changed, so the failures say to reboot, with the code `gpu-lost-after-load`, for which the tray too shows a reboot as the next step:
 
 - `TXT_LOCK_GPU_GONE_LOADED`, and `TXT_LOCK_PORT_CHANGED_LOADED` for a port whose path or type changed, each ending in `TXT_LOCK_LOST_END`.
 - A GPU that doesn't answer: step 4's own `TXT_LOCK_GPU_LOST_AFTER_LOAD`.

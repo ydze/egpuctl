@@ -15,7 +15,7 @@ The fake nvidia-smi answers each option with the case's script, by default as th
 - `--unlock`, `--lock none` and `--unlock` over a record of `low`, and either reset failing, the other still tried.
 - Each check for `--lock low`, `--unlock` and `--plan lock low`: the driver not loaded, nvidia-smi missing, no box, a GPU that reads as all ones, a port whose link is down, a link that isn't locked; a `--gpu` that isn't on the bus.
 - The three plans, and one whose list can't be read.
-- `busy` while another egpuctl holds the run lock, a plan as ever; and a folder where the record goes.
+- `busy` while another egpuctl holds the run lock, but a plan runs as usual; and a folder where the record goes.
 
 ## R3
 

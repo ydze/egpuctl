@@ -5,8 +5,8 @@ The CTest tests that run one part of egpuctl, through a small driver program in 
 ## output
 
 - The messages on the terminal, as JSON and in the journal, compared byte for byte, and the journal's sync after a failure.
-- Messages after the result, a failure even, go to the journal only.
-- A failure's hook runs once, before the failure, its warning first and the failure's text left as it was; not once taken away, nor after the result.
+- Messages after the result, even a failure, go to the journal only.
+- A failure's hook runs once, before the failure, its warning first and the failure's text left as it was; it doesn't run once it is taken away, nor after the result.
 
 ## cli
 
@@ -20,7 +20,7 @@ The CTest tests that run one part of egpuctl, through a small driver program in 
 
 - sysfs.c reading the reference through the real paths.
 - The fake modprobe's `--show-depends` (`kmod.py`) against what the user's computer's modprobe printed on Nov 28 (`docs/hardware/program-readings.md`): nvidia and nvidia_drm with the driver 620's softdeps, and nvidia, nvidia_drm and nvidia_uvm with the softdep file, line for line.
-- Each insmod and install line ends with the space kmod's `print_action()` leaves after the options; the lines pasted from the terminal had lost some of those spaces, so each line is compared without its own.
+- Each insmod and install line ends with the space kmod's `print_action()` leaves after the options; the lines pasted from the terminal had lost some of those spaces, so each line is compared without that space.
 
 ## discover
 
@@ -35,7 +35,7 @@ egpu.c finding the eGPU on fake systems (no box, other devices, several GPUs, `-
 - Writes too, through `pcie_driver --write`, with every config file compared byte for byte afterwards, and the value each write left, which the lock record keeps.
 - They cover egpuctl's writes at both widths, and bits outside the mask kept whatever the value has there (H2).
 - Registers that can't be read, or that egpuctl never writes, are left alone (H3).
-- A config file on a read-only mount reads as ever but isn't written, so a read never opens one for writing.
+- A config file on a read-only mount is read as usual but isn't written, so a read never opens one for writing.
 
 ## programs
 

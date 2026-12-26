@@ -24,7 +24,7 @@ Its fake programs are in `docs/testing/fake-programs.md`, and the hardware simul
 - `reference()` builds the reference, the user's computer as `docs/hardware/egpu-readings.md` has it.
 - Each fake device has a `config` file, its configuration space: the header, and for a PCI Express device power management, MSI and PCI Express capabilities, then AER and, if it has one, L1 PM Substates.
 - `Pcie` describes a device's link registers; the tests can patch any byte, cut the file short or remove it.
-- `set_pcie()` changes a device's link registers, ASPM or L1 PM Substates say, and makes its config file again, keeping its `Pcie` in `system.pcie`; `set_power_control()` changes or removes its power/control; `set_power_state()` sets a device's power_state.
+- `set_pcie()` changes a device's link registers, such as ASPM or L1 PM Substates, and makes its config file again, keeping its `Pcie` in `system.pcie`; `set_power_control()` changes or removes its power/control; `set_power_state()` sets a device's power_state.
 - `register_at()` finds a register in a config file by following the capability lists, written from the specifications, so a test can tell what a write must leave there.
 
 ## What a fake system holds
