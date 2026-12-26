@@ -18,7 +18,7 @@ cmake_minimum_required(VERSION 3.25)
 
 # The project, its version and its language; C++ joins when the tray arrives. packaging/PKGBUILD
 # reads the version from this line.
-project(egpuctl VERSION 1.0.0 DESCRIPTION "Locks the eGPU's PCIe link speed before the NVIDIA driver loads" LANGUAGES C)
+project(egpuctl VERSION 1.0.0 DESCRIPTION "Locks the eGPU's PCIe link speed before loading the NVIDIA driver" LANGUAGES C)
 
 # The C standard: C23.
 set(CMAKE_C_STANDARD 23)

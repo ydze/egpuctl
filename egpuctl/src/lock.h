@@ -8,9 +8,9 @@
  * before step 4's writes, it checks that the GPU and the port above it are still what the checks
  * found (H1). From the first Link Control 2 write until the driver is checked, Ctrl+C and
  * termination signals are held (R3): one that came during the lock stops the run at the end of
- * step 3, before the driver loads; one that came while the driver loaded stops it at the end of
- * step 4, before the clocks. The journal is synced before the retrain, before the driver loads and
- * at the end (R4). From step 1 on, how the run ended goes into the lock record (record.h), on
+ * step 3, before loading the driver; one that came while the driver loaded stops it at the end of
+ * step 4, before the clocks. The journal is synced before the retrain, before loading the driver
+ * and at the end (R4). From step 1 on, how the run ended goes into the lock record (record.h), on
  * success or failure; a run that stops in its checks changed nothing and leaves the record as it
  * was. A plan (link --plan lock GEN) does every check, then shows each write the five steps
  * would make, with its device, register, what is there now and what the write would leave there

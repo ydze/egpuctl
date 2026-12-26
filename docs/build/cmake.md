@@ -4,7 +4,7 @@ The top `CMakeLists.txt`, what the whole build shares, and `egpuctl/CMakeLists.t
 
 ## The top CMakeLists.txt
 
-- `cmake_minimum_required(VERSION 3.25)`, then `project(egpuctl VERSION 1.0.0 DESCRIPTION "Locks the eGPU's PCIe link speed before the NVIDIA driver loads" LANGUAGES C)`, on one line, from which the PKGBUILD reads the version; CXX joins when the tray arrives.
+- `cmake_minimum_required(VERSION 3.25)`, then `project(egpuctl VERSION 1.0.0 DESCRIPTION "Locks the eGPU's PCIe link speed before loading the NVIDIA driver" LANGUAGES C)`, on one line, from which the PKGBUILD reads the version; CXX joins when the tray arrives.
 - Exactly C23: `CMAKE_C_STANDARD 23`, `CMAKE_C_STANDARD_REQUIRED ON`, `CMAKE_C_EXTENSIONS OFF`, so strict ISO C23, not GCC 16's default gnu23; the tray gets C++23 the same way.
 - CMake 4.4 writes the flag as `-std=c2x`, GCC's older name for `-std=c23`, the same mode (`__STDC_VERSION__ 202311L` with `__STRICT_ANSI__`); the build keeps CMake's spelling rather than override CMake's internal flag variable.
 - `CMAKE_EXPORT_COMPILE_COMMANDS ON` writes compile_commands.json.

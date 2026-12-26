@@ -6,8 +6,8 @@ a fresh system. stdout, stderr, the journal, the programs called and every file 
 system afterwards are compared byte for byte with what the run must do. The messages, step
 titles, writes in setpci's notation, waits, modules and nvidia-smi call it must make are this
 file's constants. It is needed because the lock is what keeps the computer from resetting: every
-write, wait and check must be right, and every failure must stop the run before the driver
-loads. It runs as CTest's test lock, in every build.
+write, wait and check must be right, and every failure must stop the run before loading the
+driver. It runs as CTest's test lock, in every build.
 
 The checks, in the lock's order: the command line, not root and kernel lockdown, udevadm settle,
 the driver loaded already (each of the three explanations, with the time from the kernel log or
@@ -2374,7 +2374,7 @@ REFERENCE_CALLS = [
     # The journal synced right before the retrain (R4).
     ("journalctl", ["--sync"]),
     ("sync", []),
-    # And before the driver loads (R4).
+    # And before loading the driver (R4).
     ("journalctl", ["--sync"]),
     ("sync", []),
     ("modprobe", ["--ignore-install", "nvidia", "NVreg_DynamicPowerManagement=0x00"]),
@@ -2963,7 +2963,7 @@ if (rc, shown, err, journal) == (0, want_out + ready, want_err, want_journal):
 else:
     fail("the closing text on a terminal", f"exit {rc}, stdout ends {shown[-400:]!r}, want {ready!r}, stderr {err!r:.200}")
 
-print("== R4: the journal synced right before the retrain, after the lock's writes, and before the driver loads")
+print("== R4: the journal synced right before the retrain, after the lock's writes, and before loading the driver")
 with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
     system = fakesys.reference(fakesys.FakeSystem(os.path.join(folder, "root")))
     # At each sync the fake journalctl keeps a copy of the port's and the GPU's config files.
@@ -2997,7 +2997,7 @@ with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
 # At the first sync the lock is written on both, the retrain not yet; at the next ones, it is.
 # The second comes right before nvidia's modprobe.
 if rc == 1 and seen == [(0x0024, 0x0024, 0x0040), (0x0024, 0x0024, 0x0060), (0x0024, 0x0024, 0x0060)] and calls[syncs[1] + 2][0] == "modprobe":
-    ok("the sync before the retrain comes after Link Control 2 of the port and the GPU, and before Retrain Link; the next one right before the driver loads")
+    ok("the sync before the retrain comes after Link Control 2 of the port and the GPU, and before Retrain Link; the next one right before loading the driver")
 else:
     fail("the syncs of R4", f"exit {rc}, calls {calls}, at each sync {seen}")
 

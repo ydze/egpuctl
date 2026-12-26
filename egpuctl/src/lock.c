@@ -7,7 +7,7 @@
  * them: the run lock before anything else (H7); the target checked again before each step's
  * writes, before the retrain and before step 4's writes (H1); Ctrl+C and termination signals held
  * from the lock's first write until the driver is checked (R3); the journal synced before the
- * retrain, before the driver loads and at the end (R4); and the lock record of how the run ended.
+ * retrain, before loading the driver and at the end (R4); and the lock record of how the run ended.
  * Every register write goes through one function, which writes only the bits under its mask (H2),
  * never writes a register it can't read (H3), and in a plan shows the write instead, starting
  * from what the run's earlier writes would have left (H6). link --unlock comes last, and uses the
@@ -378,7 +378,7 @@ static void check_unbound(void)
  *
  * @details It is needed because the eGPU sits below its box's switch: a GPU below another kind of
  * port, such as a root port, is most likely not an eGPU. It is used in the checks, and again each
- * time the target is checked before the driver's load.
+ * time the target is checked before loading the driver.
  *
  * @warning Stops the run if the port's type can't be read, or it isn't a switch downstream port
  * and --force wasn't given.

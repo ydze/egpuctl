@@ -22,7 +22,7 @@ pkgver=1.0.0dev
 # The package's release for its version: 1, higher only for a change to the package alone.
 pkgrel=1
 # The line pacman shows for the package.
-pkgdesc="Locks the eGPU's PCIe link speed before the NVIDIA driver loads"
+pkgdesc="Locks the eGPU's PCIe link speed before loading the NVIDIA driver"
 # The one architecture it is built for and tested on.
 arch=(x86_64)
 # The project's page.

@@ -20,7 +20,7 @@ Reviewer: Yuriy Dzera
 # The overview: what help, -h and --help print, and an unknown command on stderr.
 HELP = (
     "egpuctl - keeps the NVIDIA eGPU stable on this AMD computer by locking its\n"
-    "PCIe link speed before the NVIDIA driver loads.\n"
+    "PCIe link speed before loading the NVIDIA driver.\n"
     "\n"
     "  sudo egpuctl link --lock GEN        lock the link, then load the driver\n"
     "  sudo egpuctl link --unlock          unlock the link while no driver is loaded\n"
