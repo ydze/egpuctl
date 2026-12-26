@@ -17,7 +17,7 @@ They are in `docs/plan/`, each with its row in `docs/index.md`, and go once the 
 
 ## Starting a part
 
-1. With the user: what the part looks for, item by item, as the plan's words for it are short; for the linters, also each package and tool by name, what it is for, what it installs and how it goes again.
+1. With the user: what the part looks for, item by item, as the plan's words for it are short; for the linters, also each package and tool by name, what it is for, what it installs and how to remove it again.
 2. The list: every file of `git ls-files`, `tests/expected/` and the docs among them, is in one batch; none is left out unless the user says so, and then `audit.md` says it.
 3. The batches: files that explain each other go together, a source with its header, its unit test, its fuzz target and its docs. A batch is up to about 200 KB, and the first one shows whether that is too much.
 4. The user agrees the list, and it is committed before the first batch.

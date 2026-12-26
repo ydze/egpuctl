@@ -3,7 +3,7 @@
 What `/run/egpuctl/clocks.json` holds and how it is read (`record.h`, `record.c`); when `clock` writes it is in `docs/commands/clock.md`.
 
 - Next to the lock record and kept the same way (`docs/interface/lock-record.md`): root's and readable by all, written whole by the run lock's holder, and of this boot only.
-- A file of its own, so the lock record, which the tray will read, keeps its format, and a lock doesn't hide the clocks, nor a clock command the lock.
+- A file of its own, so that the lock record, which the tray will read, keeps its format, and neither a lock nor a clock command overwrites the other's record.
 - `status` reads it after the lock record (`docs/commands/status.md`), and so does the tray.
 
 ## Its members

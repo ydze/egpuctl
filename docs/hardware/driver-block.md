@@ -8,7 +8,7 @@ Two blocks keep it from loading on its own, and the softdep file makes the first
 - The softdep file, `/etc/modprobe.d/egpuctl-softdep.conf`: an empty `softdep MODULE pre:` for each of the four.
 - Not chosen: one file, `egpuctl.conf`, for both the block file's lines and the softdep file's.
 
-The boot blacklist stops only a load by an alias, as udev's; a load by name, `modprobe nvidia` as nvidia-modprobe runs it, only the install line stops.
+The boot blacklist stops only a load by an alias, such as udev's; a load by name, such as nvidia-modprobe's `modprobe nvidia`, is stopped only by the install line.
 `status` and the lock ask modprobe itself whether a load would get past the block: the block's check (`docs/commands/block-check.md`).
 
 ## Why the softdep file
@@ -24,4 +24,4 @@ Not chosen: a copy of nvidia-utils.conf in /etc without its softdep, with a warn
 
 The box drops and reconnects once or twice while it starts, and where the driver had loaded by then, the login screen hung.
 So the user locks by hand after logging in, once the box has settled, with `sudo egpuctl link --lock 4`.
-Not chosen: a lock at boot, by a udev rule that started a systemd unit whenever the GPU appeared, which hung the login screen so.
+Not chosen: a lock at boot, by a udev rule that started a systemd unit whenever the GPU appeared, which hung the login screen in this way.

@@ -1,7 +1,7 @@
 # Rollout and rollback
 
-egpuctl passes four gates on its way to daily use.
-A stage starts only when the gate before it is passed.
+The rollout has four stages, each with a gate at its end.
+A stage starts only once the gate of the stage before it has passed.
 A failed gate means a fix and a repeat of that stage.
 
 | Stage | What | Gate | State |

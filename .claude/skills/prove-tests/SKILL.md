@@ -17,7 +17,7 @@ One fault per scratch copy, so that no fault hides another and the copies build 
 4. Build: `cmake -S build/faults/NAME --preset dev -DEGPUCTL_WERROR=OFF`, as a fault can leave a warning behind, then `cmake --build build/faults/NAME/build/dev`.
 5. Run the tests that should catch it, and one that shouldn't: `ctest --test-dir build/faults/NAME/build/dev -R '^(harness|args)$'`; their whole output is in `Testing/Temporary/LastTest.log` of that build folder.
 6. Read why each check failed: it counts only where it failed for the fault, not for a build that broke or a test that couldn't start.
-7. A fault no test catches is a test that is missing: it is written, and the fault tried again; the fault isn't swapped for an easier one.
+7. A fault no test catches means that a test is missing: the test is written, and the fault tried again, not swapped for an easier one.
 8. End: `rm -r build/faults`, and `git diff` shows the step's change alone.
 
 - A rule of `tools/check_docs.py` or `tools/check_brief.py`: the fault is a scratch file, or a copy of the brief, that breaks it.
@@ -27,7 +27,7 @@ One fault per scratch copy, so that no fault hides another and the copies build 
 
 1. See the difference first: `ctest --preset dev -R '^harness$'`; each check that differs says which option would take it.
 2. Judge each difference by the step: one it didn't mean is a bug, and the code is fixed, not the file.
-3. A text: `--update`, which refuses anything more; where it refuses, step 2 again, not `--update-all`.
+3. A text: `--update`, which refuses anything more; where it refuses, step 2 again; `--update-all` only where the one other difference is the same text in the lock record, which holds a failure's message.
 4. What a run does, a new check or one that is gone: `--update-all`, once every difference is judged right.
 5. The command: `python3 -I -B tests/check_harness.py build/dev/egpuctl/egpuctl --update`, on a build of the step's code. The user's settings don't run it outside the sandbox as they do ctest, so Claude Code asks for that for this one command, and says first that it writes in `tests/expected/` alone and that `git restore tests/expected` undoes it.
 6. Afterwards: `git diff --stat tests/expected`, and one file of each kind of change read whole; the message says how many files changed, and what in them.

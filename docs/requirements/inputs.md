@@ -10,12 +10,12 @@ What egpuctl reads besides its arguments and what the kernel reports in /sys and
 
 ## Files root writes
 
-Only root can write any of them, and egpuctl checks them only for what they say about the system, never takes an instruction from them.
+Only root can write any of them; egpuctl reads them only for what they say about the system, and never takes an instruction from them.
 
-- `status` reads the block file in `/etc/modprobe.d` for a line that starts "install nvidia /bin/false".
+- `status` and the lock read the block file in `/etc/modprobe.d` for a line that starts "install nvidia /bin/false".
 - `status` reads the lock record and the clock record in `/run/egpuctl` strictly (`docs/interface/lock-record.md`), their text's control codes replaced before it is shown.
-- `status` and the lock read the softdep file, as prepare compares it, and what `modprobe --show-depends` prints, which kmod works out from root's configuration; egpuctl only judges each line (`docs/commands/block-check.md`).
-- prepare and restore read `/etc/default/grub`, `/boot/grub/grub.cfg` and the block file, and edit or compare their bytes (`docs/commands/prepare.md`); update-grub reads the GRUB file itself, as it always does.
+- Both judge each line `modprobe --show-depends` prints, which kmod works out from root's configuration; where modprobe gets past the block, they compare the block file and the softdep file with what prepare writes, to say what would fix it (`docs/commands/block-check.md`).
+- prepare and restore read and edit `/etc/default/grub`; prepare also searches `/boot/grub/grub.cfg` for its parameters, and compares the block file and the softdep file with its own texts (`docs/commands/prepare.md`); update-grub reads the GRUB file itself, as it always does.
 
 ## The kernel log
 
@@ -24,7 +24,7 @@ The lock reads `/dev/kmsg`, what the kernel reports, and only looks in it for th
 - A record is a line `PRIORITY,SEQUENCE,MICROSECONDS,FLAGS;MESSAGE`, on some kernels with more fields after the flags, followed by lines that start with a space, its dictionary.
 - The real one gives one record per read(), with O_NONBLOCK an EAGAIN at its end, and an EPIPE when records were overwritten, after which reading goes on.
 - `kmsg.c` reads it in 16 KiB pieces, enough for any record, and takes the log as a stream of lines, so the tests' fake, a regular file that a read may split anywhere, reads the same.
-- A line longer than any record is passed over, only a character device or a regular file is read, and at most 4 million reads.
+- A line longer than any record is passed over, only a character device or a regular file is read, and at most 4 million reads are made.
 
 ## Programs' output
 

@@ -1,8 +1,8 @@
 # egpuctl
 
-egpuctl keeps an NVIDIA eGPU on USB4 from resetting the laptop it is plugged into. Before the
-NVIDIA driver loads, it locks the PCIe link of the GPU at one speed, with the hardware's own
-speed changes turned off, and only then loads the driver.
+egpuctl keeps an NVIDIA eGPU on USB4 from resetting the laptop it is plugged into. Before loading
+the NVIDIA driver, it locks the PCIe link of the GPU at one speed, with the hardware's own speed
+changes turned off.
 
 It is written for one machine: an ASUS Vivobook S 16 OLED (M5606WA) with a GIGABYTE AORUS
 RTX 5060 Ti AI BOX, on Manjaro with the NVIDIA open driver. There, a change of the GPU's link
@@ -12,12 +12,14 @@ Status: in testing, and in daily use on the laptop. A tray program, egpuctl-tray
 
 ## How it works
 
-Two blocks keep the driver from loading on its own: `/etc/modprobe.d/egpuctl-block.conf`, with
-`egpuctl-softdep.conf` next to it so that modprobe honours it, and two kernel parameters in
-`/etc/default/grub`. `egpuctl system --prepare` sets them up once. modprobe skips a module's `install` line when the module has a softdep, as the
-NVIDIA driver 620 has; the softdep file's empty softdeps come first, so modprobe runs the
-install lines again.
-`egpuctl status` asks modprobe itself (`modprobe --show-depends`) whether the block works.
+Two blocks keep the driver from loading on its own: `/etc/modprobe.d/egpuctl-block.conf`, whose
+`install` lines stop modprobe from loading it, and the kernel parameter `modprobe.blacklist` in
+`/etc/default/grub`. Next to that parameter is `thunderbolt.clx=0`, which turns off USB4's
+low-power states. modprobe skips a module's `install` line when the module has a softdep, as the
+NVIDIA driver 620 does, so `egpuctl-softdep.conf`, in the same folder as the block file, gives
+each module an empty softdep that comes first, and modprobe runs the `install` lines again.
+`egpuctl system --prepare` sets all of this up once, and `egpuctl status` asks modprobe itself
+(`modprobe --show-depends`) whether the block works.
 
 After logging in, once the box has finished connecting, `egpuctl link --lock 4`:
 
@@ -61,8 +63,8 @@ clocks `low` and `p0` gave way to `clock`, which takes the clocks from the drive
 
 ## Building and installing
 
-It needs CMake, Ninja, GCC with C23 and pciutils; Python 3 for the tests, and clang-tidy for
-`./tools/check.sh`.
+It needs CMake, Ninja, GCC with C23 support, and pciutils; Python 3 for the tests; and
+clang-tidy for `./tools/check.sh`.
 
     ./tools/check.sh      every check: the documentation comments, GCC's analyzer and
                           clang-tidy, then every test in the dev, sanitize and release builds
@@ -87,9 +89,9 @@ shows how far the run got in the boot before. Never replug the box while the dri
 
 ## Removing it
 
-`sudo pacman -R egpuctl` removes the program, but not the blocks, which keep the driver from
-loading. `sudo egpuctl system --restore` before it removes them too, and the GRUB parameters;
-after a reboot the driver loads on its own again, and the resets come back.
+`sudo egpuctl system --restore` removes the blocks that keep the driver from loading, and
+`sudo pacman -R egpuctl` removes the program. Run them in that order, as pacman alone leaves the
+blocks in place. After a reboot the driver loads on its own again, and the resets come back.
 
 ## More
 

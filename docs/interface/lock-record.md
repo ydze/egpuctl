@@ -1,6 +1,6 @@
 # The lock record's format
 
-What `/run/egpuctl/state.json` holds, how it is read and when it applies (`record.h`, `record.c`); when the lock writes it is in `docs/commands/lock-record.md`, and the unlock in `docs/commands/unlock.md`.
+What `/run/egpuctl/state.json` holds, how it is read and when it applies (`record.h`, `record.c`); when the lock writes it is in `docs/commands/lock-record.md`, and when the unlock does, in `docs/commands/unlock.md`.
 
 - Root's and readable by all, in `/run/egpuctl` (`docs/helper/runlock.md`); `/run` is emptied at every boot, so nothing stays behind, and a record is always of this boot.
 - Written whole by `files_write()` (`docs/helper/files.md`), by a run that holds the run lock: no reader sees half a file, and a link in its place is replaced, never followed.
@@ -28,7 +28,7 @@ One JSON object on one line, as `json.c` writes it, members in this order, `text
 | `port_lnkctl2`, `gpu_lnkctl2` | Link Control 2 as the run last wrote it, the lock written again in step 4 included, with the bits outside the lock's mask as it found them: 0x0064 on the port of the user's computer, 0x0024 on its GPU |
 
 - `gpu`, `inode` and `port` are there once the run has found the GPU, the two Link Control 2 values once it has written the lock on both; a run that succeeded has them all.
-- A run records itself only from step 1 on, so egpuctl writes the GPU's three in every record; the format still allows a record without them.
+- A run records itself only from step 1 on, once it has found the GPU, so egpuctl writes `gpu`, `inode` and `port` in every record; the format still allows a record without them.
 - `clock` records what it sets in a file of its own (`docs/interface/clock-record.md`).
 
 ## The unlock's
@@ -55,4 +55,4 @@ One JSON object on one line, as `json.c` writes it, members in this order, `text
 `record_applies()`, for `status`:
 
 - Only to the same GPU: a replug brings the GPU back with default registers and a new sysfs inode number, so a mismatch, or a GPU that has gone, means the lock is gone.
-- Link Control 2 of the port and the GPU, under the lock's mask, `002f`, must hold what the run wrote, or the lock is lost too, after a reset say.
+- Link Control 2 of the port and the GPU, under the lock's mask, `002f`, must hold what the run wrote; otherwise the lock is lost too, for example after a reset.

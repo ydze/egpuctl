@@ -10,7 +10,7 @@ Its plan checks the same.
 3. Its path, found again, must have the same port above it.
 4. That port must be a switch downstream port, unless `--force`.
 
-## Before the driver loads
+## Before loading the driver
 
 The failures, with the code `gpu-changed`: `TXT_LOCK_GPU_GONE`, `TXT_LOCK_GPU_SILENT` and `TXT_LOCK_PORT_MOVED`, each ending in `TXT_LOCK_CHANGED_END`; for the port, the checks' own two failures again (`docs/commands/lock.md`).
 

@@ -12,7 +12,7 @@ Work is planned and split into steps, each reviewable in one sitting, so it spre
 
 ## Running one
 
-1. Start: read `docs/state.md` and `docs/plan/next.md`, then agree the step's scope with the user before any change, and, where next.md asks, that its decision still stands.
+1. Start: read `docs/state.md` and `docs/plan/next.md`, then agree the step's scope with the user before any change, and, where next.md asks for it, check with them that the step's decision still stands.
 2. What it touches: the docs the step needs, found in `docs/index.md` as CLAUDE.md says, each read with Read; of the map itself, only the rows the step changes, by their line numbers.
 3. Change: open each file with Read before changing it, so that its rules in `.claude/rules/` load; the docs the change makes untrue change with it.
 4. Check: where the step adds or changes a test, a text or what a run does, first `.claude/skills/prove-tests/SKILL.md`; then `./tools/check.sh`, below.

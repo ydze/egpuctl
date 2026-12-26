@@ -4,7 +4,7 @@ What egpuctl and egpuctl-tray aim for, what bounds them, and how the work is spl
 
 ## Goals
 
-- Stable: the link locked at Gen 4 with autonomous speed changes off, before the NVIDIA driver loads (`docs/hardware/link-fix.md`).
+- Stable: the link locked at Gen 4 with autonomous speed changes off, before loading the NVIDIA driver (`docs/hardware/link-fix.md`).
 - Convenient: the tray shows whether the box is connected, settled and locked, and whether the driver is loaded; one click starts the lock once the box has settled.
 - Close to stock: nothing new stays installed besides the two programs, pacman tracks every file, and run-time state lives only in `/run`.
 - Auditable: the code is checked against the numbered requirements (`docs/requirements/`), and the harness pins its behaviour, every message, write and wait, in its scenarios (`docs/testing/harness.md`).

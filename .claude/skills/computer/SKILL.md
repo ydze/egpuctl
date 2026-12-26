@@ -14,7 +14,7 @@ This comes before anything else, the step in progress included.
 
 1. Stop: no retry, and no command that wakes the GPU; the hard rules in CLAUDE.md hold until the cause is understood.
 2. The journal, read-only: `sudo journalctl -b -1 -t egpuctl`, the boot before this one; where the user has booted more than once since, `journalctl --list-boots` gives the number to put in place of `-1`.
-3. How far it got: the last lines against the lock's steps (`docs/commands/lock-link.md`, `docs/commands/lock-driver.md`) and `tests/expected/lock-reference.on-the-terminal.txt`, a whole run in order. The journal is synced right before the retrain and right before the driver loads, so a log that ends in step 3 points at the retrain, one that ends in step 4 at the driver's load, and a whole one at what came after the lock.
+3. How far it got: the last lines against the lock's steps (`docs/commands/lock-link.md`, `docs/commands/lock-driver.md`) and `tests/expected/lock-reference.on-the-terminal.txt`, a whole run in order. The journal is synced right before the retrain and right before loading the driver, so a log that ends in step 3 points at the retrain, one that ends in step 4 at the driver's load, and a whole one at what came after the lock.
 4. The kernel's side, read-only: `sudo journalctl -b -1 -k`, its last lines, for the link, the driver or USB4.
 5. The cause: said to be understood only when it explains every line; until then it is a guess, and called one.
 6. The fix: a step of its own, with the failure as a scenario of the harness where the simulator can play it (`docs/testing/simulator.md`), then a new build, below.
@@ -23,10 +23,10 @@ This comes before anything else, the step in progress included.
 ## A new build
 
 1. Whether it is needed: only where the program, the README or the PKGBUILD changed; a step of docs, tests or names needs none, and its commit says so.
-2. The way back first: `tools/package.sh` empties `build/package`, and pacman keeps no copy of a package installed from a file. So where the installed version's file (`pacman -Q egpuctl`) is still there, Claude Code copies it to `build/installed/` before the build; where it is gone, say so, and that the version ends in the commit it can be built from again.
+2. The way back first: `tools/package.sh` empties `build/package`, and pacman keeps no copy of a package installed from a file. So where the installed version's file (`pacman -Q egpuctl`) is still there, Claude Code copies it to `build/installed/` before the build; where it is gone, say so, and name the commit it can be built from again, the hash after the `g` in its version.
 3. The build: Claude Code runs `./tools/package.sh`, after the commit, as the package holds only what is committed.
 4. The install and its checks: items 2 and 3 of `docs/testing/computer.md`, the install with the exact command package.sh ends with; the way back is `sudo pacman -U` with the file in `build/installed/`.
-5. Where the step changed prepare or its files: `sudo egpuctl system --plan prepare`, then `sudo egpuctl system --prepare`, which writes in `/etc` and rebuilds the GRUB menu; what it makes and how it goes again is in `docs/build/installed.md`.
+5. Where the step changed prepare or its files: `sudo egpuctl system --plan prepare`, then `sudo egpuctl system --prepare`, which writes in `/etc` and rebuilds the GRUB menu; what it makes and how to remove it again is in `docs/build/installed.md`.
 
 ## A plan, then a real run
 

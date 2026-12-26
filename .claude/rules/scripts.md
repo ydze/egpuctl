@@ -24,7 +24,7 @@ They follow the rules of `.claude/rules/` as far as those fit Python and bash; t
 - Names: PEP 8; functions, variables and modules lowercase with underscores, classes in CapWords, constants uppercase.
 - Docstrings: Google style.
 - Every function and method, a nested one too, has a docstring: a summary of one line (the `@brief`), a blank line, one paragraph that answers the three questions (the `@details`), then its sections.
-- `Args:` has an entry `name: text` for each parameter, a method's `self` or `cls` apart, `*args` and `**kwargs` with their stars.
+- `Args:` has an entry `name: text` for each parameter except a method's `self` or `cls`; `*args` and `**kwargs` keep their stars.
 - `Returns:` is there when the function returns a value, and `Yields:` when it yields; `Raises:` where it helps.
 - Every class has a docstring: a summary, a paragraph when the summary isn't enough, and `Attributes:`, with an entry for each name its body assigns and each attribute its methods set on `self`, as every field of a struct has its comment.
 - Every name a script assigns at its top level, a constant or a variable, has a `#` comment on the line right above it, as a C constant has its brief.

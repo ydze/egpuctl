@@ -40,6 +40,6 @@ The model is the `@details` of `sysfs_path()` in `egpuctl/src/sysfs.h`, with one
 
 ## The script it replaced
 
-egpuctl is the base, so the why is its own: no comment gives the script it replaced as the reason, and no name is taken from it, at the user's request.
+At the user's request, every reason a comment gives is egpuctl's own: none gives the script it replaced as the reason, and no name is taken from that script.
 check_docs.py refuses that script's version, "v4", and its name, "egpu-linklock", anywhere in a source: in code, texts and comments alike.
 The files prepare writes have names and texts of egpuctl's own.

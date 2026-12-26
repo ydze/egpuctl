@@ -14,7 +14,7 @@ The brief is written for Claude Code, to be read fast and in small parts; the us
 
 ## Where a fact goes
 
-Each part of the brief enters a session's context at its own time, so a fact goes where the work that needs it brings it in.
+Each part of the brief enters a session's context at its own time, so a fact goes into the part that comes in with the work that needs it.
 
 | Part | Enters the context | Holds |
 | --- | --- | --- |
@@ -23,11 +23,11 @@ Each part of the brief enters a session's context at its own time, so a fact goe
 | `.claude/rules/` with `paths` | When Read, Edit or Write opens a file its patterns match | The rules for that kind of file, such as C or a test |
 | `.claude/skills/` | When its task comes up, by its description | A procedure, such as a step (`.claude/skills/step/SKILL.md`) |
 | `docs/` | When a task needs it, through the map or a search | Facts: why, the design, the interface, the requirements, the tests, the build, readings, open questions |
-| `tools/check_docs.py`, `tools/check_brief.py`, the hooks of `.claude/settings.json` | Never, as they check | Each rule a program can check, besides its text |
+| `tools/check_docs.py`, `tools/check_brief.py`, the hooks of `.claude/settings.json` | Never: they run as checks | A check of each rule a program can check; the rule's text stays in its own file |
 
 - A rule file's `paths` name the files its rules hold for, and no others, so it loads with them alone.
 - Not chosen: a store outside the repository, such as a database, a cache or Claude Code's memory, which would be a second copy that drifts, with no history in git.
-- Not chosen: a map read whole before any work, which every session paid for in full.
+- Not chosen: a map read whole before any work, which every session would pay for in full.
 
 ## Files
 

@@ -19,5 +19,5 @@ From sysfs on Nov 22, cached attributes only:
 - Link Control 2 is 0x0044 on the port, Selectable De-emphasis besides the Gen4 target, and 0x0005 on the GPU; so the lock writes 0x0064 on the port and 0x0024 on the GPU, and the retrain 0x0c60; the masks keep the other bits.
 - power/control is `on` for the GPU, which has no driver yet, and `auto` for the other devices.
 - The reference has 0x0040 and 0x0004 on the port, and `auto` everywhere.
-- The unlock's plan, on Dec 5 before a lock, would write `0044 -> 0044` on the port and `0005 -> 0005` on the GPU: the unlock's defaults are what the computer starts with, Selectable De-emphasis on the port kept.
+- The unlock's plan, on Dec 5 before a lock, showed the writes `0044 -> 0044` on the port and `0005 -> 0005` on the GPU: the unlock's defaults are what the computer starts with, Selectable De-emphasis on the port kept.
 - After every lock, from Nov 27 on, Link Control 2 is at Gen4 with autonomous speed changes off on the port and the GPU, after the lock and after the driver's load: the driver changes neither.

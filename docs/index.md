@@ -7,7 +7,7 @@ How the docs are written, and what goes in CLAUDE.md, `.claude/` or `docs/`, is 
 
 - The brief, CLAUDE.md, `.claude/rules/`, `.claude/skills/` and the files below: what egpuctl and egpuctl-tray do and why, down to each command's checks, their order, the waits, the register writes and what each message means.
 - The code: how it is done; `egpuctl/src/texts.h` holds every message's exact text.
-- The tests: they pin the behaviour; the harness's expected files in `tests/expected/` hold what each scenario's run does, its messages included, and the `lock` and `blocks` tests hold what the lock and prepare must do as constants of their own.
+- The tests: they pin the behaviour; the harness's expected files in `tests/expected/` hold what each scenario's run does, its messages included, and the `lock` and `blocks` tests hold, as constants of their own, what the lock and prepare must do.
 - Where they disagree, the user says which is right.
 
 The brief replaces the planning conversations of Oct–Nov 2026 and the original design doc, [egpuctl: Design](https://claude.ai/artifact/5FJrusRHRbqMLtW6a2LyUb), which is kept for the user; Claude Code needs neither.
@@ -28,7 +28,7 @@ The brief replaces the planning conversations of Oct–Nov 2026 and the original
 | `docs/plan/audit.md` | The audit's item in progress: what it looks for, its batches and which are done | When a batch of the audit starts or ends |
 | `docs/plan/tray-steps.md` | The tray's draft step list | At the tray's go-ahead |
 | `docs/plan/rollout.md` | The four rollout gates and their state; what to do when something goes wrong | When a gate comes up, or something goes wrong |
-| `docs/build/layout.md` | The repository's folders and files, `tests/` and `tools/` among them, the build folder, and what comes with the tray | When a step adds, moves or removes a folder, a tool, a settings file or a part of the fake system; for a test, only where a search finds its name in it |
+| `docs/build/layout.md` | The repository's folders and files, `tests/` and `tools/` among them, the build folder, and what comes with the tray | When a step adds, moves or removes a folder, a tool, a settings file or a part of the fake system; for a test, only where a search finds the test's name in it |
 | `docs/build/sources.md` | The helper's source files in `egpuctl/src/`, a row each | When a step adds a source file, or needs to know which file does what |
 | `docs/build/cmake.md` | The top `CMakeLists.txt` and `egpuctl/CMakeLists.txt`: the C standard, the options, the versions, the flags and PIE (S7), the analyzers and libFuzzer, the install rules, the helper's library and program | When a step changes a CMake file, a flag or an option |
 | `docs/build/presets.md` | `CMakePresets.json`: each preset's settings; the build, test and workflow presets | When a step changes a preset, or builds or tests in a way of its own |
@@ -57,7 +57,7 @@ The brief replaces the planning conversations of Oct–Nov 2026 and the original
 | `docs/commands/lock-plan.md` | The lock's plan | When changing the lock |
 | `docs/commands/lock-recheck.md` | H1: the lock's target checked again | When changing the lock |
 | `docs/commands/lock-link.md` | The lock's steps 1 to 3: the path awake, ASPM off, the lock | When changing the lock |
-| `docs/commands/lock-driver.md` | The lock's steps 4 and 5: the driver, the clocks; its end | When changing the lock |
+| `docs/commands/lock-driver.md` | The lock's steps 4 and 5: the driver, then persistence mode with the clocks left at their defaults; its end | When changing the lock |
 | `docs/commands/lock-signals.md` | R3: the lock's held signals | When changing the lock |
 | `docs/commands/lock-record.md` | When the lock writes its record | When changing the lock or its record |
 | `docs/commands/unlock.md` | `link --unlock` and its plan | When changing the unlock |

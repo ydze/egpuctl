@@ -8,7 +8,7 @@ A register that can't be read gives `null`.
 | Member | Meaning |
 | --- | --- |
 | `lock` | The lock record, and whether it still applies: `state` is `none`, `unreadable`, `failed`, `applies` or `lost`, or `unlocked` for the unlock's record; with a record, also its `ok`, `code`, `text`, `gen`, `clocks` (both `null` for `unlocked`), `time`, `uptime` and `gpu` (`null` if the run found none) |
-| `clock` | The clock record, and whether it still applies: `state` as for `lock` but `unlocked`, `applies` for a success whose GPU has the sysfs inode it was set on; with a record, also its `ok`, `code`, `text`, `clocks`, `memory` and `graphics` (in MHz; `null` for `none`), `time`, `uptime` and `gpu` |
+| `clock` | The clock record, and whether it still applies: `state` as for `lock`, but never `unlocked`, and `applies` for a success whose GPU still has the sysfs inode the clocks were set on; with a record, also its `ok`, `code`, `text`, `clocks`, `memory` and `graphics` (in MHz; `null` for `none`), `time`, `uptime` and `gpu` |
 | `conflicts` | Services that fight over the eGPU: `["supergfxd"]` or `[]` |
 | `blocks` | `boot_blacklist` and `modprobe_block`: whether each is active; `modprobe_block_works`: whether modprobe would load none of the four modules (`docs/commands/block-check.md`), `null` where the block file has no line or the check couldn't tell |
 | `driver_loaded` | Whether the nvidia module is loaded |
