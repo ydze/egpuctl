@@ -25,6 +25,7 @@ The brief replaces the planning conversations of Oct–Nov 2026 and the original
 | `docs/hardware/boot-setup.md` | What the user's computer boots with: egpuctl's files, the GRUB file and menu, why nothing loads the driver at boot, the boot image, what else acts on the eGPU | When a step touches the blocks, the GRUB file or the boot, or something acts on the eGPU besides egpuctl |
 | `docs/state.md` | What exists now: the repository, the helper, its checks and package, the user's computer, the tray, the work in progress | At the start of every step |
 | `docs/plan/next.md` | The work to come, in order; the development steps to come | At the start of every step |
+| `docs/plan/audit.md` | The audit's item in progress: what it looks for, its batches and which are done | When a batch of the audit starts or ends |
 | `docs/plan/tray-steps.md` | The tray's draft step list | At the tray's go-ahead |
 | `docs/plan/rollout.md` | The four rollout gates and their state; what to do when something goes wrong | When a gate comes up, or something goes wrong |
 | `docs/build/layout.md` | The repository's folders and files, `tests/` and `tools/` among them, the build folder, and what comes with the tray | When a step adds, moves or removes a folder, a tool, a settings file or a part of the fake system; for a test, only where a search finds its name in it |
