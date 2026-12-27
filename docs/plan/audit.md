@@ -1,32 +1,35 @@
 # The audit in progress
 
-Part 1, practices (`docs/plan/next.md`), one item at a time; the first is English, at the user's request.
-English is done: it was read twice, the second time at the user's request, for what the first reading missed.
-Before the next item starts, the user agrees what it looks for, and its batches.
-Proposed for it, not agreed: what the comments say, and which only repeat the docs, as shortening those first leaves less to read for the items after it.
+Part 1, practices (`docs/plan/next.md`), one item at a time: English is done, the comments are in progress.
+After them come terminology, assumptions that hold on one machine alone, and structure.
+Before an item starts, the user agrees what it looks for, and its batches.
 
-## English
+## The comments
 
-- Looks for: sentences that are unclear or wrong, in what egpuctl prints, in the docs and in the comments; a wrong fact found on the way counts too.
-- Not a finding: a sentence that is only plain, or that could be put another way.
-- Fixed in its batch: the user asked for the fixes with the item, so a batch is read, fixed, checked and shown as one change, with no list of findings first.
-- Check names: batch 14 alone took what the tests print, at the user's request; the labels of the harness's runs stayed, as each names its expected file.
-- Left out: `tests/expected/`, as its words are those of `egpuctl/src/texts.h`, the simulator, the fake programs and the harness, which batches 1, 9 and 11 cover, and `tests/fakesystem/supported-clocks.csv`, which is numbers.
-- The second reading: each sentence is checked against the code it describes, as about half of what the first missed in batch 1 were wrong facts in clear sentences.
+One reading takes all that the plan lists on comments, as each point judges the same sentences.
 
-| Batch | What it covers | KB | First | Second |
-| --- | --- | --- | --- | --- |
-| 1 | Printed texts: `texts.h`, `tests/texts.py` | 94 | Yes | Yes |
-| 2 | CLAUDE.md, README.md, `.claude/`; in `docs/`: its own files, `plan/`, `requirements/`, `hardware/`, `interface/` | 111 | Yes | Yes |
-| 3 | In `docs/`: `helper/`, `commands/`, `build/`, `testing/`, `tray/` | 137 | Yes | Yes |
-| 4 | `lock.*`, `link.*`, `clock.*`, `nvidia.*`, `kmsg.*`, `signals.*`, `runlock.*`, with their unit tests and fuzz targets | 170 | Yes | Yes |
-| 5 | `pcie.*`, `pcie_regs.h`, `egpu.*`, `sysfs.*`, with theirs and their drivers | 174 | Yes | Yes |
-| 6 | `record.*`, `json.*`, `output.*`, with theirs and the output driver | 205 | Yes | Yes |
-| 7 | `args.*`, `main.c`, `exit_codes.h`, `status.*`, `blocks.*`, `files.*`, `grub.*`, `host.*`, `program.*` | 163 | Yes | Yes |
-| 8 | The unit tests and fuzz targets of batch 7, and the rest of `tests/unit/` and `tests/fuzz/` | 186 | Yes | Yes |
-| 9 | `tests/fakesystem/`, `tests/testlib.py` | 141 | Yes | Yes |
-| 10 | `check_lock.py`, `check_unlock.py` | 172 | Yes | Yes |
-| 11 | `check_harness.py`, `check_status.py`, `check_clock.py` | 175 | Yes | Yes |
-| 12 | The other checks in `tests/` | 178 | Yes | Yes |
-| 13 | `tools/`, `packaging/`, the CMake files, the settings files | 151 | Yes | Yes |
-| 14 | The names of the checks and the headings that every test in `tests/` prints | 153 | Yes | Yes |
+- Repeats: a comment that retells what `docs/` holds is cut to what the code's reader needs, with the requirement's ID, such as H7.
+- What, why and when: each block answers all three, and a comment inside a function says only why (`.claude/rules/comments.md`).
+- Too long: how the code works, a list of callers, and what the next line of code already shows.
+- Tables: each becomes plain sentences, or moves to the docs.
+- A fact only a comment holds moves to the docs, or stays: none is lost.
+- Only comments change, no code; a finding in the code itself goes to `docs/plan/next.md`.
+- Fixed in its batch: a batch is read, fixed, checked and shown as one change, with no list of findings first.
+- Left out: the docs, which the comments are compared with, `.claude/settings.json` and `tests/expected/`, which hold no comments, and `tests/fakesystem/supported-clocks.csv`, which is numbers.
+
+The batches keep their numbers from English, whose 2, 3 and 14 were the docs and what the tests print.
+Batch 4 goes first, as its comments are the longest, so the user sees early whether the cuts suit them.
+
+| Batch | What it covers | KB | Done |
+| --- | --- | --- | --- |
+| 4 | `lock.*`, `link.*`, `clock.*`, `nvidia.*`, `kmsg.*`, `signals.*`, `runlock.*`, with their unit tests and fuzz targets | 172 | |
+| 1 | Printed texts: `texts.h`, `tests/texts.py` | 95 | |
+| 5 | `pcie.*`, `pcie_regs.h`, `egpu.*`, `sysfs.*`, with theirs and their drivers | 176 | |
+| 6 | `record.*`, `json.*`, `output.*`, with theirs and the output driver | 206 | |
+| 7 | `args.*`, `main.c`, `exit_codes.h`, `status.*`, `blocks.*`, `files.*`, `grub.*`, `host.*`, `program.*` | 166 | |
+| 8 | The unit tests and fuzz targets of batch 7, and the rest of `tests/unit/` and `tests/fuzz/` | 188 | |
+| 9 | `tests/fakesystem/`, `tests/testlib.py` | 151 | |
+| 10 | `check_lock.py`, `check_unlock.py` | 176 | |
+| 11 | `check_harness.py`, `check_status.py`, `check_clock.py` | 179 | |
+| 12 | The other checks in `tests/` | 182 | |
+| 13 | `tools/`, `packaging/`, the CMake files, the settings files | 157 | |
