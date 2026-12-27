@@ -2,21 +2,12 @@
  * @file texts.h
  * @brief Every text egpuctl shows (C6), each a string literal under a name of its own.
  *
- * @details Holds every message, help text and word egpuctl prints, as macros that expand to
- * string literals, in groups by the command or the part of the program that shows them. The code
- * prints a text as a literal format string, so the compiler checks every placeholder against the
- * values printed with it (-Wformat); and the texts are compiled in because a program that runs as
- * root takes no instructions from files (S2). Having them all in one place also lets them be read
- * and changed as a whole, so that egpuctl speaks with one voice. It is used wherever egpuctl
- * prints something: on the terminal, in the journal and in JSON lines.
- *
- * @par Conventions
- * No text ends with a line break: the code that prints it adds one. In a text of several lines,
- * every line but the last ends with a line break, and the source holds one line of the text per
- * line. Help texts are named TXT_HELP and are at most 80 columns wide; the others are named TXT_
- * and then the part that shows them. Where a text has placeholders, the comment above it says
- * what each stands for, in order. The names of the commands, actions and options the program
- * matches, such as link and --lock, aren't texts: they stay in the code.
+ * @details The texts are macros, in groups by the command or the part of the program that shows
+ * them; where one has placeholders, the comment above it says what each stands for, in order. They
+ * are in one place so that egpuctl speaks with one voice, and compiled in, as a program that runs
+ * as root takes no instructions from files (S2); how one is written is in .claude/rules/texts.md.
+ * They are used wherever egpuctl prints something: on the terminal, in the journal and in JSON
+ * lines.
  *
  * @author Claude Code (Anthropic)
  * @par Reviewer
@@ -28,8 +19,7 @@
 
 /**
  * @name Help
- * The overview, which help, -h and --help show, then one text per command, which COMMAND help
- * shows; each command's text starts with its synopsis.
+ * The overview, then one text per command, which COMMAND help shows (docs/helper/command-line.md).
  */
 /** @{ */
 
@@ -202,20 +192,17 @@
 
 /**
  * @name Output: the bullet
- * What starts a step's title and a closing text, on the terminal and in the journal (output.c).
+ * What starts a step's title, and a closing text on the terminal (docs/helper/output.md).
  */
 /** @{ */
-/**
- * A bullet, U+2022, and a space: two columns, so that the messages under a title, indented by
- * two, line up with it. The one text that isn't plain ASCII.
- */
+/** A bullet, U+2022, and a space. */
 #define TXT_OUTPUT_BULLET "\u2022 "
 /** @} */
 
 /**
  * @name Environment
- * main.c empties the environment before anything else (S2). glibc's clearenv() never fails, but
- * should it, egpuctl stops.
+ * glibc's clearenv() never fails, but should it, egpuctl stops, as it takes nothing from its
+ * environment (main.c, S2).
  */
 /** @{ */
 #define TXT_ENVIRONMENT_NOT_CLEARED "Could not clear the environment, so egpuctl stops here."
@@ -229,7 +216,7 @@
 #define TXT_ARGS_GEN "GEN must be 1, 2, 3 or 4"
 #define TXT_ARGS_CLOCKS "CLOCKS must be low or none"
 #define TXT_ARGS_GPU "--gpu needs a full PCI address, such as 0000:03:00.0"
-/** `%s`: the command as typed; `%s`: the argument, as args_show() shows it. */
+/** `%s`: the command; `%s`: the argument, as args_show() shows it. */
 #define TXT_ARGS_UNEXPECTED "egpuctl %s doesn't take '%s'"
 /** `%s`: the option. */
 #define TXT_ARGS_REPEATED "%s is given twice"
@@ -249,7 +236,7 @@
 
 /**
  * @name Preflight checks
- * The checks before a command reads or changes the hardware (host.c).
+ * What status, link, clock and system check first (host.c, docs/commands/preflight.md).
  */
 /** @{ */
 #define TXT_PREFLIGHT_NOT_ROOT "Please run with sudo."
@@ -258,12 +245,11 @@
 
 /**
  * @name Run lock
- * One link --lock, link --unlock, clock --lock, clock --unlock, system --prepare or system
- * --restore at a time (runlock.c, H7).
+ * One command that changes something at a time (runlock.c, H7).
  */
 /** @{ */
 #define TXT_RUNLOCK_BUSY "Another egpuctl link --lock, link --unlock, clock --lock, clock --unlock, system --prepare or system --restore is running. Try again once it has finished."
-/** `%s`: the lock file. It follows a warning with the reason. */
+/** After the warning TXT_FILES_ERROR, which gives the reason. `%s`: the lock file. */
 #define TXT_RUNLOCK_FAILED "Could not take the run lock %s"
 /** @} */
 
@@ -279,8 +265,8 @@
 
 /**
  * @name Host: whether the block works
- * Whether the block for apps works, as "modprobe --show-depends" tells it (host.c): modprobe can
- * skip the block file's line even where the file has it.
+ * Whether the block for apps works, as "modprobe --show-depends" tells it (host.c,
+ * docs/commands/block-check.md).
  */
 /** @{ */
 #define TXT_HOST_BLOCK_WORKS "The block works: modprobe would load none of nvidia, nvidia_modeset, nvidia_drm and nvidia_uvm (modprobe --show-depends)"
@@ -299,10 +285,7 @@
 #define TXT_HOST_UNCHECKED_NO_MODPROBE "Could not check the block: modprobe isn't installed"
 /** `%s`: the module asked for; `%d`: modprobe's exit code. */
 #define TXT_HOST_UNCHECKED_EXIT "Could not check the block: 'modprobe --show-depends %s' exited with %d"
-/**
- * A signal ended modprobe, or it ran past its limit or couldn't start; of the last two program.c
- * has said which. `%s`: the module asked for.
- */
+/** A signal ended modprobe, or it ran too long or didn't start. `%s`: the module asked for. */
 #define TXT_HOST_UNCHECKED_ENDED "Could not check the block: 'modprobe --show-depends %s' didn't finish"
 /** `%s`: the module asked for. */
 #define TXT_HOST_UNCHECKED_CUT "Could not check the block: 'modprobe --show-depends %s' printed more than egpuctl reads"
@@ -362,7 +345,7 @@
 
 /**
  * @name PCI registers: Link Status
- * The link's speed and width in Link Status, as pcie_link_text() shows them (pcie.c).
+ * The link's speed and width in Link Status, as pcie_link_words() shows them (pcie.c).
  */
 /** @{ */
 /** `%s`: the speed; `%u`: the width. */
@@ -372,7 +355,7 @@
 
 /**
  * @name PCI registers: Link Control 2
- * The target speed and autonomous speed changes, as pcie_lnkctl2_text() shows them (pcie.c).
+ * The target speed and autonomous speed changes, as pcie_lnkctl2_words() shows them (pcie.c).
  */
 /** @{ */
 /** `%s`: the target speed; `%s`: TXT_PCIE_AUTONOMOUS_ON or TXT_PCIE_AUTONOMOUS_OFF. */
@@ -384,7 +367,7 @@
 
 /**
  * @name PCI registers: ASPM
- * ASPM Control in Link Control, as pcie_aspm_text() shows it (pcie.c).
+ * ASPM Control in Link Control, as pcie_aspm_words() shows it (pcie.c).
  */
 /** @{ */
 #define TXT_PCIE_ASPM_OFF "ASPM off"
@@ -396,21 +379,25 @@
 
 /**
  * @name PCI registers: L1 substates
- * The enable bits of L1 PM Substates Control 1, as pcie_l1ss_text() shows them (pcie.c).
+ * The enable bits of L1 PM Substates Control 1, as pcie_l1ss_words() shows them (pcie.c).
  */
 /** @{ */
 #define TXT_PCIE_L1SS_OFF "L1 substates off"
 /** `%x`: the bits that are on. */
 #define TXT_PCIE_L1SS_ON "L1 substates ON (0x%x)"
+/** A device without the capability, or one whose register can't be read. */
 #define TXT_PCIE_L1SS_NONE "no L1 substates"
 /** @} */
 
 /**
  * @name PCI registers: libpci
- * libpci stopped with an error, a failure with the result code pci-error (pcie.c).
+ * An error of libpci's, which stops egpuctl (pcie.c).
  */
 /** @{ */
-/** `%s`: libpci's own message, or TXT_PCIE_OUT_OF_MEMORY when libpci couldn't even start. */
+/**
+ * `%s`: libpci's own message, TXT_OUTPUT_BAD_MESSAGE for one that couldn't be formatted, or
+ * TXT_PCIE_OUT_OF_MEMORY when libpci couldn't even start.
+ */
 #define TXT_PCIE_LIBPCI_FAILED "libpci failed: %s"
 #define TXT_PCIE_OUT_OF_MEMORY "out of memory"
 /** @} */
@@ -435,7 +422,7 @@
 /**
  * @name Lock record
  * What the last link --lock or link --unlock in this boot did, and whether its lock still applies
- * (record.c). status shows it first.
+ * (status.c, docs/commands/status.md).
  */
 /** @{ */
 /** `%s`: the run's last message; `%lld`: when it ran, in seconds after boot. */
@@ -461,9 +448,8 @@
 
 /**
  * @name Clock record
- * What the last clock --lock or --unlock in this boot set (record.c). status shows it after the
- * lock record, and nothing where there is none; the record of a clock command that succeeded
- * shows as TXT_RECORD_DONE, with that command's text.
+ * What the last clock --lock or --unlock in this boot set (status.c, docs/commands/status.md). The
+ * record of one that succeeded shows as TXT_RECORD_DONE.
  */
 /** @{ */
 /** `%lld`: when it ran, in seconds after boot; `%s`: its failure message. */
@@ -480,7 +466,7 @@
 
 /**
  * @name Status
- * What status shows, in the order it shows it (status.c).
+ * What else status shows (status.c): its steps' titles, then its lines in the order it shows them.
  */
 /** @{ */
 #define TXT_STATUS_STEP_LOCK "Link lock"
@@ -508,8 +494,8 @@
 
 /**
  * @name Files in /etc and /boot
- * Reading, writing and removing the files of system --prepare and --restore (files.c). Before a
- * failure, a warning gives its reason.
+ * Reading, writing and removing the files of system --prepare and --restore (blocks.c).
+ * TXT_FILES_ERROR is the warning before a failure, the run lock's too (runlock.c).
  */
 /** @{ */
 /** `%s`: the file; `%s`: the reason, in the C library's words. */
@@ -526,7 +512,7 @@
 
 /**
  * @name GRUB
- * The GRUB file and menu, as system --prepare and --restore change them (grub.c).
+ * The GRUB file and menu, as system --prepare and --restore change them (blocks.c, grub.c).
  */
 /** @{ */
 /** `%s`: the GRUB file, /etc/default/grub. */
@@ -536,10 +522,7 @@
 /** `%s`: the GRUB file. */
 #define TXT_GRUB_EDIT_FAILED "Editing %s failed"
 #define TXT_GRUB_MENU_UP_TO_DATE "GRUB menu already up to date"
-/**
- * `%s`: the program, update-grub or grub-mkconfig. Its lines come only once it has finished, so
- * this text first says what takes the time.
- */
+/** `%s`: the program, update-grub or grub-mkconfig. */
 #define TXT_GRUB_UPDATING "Updating the GRUB menu with %s"
 /** `%s`: the program. */
 #define TXT_GRUB_WOULD_UPDATE "Would update the GRUB menu with %s"
@@ -554,8 +537,8 @@
 
 /**
  * @name Plans
- * The plans of every command (--plan): every step's title ends in TXT_PLAN_STEP, and the
- * result is TXT_PLAN_DONE, on the terminal after the bullet.
+ * What every command's plan shows (docs/commands/plans.md): the end of its steps' titles, its
+ * result and its closing text.
  */
 /** @{ */
 #define TXT_PLAN_STEP " (plan)"
@@ -565,8 +548,7 @@
 
 /**
  * @name system --prepare
- * What prepare says (blocks.c). The plan, --plan prepare, says "Would ..." where prepare changes
- * something.
+ * What prepare and its plan say (blocks.c).
  */
 /** @{ */
 #define TXT_PREPARE_STEP "Blocking automatic loading of the NVIDIA driver"
@@ -574,15 +556,15 @@
 /** `%s`: TXT_PREPARE_BLOCK or TXT_PREPARE_SOFTDEP; `%s`: its file. */
 #define TXT_PREPARE_IN_PLACE "%s: already in place (%s)"
 #define TXT_PREPARE_BLOCK "Block for apps / nvidia-modprobe"
-/** The softdep file: without it, modprobe skips the block above for a module with a softdep. */
+/** The softdep file's name here, as TXT_PREPARE_BLOCK is the block file's. */
 #define TXT_PREPARE_SOFTDEP "Block for modules with a softdep"
 /** `%s`: the block file, or the softdep file. */
 #define TXT_PREPARE_BLOCK_CREATED "Created %s"
 /** `%s`: the block file, or the softdep file. */
 #define TXT_PREPARE_BLOCK_WOULD_CREATE "Would create %s"
-/** `%s`: the block file, or the softdep file, which held another text. */
+/** `%s`: the block file, or the softdep file, which wasn't as prepare writes it. */
 #define TXT_PREPARE_BLOCK_REPLACED "Replaced %s"
-/** `%s`: the block file, or the softdep file, which holds another text. */
+/** `%s`: the block file, or the softdep file, which isn't as prepare writes it. */
 #define TXT_PREPARE_BLOCK_WOULD_REPLACE "Would replace %s"
 /** `%s`: the GRUB file. */
 #define TXT_PREPARE_PARAMS_IN_PLACE "Boot parameters: already in %s"
@@ -606,8 +588,7 @@
 
 /**
  * @name system --restore
- * What restore says (blocks.c). The plan, --plan restore, says "Would ..." where restore changes
- * something.
+ * What restore and its plan say (blocks.c).
  */
 /** @{ */
 #define TXT_RESTORE_STEP_BLOCKS "Removing the driver-autoload blocks"
@@ -616,7 +597,7 @@
 #define TXT_RESTORE_REMOVED "Removed %s"
 /** `%s`: the file. */
 #define TXT_RESTORE_WOULD_REMOVE "Would remove %s"
-/** No block file, or no softdep file; `%s`: that file. */
+/** `%s`: the block file, or the softdep file. */
 #define TXT_RESTORE_BLOCK_ABSENT "%s is not there; nothing to remove"
 /** `%s`: the kernel parameters. */
 #define TXT_RESTORE_PARAMS_REMOVED "Removed from the kernel command line: %s"
@@ -634,7 +615,8 @@
 
 /**
  * @name link --lock: steps
- * The titles of link --lock: its checks, then five steps (lock.c).
+ * The titles of link --lock (lock.c): its checks and the link before, which link --unlock shows
+ * too, then its five steps.
  */
 /** @{ */
 #define TXT_LOCK_STEP_CHECKS "Checks"
@@ -644,7 +626,7 @@
 /** `%s`: the speed to lock at, such as "16GT/s (Gen4)". */
 #define TXT_LOCK_STEP_LOCK "Locking the GPU link to %s"
 #define TXT_LOCK_STEP_DRIVER "Loading the NVIDIA driver with runtime D3 off"
-/** `%s`: CLOCKS. */
+/** `%s`: "none", as link --lock takes no CLOCKS. */
 #define TXT_LOCK_STEP_CLOCKS "Clocks: %s"
 /** @} */
 
@@ -670,10 +652,7 @@
     "  If you have already set up the eGPU in this boot, there is nothing to do: 'sudo egpuctl status'\n" \
     "  shows the state. Otherwise, report this with the output of:\n" \
     "    journalctl -b -o short-monotonic | grep -m8 -iE 'nvidia|NVRM|egpuctl'"
-/**
- * Both blocks in place, but modprobe gets past the one for apps, which the warnings before it
- * say.
- */
+/** After the warnings of the block's check. */
 #define TXT_LOCK_LOADED_SKIPPED \
     "The NVIDIA driver is already loaded%s, so the link can't be changed safely.\n" \
     "  Both blocks are in place, but modprobe gets past the block for apps (see above), so\n" \
@@ -703,9 +682,8 @@
 
 /**
  * @name link --lock: the target changed (H1)
- * Before each step that writes, and before the retrain, the target is checked again, and egpuctl
- * stops with the code gpu-changed. `%s`: the GPU; for TXT_LOCK_PORT_MOVED, `%s`: the port, then the
- * GPU.
+ * The target changed before the driver was loaded (lock.c, docs/commands/lock-recheck.md). `%s`:
+ * the GPU; for TXT_LOCK_PORT_MOVED, `%s`: the port, then the GPU.
  */
 /** @{ */
 /** Ends each of the texts after it. */
@@ -740,13 +718,12 @@
 
 /**
  * @name link --lock: step 3
- * The lock, the retrain and the checks after it (lock.c). The lock's writes stop the run when
- * they fail.
+ * The lock, the retrain and the checks after it (lock.c).
  */
 /** @{ */
 /** `%s`: the device. */
 #define TXT_LOCK_LNKCTL2_FAILED "Could not write Link Control 2 on %s"
-/** `%s`: the device. */
+/** `%s`: the port. */
 #define TXT_LOCK_RETRAIN_FAILED "Could not trigger link retraining on %s"
 #define TXT_LOCK_STILL_TRAINING "The link was still training before the retrain"
 #define TXT_LOCK_TRAINING_TIMEOUT "The link did not report the end of training within 4 s"
@@ -759,9 +736,8 @@
 
 /**
  * @name link --lock: Ctrl+C held (R3)
- * Ctrl+C or a termination signal arrived during the lock, or while the driver loaded, and was held
- * until that step was checked; then egpuctl stops with the code interrupted. `%s`: the signal,
- * such as "SIGINT".
+ * Ctrl+C or a termination signal, held until the step it came in was checked, stops the run
+ * (lock.c, docs/commands/lock-signals.md). `%s`: the signal, such as "SIGINT".
  */
 /** @{ */
 #define TXT_LOCK_INTERRUPTED "Stopped by %s, which was held until the lock was done: the link is locked, but the driver was NOT loaded."
@@ -770,8 +746,7 @@
 
 /**
  * @name link --lock: step 4
- * Loading the driver, and the checks after it (lock.c). A module that didn't load gives what
- * modprobe printed as a warning first, if anything.
+ * Loading the driver, and the checks after it (lock.c).
  */
 /** @{ */
 #define TXT_LOCK_LOAD_FAILED "Loading the nvidia module failed (see: sudo dmesg | tail -n 40)"
@@ -790,10 +765,9 @@
 
 /**
  * @name link --lock: the target changed after the load (H1)
- * Once the driver is loaded, before step 4's writes: the lock is lost then, so these say to
- * reboot, with the code gpu-lost-after-load, and a GPU that doesn't answer gets
- * TXT_LOCK_GPU_LOST_AFTER_LOAD. `%s`: the GPU; for TXT_LOCK_PORT_CHANGED_LOADED, `%s`: the port,
- * then the GPU.
+ * The target changed once the driver was loaded (lock.c, docs/commands/lock-recheck.md); a GPU that
+ * doesn't answer gets TXT_LOCK_GPU_LOST_AFTER_LOAD. `%s`: the GPU; for
+ * TXT_LOCK_PORT_CHANGED_LOADED, `%s`: the port, then the GPU.
  */
 /** @{ */
 /** Ends each of the texts after it. */
@@ -818,14 +792,11 @@
  */
 /** @{ */
 /**
- * The run's last message, and the text of its result line and of the lock record. `%u`: GEN;
- * `%s`: CLOCKS, "none".
+ * The last message, and the text of the result line and of the lock record. `%u`: GEN; `%s`:
+ * "none", as link --lock takes no CLOCKS.
  */
 #define TXT_LOCK_DONE "Setup finished: Gen%u lock, clocks=%s"
-/**
- * The closing text, when stdout is a terminal: how to use the eGPU, and where to look should the
- * computer reset. `%s`: the speed of the lock.
- */
+/** The closing text, when stdout is a terminal. `%s`: the speed of the lock. */
 #define TXT_LOCK_READY \
     TXT_OUTPUT_BULLET "Ready. The eGPU link is locked at %s and the NVIDIA driver is loaded.\n" \
     "  Start games with prime-run (Steam launch options: prime-run %%command%%).\n" \
@@ -836,8 +807,8 @@
 
 /**
  * @name link: registers that can't be written (H3)
- * A register that can't be read isn't written (H3), and a warning says why before the run goes on
- * or stops. A write that fails, which libpci reports, gets the same warning (lock.c).
+ * The warning for a register that isn't written, as it can't be read, or whose write failed
+ * (lock.c).
  */
 /** @{ */
 /**
@@ -868,7 +839,6 @@
 /** `%s`: the speed to lock at. */
 #define TXT_LOCK_WOULD_CHECK_LOCK "Would then wait for the link to train, and check that the GPU answers and that the link is at %s or below"
 #define TXT_LOCK_WOULD_CHECK_DRIVER "Would then keep the path awake, restore the lock and turn ASPM off again where the driver changed them, and check that the GPU still answers"
-/** What step 5 would do with the clocks. */
 #define TXT_LOCK_WOULD_KEEP_CLOCKS "Would leave clocks and power at driver defaults"
 /** `%s`: the lock record's file. */
 #define TXT_LOCK_WOULD_RECORD "Would record how the run ended in %s"
@@ -876,41 +846,27 @@
 
 /**
  * @name link --unlock
- * Link Control 2 of the port and the GPU back at the PCIe defaults, while no driver is at work on
- * the GPU (lock.c). Its checks and the link before are the lock's; its plan, --plan unlock, shows
- * the writes in TXT_LOCK_WOULD_WRITE's words.
+ * What link --unlock and its plan say (lock.c), but for what they show in the lock's words, such as
+ * the checks of the port, the link before and the plan's writes.
  */
 /** @{ */
 #define TXT_UNLOCK_STEP "Unlocking the GPU link"
-/**
- * A check: with a driver at work on the GPU, the link could change speed once unlocked, which
- * resets the computer.
- */
 #define TXT_UNLOCK_DRIVER_LOADED "The NVIDIA driver is loaded, so the link stays locked: once unlocked, it could change speed, which resets the computer. Reboot to unlock it."
-/** The same check. `%s`: the driver, as the GPU's driver link names it. */
+/** `%s`: the driver, as the GPU's driver link names it. */
 #define TXT_UNLOCK_GPU_BOUND "The GPU is bound to the '%s' driver, so the link stays locked: once unlocked, it could change speed, which resets the computer. Reboot to unlock it."
-/** A check. `%s`: the device. */
+/** `%s`: the device. */
 #define TXT_UNLOCK_NO_MAX "Cannot read the Max Link Speed of %s, so its default target is unknown; nothing was changed."
-/**
- * The writes are both or neither, and the first failed. `%s`: the device that couldn't be
- * written.
- */
+/** The port's write failed, or in a plan, either register can't be read. `%s`: the device. */
 #define TXT_UNLOCK_FAILED "Could not unlock the link: Link Control 2 of %s couldn't be written; nothing was changed."
-/**
- * The GPU's write failed after the port's: a warning, then a failure. `%s`: the GPU; `%s`: the
- * port.
- */
+/** A warning, then TXT_UNLOCK_UNDONE or TXT_UNLOCK_NOT_UNDONE. `%s`: the GPU; `%s`: the port. */
 #define TXT_UNLOCK_GPU_FAILED "Could not write Link Control 2 on %s; putting %s back as it was"
 /** `%s`: the GPU; `%s`: the port. */
 #define TXT_UNLOCK_UNDONE "Could not unlock the link: Link Control 2 of %s couldn't be written, so %s was put back as it was, and the link hasn't changed."
 /** `%s`: the port; `%s`: the GPU; `%s`: the port. */
 #define TXT_UNLOCK_NOT_UNDONE "Could not unlock the link, nor put %s back as it was: Link Control 2 of %s couldn't be written, so only %s is unlocked. 'sudo egpuctl link --lock 4' locks both ends again; a reboot unlocks both."
-/**
- * R3: Ctrl+C or a termination signal came during the unlock, and was held until both ends were
- * written; a warning before the last message. `%s`: the signal, such as "SIGINT".
- */
+/** A warning before the last message (R3). `%s`: the signal, such as "SIGINT". */
 #define TXT_UNLOCK_HELD "%s came while egpuctl was unlocking the link; it was held until both ends were back at the defaults"
-/** Nothing retrains the link. `%s`: the speed it is at; `%s`: the highest both ends can do. */
+/** `%s`: the speed the link is at; `%s`: the highest both ends can do. */
 #define TXT_UNLOCK_SPEED_STAYS "The link stays at %s until it trains again, at a reboot or a replug; both ends can do %s"
 /**
  * The last message, and the text of the result line and of the lock record. `%s`: the port;
@@ -923,9 +879,7 @@
 
 /**
  * @name clock: steps and checks
- * clock --lock and clock --unlock set the GPU's clocks through nvidia-smi, from the driver's own
- * list; their plans, --plan lock and --plan unlock, show the nvidia-smi calls they would make
- * (clock.c). The checks let nvidia-smi run only where status would run it.
+ * The titles of clock's steps, and its checks (clock.c, docs/commands/clock.md).
  */
 /** @{ */
 #define TXT_CLOCK_STEP_CHECKS "Checks"
@@ -943,8 +897,7 @@
 
 /**
  * @name clock: the driver's list
- * The clocks the driver supports, read for low (clock.c). Where nvidia-smi fails, its own lines
- * come first.
+ * The driver's list of the clocks it supports, read for low (clock.c).
  */
 /** @{ */
 #define TXT_CLOCK_LIST_FAILED "Could not read the clocks the driver supports (nvidia-smi --query-supported-clocks); clocks untouched"
@@ -958,8 +911,7 @@
 
 /**
  * @name clock: the changes
- * First the memory clock, then the graphics clock (clock.c). nvidia-smi's own lines come first,
- * whether it succeeds or fails.
+ * Each clock locked, or put back at the driver's defaults, after nvidia-smi's own lines (clock.c).
  */
 /** @{ */
 /** `%u`: the clock in MHz. */
@@ -967,11 +919,11 @@
 /** `%u`: the clock in MHz. */
 #define TXT_CLOCK_GRAPHICS_LOCKED "Graphics clock locked at %u MHz"
 /**
- * low locks both clocks or neither: one that can't be locked is a warning, then both go back to
- * the driver's defaults, then the failure says whether they got there. `%u`: the clock in MHz.
+ * A warning, then TXT_CLOCK_LOCK_UNDONE or TXT_CLOCK_LOCK_NOT_UNDONE, as low locks both clocks or
+ * neither. `%u`: the clock in MHz.
  */
 #define TXT_CLOCK_MEMORY_FAILED "Could not lock the memory clock at %u MHz; putting both clocks back to the driver's defaults"
-/** `%u`: the clock in MHz. */
+/** As TXT_CLOCK_MEMORY_FAILED. `%u`: the clock in MHz. */
 #define TXT_CLOCK_GRAPHICS_FAILED "Could not lock the graphics clock at %u MHz; putting both clocks back to the driver's defaults"
 /** `%u`: the memory clock; `%u`: the graphics clock, in MHz. */
 #define TXT_CLOCK_LOCK_UNDONE "Could not lock the clocks low (memory %u MHz, graphics %u MHz); both are back at the driver's defaults"
@@ -981,9 +933,9 @@
 #define TXT_CLOCK_WOULD_UNDO "Would put both clocks back to the driver's defaults (-rmc, -rgc) if either can't be locked"
 #define TXT_CLOCK_MEMORY_RESET "Memory clock back at the driver's defaults"
 #define TXT_CLOCK_GRAPHICS_RESET "Graphics clock back at the driver's defaults"
-/** A warning; --unlock tries both clocks, then fails with TXT_CLOCK_RESET_FAILED. */
+/** A warning, as both clocks are tried before the command fails. */
 #define TXT_CLOCK_MEMORY_RESET_FAILED "Could not put the memory clock back to the driver's defaults"
-/** A warning, as TXT_CLOCK_MEMORY_RESET_FAILED. */
+/** As TXT_CLOCK_MEMORY_RESET_FAILED. */
 #define TXT_CLOCK_GRAPHICS_RESET_FAILED "Could not put the graphics clock back to the driver's defaults"
 #define TXT_CLOCK_RESET_FAILED "Could not put both clocks back to the driver's defaults"
 /** @} */
@@ -993,11 +945,7 @@
  * The last message of a clock command that succeeded, and the warning before it (clock.c).
  */
 /** @{ */
-/**
- * R3: Ctrl+C or a termination signal came while the clocks changed, and was held until both had;
- * a warning before the last message of a command that succeeded. `%s`: the signal, such as
- * "SIGINT".
- */
+/** A warning before the last message (R3). `%s`: the signal, such as "SIGINT". */
 #define TXT_CLOCK_HELD_LOW "%s came while egpuctl was setting the clocks; it was held until both were locked"
 /** As TXT_CLOCK_HELD_LOW, for none and --unlock. */
 #define TXT_CLOCK_HELD_NONE "%s came while egpuctl was setting the clocks; it was held until both were back at the driver's defaults"
@@ -1031,7 +979,7 @@
  * What output.c puts in place of a message it can't show whole.
  */
 /** @{ */
-/** Ends a message that was too long for its buffer, so the cut shows (C2). */
+/** Ends a message, or a program's output, that was cut, so that the cut shows (C2). */
 #define TXT_OUTPUT_CUT " [message cut]"
 /** Stands in for a message that didn't fit its JSON line. */
 #define TXT_OUTPUT_TOO_LONG "(message too long for its JSON line)"
