@@ -52,7 +52,7 @@ REFERENCE = [GPU, PORT, SWITCH, ROOT_PORT]
 # the writes.
 SYNC = [("journalctl", ["--sync"]), ("sync", [])]
 
-# The lock record's path, which the unlock's record replaces.
+# The path of the lock record, which an unlock replaces with its own.
 RECORD_FILE = "/run/egpuctl/state.json"
 
 # Runs egpuctl as a user other than root, inside the test's namespace.
@@ -326,7 +326,7 @@ def register(system, device, name):
     """Gives what a register of a fake device holds in its config file now.
 
     It is needed to work out what the unlock must show and write from the registers as the fake
-    system has them. It is used for every value a check expects.
+    system has them. It is used for every register's value a check expects.
 
     Args:
         system: the FakeSystem.
@@ -350,7 +350,7 @@ def unlocked_value(system, device):
 
     Under the lock's mask, the target is the device's own Max Link Speed, and autonomous speed
     changes are allowed; the other bits stay. It is needed for the values the unlock must show,
-    write and record. It is used for the port and the GPU of every unlock.
+    write and record. It is used for the port and the GPU of every unlock, and of every plan.
 
     Args:
         system: the FakeSystem.
@@ -375,7 +375,8 @@ SPEEDS = {
 def speed(gen):
     """Gives a link speed in words, as pcie_speed_text() does.
 
-    It is needed for the lines of show_state(). It is used for every speed they show.
+    It is needed for the lines that show a link's speed: show_state()'s, and the one that says the
+    link stays at its speed. It is used for every speed in them.
 
     Args:
         gen: the speed's number, 1 for 2.5GT/s and so on.
@@ -431,10 +432,10 @@ def state_lines(system, path=REFERENCE, lnkctl2=None):
 
 
 def checks(path=REFERENCE, functions=(GPU, GPU_AUDIO), plan=False):
-    """Gives the messages of the checks when they pass.
+    """Gives the step Checks with all its messages.
 
-    It is needed by every run that gets past the checks. It is used for the unlocks and the
-    plans.
+    It is needed by every run that gets past the checks, or to the last of them, that of the Max
+    Link Speeds, which comes after these messages. It is used for the unlocks and the plans.
 
     Args:
         path: the PCI path, from the GPU up.
@@ -812,7 +813,8 @@ def scenario(name, build, events, calls=(), fails=None, done=None, record=None, 
 def unlocked(path=REFERENCE):
     """Gives the unlock's last message, which is also the text of its result line and its record.
 
-    It is needed for every unlock that succeeds. It is used by unlock() and recorded().
+    It is needed for every unlock that succeeds. It is used by unlock() and recorded(), and for the
+    result of the unlock on a desktop; UNLOCKED is the reference's.
 
     Args:
         path: the PCI path, from the GPU up.
@@ -952,8 +954,8 @@ def bound(driver):
 def max_speed_unreadable(device):
     """Gives a change that sets a device's Max Link Speed to 0, which no device has.
 
-    It is needed for the check that the unlock's target is known before it writes. It is used
-    for the port and the GPU.
+    egpuctl takes a speed it can't read as 0 too. It is needed for the check that the unlock's
+    target is known before it writes. It is used for the port and the GPU.
 
     Args:
         device: the device's address.

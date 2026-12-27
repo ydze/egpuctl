@@ -22,5 +22,5 @@ Their details were in the notes of that day's audit, which are gone, so when a s
 From the audit:
 
 - A test of `program_show_output()` (`program.c`): where a program's output is cut at 64 KiB, the last line shown must end with `TXT_OUTPUT_CUT`; `tests/check_programs.py` tests only the cut itself.
-- `tests/check_blocks.py` spells out one of egpuctl's messages, "Line 22 would read: …", which it must build from `GRUB_LINE_WOULD_READ` of `tests/texts.py` (`docs/testing/tests.md`).
+- `tests/check_blocks.py` spells out one of egpuctl's messages, "Line 22 would read: …", which it must build from `GRUB_LINE_WOULD_READ` of `tests/texts.py` (`docs/testing/tests.md`); `tests/check_unlock.py` spells out a step's title, "Checks", which is `LOCK_STEP_CHECKS` there.
 - `test_files.c`, `test_sysfs.c`, `fuzz_grub.c` and `fuzz_sysfs.c` make their scratch folder in /tmp even where `$TMPDIR` is set, which `.claude/rules/tests.md` says it goes in.

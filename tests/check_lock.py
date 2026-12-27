@@ -1,13 +1,13 @@
 """Checks egpuctl link --lock on fake systems, and its plan, link --plan lock.
 
 It covers the lock's checks and five steps, its plan, the run lock and the lock record. It builds
-the reference in many states and runs link --lock on each, on the terminal and with --json, each on
-a fresh system. stdout, stderr, the journal, the programs called and every file of the fake
-system afterwards are compared byte for byte with what the run must do. The messages and step
-titles come from texts.py; the writes in setpci's notation, the waits, the modules and the
-nvidia-smi call are this file's constants. It is needed because the lock is what keeps the
-computer from resetting: every write, wait and check must be right, and every failure must stop
-the run before loading the driver. It runs as CTest's test lock, in every build.
+the reference in many states and runs link --lock on each, its plan, or both, most on the terminal
+and with --json, each run on a fresh system. stdout, stderr, the journal, the programs called and
+every file of the fake system afterwards are compared byte for byte with what the run must do. The
+messages and step titles come from texts.py; the writes in setpci's notation, the waits, the
+modules and the nvidia-smi call are this file's constants. It is needed because the lock is what
+keeps the computer from resetting: every write, wait and check must be right, and a failure before
+the driver's load must stop the run there. It runs as CTest's test lock, in every build.
 
 The checks, in the lock's order: the command line, not root and kernel lockdown, udevadm settle,
 the driver loaded already (its four explanations, with the time from the kernel log or without
@@ -25,9 +25,10 @@ kernel would: the link goes down, the GPU comes back or moves, the port turns in
 or its config file turns read-only. Or it sends egpuctl a signal (R3). The fake modprobe loads
 nothing unless a scenario says so, so a run that gets through step 3 stops at step 4 with
 driver-load-failed, without step 4's waits. Where it loads the modules, their folders appear in
-/sys/module, and as nvidia loads it acts as the driver might: it changes Link Control 2 or ASPM,
-takes the link down, or has the GPU go away and come back. Or it sends a signal. The fake
-nvidia-smi answers step 5's call, persistence mode; the clocks stay at the driver's defaults.
+/sys/module, and as nvidia loads it acts as the driver or the hardware might: it changes registers,
+such as Link Control 2 or ASPM, takes the link down, or has the GPU stop answering, or go away and
+come back. Or it sends a signal. The fake nvidia-smi answers step 5's call, persistence mode; the
+clocks stay at the driver's defaults.
 
 link --plan lock: each write the five steps would make, with what is there and what the write
 would leave, by the same rules (plan()); the programs they would run; and registers that can't be
@@ -201,7 +202,8 @@ def checks_calls(system):
     """Gives the programs link --lock's checks run on a fake system.
 
     udevadm settle comes first, where it is installed, then the block's check. It is needed so
-    that most scenarios need not give their calls. It is used as scenario()'s calls by default.
+    that most scenarios need not give their calls. It is used as scenario()'s calls by default, and
+    by the check of R2.
 
     Args:
         system: the FakeSystem.
@@ -491,7 +493,8 @@ def l1ss_words(value):
     state_lines() and model_run().
 
     Args:
-        value: the register's value, or None for a device without the capability.
+        value: the register's value, or None when it can't be read, as in a device without the
+            capability.
 
     Returns:
         The words.
@@ -655,10 +658,11 @@ def state_lines(regs, path):
 
 
 def checks(path=REFERENCE, functions=REFERENCE_FUNCTIONS, is_plan=True, warnings=()):
-    """Gives the step "Checks" when they pass.
+    """Gives the step "Checks" with all its messages.
 
-    It is needed for every run that gets past the checks. It is used by planned_run(), real_run()
-    and the scenarios that stop right after the checks.
+    It is needed for every run that gets past the checks, or to the last of them, GEN's, which comes
+    after these messages. It is used by planned_run(), real_run() and the scenarios that give their
+    messages themselves.
 
     Args:
         path: the PCI path, from the GPU up.
@@ -681,7 +685,7 @@ def before(system, path=REFERENCE, is_plan=True, unreadable=()):
     """Gives the step "Before": show_state()'s lines.
 
     It is needed for every run that gets past the checks. It is used by planned_run(), real_run()
-    and the scenarios that stop right after it.
+    and the scenarios that give their messages themselves.
 
     Args:
         system: the FakeSystem.
@@ -698,8 +702,8 @@ def before(system, path=REFERENCE, is_plan=True, unreadable=()):
 def functions_of(system, address):
     """Gives a device's functions on the bus, in order, as egpu_functions() finds them.
 
-    It is needed for the writes to every function of the GPU. It is used by plan(),
-    keep_awake_events() and model_run().
+    It is needed for the writes to every function of the GPU, and of the device below each link. It
+    is used by plan(), keep_awake_events() and model_run().
 
     Args:
         system: the FakeSystem.
@@ -715,7 +719,8 @@ def links(system, path):
     """Gives the real links on a path, as each_link() goes through them.
 
     A real link is one below a root port or a switch's downstream port. It is needed for step 2's
-    writes. It is used by plan() and model_run().
+    writes, which step 4 makes again where the driver turned ASPM on, and for the lines that show
+    the links. It is used by plan() and model_run().
 
     Args:
         system: the FakeSystem.
@@ -796,9 +801,10 @@ def lock_write(gen):
 def plan(system, gen=4, path=REFERENCE, smi=True, udevadm=True, unreadable=(), absent=()):
     """Gives the lock's five steps on a fake system, as a plan shows them.
 
-    The writes are worked out from the fake devices' registers, with the programs it runs. It is
-    needed for every scenario of the plan, and for the check of the model against the reference's
-    plan. It is used by planned_run() and those checks.
+    They are the writes, worked out from the fake devices' registers, and the programs the run would
+    start. It is needed for every scenario of the plan, and for the check of the model against the
+    reference's plan. It is used by planned_run(), that check, and the scenarios of a plan that
+    fails.
 
     Args:
         system: the FakeSystem.
@@ -987,9 +993,10 @@ class Load:
     interrupted: str = None
 
     def fake(self, system):
-        """Gives the fake's script; the config files it puts in place go in the fake system.
+        """Gives the fake's script, and writes the config files it will put in place.
 
-        It is needed for every run that loads the driver. It is used by real_run().
+        They wait in a folder of the fake system, replacements, until nvidia loads. It is needed
+        for every run that loads the driver. It is used by real_run().
 
         Args:
             system: the FakeSystem.
@@ -1395,7 +1402,8 @@ def real_run(path=REFERENCE, functions=REFERENCE_FUNCTIONS, warnings=(), gen=4, 
 
     The fake modprobe, nvidia-smi and udevadm are as given, and what the run must do is what
     model_run() says. It is needed for every scenario of the run. It is used for each of them,
-    as scenario(..., **real_run()).
+    as scenario(..., **real_run()), and by the checks that run egpuctl themselves, which take what
+    they need of it, such as setup.
 
     Args:
         path: the PCI path, from the GPU up.
@@ -1490,7 +1498,8 @@ def at_sync(script):
 def config_file(address):
     """Gives the config file of a device, as the test's namespace has it.
 
-    It is needed by the fake programs' scripts. It is used by them.
+    It is needed by the bash that runs in that namespace. It is used for the fake programs'
+    scripts and read_only()'s prefix.
 
     Args:
         address: the device's address.
@@ -1526,8 +1535,8 @@ def poke(system, registers):
 def writes_at_sync(changes):
     """Gives a build of the reference whose fake journalctl writes registers at each sync.
 
-    It is needed for the scenarios in which the hardware changes during the lock. It is used for
-    each of them.
+    It is needed for the scenarios in which the port's registers change during the lock: its link
+    goes down, or it turns into another kind of port. It is used for both.
 
     Args:
         changes: a function of the system that gives the registers, {(device, register): value}.
@@ -1581,7 +1590,7 @@ NOHUP = DEFAULT_SIGNALS + ("/usr/bin/bash", "-c", 'trap "" HUP; exec "$@"', "noh
 # The runs after which the fake system wasn't as expected.
 changed = []
 
-# The number of runs whose files were checked.
+# The number of runs scenario() started; the checks that run egpuctl themselves aren't counted.
 scenarios = 0
 
 
@@ -1741,13 +1750,13 @@ def record_state(got, want, started, ended):
 def scenario(name, build, events, fails=None, done=None, args=("4",), modes=(True, False), calls=checks_calls, prefix=(), changes=None, outputs=(False, True), restore=None, seconds=None, setup=None, locks=True, record=None):
     """Runs link --plan lock and link --lock on a fake system, and checks all they did.
 
-    Each mode runs on the terminal and with --json, each on a fresh system, and all of these runs
-    go on side by side with the script's others. The output, the journal and the programs called
-    must be what is expected: the events, then the failure, or the result of a run that succeeds,
-    or a plan's end; the programs, then the journal's sync after a failure. Afterwards every file
-    of the fake system must be as it was, except for what link --lock writes, the run lock in
-    /run/egpuctl and the lock record. It is needed for every scenario of link --lock and its plan.
-    It is used for each of them.
+    By default both run, each on the terminal and with --json. Each run has a fresh system, and all
+    of them go on side by side with the script's others. The output, the journal and the programs
+    called must be what is expected: the events, then the failure, or the result of a run that
+    succeeds, or a plan's end; the programs, then the journal's sync after a failure. Afterwards
+    every file of the fake system must be as it was, except for what link --lock writes, the run
+    lock in /run/egpuctl and the lock record. It is needed for every scenario of link --lock and its
+    plan. It is used for each of them.
 
     Args:
         name: the scenario's name, in the check's line.
@@ -1851,8 +1860,8 @@ def nothing(system, is_plan):
 def reference_with(**changes):
     """Gives a build of the reference with some of its devices' register fields changed.
 
-    It is needed for the scenarios whose devices differ from the reference's. It is used for each
-    of them.
+    It is needed for the scenarios that differ from the reference in those fields. It is used for
+    each of them.
 
     Args:
         **changes: for each device's address, a dict {field: value}, as FakeSystem.set_pcie()
@@ -1878,7 +1887,8 @@ def reference_with(**changes):
 def then(*builds):
     """Gives a build that runs builds one after another.
 
-    It is needed for the systems that differ in more than one way. It is used for each of them.
+    It is needed so that one build can make a system and the next ones change it. It is used for the
+    scenarios of the block's check, and of a lock recorded already.
 
     Args:
         *builds: the builds, each a function that builds on the FakeSystem it is given.
@@ -1900,7 +1910,7 @@ def then(*builds):
 
 
 heading("the command line: its failures, before anything is read or run (S3)")
-# link's help, which a mistake in its arguments prints before the failure.
+# link's help, which a mistake in its arguments prints before the failure, unless with --json.
 help_link = run([egpuctl, "link", "help"])[1]
 for args, message in (
     (["link", "--lock"], texts.ARGS_GEN),
@@ -1967,7 +1977,8 @@ def driver_loaded(block=True, blacklist=True, box=True, kernel_log=None):
         block: whether the block file is in place.
         blacklist: whether the boot blacklist is on the kernel command line.
         box: whether the box is plugged in.
-        kernel_log: the kernel log's text, or None for the fake system's own.
+        kernel_log: the kernel log's text, or None for fakesys.reference()'s, which says when the
+            driver loaded.
 
     Returns:
         A function that builds the system on the FakeSystem it is given.
@@ -2016,8 +2027,8 @@ for name, log, seconds in (
 def kernel_log_fifo(system):
     """Builds the reference, the driver loaded, whose /dev/kmsg is a FIFO.
 
-    egpuctl doesn't read a FIFO, so it mustn't hang on it. It is needed for that scenario. It is
-    used once.
+    egpuctl must neither hang as it opens the FIFO nor read it, so it gives no time. It is needed
+    for that scenario. It is used once.
 
     Args:
         system: the FakeSystem to build on.
@@ -2083,7 +2094,7 @@ scenario("bound to a driver with control codes in its name", bound("bad\x1b[31mn
 def port_silent(system):
     """Builds the reference whose port above the GPU reads as all ones.
 
-    It is needed for the failure for a port it can't read. It is used once.
+    It is needed for the failure for a port egpuctl can't read. It is used once.
 
     Args:
         system: the FakeSystem to build on.
@@ -2135,15 +2146,15 @@ FIX = texts.HOST_BLOCK_FIX.format(block="/etc/modprobe.d/egpuctl-block.conf", so
 # The warning when the check fails.
 UNCHECKED = texts.HOST_UNCHECKED_EXIT.format(module="nvidia", code=1)
 
-# The calls of a check that stops at nvidia.
+# The calls of the lock's checks where the block's check stops at nvidia, the first module.
 FIRST_CHECK = [SETTLE, SHOW[0]]
 
 
 def driver_620(softdep=False):
     """Gives a change that adds the driver 620's softdeps, which make modprobe skip the block.
 
-    It is needed for the scenarios in which the block doesn't work. It is used for each of
-    them.
+    It is needed for the scenarios in which the block doesn't work, or works again with the
+    softdep file. It is used for each of them.
 
     Args:
         softdep: whether the softdep file is in place, which makes the block work again.
@@ -2292,7 +2303,7 @@ def gpu_lnkctl2_absent_after_checks(system):
     system.set_config(GPU, fakesys.config_space(NVIDIA, 0x2d04, VGA, system.pcie[GPU], exp_at=0xd0).data)
 
 
-# Every register the lock's rules read, by setpci's names.
+# Every register egpuctl reads in a device's capabilities, by setpci's names.
 EVERY_REGISTER = ("CAP_EXP+02.w", "CAP_EXP+0c.l", ASPM, LINK_STATUS, LNKCTL2, L1SS)
 
 # The registers that can't be read when the GPU audio function doesn't answer.
@@ -2313,7 +2324,8 @@ ASPM_ON = {
     ROOT_PORT: dict(aspm=2),
 }
 
-# L1 PM Substates Control 1 of each device, some with enable bits set.
+# L1 PM Substates Control 1 of every device but the switch, which has none; the port's has no
+# enable bit set.
 L1SS_ON = {
     GPU: dict(l1ss=0x4000000f),
     GPU_AUDIO: dict(l1ss=0x5),
@@ -2628,9 +2640,9 @@ heading("R3: Ctrl+C and termination signals held from the lock's first write unt
 
 
 def signal_at_sync(name):
-    """Gives a build of the reference whose fake journalctl sends egpuctl a signal at the sync.
+    """Gives a build of the reference whose fake journalctl sends egpuctl a signal at each sync.
 
-    That is the sync before the retrain, in the middle of the lock. It is needed for R3. It is
+    The first is the one before the retrain, in the middle of the lock. It is needed for R3. It is
     used for each signal.
 
     Args:
