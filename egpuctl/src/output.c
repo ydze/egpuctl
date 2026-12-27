@@ -50,7 +50,7 @@ static bool json_mode;
 /** @brief The formatted text of a step, information, warning or success. */
 static char message[OUTPUT_MESSAGE_SIZE];
 
-/** @brief The formatted text of a failure: its own, so that the hook's warnings leave it alone. */
+/** @brief The formatted text of a failure, apart, so that the hook's warnings don't replace it. */
 static char failure[OUTPUT_MESSAGE_SIZE];
 
 /** @brief The JSON line of a step, information, warning or failure. */
@@ -60,7 +60,8 @@ static struct json line;
 static struct json done_line;
 
 /**
- * @brief Whether the command's result is out: the result line, or the failure on the terminal.
+ * @brief Whether the command's result is out: the result line, the failure on the terminal, or the
+ * end of a success there, which prints nothing.
  *
  * @details Any message after it goes into the journal only, so that the result line stays the
  * last line.
@@ -229,7 +230,7 @@ static void print_json(const struct json *json)
 /**
  * @brief Ends and prints a step, info or warn line.
  *
- * @details If the line didn't fit, which a single message can't make happen, a short warn line,
+ * @details If the line didn't fit, which can't happen with a single message, a short warn line,
  * TXT_OUTPUT_TOO_LONG, goes out instead. It is needed so that a reader never gets broken JSON. It
  * is used for every step, info and warn line.
  *

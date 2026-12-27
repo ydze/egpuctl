@@ -3,8 +3,8 @@
  * @brief Fuzz target of json.c: the reader on the input as text, and the writer on the input as a
  * list of things to add, against a model with escapes of its own.
  *
- * @details The reader reads the input as one flat object. A member it gives has a name of the
- * form json.h names and a string of bytes 0x01 to 0x7f. If the object reads to its end, the
+ * @details The reader reads the input as one flat object. A member it gives has a name of the form
+ * json.h describes and a string of bytes 0x01 to 0x7f. If the object reads to its end, the
  * writer writes its members back, and they must read back the same; and since json.c's escapes
  * are the only ones the reader takes, the writer must give the input back byte for byte, without
  * its line break, unless it held json.c's escape for a byte outside ASCII (U+FFFD), which reads as
@@ -70,7 +70,7 @@ static struct json_member other;
 }
 
 /**
- * @brief Checks that a member the reader gave has the form json.h names.
+ * @brief Checks that a member the reader gave has the form json.h describes.
  *
  * @details Its name is lowercase letters, digits and '_', and fits; its string fits, holds only
  * bytes up to 0x7f, and is empty unless the member is a string. It is needed because the records'
@@ -122,7 +122,7 @@ static void add_member(struct json *out, const struct json_member *m)
  * @details Reads the input as a flat object, checks each member's form, and writes the members
  * back. An object that reads to its end and fits JSON_SIZE written back must read back member by
  * member as the input did, and be the input byte for byte unless it held U+FFFD's escape. It is
- * needed because status and the tray read the records this way. It runs first for each input.
+ * needed because status reads the records this way. It runs first for each input.
  *
  * @param[in] text  The input as text.
  */
@@ -189,7 +189,7 @@ static struct {
 } model;
 
 /**
- * @brief Appends @p length bytes to the model's line, as far as they fit, and counts them all.
+ * @brief Appends @p length bytes to the model's line if they all fit, and counts them either way.
  *
  * @details It is needed to build the model's line. It is used by every put_ function.
  *
@@ -343,16 +343,16 @@ struct op {
     bool flag;
 };
 
-/** @brief The names json.c is given: egpuctl's own, of letters, digits and '_'; and none. */
+/** @brief The names json.c is given, of the form egpuctl's own have; nullptr for no name. */
 static const char *const names[] = { nullptr, "v", "event", "text", "ok", "port_lnkctl2", "a", "x_1" };
 
 /**
  * @brief Reads the things to add from the input.
  *
  * @details Each is a byte, its low 3 bits the kind and the next 3 the name, then what it adds: a
- * string of the next N bytes, N one byte, or two if bit 6 is set, NUL bytes left out; a number of
- * the next 8 bytes; a flag of bit 7. It is needed to turn any input into things to add. It is
- * used by check_writer().
+ * string is the next N bytes without their NUL bytes, with N in one byte before them, or in two if
+ * bit 6 is set; a number is the next 8 bytes; a flag is bit 7. It is needed to turn any input into
+ * things to add. It is used by check_writer().
  *
  * @param[in]  data  The input.
  * @param[in]  size  Its size in bytes.
@@ -424,7 +424,7 @@ static void check_writer(const uint8_t *data, size_t size)
     model.has_member = false;
     model.nested = false;
     put_text("{");
-    // One the reader doesn't keep
+    // Whether a string is longer than the reader keeps
     bool long_string = false;
     for (size_t i = 0; i < count; i++) {
         const struct op *op = &ops[i];

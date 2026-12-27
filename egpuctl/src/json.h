@@ -4,9 +4,9 @@
  * flat object read back.
  *
  * @details Builds one JSON object at a time in a fixed buffer, member by member, with nested
- * objects and arrays, and reads back a flat object as it wrote one. Strings are escaped, so that
- * the line is always valid JSON in plain ASCII; member names are egpuctl's own and are written as
- * they are. When something doesn't fit, or a member is added where it can't go, the object is
+ * objects and arrays, and reads back a flat object of the kind it writes. Strings are escaped, so
+ * that the line is always valid JSON in plain ASCII; member names are egpuctl's own and are written
+ * as they are. When something doesn't fit, or a member is added where it can't go, the object is
  * marked and json_end() fails, so that a broken line is never printed. A writer of its own is
  * needed because egpuctl links no JSON library and every buffer must have a fixed size; the
  * reader takes only what the writer writes, so that a record that was tampered with or cut short
@@ -53,7 +53,7 @@ struct json {
     size_t length;
     /** Objects and arrays open, the outermost object included; 0 once json_end() closed it. */
     unsigned depth;
-    /** Bit N set: the one open at depth N + 1 is an array. */
+    /** Bit N set: what is open at depth N + 1 is an array. */
     unsigned arrays;
     /** Whether the next member needs a comma before it. */
     bool has_member;
@@ -101,8 +101,8 @@ void json_add_int(struct json *json, const char *name, long long value);
 /**
  * @brief Adds a member that is true or false, or such a value in an array.
  *
- * @details Adds the name, if any, and true or false. It is needed for what is either so, such as
- * a result's "ok". It is used whenever a line or a record holds a yes or no.
+ * @details Adds the name, if any, and true or false. It is needed for what is either so or not,
+ * such as a result's "ok". It is used whenever a line or a record holds a yes or no.
  *
  * @param[in,out] json   The object being built.
  * @param[in]     name   The member's name; nullptr in an array.
@@ -114,7 +114,7 @@ void json_add_bool(struct json *json, const char *name, bool value);
  * @brief Adds a member that is null, or null in an array.
  *
  * @details Adds the name, if any, and null. It is needed for a value that couldn't be read, or
- * that doesn't apply, such as GEN for an unlock, which is not the same as an empty one. It is
+ * that doesn't apply, such as GEN for an unlock: an empty value would say something else. It is
  * used where status reports such a value.
  *
  * @param[in,out] json  The object being built.
@@ -137,7 +137,7 @@ void json_begin_object(struct json *json, const char *name);
 /**
  * @brief Closes the nested object json_begin_object() opened.
  *
- * @details Closes the innermost object, which must be a nested object, not an array and not the
+ * @details Closes the innermost level, which must be a nested object, not an array and not the
  * outermost object; anything else marks @p json. It is needed to end a nested object. It is used
  * once its members are added.
  *
@@ -160,7 +160,7 @@ void json_begin_array(struct json *json, const char *name);
 /**
  * @brief Closes the array json_begin_array() opened.
  *
- * @details Closes the innermost array, which must be an array; anything else marks @p json. It is
+ * @details Closes the innermost level, which must be an array; anything else marks @p json. It is
  * needed to end a list. It is used once its values are added.
  *
  * @param[in,out] json  The object being built.

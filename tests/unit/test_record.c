@@ -4,7 +4,7 @@
  * member, its type and range, and what comes together.
  *
  * @details Gives record_parse() lock records built member by member: a run that succeeded, ones
- * that failed at each point, every member left out in turn, members together that must be,
+ * that failed at each point, every member left out in turn, members that must come together,
  * members it doesn't know, a member twice, every wrong type and range and the ends of each range,
  * and the text it shows; then has record_format() write records and read them back as written,
  * with any byte in the text and the longest text that fits. The unlock's record, which has
@@ -13,7 +13,7 @@
  * was done to the link and the clocks in this boot and whether it still holds: a record read
  * wrong, or one the writer can't read back, would tell the user a lock is in place that isn't.
  * It runs as CTest's test record; the check status reads records on fake systems and checks
- * whether their lock applies, and the checks run, unlock and clock check the records link and
+ * whether their lock applies, and the checks lock, unlock and clock check the records link and
  * clock write there.
  *
  * @see record.h
@@ -197,9 +197,9 @@ static void check_round_trip(int line, const struct record *written, const struc
  * @brief Checks the lock record's writer.
  *
  * @details A run that succeeded writes record.h's line byte for byte; records without the GPU's
- * members or the lock's read back as written; and so does any text, but for what the reader turns
- * into '?', a control code other than the line break, or a byte outside ASCII; and the longest
- * text, all escapes, still fits. It is needed because link --lock writes its record through
+ * members or without Link Control 2 read back as written; and so does any text, apart from what the
+ * reader turns into '?', a control code other than the line break, or a byte outside ASCII; and the
+ * longest text, all escapes, still fits. It is needed because link --lock writes its record through
  * record_format(), and status reads it through record_parse(). It runs first in the test.
  */
 static void check_writer(void)
@@ -311,10 +311,10 @@ static const char *make_unlock(unsigned skip, const char *more)
 /**
  * @brief Checks the unlock's record: written, read, and told apart from a lock's.
  *
- * @details Writes it as egpuctl does, byte for byte, and reads it back; then reads it with every
- * member left out, with GEN or CLOCKS, as one that failed, with every wrong action, and a lock's
- * record with and without "action":"lock". It is needed because link --unlock writes its record
- * over the lock's, and status must tell which it reads. It runs after check_writer().
+ * @details Writes it as egpuctl does, byte for byte, and reads it back; then reads it with each
+ * member left out in turn, with GEN or CLOCKS, as one that failed, with every wrong action, and a
+ * lock's record with and without "action":"lock". It is needed because link --unlock writes its
+ * record over the lock's, and status must tell which it reads. It runs after check_writer().
  */
 static void check_unlock_record(void)
 {
@@ -341,8 +341,7 @@ static void check_unlock_record(void)
     // ... and what it reads
     PARSE(make_unlock(0, nullptr), true);
     CHECK(record.unlock && record.ok && record.has_gpu && record.has_lnkctl2 && record.gen == 0 && record.clocks[0] == '\0' && record.port_lnkctl2 == 4 && record.gpu_lnkctl2 == 5 && strcmp(record.port, "0000:02:00.0") == 0 && strncmp(record.text, "Link unlocked: ", 15) == 0);
-    // A lock's record reads as one: with action "lock", and without action, as an older egpuctl
-    // wrote it
+    // A lock's record reads as one: with action "lock", and without action, as egpuctl writes it
     PARSE(make(0, "\"action\":\"lock\""), true);
     CHECK(!record.unlock && record.gen == 4);
     PARSE(make(0, nullptr), true);
@@ -356,7 +355,7 @@ static void check_unlock_record(void)
     PARSE(make_unlock(0, "\"gen\":4"), false);
     PARSE(make_unlock(0, "\"clocks\":\"none\""), false);
     PARSE(make_unlock(0, "\"gen\":4,\"clocks\":\"none\""), false);
-    // ... nor is it ever of one that failed, which leaves the record as it was
+    // ... nor is it ever of an unlock that failed, which leaves the record as it was
     PARSE(make_unlock(WITHOUT(U_OK) | WITHOUT(U_CODE), "\"ok\":false,\"code\":\"write-failed\""), false);
     PARSE(make_unlock(WITHOUT(U_GPU) | WITHOUT(U_INODE) | WITHOUT(U_PORT) | WITHOUT(U_PORT_LNKCTL2) | WITHOUT(U_GPU_LNKCTL2) | WITHOUT(U_OK) | WITHOUT(U_CODE), FAILED), false);
     // A lock's record needs its GEN and CLOCKS, with action "lock" too
@@ -414,7 +413,7 @@ static const char *const clock_members[] = {
 /** @} */
 static_assert(sizeof clock_members / sizeof clock_members[0] == CLOCK_MEMBERS);
 
-/** @brief The members a record of none hasn't: the pair. */
+/** @brief The pair of clocks, which a record of none doesn't have. */
 #define NO_PAIR (WITHOUT(C_MEMORY) | WITHOUT(C_GRAPHICS))
 
 /** @brief The member clocks of a record of none. */
@@ -512,8 +511,8 @@ static void check_clock_round_trip(int line, const struct clock_record *written,
  * @brief Checks the clock record's writer.
  *
  * @details clock --lock low writes record.h's line byte for byte; one that failed, the ends of
- * the clocks' range, and none, which has no pair, read back as written; and so does any text,
- * but for what the reader turns into '?'; and the longest text, all escapes, still fits. It is
+ * the clocks' range, and none, which has no pair, read back as written; and so does any text, apart
+ * from what the reader turns into '?'; and the longest text, all escapes, still fits. It is
  * needed because clock writes its record through clock_record_format(), and status reads it
  * through clock_record_parse(). It runs first in check_clock_record().
  */
@@ -546,7 +545,7 @@ static void check_clock_writer(void)
     written.graphics = NVIDIA_CLOCK_MAX;
     CLOCK_ROUND_TRIP(&written, &written);
 
-    // none, which has no pair: none written, whatever the record held
+    // none: the line has no pair of clocks
     written.ok = true;
     (void)snprintf(written.code, sizeof written.code, "done");
     (void)snprintf(written.clocks, sizeof written.clocks, "none");
@@ -577,11 +576,12 @@ static void check_clock_writer(void)
 /**
  * @brief Checks the clock record: written, read, and never taken for a lock record.
  *
- * @details Checks the writer, then reads the record of low with every member left out, of none
- * without the pair, the pair with low only and together, a failure for each, members in another
- * order, unknown or twice, every wrong type and range and the ends of each range, the text; and
- * that it isn't read as a lock record. It is needed because status reads this record to show
- * which clocks are locked. It runs after check_unlock_record().
+ * @details Checks the writer, then reads a record of low with each member left out in turn, one of
+ * none without the pair of clocks, ones of none with the pair or half of it, a failure of each,
+ * members in another order, unknown or twice, every wrong type and range and the ends of each
+ * range, and the text; and checks that a clock record isn't read as a lock record. It is needed
+ * because status reads this record to show which clocks are locked. It runs after
+ * check_unlock_record().
  */
 static void check_clock_record(void)
 {
@@ -772,8 +772,8 @@ static void check_clock_record(void)
 }
 
 /**
- * @brief Runs the test: the writers and the unlock's and the clock record, then the lock record
- * read.
+ * @brief Runs the test: the lock record's writer, the unlock's record, the clock record, then the
+ * lock record's reader.
  *
  * @details Makes every check in turn and ends with check_summary(). It is needed as the test's
  * program. It runs as CTest's test record.
@@ -807,7 +807,7 @@ int main(void)
     CHECK(!record.ok && record.has_gpu && !record.has_lnkctl2);
     PARSE(make(WITHOUT(OK) | WITHOUT(CODE), "\"ok\":false,\"code\":\"lock-not-taken\""), true);
     CHECK(!record.ok && record.has_gpu && record.has_lnkctl2);
-    // What every record has, a failed one too
+    // What every record has, that of a run that failed too
     for (unsigned i = 0; i < MEMBERS; i++) {
         if ((NO_GPU & WITHOUT(i)) == 0 && i != OK && i != CODE) {
             PARSE(make(NO_GPU | WITHOUT(OK) | WITHOUT(CODE) | WITHOUT(i), FAILED), false);

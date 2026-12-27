@@ -19,8 +19,9 @@
  * @endverbatim
  *
  * @par In the journal
- * With the tag egpuctl and the facility user, they read BULLET "Title" and "text" at notice,
- * "WARN: text" at warning and "FAIL: text" at err.
+ * The messages have the tag egpuctl and the facility user: a step reads BULLET "1/5 Title" or
+ * BULLET "Title", and information "text", both at notice; a warning reads "WARN: text", at warning,
+ * and a failure "FAIL: text", at err.
  *
  * @par With --json
  * stdout carries one JSON object per line instead, and nothing else:
@@ -31,9 +32,9 @@
  *   {"v":1,"event":"result","ok":false,"code":"gen-too-high","text":"..."}
  * @endverbatim
  * "v" is the interface version. The result line always comes last, on success too
- * ("ok":true,"code":"done"), and a command that reports data adds its own members to it. Once
- * the result is out, as the result line or as the failure on the terminal, any later message
- * goes to the journal only.
+ * ("ok":true,"code":"done"), and a command that reports data adds its own members to it. Once the
+ * result is out, any later message goes to the journal only. On the terminal the result is the
+ * failure; a success prints none, but is out just the same.
  *
  * @see output.c
  *
@@ -50,8 +51,9 @@
 /**
  * @brief The code in the result line: done, or why the command stopped.
  *
- * @details One code for each way a command can stop, whose message is quoted with the code. A
- * code may be added, but a name never changes once it is out, as the tray acts on the names.
+ * @details One code for each way a command can stop; the comment on each quotes its message, or the
+ * main one where there are several. A code may be added, but a name never changes once it is out,
+ * as the tray acts on the names.
  */
 enum result_code {
     /** done. */
@@ -85,8 +87,8 @@ enum result_code {
     /** gen-too-high: "Gen... is above what this link supports". */
     RESULT_GEN_TOO_HIGH,
     /**
-     * gpu-changed: "The GPU ... has gone away or come back since the checks", new in egpuctl: the
-     * target changed before a write (H1).
+     * gpu-changed: "The GPU ... has gone away or come back since the checks": the target changed
+     * before a write (H1).
      */
     RESULT_GPU_CHANGED,
     /**
@@ -98,10 +100,7 @@ enum result_code {
     RESULT_GPU_LOST_AFTER_RETRAIN,
     /** lock-not-taken: "The link is at ..., so the lock did not take effect". */
     RESULT_LOCK_NOT_TAKEN,
-    /**
-     * interrupted: "Stopped by SIGINT, which was held until the lock was done", new in egpuctl
-     * (R3).
-     */
+    /** interrupted: "Stopped by SIGINT, which was held until the lock was done" (R3). */
     RESULT_INTERRUPTED,
     /** driver-load-failed: "Loading the nvidia module failed ...". */
     RESULT_DRIVER_LOAD_FAILED,
@@ -113,10 +112,7 @@ enum result_code {
     RESULT_NO_GRUB_CMDLINE,
     /** backup-failed: "Could not back up ...". */
     RESULT_BACKUP_FAILED,
-    /**
-     * file-read-failed: "Could not read ...", new in egpuctl: a GRUB file that can't be read
-     * whole.
-     */
+    /** file-read-failed: "Could not read ...": a GRUB file that can't be read whole. */
     RESULT_FILE_READ_FAILED,
     /** file-write-failed: "Could not write ..." and "Editing ... failed". */
     RESULT_FILE_WRITE_FAILED,
@@ -126,19 +122,19 @@ enum result_code {
     RESULT_NO_GRUB_TOOL,
     /** grub-update-failed: "Updating GRUB failed". */
     RESULT_GRUB_UPDATE_FAILED,
-    /** pci-error: libpci stopped with an error, such as out of memory; new in egpuctl. */
+    /** pci-error: libpci stopped with an error, such as out of memory. */
     RESULT_PCI_ERROR,
-    /** driver-not-loaded: "The NVIDIA driver isn't loaded, ...", clock's. */
+    /** driver-not-loaded: "The NVIDIA driver isn't loaded, ..."; only clock gives it. */
     RESULT_DRIVER_NOT_LOADED,
-    /** no-nvidia-smi: "nvidia-smi not found; clocks untouched", clock's. */
+    /** no-nvidia-smi: "nvidia-smi not found; clocks untouched"; only clock gives it. */
     RESULT_NO_NVIDIA_SMI,
-    /** gpu-not-answering: "The GPU ... doesn't answer on the bus", clock's. */
+    /** gpu-not-answering: "The GPU ... doesn't answer on the bus"; only clock gives it. */
     RESULT_GPU_NOT_ANSWERING,
-    /** link-not-locked: "The link of the GPU ... isn't locked", clock's. */
+    /** link-not-locked: "The link of the GPU ... isn't locked"; only clock gives it. */
     RESULT_LINK_NOT_LOCKED,
-    /** clocks-unreadable: the driver's list of clocks can't be read, clock's. */
+    /** clocks-unreadable: the driver's list of clocks can't be read; only clock gives it. */
     RESULT_CLOCKS_UNREADABLE,
-    /** clocks-not-set: nvidia-smi didn't lock or reset a clock, clock's. */
+    /** clocks-not-set: nvidia-smi didn't lock or reset a clock; only clock gives it. */
     RESULT_CLOCKS_NOT_SET,
 };
 
@@ -170,7 +166,7 @@ constexpr size_t OUTPUT_MESSAGE_SIZE = 2048;
  * SIGPIPE, and opens the journal with the tag egpuctl and the facility user. Line buffering is
  * needed so that the tray gets each JSON line at once and a terminal shows stdout and stderr in
  * order; ignoring SIGPIPE so that a reader that goes away makes writes fail instead of ending
- * egpuctl mid-run (R2). It is used once in every call, first, before anything is printed.
+ * egpuctl mid-run (R2). It is used once in every call of egpuctl, before anything is printed.
  *
  * @param[in] json  Whether to print JSON lines (--json) instead of messages for the terminal.
  */
@@ -289,14 +285,14 @@ void output_sync(void);
  * @brief Prints the result line output_done_begin() started.
  *
  * @details Ends the line and prints it with --json; on the terminal it prints nothing. Either way
- * the result is out after it. A line too long for its data still goes out, without the data. It
- * is needed to finish a success that reports data. It is used once the command has added its
+ * the result is out after it. A line that its data makes too long still goes out, without the data.
+ * It is needed to finish a success that reports data. It is used once the command has added its
  * members.
  */
 void output_done_end(void);
 
 /**
- * @brief Prints a closing text, such as prepare's bullet and "Done. Reboot now. ...".
+ * @brief Prints a closing text, such as prepare's, the bullet and "Done. Reboot now. ...".
  *
  * @details Prints the text on stdout after a blank line, for the person at the terminal alone:
  * never into the journal, and nothing with --json or once the result is out. It is needed to tell

@@ -3,14 +3,14 @@
  * @brief Unit test of json.c: the writer's members, nesting, escapes, size limit and overflow; then
  * the reader, on what the writer writes and on everything else.
  *
- * @details Writes objects with every kind of member, every escape and every byte, nested as deep
- * as the writer goes and one level more, up to the longest line that fits and one byte more, and
+ * @details Writes objects with every kind of member, every escape and every byte, nested as deep as
+ * the writer goes and a level deeper, as long as the longest line that fits and a byte longer, and
  * members where they can't go, each of which must mark the object as failed; then reads back
  * lines as the writer writes them, every form it doesn't write, the longest name and string kept
- * and one more, and every byte the writer can be given. It is needed because every result line
- * and every record egpuctl writes goes through the writer, and the tray, status and the records
- * depend on lines that are whole and valid; and because the reader reads the records in /run,
- * which it must take exactly as written or refuse. It runs as CTest's test json.
+ * and ones a byte longer, and every byte the writer can be given. It is needed because every result
+ * line and every record egpuctl writes goes through the writer, and the tray, status and the
+ * records depend on lines that are whole and valid; and because the reader reads the records in
+ * /run, which it must take exactly as written or refuse. It runs as CTest's test json.
  *
  * @see json.h
  *
@@ -39,9 +39,9 @@ static struct json_member member;
 /**
  * @brief Checks that json_end() reported @p want_ok and, if it did, that the line reads @p want.
  *
- * @details Compares the line, and that its length is the one the writer keeps. A failure prints
- * what it got and what it wanted. It is needed so that each object is one line of the test. It is
- * used through EXPECT() and EXPECT_OVERFLOW().
+ * @details Compares the line, and checks that its length is the one the writer keeps. A failure
+ * prints what it got and what it wanted. It is needed so that each object is one line of the test.
+ * It is used through EXPECT() and EXPECT_OVERFLOW().
  *
  * @param[in] line     The test's line, which a failure names.
  * @param[in] ok       What json_end() returned.
@@ -116,8 +116,8 @@ static void check_read(int line, const char *text, const char *want)
 /**
  * @brief Writes {"s":"..."}, with @p piece @p count times in its string, into @p to.
  *
- * @details It is needed for strings too long to write out in the test: the longest one the
- * reader keeps, and one more. It is used for those strings, of plain bytes and of escapes.
+ * @details It is needed for strings too long to write out in the test: the longest one the reader
+ * keeps, and one a byte longer. It is used for those strings, of plain bytes and of escapes.
  *
  * @param[out] to     Receives the line, NUL-terminated.
  * @param[in]  size   Size of @p to, which must have room for the line.
@@ -376,7 +376,7 @@ int main(void)
     READ("{\"a\":\"\\u\"}", "error");
     READ("{\"a\":\"\\ufffe\"}", "error");
 
-    // The longest name and string kept, and one more
+    // The longest name and string kept, and ones a byte longer
     READ("{\"abcdefghijklmnopqrstuvwxyz01234\":1}", "abcdefghijklmnopqrstuvwxyz01234=i:1\nend");
     READ("{\"abcdefghijklmnopqrstuvwxyz012345\":1}", "error");
     static char text[2 * JSON_STRING_SIZE + 64];

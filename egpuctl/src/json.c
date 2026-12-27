@@ -184,7 +184,7 @@ static void open_nested(struct json *json, const char *name, bool array)
 }
 
 /**
- * @brief Closes the innermost object, or array, which must be one.
+ * @brief Closes the innermost object or array, which must be of the kind given.
  *
  * @details Closes the innermost level if it is of the kind given and not the outermost object,
  * which json_end() closes; anything else marks the object. It is needed so that a close that
@@ -281,7 +281,7 @@ bool json_end(struct json *json)
 // ---- Reading
 
 /**
- * @brief Tells whether the text ends right after the object, but for one line break.
+ * @brief Tells whether the text ends right after the object, apart from at most one line break.
  *
  * @details Skips one line break, if there is one, and checks that the text ends there. It is
  * needed because a record's file holds its line and a line break, and nothing else. It is used
@@ -301,11 +301,11 @@ bool json_end(struct json *json)
 }
 
 /**
- * @brief Returns the value of a lowercase hexadecimal digit, as json.c writes them.
+ * @brief Returns the value of a hexadecimal digit, lowercase as json.c writes it.
  *
  * @details Accepts 0-9 and a-f only. It is needed to read the escapes the writer makes for
- * control codes: a backslash, u, 00 and two hexadecimal digits. It is used for the two last
- * digits of such an escape.
+ * control codes: a backslash, u, 00 and two hexadecimal digits. It is used for the last two digits
+ * of such an escape.
  *
  * @param[in] c  A character.
  *
@@ -360,7 +360,7 @@ bool json_end(struct json *json)
 }
 
 /**
- * @brief Reads the escape that starts with the backslash at @p p, as json.c writes them.
+ * @brief Reads the escape that starts with the backslash at @p p, if it is one json.c writes.
  *
  * @details Takes the escapes json.c writes, a backslash and then: a quote, a backslash, n, r or t;
  * u and fffd, the code of U+FFFD, which gives '?' for a byte json.c couldn't keep; or u, 00 and
@@ -418,9 +418,9 @@ bool json_end(struct json *json)
  * @brief Reads a string as json.c writes it: printable ASCII, with escapes.
  *
  * @details Reads from the opening quote at @p at to the closing one, undoing each escape, and
- * moves @p at past it. A control code, DEL or a byte outside ASCII as it is, an escape json.c
- * doesn't write, a missing closing quote, or a string too long for @p string is an error. It is
- * needed so that a string reads back exactly as it was written. It is used for every string
+ * moves @p at past it. A control code, DEL or a byte outside ASCII that isn't escaped, an escape
+ * json.c doesn't write, a missing closing quote, or a string too long for @p string is an error. It
+ * is needed so that a string reads back exactly as it was written. It is used for every string
  * value.
  *
  * @param[in,out] at      Where the opening quote is; on success, right after the closing quote.

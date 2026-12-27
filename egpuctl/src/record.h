@@ -9,10 +9,11 @@
  * root and readable by all, as below. link --lock writes its record at its end, success or
  * failure, once it has got to step 1; link --unlock writes it once it has unlocked the link; clock
  * at its end, success or failure, once it has asked nvidia-smi to change a clock. A run that stops
- * before then changed nothing and leaves the record as it was. status reads both and checks that
- * they still apply, and the tray reads them too. /run is emptied at every boot, so a record is
- * always of this boot. The records are needed so that status and the tray can tell what was done
- * to the link and the clocks in this boot, and whether it still holds.
+ * before then leaves the record as it was, and has changed nothing, unless it is an unlock that got
+ * to the port alone and couldn't put it back. status reads both and checks that they still apply,
+ * and the tray reads them too. /run is emptied at every boot, so a record is always of this boot.
+ * The records are needed so that status and the tray can tell what was done to the link and the
+ * clocks in this boot, and whether it still holds.
  *
  * @par The lock record of link --lock
  * @verbatim
@@ -39,7 +40,7 @@
  *    "text":"Link unlocked: Link Control 2 back at the defaults on 0000:02:00.0 and 0000:03:00.0",
  *    "port_lnkctl2":4,"gpu_lnkctl2":5}
  *
- *   action           "unlock"; "lock", or none, for the lock's record, which has gen and clocks
+ *   action           "unlock"; a lock's record is one without it, or with "lock"
  *   port_lnkctl2,    Link Control 2 as the unlock wrote it
  *   gpu_lnkctl2
  * @endverbatim
@@ -103,7 +104,7 @@ struct record {
     long long inode;
     /** The PCI address of the port above the GPU. */
     char port[PCI_ADDRESS_SIZE];
-    /** Whether it is a record of link --unlock, which has no gen and clocks. */
+    /** Whether it is a record of link --unlock, which has neither gen nor clocks. */
     bool unlock;
     /** The run's GEN. */
     unsigned gen;
@@ -150,8 +151,8 @@ enum record_status {
 /**
  * @brief Reads @p text, a record's line, into @p record.
  *
- * @details Every member record.h lists must be there when it must, of its type and in its range,
- * and only once. Members it doesn't know are passed over, so a later egpuctl with the same
+ * @details Every member must be there where record.h says so, of its type and in its range, and
+ * only once. Members it doesn't know are passed over, so a later egpuctl with the same
  * interface can add some. It is needed so that status acts only on a record it understands. It is
  * used by record_read(), and by the unit tests and the fuzzer, which give it any text.
  *
@@ -180,7 +181,7 @@ enum record_status {
 [[nodiscard]] bool record_format(const struct record *record, struct json *json);
 
 /**
- * @brief Writes @p record as RECORD_FILE, whole (S6): its line and a line break, root's and
+ * @brief Writes @p record as RECORD_FILE, whole (S6): its line and a line break, owned by root and
  * readable by all.
  *
  * @details It is needed so that status and the tray see what the run did. It is used at the end
@@ -194,7 +195,7 @@ enum record_status {
  */
 [[nodiscard]] int record_write(const struct record *record);
 
-/** @brief Whether the lock that a run that succeeded recorded still applies. */
+/** @brief Whether the lock that a successful run recorded still applies. */
 enum record_verdict {
     /** The same GPU, and Link Control 2 holds what the run wrote. */
     RECORD_APPLIES,
@@ -210,10 +211,10 @@ enum record_verdict {
 /**
  * @brief Checks @p record, of a lock that succeeded, against the GPU and the registers now.
  *
- * @details Checks the GPU's sysfs inode first, as a replug brings the GPU back in a new folder
- * with Link Control 2 as it starts out, then Link Control 2 of the port and the GPU under the
- * lock's mask, in the order the lock was written. It is needed because a lock recorded can be
- * lost since: a replug, a reset, or the driver. It is used by status, for a lock record that
+ * @details Checks the GPU's sysfs inode first, as a replug brings the GPU back in a new folder, its
+ * registers at their defaults, then Link Control 2 of the port and the GPU under the lock's mask,
+ * in the order the lock was written. It is needed because a recorded lock can have been lost since,
+ * by a replug, a reset or the driver. It is used by status, for the record of a lock that
  * succeeded.
  *
  * @param[in]  record  The record, of a lock that succeeded.
@@ -231,8 +232,9 @@ enum record_verdict {
  *
  * @details A replug brings a device back in a new folder, with a new inode number, so the number
  * tells the same device from one that came back. It is needed for the records, which keep it for
- * the GPU. It is used when link --lock, link --unlock and clock write a record, and when status
- * checks one.
+ * the GPU, and to check that the target is still the same GPU before a write (H1). It is used in
+ * the checks of link --lock, link --unlock and clock, each time link checks the target again, and
+ * when status checks a record.
  *
  * @param[in]  address  The device's PCI address.
  * @param[out] inode    Receives the inode number; set only on success.
@@ -271,7 +273,7 @@ struct clock_record {
 };
 
 /**
- * @brief Reads CLOCK_RECORD_FILE into @p record, as record_read() does the lock record.
+ * @brief Reads CLOCK_RECORD_FILE into @p record, as record_read() does for the lock record.
  *
  * @details Only a regular file is read, not a link, and only a record that clock_record_parse()
  * takes. It is needed so that status can say what the last clock command did. It is used by
@@ -286,7 +288,7 @@ struct clock_record {
 [[nodiscard]] enum record_status clock_record_read(struct clock_record *record);
 
 /**
- * @brief Reads @p text, a clock record's line, into @p record, as record_parse() does the lock
+ * @brief Reads @p text, a clock record's line, into @p record, as record_parse() does for the lock
  * record.
  *
  * @details Every member must be there, of its type and in its range, and only once; memory and
@@ -303,7 +305,7 @@ struct clock_record {
 [[nodiscard]] bool clock_record_parse(const char *text, struct clock_record *record);
 
 /**
- * @brief Writes @p record as its line into @p json, as record_format() does the lock record.
+ * @brief Writes @p record as its line into @p json, as record_format() does for the lock record.
  *
  * @details The members come in the order record.h shows, with memory and graphics only for low.
  * It is needed so that the record has one form, which clock_record_parse() reads. It is used by
@@ -318,7 +320,7 @@ struct clock_record {
 [[nodiscard]] bool clock_record_format(const struct clock_record *record, struct json *json);
 
 /**
- * @brief Writes @p record as CLOCK_RECORD_FILE, whole (S6), as record_write() does the lock
+ * @brief Writes @p record as CLOCK_RECORD_FILE, whole (S6), as record_write() does for the lock
  * record.
  *
  * @details It is needed so that status and the tray see what the clock command set. It is used at

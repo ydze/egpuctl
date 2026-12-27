@@ -142,8 +142,8 @@ static const char *const clock_member_names[] = {
 };
 static_assert(ARRAY_SIZE(clock_member_names) == CLOCK_MEMBER_TEXT + 1, "a name for every member");
 
-// A record's line always fits: its text, the longest string in it, even if every byte of it took
-// an escape of 6, with room to spare for the rest.
+// A record's line always fits: there is room for its text, the longest string in it, even if every
+// byte of it takes an escape of 6 characters, and for the rest.
 static_assert(JSON_SIZE >= 6 * JSON_STRING_SIZE + 1024, "a record must always fit its line");
 
 /** @brief A member as a bit, so the parser can tell which it has seen. */
@@ -152,7 +152,7 @@ static_assert(JSON_SIZE >= 6 * JSON_STRING_SIZE + 1024, "a record must always fi
 /** @brief The members every lock record has. */
 static constexpr unsigned ALWAYS = BIT(MEMBER_V) | BIT(MEMBER_VERSION) | BIT(MEMBER_TIME) | BIT(MEMBER_UPTIME) | BIT(MEMBER_OK) | BIT(MEMBER_CODE) | BIT(MEMBER_TEXT);
 
-/** @brief The members a lock's record has and an unlock's hasn't. */
+/** @brief The members a lock's record has and an unlock's doesn't. */
 static constexpr unsigned LOCK_MEMBERS = BIT(MEMBER_GEN) | BIT(MEMBER_CLOCKS);
 
 /** @brief The members a record has once the run found the GPU. */
@@ -197,7 +197,7 @@ static constexpr unsigned CLOCK_PAIR = BIT(CLOCK_MEMBER_MEMORY) | BIT(CLOCK_MEMB
  * @param[in] text  The text, NUL-terminated.
  *
  * @retval true   It has a code's form.
- * @retval false  It hasn't.
+ * @retval false  It doesn't have it.
  */
 [[nodiscard]] static bool is_code(const char *text)
 {
@@ -213,7 +213,7 @@ static constexpr unsigned CLOCK_PAIR = BIT(CLOCK_MEMBER_MEMORY) | BIT(CLOCK_MEMB
  * @brief Copies @p text, which mustn't be empty, into a buffer of @p size bytes.
  *
  * @details It is needed so that a word too long for its member is an error, never cut (C2). It is
- * used for each string member but the text.
+ * used for every string member but text and action.
  *
  * @param[out] to    Receives the text; set only on success.
  * @param[in]  size  The size of @p to.
@@ -441,8 +441,8 @@ static void clean_text(char *text)
  *
  * @details Reads the members, then checks those that must come together: every record's, the
  * GPU's, the two Link Control 2 values, which a run can only have written once it found the GPU,
- * and a lock's GEN and CLOCKS, which an unlock's record hasn't. ok must be true exactly when the
- * code is "done", and a run that succeeded has written the lock. It is used by record_parse(),
+ * and a lock's GEN and CLOCKS, which an unlock's record doesn't have. ok must be true exactly when
+ * the code is "done", and a run that succeeded has written the lock. It is used by record_parse(),
  * which empties the record when it fails.
  *
  * @param[in]  text    The record's line, NUL-terminated.
@@ -524,8 +524,8 @@ bool record_parse(const char *text, struct record *record)
 }
 
 /**
- * @brief Writes @p json's line, and a line break, as @p path, whole (S6): root's and readable by
- * all.
+ * @brief Writes @p json's line, and a line break, as @p path, whole (S6), owned by root and
+ * readable by all.
  *
  * @details It is needed so that both records are written the same way. It is used by
  * record_write() and clock_record_write().
@@ -613,8 +613,8 @@ enum record_verdict record_applies(const struct record *record, const char **dev
     *device = nullptr;
     now[0] = '\0';
 
-    // A replug brings the GPU back in a new sysfs folder, with a new inode number, and with Link
-    // Control 2 as it starts out: no lock.
+    // A replug brings the GPU back in a new sysfs folder, with a new inode number, and with its
+    // registers at their defaults: no lock.
     long long inode = 0;
     if (!record_inode(record->gpu, &inode) || inode != record->inode) {
         return RECORD_GPU_CHANGED;
