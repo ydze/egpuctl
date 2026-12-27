@@ -1,7 +1,7 @@
 # The lock's target checked again (H1)
 
 The lock checks its target again before each step's writes, steps 1, 2 and 3; right before the retrain, which follows the waits and the sync; and before step 4's writes, once the driver is loaded.
-Its plan checks the same.
+Its plan makes the same checks but the last, as it loads no driver.
 
 ## What it checks
 

@@ -19,7 +19,7 @@ How `egpu.c` finds the GPU, the port above it, its functions and its PCI path, f
 
 ## The functions and the path
 
-- The functions are the eight addresses that differ from the GPU's in the function number only, where they are on the bus, in the order of their function number.
+- The functions are those on the bus among the eight addresses with the GPU's domain, bus and device, the GPU's own included, in the order of their function number.
 - The path comes from `realpath()` of the GPU's entry, read from its end while each part is a full PCI address.
 - It must end with the GPU itself, since a device's folder is named by its address, and it needs the GPU and at least the port above it.
 - It holds up to `PATH_MAX / 13` devices, as many as any resolved path can, so no path is ever cut.

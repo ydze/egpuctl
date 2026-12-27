@@ -17,7 +17,7 @@ A finding is a line `FILE:LINE: warning: TEXT`.
 - Every file block has its parts, author and reviewer; every function block a `@brief`, a `@details`, a `@param` for each parameter and its result.
 - A `@brief` is at most three lines and every paragraph of a block is under a tag; a member group has its `@name` and its end.
 - A public function's or variable's definition needs no block, as its header has it, nor does a `.c` file that declares the function again, as `replay.c` does.
-- A wrapped line is a line break inside parentheses, a line that ends with an operator or begins with one, an attribute on a line of its own, or a line of a text, in a macro or an initializer, split across source lines.
+- A wrapped line is a line break inside parentheses, a line that ends with an operator or begins with one, an attribute on a line of its own, a list of plain values that goes on past its line, or a line of a text, in a macro or an initializer, split across source lines.
 - No struct is initialized on one line, where a field's name such as `.name =` follows a brace or another field, unless it is among a macro call's arguments, as a test's case is (`.claude/rules/tests.md`).
 
 ## Python

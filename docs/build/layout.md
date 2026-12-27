@@ -28,10 +28,10 @@ With the tray come `egpuctl-tray/`, the C++23 tray, and in `packaging/` `egpuctl
 - `check_*.py`: the checks of the program, such as `tests/check_status.py`; `tests/check_harness.py`, which compares egpuctl's runs on the hardware simulator with `tests/expected/`; `tests/check_fuzz.py`, which runs the fuzz targets, replayed or with libFuzzer; `tests/check_package.py`, which checks the package file for `tools/package.sh`.
 - `tests/testlib.py`: what the checks share, running a program on the fake system, many at once where a script asks for it, and reporting each check.
 - `tests/texts.py`: every text of texts.h the checks compare, as they expect it.
-- `tests/expected/`: the harness's expected files, one per check.
+- `tests/expected/`: the harness's expected files, one per check but those that only measure times.
 - `tests/.clang-tidy`: the checks the tests leave out.
 - `tests/fakesystem/`: the fake system the tests run on, `run.sh`, `fakesys.py` and `listener.py`, and:
-    - `tests/fakesystem/program.sh`: every fake program.
+    - `tests/fakesystem/program.sh`: what every fake program does, each a small script that sources it.
     - `tests/fakesystem/stuck.py`: a program stuck in the kernel.
     - `tests/fakesystem/hardware.py`: the hardware simulator.
     - `tests/fakesystem/group.py`: starts a program in a process group of its own.

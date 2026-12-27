@@ -10,7 +10,7 @@ Not chosen: a register layer in egpuctl for the tests to replace, which would be
 
 ## What it serves
 
-- The fake /sys/devices/pci0000:00, through FUSE, mounted over that path inside the namespace, so egpuctl's libpci reads and writes the registers, and power/control, through it; every other file there is served as the fake system has it.
+- The fake /sys/devices/pci0000:00, through FUSE, mounted over that path inside the namespace, so egpuctl's reads and writes of the registers, through libpci, and of power/control go through it; every other file there is served as the fake system has it.
 - A register keeps only the bits software may change: Retrain Link reads 0, Link Status and the L1 PM Substates Capabilities register can't be written.
 
 ## What the hardware does
@@ -31,14 +31,14 @@ egpuctl must never cause one.
 - Everything a run did, in order: each message it logged, each program it ran, each write with its register in setpci's notation (from its offset and width), the value before, the value written and what reads back, and what the hardware did.
 - The simulator sends each as a marker to /dev/log, between the program's own messages, so one stream holds them exactly in order.
 - A write wider than its register shows as another register, a 32-bit one at Link Control as `CAP_EXP+10.l` (H2).
-- The files are UTF-8, but hold only printable ASCII and the bullet that starts a step's title and a closing text (`texts.OUTPUT_BULLET`); a text with anything else shows as a JSON string.
+- The expected files are UTF-8, but hold only printable ASCII and the bullet that starts a step's title and a closing text (`texts.OUTPUT_BULLET`); a text with anything else shows as a JSON string.
 
-An expected file shows each on a line of its own:
+They show each on a line of its own:
 
 | Line | For |
 | --- | --- |
 | `info`, `warn` or `fail`, and the text | egpuctl's messages |
 | `run` and the command | a program |
-| `write`, the device, the register, the value before `->` the value written, and what reads back where that differs | a register's write |
+| `write`, the device, the register, the value before `->` the value written, and what reads back where that differs, or `refused` where the kernel refuses the write | a register's write |
 | `power` | a power/control write |
 | `hw` | what the hardware did |

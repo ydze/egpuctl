@@ -4,8 +4,8 @@ The cases of the `lock` test (`docs/testing/lock.md`) that lock, without `--plan
 
 - The reference; GEN 3, where the lock doesn't take; a link below GEN; ASPM and L1 substates on; the lock in place; `power/control` on, missing, odd or a folder; power states other than D0; `--force` on a root port.
 - A link that keeps training: its two warnings, after 8.4 s of waits, timed.
-- Registers that can't be read: a function, or the port's or the GPU's Link Control 2.
-- Writes that fail: config files on read-only mounts, the port's from the sync on.
+- Registers that can't be read: a GPU function that doesn't answer or has no PCI Express capability, or the port's or the GPU's Link Control 2.
+- Writes that fail: the config file of the GPU's audio function or of the GPU on a read-only mount, and the port's from the sync on.
 - The link going down at the sync (`gpu-lost-after-retrain`).
 - H1 at the sync: the GPU coming back, or moving below another port, and the port turning into an upstream port.
 - R3: SIGINT and SIGTERM at the sync, held until the lock is done; SIGHUP ignored as under nohup; Ctrl+C before the lock, which ends egpuctl at once with nothing written but the run lock.

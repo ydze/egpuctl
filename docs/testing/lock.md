@@ -1,13 +1,13 @@
 # The lock test
 
-`tests/check_lock.py`, CTest's `lock`: `egpuctl link --lock` on fake systems, with `--plan` and without, each on the terminal and with `--json`, each on a fresh system.
-247 checks, about 115 s: 8.5 s of them for the link that keeps training, 2 s for each run that loads the driver, the wait after udev has settled, and some for the fake modprobe's Python starting.
+`tests/check_lock.py`, CTest's `lock`: `egpuctl link --lock` on fake systems, with `--plan`, without it or both, most cases on the terminal and with `--json`, each run on a fresh system.
+247 checks, about 25 s, its runs side by side (`docs/testing/parallel.md`), as most of their time is waits: 8.4 s for the link that keeps training, 2 s in each run that loads the driver, once udev has settled, and some for the fake modprobe's Python to start.
 Its cases that lock are in `docs/testing/lock-cases.md`.
 
 ## What it compares
 
 - Byte for byte: stdout, stderr, journal, programs called and every file of the fake system afterwards, the run lock's and the lock record's included; the record's time and uptime must lie within the run.
-- Its messages and step titles come from texts.py; its writes in setpci's notation, waits, modules and modprobe's parameter are constants of the test, with egpuctl's commands and its nvidia-smi calls.
+- Its messages and step titles come from texts.py; its writes in setpci's notation, its waits, and the programs it calls with their arguments are constants of the test.
 - Each case's output, the programs it calls and the files it changes are worked out from the fake registers by the lock's rules, written again in Python (`model_run()`).
 - That model is checked against the reference's run written out by hand: 3 bytes, 12 power/control writes, 17 programs called, the lines of steps 4 and 5, and the lock record.
 - The fake modprobe loads nothing unless a case says so, so a case about steps 1 to 3 stops at step 4 with `driver-load-failed`, without step 4's waits.

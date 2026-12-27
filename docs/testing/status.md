@@ -1,7 +1,7 @@
 # The status test
 
 `tests/check_status.py`, CTest's `status`: `egpuctl status` on fake systems, on the terminal and with `--json`; stdout, stderr, journal and programs called compared byte for byte, the result line's data too.
-223 checks, about 37 s, most of it the fake modprobe's Python starting.
+223 checks, about 4.5 s, its cases side by side (`docs/testing/parallel.md`), most of it the fake modprobe's Python starting.
 
 ## Its cases
 
@@ -25,4 +25,4 @@ In every case where the block file has its line, and in its own cases:
 ## The other records
 
 - The clock record: `low` and `none` that apply, one that failed, one whose GPU came back with a new sysfs inode, one with a member it doesn't know, one with control codes in its text, 14 records it can't read and a link to a good one, each with the member `clock` of the JSON.
-- The unlock's record: the reference unlocked, the GPU come back since, locked since without a record, the driver loaded since (no nvidia-smi), the GPU gone; eight unlock records it can't read; and a lock's record with `"action":"lock"`.
+- The unlock's record: the reference unlocked, the GPU come back since, locked since without a record, the driver loaded since (no nvidia-smi), the GPU gone; eight more records it can't read, wrong in their `action` or in what comes with it; and a lock's record with `"action":"lock"`.

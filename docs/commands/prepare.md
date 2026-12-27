@@ -31,7 +31,7 @@ Right after the block file, the same way:
 
 - In place when they are anywhere in the GRUB file, as `grep -F` finds them, in a comment too: `TXT_PREPARE_PARAMS_IN_PLACE`.
 - Otherwise a line must start with `GRUB_CMDLINE_LINUX_DEFAULT=` and a quote, else `TXT_GRUB_NO_CMDLINE` (`no-grub-cmdline`), once the block file and the softdep file are written.
-- The edit (`grub.c`) puts the parameters and a space after the quote of every such line, and leaves a last line that has no line break as it is; the `blocks` test checks it against sed.
+- The edit (`grub.c`) puts the parameters and a space after the quote of every such line, and adds no line break to a last line without one; the `blocks` test checks it against sed.
 - It is made in memory, in a buffer of 128 KiB; where the new text doesn't fit, the run fails with `TXT_GRUB_EDIT_FAILED`; where it does, the file is written whole, so it can't come out without the parameters.
 - Then the backup, `/etc/default/grub.egpuctl-backup`, a copy of the old file, and the new file, each written as `docs/helper/files.md` writes an edited file and its backup: `TXT_PREPARE_PARAMS_ADDED` and `TXT_PREPARE_BACKUP_MADE`.
 

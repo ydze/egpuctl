@@ -22,4 +22,4 @@ How egpuctl's output looks on the terminal and in the journal, and how `output.c
 - A message is formatted into a 2048-byte buffer; a longer one is cut and ends with `TXT_OUTPUT_CUT`, so a cut is never silent (C2).
 - A failure prints, logs, syncs the journal (`docs/helper/programs.md`) and exits with 1.
 - Once the result is out, the result line or the failure on the terminal, any later message goes to the journal only, so the result line stays the last line; a warning from the journal's sync after a failure lands there.
-- The closing texts, prepare's, restore's and the lock's, go through `output_closing()`: on the terminal, after a blank line, before the result; never in the journal, and nothing with `--json`.
+- The closing texts, prepare's, restore's, the lock's and every plan's, go through `output_closing()`: on the terminal, after a blank line, before the result; never in the journal, and nothing with `--json`.

@@ -44,11 +44,11 @@ Both or neither:
 ## The record
 
 - Once both ends are written, the unlock's record replaces the lock's (`docs/interface/lock-record.md`), so `status` says the link was unlocked instead of finding the lock lost.
-- An unlock that fails writes none, so the lock's record stays as it was, as the link does.
+- An unlock that fails writes none, so the lock's record stays as it was, as the link does unless the port couldn't be put back (`TXT_UNLOCK_NOT_UNDONE`).
 - A record that can't be written gives the lock's warning, `TXT_RECORD_WRITE_FAILED`, and the unlock's result stands.
 
 ## Its plan
 
 `link --plan unlock` (`docs/commands/plans.md`) does every check and shows Before, then each write as the lock's plan does (`docs/commands/lock-plan.md`), the port's and the GPU's, then `TXT_UNLOCK_WOULD_RECORD`.
 A register it can't read stops it with `TXT_UNLOCK_FAILED`.
-It holds no signal and syncs nothing.
+It holds no signal, and syncs the journal only after a failure, as every failure does.

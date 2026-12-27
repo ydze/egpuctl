@@ -300,8 +300,8 @@
 /** `%s`: the module asked for; `%d`: modprobe's exit code. */
 #define TXT_HOST_UNCHECKED_EXIT "Could not check the block: 'modprobe --show-depends %s' exited with %d"
 /**
- * A signal ended modprobe, it ran past its limit or it couldn't start, which program.c has said.
- * `%s`: the module asked for.
+ * A signal ended modprobe, or it ran past its limit or couldn't start; of the last two program.c
+ * has said which. `%s`: the module asked for.
  */
 #define TXT_HOST_UNCHECKED_ENDED "Could not check the block: 'modprobe --show-depends %s' didn't finish"
 /** `%s`: the module asked for. */

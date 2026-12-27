@@ -4,7 +4,7 @@ How `runlock.c` keeps two commands that change something from running at once.
 
 - `link --lock`, `link --unlock`, `clock --lock`, `clock --unlock`, `system --prepare` and `system --restore` take it right after the preflight (root and lockdown) and before anything else, udevadm settle included.
 - `status` and the plans change nothing and take none, so they run alongside, and a plan leaves `/run` as it found it.
-- It is an exclusive `flock()` on `/run/egpuctl/lock`, without waiting (`LOCK_NB`): one held already gives `TXT_RUNLOCK_BUSY` (`busy`), with nothing read or changed.
+- It is an exclusive `flock()` on `/run/egpuctl/lock`, without waiting (`LOCK_NB`): one held already gives `TXT_RUNLOCK_BUSY` (`busy`), with nothing read after the preflight, and nothing changed.
 - It holds until egpuctl exits, however it exits, so it is never left behind, and no program egpuctl starts inherits it (`O_CLOEXEC`, and `program.c` has every file but stdin, stdout and stderr closed in the program), not even one left running in the kernel.
 
 ## /run/egpuctl

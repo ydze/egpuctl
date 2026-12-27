@@ -22,7 +22,7 @@ Steps 1 to 3 of `link --lock` (`docs/commands/lock.md`), as `lock.c` makes them:
 On every real link of the path, one below a root port or a switch downstream port:
 
 1. The ASPM bits of Link Control (mask `0x0003`) on every function of the device side, then on the port.
-2. Then the enable bits of L1 PM Substates Control 1 (`ECAP_L1PM+08.l`, mask `0x0000000f`), in the same order, as Control 1 holds them and the Capabilities register at `+04` is read-only.
+2. Then, in the same order, on each that has the L1 PM Substates capability, the enable bits in its Control 1 (`ECAP_L1PM+08.l`, mask `0x0000000f`); its Capabilities register, at `+04`, only says what the device can do and is read-only.
 3. Then, outside a plan, each link as it is now, `report_link()`: `TXT_LOCK_LINK`, with the port's ASPM, the device's, and the device's L1 substates.
 
 ## 3/5, the lock

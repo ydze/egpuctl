@@ -12,7 +12,7 @@ The CTest tests that run one part of egpuctl, through a small driver program in 
 
 - The program as the user and the tray see it, and the programs it runs: a failure syncs the journal.
 - The general help and each command's help, whole, against texts.py; each help at most 80 columns wide.
-- `COMMAND help`, `-h` and `--help` wherever they are, whatever else is there; old commands and other unknown ones, which print the overview on stderr, log nothing and run nothing.
+- `help`, `-h` and `--help` anywhere after a command, whatever else is there; old commands and other unknown ones, which print the overview on stderr, log nothing and run nothing.
 - Grammar errors of every kind, for every command, on the terminal (the command's help, then `[X]`) and, for the commands that take it, with `--json` (the result line alone), each line valid JSON.
 - R2 with `help`, `link help`, `clock help` and `version --json`.
 - Every one runs on the fake system, as `link`, `clock` and `system` must never reach the real one.

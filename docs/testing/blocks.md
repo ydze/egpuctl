@@ -6,15 +6,15 @@
 - Compared byte for byte: stdout, stderr, journal, programs called and every file in the folders they change, with its permissions.
 - What the GRUB file must become comes from sed and awk, an edit written another way than egpuctl's, as a second opinion.
 - The block file's text and the parameters are fakesys.py's.
-- The fake systems start as prepare leaves the user's computer, with the softdep file, or without it.
+- The fake systems start as prepare leaves the reference, the softdep file included, unless a case changes that.
 
 ## prepare and restore
 
-- The reference without the softdep file and a fresh one, with `--plan prepare`; the softdep file added to the reference, with `--plan prepare`.
+- The reference as prepare leaves it, where all is in place; without the softdep file, which is added; and a fresh computer; each with `--plan prepare` too.
 - The backup's times, a second prepare, restore after prepare.
-- The block file in fifteen forms:
-    - replaced, "Replaced …", where its text differs at all (more line breaks at its end, none, a NUL byte, a line changed, Windows line breaks, its first line missing, empty, over 64 KiB, a link to another text), and the plan of one, "Would replace …";
-    - created where there is none, a dangling link too, and its plan, "Would create …";
+- The block file in fifteen cases, two of them plans:
+    - replaced, `TXT_PREPARE_BLOCK_REPLACED`, where its text differs at all (more line breaks at its end, none, a NUL byte, a line changed, Windows line breaks, its first line missing, empty, over 64 KiB, a link to another text), and the plan of one, `TXT_PREPARE_BLOCK_WOULD_REPLACE`;
+    - created, `TXT_PREPARE_BLOCK_CREATED`, where there is none, a dangling link too, and its plan, `TXT_PREPARE_BLOCK_WOULD_CREATE`;
     - a link to its text in place; a folder in its place.
 - The softdep file replaced in seven forms (more line breaks at its end, none, a NUL byte, a line changed, its softdeps alone, the block file's text, a link to another text), a link to its text in place, a folder in its place, one that can't be written after the block file is, and one with another text where there is no block file, so the softdep file is replaced and the block file created, with its plan.
 - The GRUB file missing, a folder, a link, without its line, with either quote, with Windows line breaks and odd bytes, 64 KiB and a byte more, an edit that doesn't fit.

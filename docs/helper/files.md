@@ -12,7 +12,7 @@ It writes the records in `/run/egpuctl` the same way (`docs/interface/lock-recor
 ## Writing
 
 - A file is written whole: a temporary file next to the old one, `NAME.egpuctl-XXXXXX`, made by `mkostemp()`, which never follows a link; its data; its owner, group and permissions set (`fchown()`, `fchmod()`), never left to the umask; for a backup, the old file's times (`futimens()`); synced; renamed over the old name, which replaces a link there instead of following it; then the folder synced.
-- A failure removes the temporary file and leaves the old file as it was.
+- A failure up to the rename removes the temporary file and leaves the old file as it was; where only the folder's sync fails, the new file is in place, and the write still counts as failed.
 - A crash leaves the old file, at worst with the temporary file beside it, whose name modprobe and grub-mkconfig pass over.
 - A file egpuctl makes, the block file, the softdep file or a record, is owned by root and readable by all (0644).
 - An edited file, the GRUB file, keeps the old one's owner, group and permissions, as `sed -i` leaves them, and its backup keeps them and the old file's times too, as `cp -a` does.

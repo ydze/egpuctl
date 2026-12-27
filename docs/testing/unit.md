@@ -11,8 +11,9 @@ They run nothing outside themselves, so they run directly, outside the fake syst
 - `grub`: the GRUB file's search and edits, which do what grep, sed and awk do, with the results those commands gave.
 - `host`: the checks of the command line and the block file, and prepare's comparison, byte for byte, where even one NUL byte or line break too many or too few counts, for the softdep file too, whose name must sort before `modules.softdep` and `nvidia-utils.conf`.
     - And `host_parse_depends()` on what the user's computer's modprobe printed on Nov 28 (`docs/hardware/program-readings.md`) and on every kind of line: each module by its file's name, dashes and the parts after the first dot, `builtin`, install lines that aren't `/bin/false`, lines kmod doesn't print, empty ones, a loaded module after one it can't judge, and only LENGTH bytes read.
-- `json`: nesting, and the reader, which takes exactly what the writer writes and reads back every byte the writer can be given.
-- `kmsg`: kernel log records' first lines taken apart, and the scanner fed logs in pieces of every size and split at every byte.
+- `json`: the writer: members of every kind, escapes, nesting, the longest line that fits and one a byte longer, and members where they can't go.
+    - And the reader, which takes exactly what the writer writes and reads back every byte the writer can be given.
+- `kmsg`: kernel log records' first lines taken apart, and the scanner fed logs up to 2 KiB in pieces of every size and split at every byte, and longer ones in pieces of a few sizes and split around their line breaks.
     - The first record with the text, in whole seconds; the text in a dictionary line, in a line that isn't a record or across two lines, which don't count.
     - NUL bytes, a last line without its line break, and lines longer than any record.
 - `nvidia`: nvidia-smi's output, and the driver's list of clocks, `nvidia_lowest_clocks()`.
@@ -23,7 +24,7 @@ They run nothing outside themselves, so they run directly, outside the fake syst
     - The lock record: every member, its type and range and what comes together; the writer, record.h's line byte for byte; records with and without the GPU's members and the lock's read back as written, any byte of their text too, and a text of the longest length made only of characters that need escapes.
     - The clock record the same way: every member, the pair only for `low` and together, the writer byte for byte, round trips, and never read as a lock record.
     - The unlock's record: the writer byte for byte, whatever GEN and CLOCKS hold, a round trip, every member needed, neither GEN nor CLOCKS with it, `ok` false refused, `action` only `"lock"` or `"unlock"` and once, and a lock's record with `"action":"lock"` and without.
-- `sysfs`: the parsers of sysfs values, and `sysfs_write()`: the value replaces what was there whole; never through a link, into a folder or a FIFO, and never a new file; a write that stops partway, at a file size limit, fails.
+- `sysfs`: reading a small file, never through a link or a FIFO; what is at a path; the parsers of sysfs values; and `sysfs_write()`: the value replaces what was there whole; never through a link, into a folder or a FIFO, and never a new file; a write that stops partway, at a file size limit, fails.
 
 ## The tray's
 

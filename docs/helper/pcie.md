@@ -10,7 +10,7 @@ How `pcie.c` reads and writes PCI registers, through libpci.
 
 ## The registers
 
-- The seven registers egpuctl reads are an enum, each with its capability, offset, width (`.w` or `.l`, H2) and setpci's name, such as `CAP_EXP+30.w`, which egpuctl shows as it is.
+- The seven registers egpuctl reads are an enum, each with its place (the header or a capability), offset, width (`.w` or `.l`, H2) and setpci's name, such as `CAP_EXP+30.w`, which egpuctl shows as it is.
 - The offsets and field masks are named constants with the PCIe specification's names in `pcie_regs.h` (C4); `test_pcie` checks each against libpci's own `header.h` at compile time.
 - The lock's own mask is one too, `PCIE_LINK_CONTROL_2_LOCK` (`002f`).
 
@@ -30,7 +30,7 @@ How `pcie.c` reads and writes PCI registers, through libpci.
 ## Words for values
 
 - The words come from `pcie_speed_text()`, `pcie_type_text()`, `pcie_link_text()`, `pcie_lnkctl2_text()`, `pcie_aspm_text()` and `pcie_l1ss_text()`, and from the `pcie_*_words()`, which also give words for a register that can't be read: `TXT_PCIE_LINK_UNREADABLE`, `TXT_PCIE_LNKCTL2_UNREADABLE`, `TXT_PCIE_ASPM_UNREADABLE` and `TXT_PCIE_L1SS_NONE`.
-- `pcie_port_type()`, `pcie_max_speed()` and `pcie_current_speed()` give 0 for a register that can't be read.
+- For a register that can't be read, `pcie_max_speed()` and `pcie_current_speed()` give 0, and `pcie_port_type()` false, as 0 is a type of its own, an endpoint's.
 - The lines built from them are made by `link_show()` in `link.c` and `report_link()` in `lock.c`.
 
 ## libpci

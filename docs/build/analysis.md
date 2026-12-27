@@ -11,5 +11,5 @@ What the analyze preset runs on every source (`EGPUCTL_ANALYZE`, `docs/build/cma
 
 ## .clangd
 
-- It points the editor at `build/dev`: `CompileFlags:` with `CompilationDatabase: build/dev`.
+- It points the editor at `build/dev`: `CompileFlags:` with `CompilationDatabase: build/dev`, and adds clang's `-Wdocumentation` checks, as in the analyze build.
 - VS Code's clangd extension reads it.

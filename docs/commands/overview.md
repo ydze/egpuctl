@@ -12,7 +12,7 @@ A plan, `--plan`, changes nothing (`docs/commands/plans.md`).
 | `clock --lock CLOCKS` | Locks the GPU's memory and graphics clocks at the lowest the driver lists, `low`, or puts them back at the driver's defaults, `none` | `docs/commands/clock.md` |
 | `clock --unlock` | Puts both clocks back at the driver's defaults | `docs/commands/clock.md` |
 | `clock --plan lock CLOCKS`, `clock --plan unlock` | Every check of `clock`, the driver's list for `low`, then the nvidia-smi calls it would make | `docs/commands/clock.md` |
-| `status` | The lock and clock records, conflicting software, the driver blocks and whether modprobe gets past them, the driver, the link state of the path, nvidia-smi's numbers | `docs/commands/status.md` |
+| `status` | The lock and clock records, conflicting software, the driver blocks and whether modprobe gets past them, the driver, the eGPU's path and the state of its link, nvidia-smi's numbers | `docs/commands/status.md` |
 | `system --prepare` | Adds the block file, the softdep file and the kernel parameters, and rebuilds the GRUB menu where needed | `docs/commands/prepare.md` |
 | `system --restore` | Removes them and rebuilds the GRUB menu; pacman removes egpuctl itself | `docs/commands/restore.md` |
 | `system --plan prepare`, `system --plan restore` | What `--prepare` or `--restore` would change | `docs/commands/prepare.md`, `docs/commands/restore.md` |
