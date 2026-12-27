@@ -13,9 +13,9 @@ nvidia-smi answered them there on Dec 4, unless a scenario says otherwise.
 
 The scenarios: the preflight; the checks before nvidia-smi runs, each of which leaves everything
 as it was where it fails; low on the reference's list, on lists in another order, and on lists
-egpuctl can't read, which change nothing; none and --unlock; nvidia-smi refusing a clock, which
+egpuctl can't read, which change nothing; none and --unlock; nvidia-smi refusing a clock, a failure
 the record keeps; Ctrl+C and termination signals held from the first change to the end (R3); the
-run lock (H7), which a plan doesn't take; and a clock record that can't be written.
+plans; the run lock (H7), which a plan doesn't take; and a clock record that can't be written.
 
 Usage: check_clock.py EGPUCTL
 
@@ -173,7 +173,7 @@ def warn(text):
 
 
 def line(event, **members):
-    """Gives a JSON line as egpuctl prints it, without the result line's members.
+    """Gives a JSON line as egpuctl prints it, for any event but the result, which result() gives.
 
     It is needed so that the JSON a check expects is egpuctl's byte for byte. It is used by
     expected() for every message in JSON mode.
@@ -283,7 +283,8 @@ def fake_smi(clocks=None, query=0, lmc=None, lgc=None, rmc=None, rgc=None):
 def reference(locked=True, driver=True, **smi_changes):
     """Gives a builder of the reference with the fake nvidia-smi, by default as the lock leaves it.
 
-    It is needed as the system clock runs on. It is used for nearly every scenario.
+    It is needed because egpuctl clock changes the clocks only on a system the lock has set up. It
+    is used for nearly every scenario.
 
     Args:
         locked: whether the link is locked.
@@ -654,8 +655,8 @@ MEMORY_LOCKED = [info(SET_MEMORY), info(ALL_DONE), info(texts.CLOCK_MEMORY_LOCKE
 def failed_low(fails):
     """Gives the record of a clock --lock low that failed, as scenario() takes it.
 
-    It is needed because a lock that fails still writes its record, with the failure in it. It
-    is used for every lock that fails after the first change.
+    It is needed because a lock that fails once it has asked nvidia-smi for a change still writes
+    its record, with the failure in it. It is used for every such lock.
 
     Args:
         fails: the failure, a tuple (result code, message).

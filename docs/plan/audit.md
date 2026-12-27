@@ -27,7 +27,7 @@ Proposed for it, not agreed: what the comments say, and which only repeat the do
 | 8 | The unit tests and fuzz targets of batch 7, and the rest of `tests/unit/` and `tests/fuzz/` | 186 | Yes | Yes |
 | 9 | `tests/fakesystem/`, `tests/testlib.py` | 141 | Yes | Yes |
 | 10 | `check_lock.py`, `check_unlock.py` | 172 | Yes | Yes |
-| 11 | `check_harness.py`, `check_status.py`, `check_clock.py` | 175 | Yes | |
+| 11 | `check_harness.py`, `check_status.py`, `check_clock.py` | 175 | Yes | Yes |
 | 12 | The other checks in `tests/` | 178 | Yes | |
 | 13 | `tools/`, `packaging/`, the CMake files, the settings files | 151 | Yes | |
 | 14 | The names of the checks and the headings that every test in `tests/` prints | 153 | Yes | |

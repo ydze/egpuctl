@@ -24,8 +24,9 @@ inode number the simulator gave the GPU's folder and times within the run.
 
 A few more checks measure times, which no expected file holds. H4: after the retrain, a slow
 retrain, a link that keeps training and udev's settle, egpuctl waits at least as long as the
-lock needs, and at most H4_SLACK s longer. R1: a udevadm settle that hangs is stopped at its
-time limit. The scenarios run side by side, as most of their time is egpuctl's waits.
+lock needs, and at most H4_SLACK s longer, and the whole lock on the reference takes at most
+LOCK_TIME s. R1: a udevadm settle that hangs is stopped at its time limit. The scenarios run side
+by side, as most of their time is egpuctl's waits.
 
 Usage: check_harness.py EGPUCTL [--update | --update-all]
 
@@ -77,7 +78,7 @@ MODES = {
     ("--update-all",): "update-all",
 }
 
-# This run's mode, or None for options the harness doesn't take.
+# This run's mode, or None for a command line the harness doesn't take.
 MODE = MODES.get(tuple(sys.argv[2:])) if len(sys.argv) >= 2 else None
 if MODE is None:
     sys.exit("Usage: check_harness.py EGPUCTL [--update | --update-all]")
@@ -221,7 +222,8 @@ def timeline(log):
     return events, times
 
 
-# What everything() leaves out: what the tests themselves keep in the fake system.
+# What everything() leaves out: what the tests themselves keep in the fake system, and run/mount,
+# where mount keeps notes of its own as run.sh mounts the fakes.
 SKIPPED = (
     "calls",
     "programs",
@@ -467,7 +469,8 @@ def quoted(text):
     A field that holds only printable ASCII, without a space or a double quote, stays as it is;
     any other, an empty one too, is a JSON string. It is needed so that the fields of a line can
     always be told apart, and the file holds only printable ASCII and the bullet. It is used for
-    every field that isn't a text at a line's end.
+    every field that isn't a text at a line's end, but for those that are always plain, such as a
+    register's.
 
     Args:
         text: the field.
@@ -502,7 +505,8 @@ def text_lines(head, text, indent):
     there and the others below, each after indent. A text that can't go as it is, or that starts
     with a space or a double quote, is a JSON string on the line. It is needed so that a
     message reads as egpuctl shows it, while the file still tells each text exactly. It is used
-    for the messages, the result's text and what the hardware did.
+    for the messages, the result's text and the events that are a text, such as what the hardware
+    did.
 
     Args:
         head: what comes before the text on its first line.
@@ -550,9 +554,10 @@ def event_lines(event):
 
     Each starts with two spaces and a word for its kind: info, warn and fail for egpuctl's
     messages, then run, write, power, hw, hazard, trouble or unparsed. A message's further lines
-    go below it, after ten spaces. A message that isn't egpuctl's, or whose text in the journal
-    lacks the prefix of its severity, shows whole, as msg. It is needed so that the timeline reads
-    as what happened, yet tells each event exactly. It is used by view_of() for every event.
+    go below it, after ten spaces. A message that isn't egpuctl's, that has a severity egpuctl
+    never logs with, or whose text in the journal lacks the prefix of its severity, shows whole, as
+    msg. It is needed so that the timeline reads as what happened, yet tells each event exactly. It
+    is used by view_of() for every event.
 
     Args:
         event: the event.
@@ -605,7 +610,7 @@ def byte_changes(old, new):
         new: the bytes after, as many.
 
     Returns:
-        A text, such as "0x082: 44 -> 43; 0x0a0: 05 -> 24".
+        A text, such as "0x082: 44 -> 43; 0x0a0: 05 -> 23".
     """
     runs, at = [], 0
     while at < len(new):
@@ -845,14 +850,15 @@ def skeleton(text):
 class Modprobe:
     """The fake modprobe, as a scenario wants it.
 
-    Every module loads, so its folder appears in /sys/module, except those that fail: for them the
-    fake prints the output on stderr instead. As nvidia loads, the fake tells the simulator, which
-    then plays the driver's part as the scenario says.
+    With --ignore-install, every module loads, so its folder appears in /sys/module, except those
+    that fail: for them the fake prints the output on stderr instead. Without it, the call exits
+    with 1 and nothing loads, as the block file has it. As nvidia loads, the fake tells the
+    simulator, which then plays the driver's part as the scenario says.
 
     Attributes:
         fails: the modules that don't load.
         output: what the fake prints on stderr for each of those.
-        exits: each call's exit code.
+        exits: the exit code of each call with --ignore-install.
     """
     fails: tuple = ()
     output: str = ""
@@ -930,7 +936,7 @@ def reference(*changes, hardware=None, modprobe=Modprobe(), smi=Smi(), base=fake
     def build(system):
         """Builds the reference on a fake system, as reference() was told.
 
-        It is needed as the build reference() gives. It is used once per run.
+        It is needed as the build reference() gives. It is used once for each fake system.
 
         Args:
             system: the FakeSystem to build on.
@@ -960,7 +966,7 @@ def registers(**fields_by_address):
     def change(system):
         """Sets the fields on a fake system.
 
-        It is needed as the change registers() gives. It is used once per run.
+        It is needed as the change registers() gives. It is used once for each fake system.
 
         Args:
             system: the FakeSystem to change.
@@ -1069,7 +1075,8 @@ class Scenario:
     def system(self, build):
         """Builds a fresh fake system in the scenario's folder.
 
-        It is needed so that each run has a system of its own. It is used for every run.
+        It is needed so that a run starts on a system no other run has changed. It is used for each
+        run but those that follow another on its system, such as status after a lock.
 
         Args:
             build: the build, as reference() gives it.
@@ -1128,7 +1135,7 @@ class Scenario:
         """Records a check that failed.
 
         It is needed so that the line prints with the scenario's others. It is used by check(),
-        expect() and main().
+        expect(), waits() and main().
 
         Args:
             what: the check's line.
@@ -1143,8 +1150,8 @@ class Scenario:
         hazard, an output made of its messages, its lock record's mode, times and inode number.
         With --update, a file is taken only where nothing but a text differs; with
         --update-all, wherever it differs. main() writes the files taken once every check has
-        passed. It is needed for every run the harness makes. It is used by the scenarios and
-        run_modes().
+        passed. It is needed for every run the harness makes, but for those that only prepare
+        another, such as the lock before status. It is used by the scenarios and run_modes().
 
         Args:
             label: the check's name, which also names its file.
@@ -1342,8 +1349,9 @@ def plan_of(args):
 def run_modes(s, build, args, modes=("terminal",), label="", prefix=()):
     """Runs egpuctl in each mode, each on a fresh system, and checks each run.
 
-    The modes are "terminal", "json" (--json) and "plan" (link --plan lock). It is needed for
-    the scenarios that run a command in several modes. It is used by them.
+    The modes are "terminal", "json" (--json) and "plan" (link --plan lock). It is needed so that
+    a scenario runs a command in each of its modes, and checks each run, with one call. It is used
+    by the scenarios of the lock and of prepare.
 
     Args:
         s: the Scenario.
@@ -1418,9 +1426,10 @@ def _(s):
 
 @scenario("aspm-on", "ASPM on everywhere: turned off, link by link")
 def _(s):
-    """Checks a lock with ASPM on in every device, and its plan.
+    """Checks a lock with ASPM on in every device of the path and the audio function, and its plan.
 
-    It is needed because ASPM is what the lock turns off on the path. It runs once, from main().
+    It is needed because the lock turns ASPM off on both ends of each link of the path. It runs
+    once, from main().
 
     Args:
         s: the Scenario.
@@ -1562,8 +1571,8 @@ def _(s):
 def _(s):
     """Checks a lock whose link never finishes training, and its waits (H4).
 
-    It is needed because the lock waits for the training twice, as long as each poll allows.
-    It runs once, from main(), among the first, as it is slow.
+    It is needed because the lock waits for the training twice, before the retrain and after it,
+    each time for 40 polls at most. It runs once, from main(), among the first, as it is slow.
 
     Args:
         s: the Scenario.
@@ -1755,8 +1764,9 @@ def _(s):
 def _(s):
     """Checks a lock whose GPU audio function doesn't answer, and its plan.
 
-    egpuctl doesn't write a register that doesn't answer (H3). It is needed because a write to
-    a device that is gone can reset the computer. It runs once, from main().
+    egpuctl doesn't write a register that can't be read (H3). It is needed because a write puts back
+    the bits it doesn't change as they were read, and all ones, which this function reads as, is no
+    value to put back. It runs once, from main().
 
     Args:
         s: the Scenario.
@@ -1789,7 +1799,7 @@ def read_terminal(fd, chunks):
 def on_terminal(s, build, args):
     """Runs egpuctl with stdout a terminal, a pty, and gives back what it did.
 
-    It is needed because egpuctl prints its closing text only on a terminal. It is used for the
+    It is needed because link --lock prints its closing text only on a terminal. It is used for the
     scenario of that text.
 
     Args:
@@ -1834,8 +1844,8 @@ def _(s):
 def _(s):
     """Checks a Ctrl+C during the lock's writes: egpuctl finishes the lock, then stops (R3).
 
-    It is needed because a lock written on one end only can reset the computer. It runs once,
-    from main().
+    It is needed because a Ctrl+C must not leave the lock half made, nor let the driver load. It
+    runs once, from main().
 
     Args:
         s: the Scenario.
@@ -1974,10 +1984,11 @@ def _(s):
 # -- system --prepare and --restore
 
 def fresh(system):
-    """Makes the reference as it was before any prepare: no block file, no parameters.
+    """Makes the reference's files as before any prepare: no block file, no parameters in GRUB's.
 
-    GRUB's menu is built without the parameters too. It is needed for prepare's scenarios on a
-    fresh computer. It is used as a change for reference().
+    GRUB's menu is built without the parameters too; the kernel's command line keeps them, as
+    prepare doesn't read it. It is needed for prepare's scenarios on a fresh computer. It is used as
+    a change for reference().
 
     Args:
         system: the FakeSystem to change.

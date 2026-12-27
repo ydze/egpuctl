@@ -155,8 +155,8 @@ LOCKED = texts.PCIE_LNKCTL2.format(target=texts.PCIE_SPEED_GEN4, autonomous=text
 def lnkctl2_changed(device, now):
     """Gives what status says when a device's Link Control 2 no longer holds the lock.
 
-    It is needed for the lock record's check. It is used for the GPU reset, and the port not
-    locked.
+    It is needed for the lock record's check. It is used where the GPU's was reset or can't be read,
+    and where the port's isn't locked.
 
     Args:
         device: the device's address.
@@ -382,7 +382,7 @@ def lock_data(state, **changes):
 
 
 def line(event, **members):
-    """Gives a JSON line as egpuctl prints it, without the result line's members.
+    """Gives a JSON line as egpuctl prints it, for any event but the result, which result() gives.
 
     It is needed so that the JSON a check expects is egpuctl's byte for byte. It is used by
     expected() for every message in JSON mode.
@@ -401,7 +401,7 @@ def expected(events, json_mode, fails, data_):
     """Gives what egpuctl prints and logs for messages, as output.c does, then its result.
 
     It is needed so that a check gives the messages once, and gets the terminal's, the JSON's and
-    the journal's from them. It is used by scenario() for every run.
+    the journal's from them. It is used by scenario() for every run, and by the check of R2.
 
     Args:
         events: the messages, as step(), info() and warn() give them.
@@ -438,8 +438,8 @@ def expected(events, json_mode, fails, data_):
 def scenario(name, build, events, data_=None, fails=None, calls=CHECKED, args=(), prefix=()):
     """Runs status on a fake system, on the terminal and with --json, and checks what it did.
 
-    The two runs go on side by side with the script's other scenarios. It is needed so that every
-    state is checked alike, in both modes. It is used for every state.
+    The two runs go one after the other, side by side with the script's other scenarios. It is
+    needed so that every state is checked alike, in both modes. It is used for every state.
 
     Args:
         name: the check, as one line.
@@ -577,8 +577,8 @@ scenario("locked without a record, the driver loaded: nvidia-smi's numbers", loc
 def locked_by_egpuctl(system):
     """Builds the reference locked by egpuctl, the driver loaded: its lock record applies.
 
-    It is needed for the states of a lock that succeeded, and for the clock record's. It is used
-    for each of them.
+    It is needed for the reference as link --lock leaves it, and for the clock record's states, each
+    of which is on it. It is used for each of them.
 
     Args:
         system: the FakeSystem to build on.
@@ -739,7 +739,7 @@ scenario("unlocked, then the driver loaded: no nvidia-smi", with_unlock_record(d
 scenario("unlocked, and the GPU has gone", with_unlock_record(box=False), lock(info(UNLOCKED)) + blocks(), fails=NO_GPU)
 
 heading("lock records egpuctl can't read")
-# A good lock record, which the records below change.
+# A good lock record, whose text some of the records below change.
 GOOD = fakesys.record()
 # Each record status can't read, with what is wrong with it.
 for name, text in (
@@ -870,7 +870,7 @@ def with_clock_record(inode=0, **changes):
 # What status shows after its first step, on the reference locked by egpuctl.
 LOCKED_STATUS = blocks(driver=True) + link_state(LOCKED_LINES) + smi_lines(f"{SMI_HEADER}\n{SMI_VALUES}")
 
-# The result line's data on the reference locked by egpuctl, except the member clock.
+# What data() takes for the reference locked by egpuctl, except its clock.
 LOCKED_DATA = dict(lock=lock_data("applies"), driver=True, ports=LOCKED_PORTS, nvidia=NUMBERS)
 
 # The text of the record of clock --lock low that failed.
@@ -885,7 +885,7 @@ for name, build, lines, clock in (
     ("control codes in its text are shown as '?'", with_clock_record(ok=False, code="clocks-not-set", text="a\x1b[31mb\x7f\nc"), [warn(texts.CLOCK_RECORD_FAILED.format(uptime=1618, text="a?[31mb?\nc"))], clock_data("failed", ok=False, code="clocks-not-set", text="a?[31mb?\nc")),
 ):
     scenario(f"clock record: {name}", build, lock(info(RECORDED), info(APPLIES), *lines) + LOCKED_STATUS, data(**LOCKED_DATA, clock=clock), calls=(*CHECKED, SMI))
-# A good clock record, which the records below change.
+# A good clock record, whose text some of the records below change.
 CLOCK_GOOD = fakesys.clock_record()
 # Each clock record status can't read, with what is wrong with it.
 for name, text in (
@@ -1057,14 +1057,15 @@ def block_folder(system):
     os.makedirs(os.path.join(system.modprobe_d, fakesys.BLOCK_FILE))
 
 
-# What the block's check says of the block file with only nvidia's line: a load of
-# nvidia_modeset gets past it.
+# What the block's check says of the block file with only nvidia's line: nvidia_modeset, which has
+# no install line then, counts as loaded.
 MODESET = (warn(skipped("nvidia_modeset", "nvidia_modeset")), warn(FIX))
 
 # What it says of a block file with Windows line breaks.
 WINDOWS = (warn(texts.HOST_UNCHECKED_LINE.format(module="nvidia", line="install /bin/false? ")),)
 
-# The programs status runs where it can't run the block's check.
+# The programs status runs where it doesn't ask modprobe about the block: the block file doesn't
+# have its line, or modprobe isn't installed.
 NOT_CHECKED = (IS_ENABLED, IS_ACTIVE)
 # Each form of the block file: its builder, whether status counts it as in place, what the check
 # says, whether the block works, and the programs status runs.
@@ -1088,8 +1089,8 @@ heading("whether the block works, as modprobe --show-depends shows it")
 def changed(*changes, driver=False):
     """Gives a builder of the reference, then changes to it.
 
-    It is needed for the states of the block's check, each a change or two to the reference. It is
-    used for each of them.
+    It is needed for the states of the block's check, each a few changes to the reference at most.
+    It is used for each of them.
 
     Args:
         *changes: functions that change the system, in order.
@@ -1115,8 +1116,8 @@ def changed(*changes, driver=False):
 def driver_620(**which):
     """Gives a change that adds the driver 620's softdeps, which make modprobe skip the block.
 
-    It is needed for the boot of Nov 28, when the driver loaded past the block. It is used with
-    changed().
+    It is needed for the states with either softdep or both, such as the boot of Nov 28, when the
+    driver loaded past the block. It is used with changed().
 
     Args:
         **which: which softdeps, as FakeSystem.set_driver_620() takes them.
