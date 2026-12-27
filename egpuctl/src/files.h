@@ -118,8 +118,9 @@ enum files_status {
  * @brief Tells whether the file at @p path holds @p text anywhere, however long the file is.
  *
  * @details Reads the file a chunk at a time, so no file is too long, and finds the text even where
- * it goes on from one chunk to the next. It is needed because the GRUB menu is too long to read
- * whole. It is used to check whether the GRUB menu has the parameters.
+ * it goes on from one chunk to the next. It is needed because the GRUB menu grows with every
+ * system it lists, so it may be longer than FILES_SIZE. It is used to check whether the GRUB menu
+ * has the parameters.
  *
  * @param[in] path  The file.
  * @param[in] text  The text, at most FILES_CHUNK bytes.

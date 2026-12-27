@@ -1,7 +1,7 @@
 /**
  * @file host.c
- * @brief Implementation of host.h: the checks of the computer, made from sysfs, /proc and what
- * systemctl and modprobe say.
+ * @brief Implementation of host.h: the checks of the computer, made from sysfs, /proc,
+ * /etc/modprobe.d and what systemctl and modprobe say.
  *
  * @details Implements host.h. The checks of the blocks use sysfs.c's safe reads and one buffer,
  * large enough for any kernel command line or block file; systemctl and modprobe run through
@@ -51,10 +51,11 @@ static constexpr char BLOCK_LINE[] = "install nvidia /bin/false";
 /** @} */
 
 /**
- * @brief Room for any /proc/cmdline, and for any block file someone would write.
+ * @brief Room for any /proc/cmdline and any block file someone would write.
  *
- * @details The kernel's command line is 2 KB at most on x86, and a bootconfig adds 32 KB at most to
- * it. A file that doesn't fit counts as holding no block, as does one that can't be read.
+ * @details The boot loader's command line is 2 KB at most on x86, and a bootconfig, a file of 32 KB
+ * at most, adds its own parameters to it. A file that doesn't fit counts as holding no block, as
+ * does one that can't be read.
  */
 static constexpr size_t FILE_SIZE = 65536;
 

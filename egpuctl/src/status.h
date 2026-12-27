@@ -12,14 +12,15 @@
  * @par The result line's data
  * Each key of the result line's JSON, in the order status adds them:
  * @verbatim
- *   lock            the record and whether it still applies: "state" is none, unreadable,
- *                   failed, applies, lost or unlocked, and with a record its ok, code, text,
- *                   gen, clocks, time, uptime and gpu
- *   clock           the clock record, as lock: "state", and with a record its ok, code, text,
- *                   clocks, memory, graphics, time, uptime and gpu
+ *   lock            the lock record, and whether the lock still applies: "state" is none,
+ *                   unreadable, failed, applies, lost or unlocked, and with a record it can read,
+ *                   its ok, code, text, gen, clocks, time, uptime and gpu
+ *   clock           the clock record, as lock, but never unlocked: "state", and with a record it
+ *                   can read, its ok, code, text, clocks, memory, graphics, time, uptime and gpu
  *   conflicts       the services that fight over the eGPU, such as "supergfxd"
  *   blocks          boot_blacklist and modprobe_block: whether each is active, and
- *                   modprobe_block_works: whether modprobe runs the block
+ *                   modprobe_block_works: whether modprobe would load none of the four modules,
+ *                   or null where the block file has no line or the check couldn't tell
  *   driver_loaded   whether the nvidia module is loaded
  *   gpu             the GPU's address, and whether it answers on the bus
  *   path            the PCI addresses from the GPU up to the root port
@@ -27,7 +28,7 @@
  *                   generations
  *   ports           for the port and the GPU: address, target_speed, autonomous, aspm (ASPM
  *                   Control, 0-3) and l1ss (the enable bits of L1 PM Substates Control 1)
- *   nvidia          nvidia-smi's values as it printed them, or null when it didn't run or
+ *   nvidia          nvidia-smi's values as it printed them, or null when it didn't run, failed or
  *                   printed anything but one GPU's line
  * @endverbatim
  *

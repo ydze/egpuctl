@@ -147,8 +147,8 @@ constexpr size_t GRUB_EDITED_SIZE = 2 * FILES_SIZE;
  * @brief Tells whether the GRUB menu has the parameters.
  *
  * @details Looks for GRUB_PARAMS as one run of bytes anywhere in the menu, which it reads a chunk
- * at a time, as it is too long to read whole. It is needed so that prepare rebuilds the menu only
- * when it must. It is used by system --prepare and its plan.
+ * at a time, as it may be longer than any buffer (files_contains()). It is needed so that prepare
+ * rebuilds the menu only when it must. It is used by system --prepare and its plan.
  *
  * @retval true   The menu has them.
  * @retval false  It doesn't, or it can't be read.

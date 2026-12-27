@@ -283,7 +283,7 @@ int files_write(const char *path, const char *data, size_t length, const struct 
     if (close(fd) != 0 && error == 0) {
         error = errno;
     }
-    // rename() replaces whatever has the name, a link too, and never follows one.
+    // rename() replaces a file that has the name, or a link itself, which it never follows.
     if (error == 0 && rename(temporary, path) != 0) {
         error = errno;
     }

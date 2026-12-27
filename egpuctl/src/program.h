@@ -18,7 +18,7 @@
  * Whatever egpuctl itself was started with:
  * @verbatim
  *   arguments     its name, then the ones egpuctl passes, exactly as they are
- *   environment   PATH=/usr/bin and LC_ALL=C, nothing else (S2)
+ *   environment   PATH=/usr/bin and LC_ALL=C, nothing else (S4)
  *   folder        /
  *   input         /dev/null
  *   output        a pipe to egpuctl, or /dev/null (enum program_output)

@@ -175,7 +175,7 @@ struct args {
     char gpu[PCI_ADDRESS_SIZE];
     /** After an error: the argument at fault, or nullptr where one is missing. */
     const char *bad_arg;
-    /** After ARGS_TWO_ACTIONS: the action given before bad_arg, as the table spells it. */
+    /** After ARGS_TWO_ACTIONS: what asked for the first action, such as --lock or --plan. */
     const char *first_action;
 };
 
@@ -215,8 +215,8 @@ enum args_error {
  * that doesn't fit (S3). It is used once in every call, before any command runs.
  *
  * @par Grammar
- * Every command line args_parse() accepts, the action and the options in any order; anything else
- * is an error.
+ * Every command line args_parse() accepts, the action and the options in any order, and help after
+ * a command also among other arguments, whatever they are; anything else is an error.
  * @verbatim
  *   egpuctl [help]                       -h and --help mean help
  *   egpuctl COMMAND help                 that command's help; -h and --help do the same
@@ -255,9 +255,9 @@ constexpr size_t ARGS_SHOWN_SIZE = ARGS_SHOWN_MAX + sizeof "...";
  *
  * @details Copies printable ASCII as it is and any other byte as '?', and after ARGS_SHOWN_MAX
  * characters puts only "...". It is needed because text from outside egpuctl can hold control
- * codes that would act on the terminal, and a long one would swamp the message. It is used
- * whenever a message shows text egpuctl didn't write itself, such as a bad argument, the name of
- * a driver, or a value read from a file.
+ * codes that would act on the terminal, and a long one would swamp the message. It is used where a
+ * message of egpuctl's own quotes such text, such as a bad argument, the name of a driver, a value
+ * read from a file, or a line of a program's output that egpuctl can't read.
  *
  * @param[out] shown  Receives the text, NUL-terminated.
  * @param[in]  arg    NUL-terminated text to show.

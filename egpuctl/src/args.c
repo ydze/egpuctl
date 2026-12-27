@@ -197,8 +197,8 @@ static bool is_help(const char *arg)
  * @brief Finds the command table's row for @p name.
  *
  * @details Looks @p name up in the command table, with -h and --help as other names for help. It
- * is needed to turn the first argument into a command. It is used once in every call, on the
- * first argument.
+ * is needed to turn the first argument into a command. It is used once in every call that has an
+ * argument, on the first one.
  *
  * @param[in] name  The first argument.
  *
@@ -367,7 +367,7 @@ bool args_is_pci_address(const char *text)
  * @param[in]     action  The action the argument named, or nullptr for --plan.
  * @param[in]     argc    Number of arguments.
  * @param[in]     argv    The arguments.
- * @param[in,out] i       Index of the argument; on return, of the last argument taken.
+ * @param[in,out] i       Index of the argument; on success, of the last argument taken.
  * @param[in,out] args    Receives the action, --plan, GEN or CLOCKS, and the argument at fault.
  *
  * @retval ARGS_OK          The action, and its argument if it takes one, are in @p args.
@@ -445,7 +445,7 @@ enum args_error args_parse(int argc, char *const argv[], struct args *args)
         }
     }
 
-    // The options seen so far, and the action's option, as the table spells it.
+    // The options seen so far, and what asked for the action: its option, or --plan.
     unsigned given = 0;
     const char *action_given = nullptr;
     for (int i = 2; i < argc; i++) {

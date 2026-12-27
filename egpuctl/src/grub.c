@@ -36,9 +36,9 @@ static_assert(PARAMS_LENGTH <= FILES_CHUNK, "files_contains() can look for the p
 /**
  * @brief Time limit of update-grub in seconds (R1).
  *
- * @details update-grub runs grub-mkconfig, which looks at every kernel, every other system on the
- * disks (os-prober) and every snapshot (grub-btrfs): well under a minute on the user's computer, so
- * 5 minutes.
+ * @details update-grub runs grub-mkconfig, which looks at every kernel, every snapshot (grub-btrfs)
+ * and, where os-prober is on, every other system on the disks. It takes a few seconds on the user's
+ * computer, where os-prober is off, and can take far longer with it, so 5 minutes.
  */
 static constexpr unsigned UPDATE_LIMIT = 300;
 

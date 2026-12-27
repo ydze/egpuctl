@@ -34,7 +34,7 @@ Either succeeding gives three warnings, `TXT_HOST_SUPERGFXD_1`, `TXT_HOST_SUPERG
 - The block for apps, a line that starts with "install nvidia /bin/false" in `/etc/modprobe.d/egpuctl-block.conf`: `TXT_STATUS_BLOCK_IN_PLACE` or `TXT_STATUS_BLOCK_MISSING`. A link at the end of that path is followed, as modprobe follows it (`sysfs_read_followed()`). Where the file has its line, the block's check follows (`docs/commands/block-check.md`).
 - The driver, loaded when `/sys/module/nvidia` is a folder: `TXT_STATUS_DRIVER_LOADED` or `TXT_STATUS_DRIVER_NOT_LOADED`.
 
-Both files are read whole, up to 64 KiB, enough for any command line with a bootconfig; one that doesn't fit, or can't be read, holds no block.
+Both files are read whole, up to 64 KiB, enough for any command line someone would boot with, a bootconfig's parameters included; one that doesn't fit, or can't be read, holds no block.
 
 ## eGPU link state
 

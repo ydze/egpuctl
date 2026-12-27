@@ -7,9 +7,9 @@
  * program's arguments in a buffer of its own, sets up its files, folder, session and signals, and
  * starts it; then it waits on the process's descriptor and on the pipe of its output together,
  * until the program ends or its time limit passes, when the program's process group is stopped
- * step by step. Keeping all of this in one file is needed so that a review finds every rule of
- * S2, S4 and R1 in one place, and no caller can start a program another way. It runs whenever
- * egpuctl runs a program.
+ * step by step. Keeping all of this in one file is needed so that a review finds the rules for
+ * other programs, S4's and R1's, in one place, and no caller can start a program another way. It
+ * runs whenever egpuctl runs a program.
  *
  * @see program.h
  *
@@ -93,7 +93,7 @@ static_assert(ARRAY_SIZE(programs) == PROGRAM_COUNT, "a row for every program");
 
 /**
  * @name Environment
- * The whole environment of every program (S2). PATH is for the programs that are scripts:
+ * The whole environment of every program (S4). PATH is for the programs that are scripts:
  * update-grub runs grub-mkconfig, which runs many more. LC_ALL=C, so their messages and numbers
  * are the same whatever the system's language. pidfd_spawn() wants the strings writable.
  */

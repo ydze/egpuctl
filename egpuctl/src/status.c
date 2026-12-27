@@ -30,13 +30,19 @@
 /** @brief Number of elements in an array, worked out at compile time. */
 #define ARRAY_SIZE(array) (sizeof (array) / sizeof (array)[0])
 
-/** @brief What became of the last link or clock command: lock.state and clock.state in JSON. */
+/**
+ * @brief What became of the last link or clock command that wrote its record: lock.state and
+ * clock.state in JSON.
+ */
 enum lock_state {
-    /** No record: no run in this boot got far enough to write one. */
+    /** No record: no such command in this boot wrote one. */
     LOCK_NONE,
     /** A record that can't be read. */
     LOCK_UNREADABLE,
-    /** The last link or clock command failed. */
+    /**
+     * The last link or clock command failed; for link that is --lock, as an unlock that fails
+     * writes no record.
+     */
     LOCK_FAILED,
     /**
      * The last link command locked the link, and the lock still applies; or the last clock command
@@ -45,8 +51,8 @@ enum lock_state {
     LOCK_APPLIES,
     /**
      * The last link command locked the link, but since then the GPU has gone away or come back, or
-     * Link Control 2 of the port or the GPU has changed; or the last clock command succeeded, but
-     * the GPU has gone away or come back since.
+     * Link Control 2 of the port or the GPU no longer holds the lock or can't be read; or the last
+     * clock command succeeded, but the GPU has gone away or come back since.
      */
     LOCK_LOST,
     /** The last link command unlocked the link. */
@@ -258,7 +264,7 @@ static void show_numbers(void)
  * @brief Adds a field of a register to the JSON, or null if the register couldn't be read.
  *
  * @details It is needed because every register status puts in its JSON may have failed to read.
- * It is used for each field of the link and the ports.
+ * It is used for each number of the link and the ports.
  *
  * @param[in,out] json  The JSON being written.
  * @param[in]     name  The key.
@@ -313,9 +319,9 @@ static void add_lock(struct json *json)
  * @brief Adds "clock" to the JSON: the clock record and what became of it, as "lock" has the
  * lock record.
  *
- * @details Only clock --lock low records the clocks it set, so memory and graphics are null for
- * the other records. It is needed so that the tray can show the last clock command. It is used in
- * add_found(), after add_lock().
+ * @details Only a record of clock --lock low holds the two clocks, those it locked or was to lock,
+ * so memory and graphics are null for none. It is needed so that the tray can show the last clock
+ * command. It is used in add_found(), after add_lock().
  *
  * @param[in,out] json  The JSON being written.
  */
