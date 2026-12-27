@@ -1,16 +1,17 @@
 """Checks egpuctl's command line as the user and the tray see it: help, version and its errors.
 
 It runs egpuctl with help and version, with unknown commands (the old command names among them),
-and with command lines of link, clock and system that it refuses before doing anything, and checks
-exactly what each prints on the terminal and as JSON, what goes to the journal, and the programs it
-calls: a failure syncs the journal, so that its messages reach the disk. It is needed because the
+and with command lines of every command that it refuses before doing anything, and checks exactly
+what each prints on the terminal and as JSON, what goes to the journal, and the programs it calls:
+a failure syncs the journal, so that its messages reach the disk. It is needed because the
 command line is what the user types and what the tray runs, and an error must stop egpuctl before
 it reads or changes anything (S3); and because egpuctl must not be killed when nobody reads its
 output (R2). It runs as CTest's test cli, in every build.
 
 Every run goes through the fake journal and the fake programs. unit/test_args.c covers the whole
-grammar; check_status.py tests status itself, check_blocks.py system, check_lock.py link, and
-check_clock.py clock, on fake systems. The helps and the failures are texts.py's.
+grammar; check_status.py tests status itself, check_blocks.py system, check_lock.py and
+check_unlock.py link, and check_clock.py clock, on fake systems. The helps and the failures are
+texts.py's.
 
 Usage: check_cli.py EGPUCTL
 
@@ -190,7 +191,8 @@ for topic, want in HELPS.items():
 if any(helps[topic] == overview for topic in helps):
     fail("a command's help is the overview")
 
-# -h and --help as help; help anywhere after the command, whatever else is there
+# -h and --help do what help does, and any of the three can be anywhere after the command, whatever
+# else is there.
 for args, topic in (
     (["link", "-h"], "link"),
     (["link", "--help"], "link"),
@@ -222,8 +224,8 @@ check("unknown command", [egpuctl, "frobnicate"], 1, err=overview, calls=[])
 check("empty command", [egpuctl, ""], 1, err=overview, calls=[])
 check("--json before the command", [egpuctl, "--json", "version"], 1, err=overview, calls=[])
 check("--plan before the command", [egpuctl, "--plan", "lock", "4"], 1, err=overview, calls=[])
-# The old command names, which the user typed before the command line of Dec 3 and may still
-# type: each is an unknown command, which runs nothing.
+# The command names of older builds, which the user may still type, and an action typed as a
+# command: each is an unknown command, which runs nothing.
 for args in (
     ["run", "4", "none"],
     ["run", "4", "none", "--dry-run"],

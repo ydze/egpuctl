@@ -8,19 +8,19 @@ from tools/package.sh, after makepkg has made the package.
 
 S1: every file and folder in it is root's, and nothing is writable by anyone else, setuid or
 setgid: /usr/bin/egpuctl and the folders 0755, the documents 0644. It holds exactly the program,
-README.md in /usr/share/doc/egpuctl and the license in
-/usr/share/licenses/egpuctl, beside makepkg's own .BUILDINFO, .MTREE and .PKGINFO: no test and
-none of the design files in docs/.
+README.md in /usr/share/doc/egpuctl and the license in /usr/share/licenses/egpuctl, beside
+makepkg's own .BUILDINFO, .MTREE and .PKGINFO: no test and none of the design files in docs/.
 
 What pacman learns from it (.PKGINFO): its name, version, architecture, license and
 dependencies; no file to keep as a configuration file (backup), as it has none, and no install
 script (.INSTALL), so installing it runs nothing.
 
 The version: the program in it gives its own, such as 1.0.0-dev, and the package's version is
-that without the dash, then the commit, as the PKGBUILD's pkgver() makes it: 1.0.0dev.r21.g1a2b3c4.
+that without the dash, then how many commits there are and the last one's hash, as the PKGBUILD's
+pkgver() makes it: 1.0.0dev.r21.g1a2b3c4.
 
-S1, S2, S4, S5 and S7 again, the hardening test on the program in the package, which makepkg
-has stripped; check() ran it on the same build before the strip.
+S1, S2, S4, S5 and S7 again: the hardening test runs on the program in the package, which makepkg
+has stripped; the PKGBUILD's check() ran it on the same build before the strip.
 
 Usage: check_package.py PACKAGE COMPILE_COMMANDS
 
@@ -71,13 +71,15 @@ CONTENTS = {
 # makepkg's own files in the package, which pacman reads and doesn't install.
 METADATA = {".BUILDINFO", ".MTREE", ".PKGINFO"}
 
-# The dependencies, as the PKGBUILD lists them: written out again, so a change shows in both.
+# The dependencies, as the PKGBUILD lists them; written out here too, so that a change made in one
+# place alone fails the check.
 DEPENDS = ["glibc", "pciutils", "coreutils", "kmod", "systemd", "nvidia-utils", "grub"]
 
 # The optional dependencies, as the PKGBUILD lists them, with what each is for.
 OPTDEPENDS = ["update-grub: system --prepare and --restore rebuild the GRUB menu with it, else grub-mkconfig"]
 
-# pkgver-pkgrel, as pkgver() makes it: the program's version without its dash, then the commit.
+# The package's version, as pkgver() makes it, and its release: the program's version without its
+# dash, how many commits there are, the last one's hash, then the release.
 PKGVER = re.compile(r"(\d+\.\d+\.\d+)([a-z0-9]*)\.r(\d+)\.g([0-9a-f]{7,})-([1-9]\d*)")
 
 with tarfile.open(package, "r:zst") as archive:

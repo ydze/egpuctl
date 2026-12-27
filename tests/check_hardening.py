@@ -1,19 +1,20 @@
 """Checks the built egpuctl for the hardening every build of it must have (S1, S2, S4, S5, S7).
 
 It reads the program with file and readelf, and the build's compile_commands.json, then runs it
-on a fake system in two time zones. It is needed because the program runs as root, and the
-package's release build must keep every protection the requirements ask for, whatever the
-compiler or the build's settings do; a review of the sources can't see what the build made. It
-runs as CTest's test hardening, in every build, the release build the package ships among them.
+on a fake system in two time zones. It is needed because the program runs as root, and the one
+the package ships must keep every protection the requirements ask for, whatever the compiler or
+the build's settings do; a review of the sources can't see what the build made. It runs as CTest's
+test hardening, in every build, the package's own among them, and once more through
+check_package.py, on the program in the package.
 
 S7: a PIE executable, full RELRO (BIND_NOW and a GNU_RELRO segment), a stack that isn't
 executable, and stack protection: every source compiled with -fstack-protector-strong, and the
 program calling __stack_chk_fail, the canary check. And no text relocations, which PIE code
 never needs.
 
-S1 and S2: its libraries come only from the system's folders, as root's are: no RPATH or
-RUNPATH, which could point the loader elsewhere. It needs libc and libpci, and nothing more but
-the sanitizers' runtimes in the sanitize build.
+S1 and S2: its libraries come only from the system's folders, which only root can write: no RPATH
+or RUNPATH, which could point the loader elsewhere. It needs libc and libpci alone, and in the
+sanitize build the sanitizers' runtimes too.
 
 S2 and S5: the program imports nothing that reads the environment (getenv, secure_getenv,
 environ), so no build has a hidden input or a test hook; the tests mount their fakes over the
@@ -54,8 +55,8 @@ def output(*command):
     """Runs a program and gives what it printed on stdout.
 
     A program that fails ends the test with its error, as the check can't go on without what it
-    reads. It is needed to read the program with file and readelf. It is used once for each of
-    them, at the start.
+    reads. It is needed to read the program with file and readelf. It is used at the start, for
+    each reading below.
 
     Args:
         *command: the program and its arguments.
@@ -84,10 +85,11 @@ stack = [line.split()[6] for line in segments.splitlines() if line.split()[:1] =
 # The names of the functions and variables the program takes from its libraries.
 imports = {line.split()[7].split("@")[0] for line in symbols.splitlines() if len(line.split()) >= 8 and line.split()[6] == "UND"}
 
-# The imports that read the environment, which none may (S2, S5).
+# The imports that read the environment: there must be none (S2, S5).
 environment = sorted(imports & {"getenv", "secure_getenv", "__libc_secure_getenv", "environ", "__environ", "_environ"})
 
-# The imports that run a shell, search PATH or fork, which none may (S4).
+# The imports that fork, or start a program in any way other than pidfd_spawn(): there must be
+# none (S4).
 spawners = sorted(imports & {"system", "popen", "execl", "execle", "execlp", "execv", "execve", "execvp", "execvpe", "fexecve", "fork", "_Fork", "vfork", "clone", "clone3", "posix_spawn", "posix_spawnp", "pidfd_spawnp"})
 
 # The libraries the program needs.
@@ -164,7 +166,8 @@ plain = {name: value for name, value in os.environ.items() if name != "TZ"}
 os.environ.pop("TZ", None)
 time.tzset()
 
-# A time zone other than this machine's, by at least an hour: UTC+14 (POSIX's UTC-14), or UTC-12.
+# A time zone at least an hour from this machine's: UTC+14, which POSIX writes UTC-14, or, where
+# that is this machine's own, UTC-12.
 hostile_tz = "UTC-14" if time.localtime().tm_gmtoff != 14 * 3600 else "UTC+12"
 
 # The environment with that time zone, and other variables a library could read.

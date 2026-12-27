@@ -1,17 +1,16 @@
 """Checks the messages output.c prints, on the terminal, as JSON lines and in the journal.
 
 output_driver prints every kind of message once, in text mode and in JSON mode, and ends in each
-of its seven ways; its stdout, stderr and journal are compared byte for byte with the messages
-as docs/helper/output.md has them, and the programs it called with the journal's sync after a
+of its seven ways. Its stdout, stderr and journal must be, byte for byte, the messages as
+docs/helper/output.md has them, and it may run no program except the journal's sync after a
 failure, which gets the messages onto the disk. It is needed because every message egpuctl gives
 goes through output.c, and must read as docs/helper/output.md says on the terminal and in the
-journal, and as the interface says in JSON (R5). It runs as CTest's test
-output, in every build.
+journal, and as the interface says in JSON (R5). It runs as CTest's test output, in every build.
 
 Once the result is out, more messages, even a failure, go to the journal only. A failure's hook
 (output_on_fail(), which the lock and clock records use) runs once, before the failure is
-printed, with its code and text: its own warning comes first and leaves the failure's text as it
-was, and it doesn't run once the result is out, or once it was taken away.
+printed, with the failure's code and text. The warning it gives comes first, and leaves the
+failure's text as it was. It doesn't run once the result is out, nor after it has been taken away.
 
 Usage: check_output.py OUTPUT_DRIVER
 
@@ -33,7 +32,7 @@ import texts
 # The test program output_driver, as CTest gives it.
 driver = sys.argv[1]
 
-# A message longer than output.c's 2048-byte buffer is cut and marked.
+# What egpuctl prints of a message longer than output.c's 2048-byte buffer: cut, and marked as cut.
 cut = "x" * (2048 - len(texts.OUTPUT_CUT) - 1) + texts.OUTPUT_CUT
 
 # What output_driver prints on stdout in text mode, before it ends: step and info lines.
@@ -78,13 +77,14 @@ journal = [
     f"egpuctl user.notice {cut}",
 ]
 
-# The text of the failure output_driver ends with, as fail does.
+# The text of the failure output_driver ends with, when it is told to end with one.
 failure = "Gen4 is above what this link supports"
 
 # The failure in the journal.
 failed = f"egpuctl user.err FAIL: {failure}"
 
-# The messages late prints after the result, which go to the journal only.
+# The messages output_driver gives after the result, told late or hook-late, which go to the
+# journal only.
 late = [
     f"egpuctl user.notice {texts.OUTPUT_BULLET}2/5 a step after the result",
     "egpuctl user.notice an info after the result",
@@ -114,8 +114,8 @@ gen_too_high = result(False, "gen-too-high", failure)
 # The hook's warning as a JSON line.
 hook_line = ('{"v":1,"event":"warn","text":"' + hooked + '"}\n').encode()
 
-# Each way output_driver ends in JSON mode: its exit code, its last lines, its journal after the
-# messages' and the programs it calls.
+# Each way output_driver ends in JSON mode: its exit code, its last lines, what the journal gets
+# after the messages, and the programs it calls.
 for ending, rc, last, extra, calls in (
     ("done", 0, done, [], []),
     ("data", 0, result(True, "done", "with data", number=7, flag=True), [], []),

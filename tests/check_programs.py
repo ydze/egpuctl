@@ -5,12 +5,11 @@ real ones in /usr/bin, and prints how each run went. This checks that every prog
 runs has a fake, each program's path, what a program starts with (S4), its output and how it
 ended, and the time limits (R1): a program that ends at SIGTERM, one that ignores it, a stopped
 one, and one stuck in the kernel, where no signal reaches it. It is needed because egpuctl runs
-these programs as root, so each must start with nothing it didn't mean to give it (S4), and a
-program that hangs must not hang the boot's lock (R1). It runs as CTest's test programs, in
-every build.
+these programs as root, so each must start with only what egpuctl means to give it (S4), and one
+that hangs must not hang the lock at boot (R1). It runs as CTest's test programs, in every build.
 
-The driver leaves its own process as awkward as a caller could; the programs must see none of
-it.
+Before a run the driver puts its own process in as awkward a state as egpuctl's caller could, such
+as with stdin closed and signals blocked; the program must see none of it.
 
 Usage: check_programs.py PROGRAM_DRIVER
 
@@ -186,7 +185,7 @@ def scenario(name, program, end, args=(), mode="both", limit=5, script=None, ins
     """Runs a program through the driver, checks the run, and gives its fake's calls.
 
     The program's fake must have been called as often as expected, by its own name. It is needed
-    for every run this test makes. It is used for each case.
+    so that every run's report and its fake's calls are checked alike. It is used for each case.
 
     Args:
         name: the check, as one line.
@@ -217,9 +216,9 @@ def listing(name, missing=()):
     """Lists the programs on a fake system with some not installed, and checks the list.
 
     Each program egpuctl runs must be listed at its path in /usr/bin, installed or missing, in
-    the order of fakesys.PROGRAMS. It is needed so that a program egpuctl runs can't go without a
-    fake, which would run the real one. It is used with every program installed, and with one
-    missing.
+    the order of fakesys.PROGRAMS. It is needed so that no program egpuctl runs is without a fake,
+    as the tests would then run the real one. It is used with every program installed, and with
+    one missing.
 
     Args:
         name: the check, as one line.

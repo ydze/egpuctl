@@ -2,9 +2,9 @@
  * @file egpu_driver.c
  * @brief Finds the eGPU through egpu.c and prints what it found, for the check discover.
  *
- * @details Runs egpu_find() as link and status do, with --gpu's address if one is given, and
- * prints the GPU, its port, its functions and its PCI path, one line each. When it finds no eGPU
- * it stops as egpuctl does, with its message through egpu_fail(): on the terminal, or as the
+ * @details Runs egpu_find() as link, clock and status do, with --gpu's address if one is given,
+ * and prints the GPU, its port, its functions and its PCI path, one line each. When it finds no
+ * eGPU it stops as egpuctl does, with its message through egpu_fail(): on the terminal, or as the
  * result line with json. It is needed so that the check can see what egpu.c finds on fake
  * systems, and what it says when it finds nothing, without a whole command around it. It runs
  * only from check_discover.py, on fake systems, as CTest's test discover.

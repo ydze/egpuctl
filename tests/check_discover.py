@@ -4,9 +4,9 @@ It builds fake systems: the reference with and without the box, other devices in
 GPUs, other ways to connect a GPU, and odd sysfs entries. On each, egpu_driver prints what it found
 (the GPU, the port above it, its functions and the PCI path), or stops with egpu_fail()'s message,
 which is checked on the terminal, as JSON and in the journal, with the journal's sync. It is needed
-because every command starts by finding the eGPU, and a wrong device found would have the link of
-another one locked; egpu.h says what counts, and egpu_fail() gives the messages. It runs as CTest's
-test discover, in every build.
+because link, clock and status start by finding the eGPU, and if egpuctl took another device for
+it, it would lock that device's link; egpu.h says what counts as the eGPU, and egpu_fail() gives
+the messages. It runs as CTest's test discover, in every build.
 
 Usage: check_discover.py EGPU_DRIVER
 
@@ -157,10 +157,11 @@ scenario("an empty system", lambda s: None, fails=NO_GPU)
 def crowded(system, box=True):
     """Builds the reference with devices that are almost an NVIDIA GPU, and broken entries.
 
-    They are an NVIDIA display controller, an NVIDIA USB controller, an AMD VGA controller, a
-    vendor in capitals, a device without a class, a link that leads nowhere and a domain above
-    ffff. It is needed to show that only NVIDIA's VGA and 3D controllers count, a GPU's classes,
-    and that a broken entry stops nothing. It is used with and without the box.
+    They are an NVIDIA display controller, an NVIDIA USB controller, an AMD VGA controller, an
+    NVIDIA VGA controller with its vendor ID in capitals, one without a class, an entry whose link
+    leads nowhere, and one with a domain above ffff. It is needed to show that only NVIDIA's VGA
+    and 3D controllers, the two classes a GPU can have, count, and that a broken entry doesn't
+    stop the search. It is used with and without the box.
 
     Args:
         system: the FakeSystem to build on.

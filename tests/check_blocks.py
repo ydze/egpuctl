@@ -10,16 +10,16 @@ than egpuctl's, as a second opinion. It is needed because these two commands cha
 boots: a wrong GRUB file can keep it from booting, and without the block the driver loads
 before the lock. It runs as CTest's test blocks, in every build.
 
-Prepare writes the softdep file too, which restore removes; the fake systems here start as prepare
-leaves the reference, with both files, unless a scenario says otherwise, as for the reference
-without the softdep file. Prepare compares each file with its text byte for byte, and says whether
-it created a file or replaced one with another text. A plan must change no file and run no program.
-The failures come from the system, as they would on the computer: a folder in the way of a file, a
-file bind-mounted onto itself, which can't be removed (EBUSY), and a file size limit (RLIMIT_FSIZE,
-with SIGXFSZ ignored), past which a write fails (EFBIG). Then the run lock (H7): --prepare and
---restore stop with busy while another egpuctl holds it, before anything else, and link --lock
-started while --prepare goes on does too; the plans take none. Last, R2: --prepare finishes when
-nobody reads what it prints.
+The fake systems here start as prepare leaves the reference, with the block file, the softdep file
+and the parameters, and a scenario that needs another state changes that. Prepare compares each of
+the two files with its text byte for byte, and says whether it created the file or replaced one
+that had another text. A plan must change no file and run no program. The failures come from the
+system, as they would on the computer: a folder in the way of a file, a file bind-mounted onto
+itself, which can't be removed (EBUSY), and a file size limit (RLIMIT_FSIZE, with SIGXFSZ ignored),
+past which a write fails (EFBIG). Then the run lock (H7): while another egpuctl holds it, --prepare
+and --restore stop with busy before they change anything, as does a link --lock started while
+--prepare runs; the plans don't take it. Last, R2: --prepare finishes even when nobody reads what
+it prints.
 
 Usage: check_blocks.py EGPUCTL
 
@@ -63,16 +63,18 @@ BACKUP = "/etc/default/grub.egpuctl-backup"
 # The GRUB menu, which update-grub and grub-mkconfig rebuild.
 MENU = "/boot/grub/grub.cfg"
 
-# The programs prepare and restore run. This one rebuilds the GRUB menu.
+# How prepare and restore run update-grub, which rebuilds the GRUB menu: (name, arguments).
 UPDATE_GRUB = ("update-grub", [])
 
-# This one rebuilds it when update-grub isn't installed: Manjaro's update-grub runs it so.
+# How they run grub-mkconfig, which rebuilds the menu when update-grub isn't installed: with the
+# arguments Manjaro's update-grub gives it.
 GRUB_MKCONFIG = ("grub-mkconfig", ["-o", MENU])
 
-# What restore runs when it succeeds.
+# The programs restore runs, unless something stops it before it rebuilds the menu.
 RESTORE_CALLS = [UPDATE_GRUB]
 
-# What they say, from texts.py, with this system's files. This is prepare's step title.
+# Prepare's step title. It and the texts below, which prepare and restore show, are texts.py's, with
+# this system's files filled in.
 PREPARE = texts.PREPARE_STEP
 
 # The step title of prepare's plan.
@@ -90,10 +92,10 @@ PARAMS_IN_PLACE = texts.PREPARE_PARAMS_IN_PLACE.format(file=GRUB)
 # What prepare says when the menu has the parameters.
 UP_TO_DATE = texts.GRUB_MENU_UP_TO_DATE
 
-# What prepare says when it wrote the block file.
+# What prepare says when it wrote the block file where there was none.
 CREATED = texts.PREPARE_BLOCK_CREATED.format(file=BLOCK)
 
-# What prepare says when it wrote the softdep file.
+# What prepare says when it wrote the softdep file where there was none.
 SOFTDEP_CREATED = texts.PREPARE_BLOCK_CREATED.format(file=SOFTDEP)
 
 # What prepare's plan says of a softdep file it would write.
@@ -147,7 +149,7 @@ NO_BLOCK = texts.RESTORE_BLOCK_ABSENT.format(file=BLOCK)
 # What restore says when there's no softdep file.
 NO_SOFTDEP = texts.RESTORE_BLOCK_ABSENT.format(file=SOFTDEP)
 
-# What restore says when the GRUB file hasn't the parameters.
+# What restore says when the GRUB file doesn't have the parameters.
 NO_PARAMS = texts.RESTORE_PARAMS_ABSENT.format(file=GRUB)
 
 # The failure when there's no GRUB file: (result code, message).
@@ -222,8 +224,9 @@ def mounted_on_itself(path):
 # right after the quote that opens its value, with a space after them.
 SED = f"s/^(GRUB_CMDLINE_LINUX_DEFAULT=[\"'])/\\1{PARAMS} /"
 
-# The awk program that takes the parameters away, as restore must, which it gets as p: the first
-# place they are, with the space after them, or else without it, on each line.
+# The awk program that takes away the parameters, which it gets as p, as restore must. It removes
+# them once from each line: at the first place where a space follows them, with that space, or
+# where none does, at the first place they are.
 AWK = (
     "{\n"
     '    i = index($0, p " ")\n'
@@ -260,9 +263,9 @@ def grub_edit(tool, data):
 def would_read(data):
     """Gives what system --plan restore shows of the lines the awk changes in a GRUB file.
 
-    Each line that differs shows by its number, as it would read, any byte but printable ASCII
-    as '?'. A line break that awk adds at the end changes no line. It is needed for the plan of a
-    GRUB file with odd bytes. It is used for one scenario.
+    Each line that differs is shown by its number and as it would read, with '?' for every byte
+    that isn't printable ASCII. A line break that awk adds at the file's end doesn't count as a
+    change. It is needed for the plan of a GRUB file with odd bytes. It is used for one scenario.
 
     Args:
         data: the GRUB file's bytes.
@@ -379,7 +382,7 @@ def updating(program="update-grub"):
 
 
 def line(event, **members):
-    """Gives a JSON line as egpuctl prints it, without the result line's members.
+    """Gives a JSON line as egpuctl prints it, for any event other than the result.
 
     It is needed so that the JSON a scenario expects is egpuctl's byte for byte. It is used by
     expected() for every message in JSON mode.
@@ -515,10 +518,10 @@ def differences(want, got):
 def scenario(name, build, events, fails=None, calls=(), changes=None, command="prepare", plan=False, prefix=()):
     """Runs system --prepare or --restore, or its plan, on a fake system, and checks all it did.
 
-    It runs on the terminal and with --json, each on a fresh system that build makes, which
-    starts with the softdep file, as prepare leaves it. The exit code, stdout, stderr, the
-    journal, the programs called and the files must be what is expected: the messages, then the
-    closing text and the result, or the failure. It is needed for every scenario of prepare and
+    It runs on the terminal and with --json, each time on a fresh system, which starts as prepare
+    leaves the reference and which build then changes. The exit code, stdout, stderr, the journal,
+    the programs called and the files must be what is expected: the messages, then the closing
+    text and the result, or the failure. It is needed for every scenario of prepare and
     restore. It is used directly for prepare's, and through restore() for restore's.
 
     Args:
@@ -612,7 +615,7 @@ def prepared(block=True, softdep=None, params=True, menu=True):
 
     Args:
         block: whether it writes the block file.
-        softdep: whether it writes the softdep file; None for as the block file.
+        softdep: whether it writes the softdep file, or None for the same as block.
         params: whether it adds the parameters to the GRUB file, after a backup.
         menu: whether it rebuilds the menu.
 
@@ -1181,8 +1184,8 @@ def holding(system):
     """Takes the run lock of a fake system, as another egpuctl would hold it.
 
     The lock stays taken until the end of the run lock's scenarios. It is needed to show that
-    prepare and restore wait for nobody, and that their plans take no lock. It is used as a
-    build for those scenarios.
+    prepare and restore stop at once rather than wait for the lock, and that their plans don't
+    take it. It is used as a build for those scenarios.
 
     Args:
         system: the FakeSystem whose run lock to take.
@@ -1197,8 +1200,8 @@ restore("while another egpuctl holds the lock: as ever, as it takes none", holdi
 for holder in held:
     holder.close()
 
-# link --lock started while system --prepare rebuilds the menu, from the fake update-grub, while
-# --prepare holds the lock.
+# While system --prepare holds the run lock and rebuilds the menu, the fake update-grub starts
+# link --lock, which must stop with busy.
 with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
     system = fakesys.FakeSystem(os.path.join(folder, "root"))
     fresh(system)

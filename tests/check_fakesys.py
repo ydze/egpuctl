@@ -4,10 +4,10 @@ It builds the reference in a few states, runs sysfs_driver on it, and checks eve
 value egpuctl reads: PCI ids and classes (also through the /sys/bus/pci/devices links), the power
 state and runtime power management, driver links, loaded modules, thunderbolt's clx, kernel
 lockdown and the kernel command line. It also checks the fake modprobe's --show-depends against
-what the user's computer's modprobe printed. It is needed because every other check runs egpuctl on
-the fake system, and they are worth only as much as the fake is like the user's computer; and it
-shows that the tests see only the fake, as on the user's machine the NVIDIA driver may well be
-loaded. It runs as CTest's test fakesys, in every build.
+what the user's computer's modprobe printed. It is needed because the other checks run egpuctl on
+the fake system, and they are worth only as much as the fake is like the user's computer. It also
+shows that the tests see the fake alone: the driver isn't loaded there, even while it is on the
+user's computer. It runs as CTest's test fakesys, in every build.
 
 Usage: check_fakesys.py SYSFS_DRIVER
 
@@ -149,16 +149,17 @@ EMPTY = [
 scenario("empty", lambda s: None, EMPTY)
 
 # The fake modprobe's --show-depends (kmod.py) is checked against what the user's computer's
-# modprobe printed on Nov 28, 2026, with the block file and the NVIDIA driver 620: before the
-# softdep file, and after it. Those lines were pasted from a terminal, which kept the space at the
-# end of some and not of others; kmod's print_action() ends each insmod and install line with one
-# after the options (module_options_concat()), and a builtin line without, so each line is compared
-# without it, and the fake's must have it where kmod's has.
+# modprobe printed on Nov 28, 2026, with the block file and the NVIDIA driver 620, without the
+# softdep file and with it. kmod's print_action() leaves a space at the end of each insmod and
+# install line, after the options (module_options_concat()), and none at the end of a builtin line.
+# The lines below were pasted from a terminal, which had lost some of those spaces, so the lines
+# are compared without them, and show_depends() checks the fake's spaces by themselves.
 
-# The start of an insmod line: the user's computer's kernel's modules folder.
+# The start of an insmod line, with the modules folder of the kernel the user's computer ran.
 LIB = "insmod /lib/modules/7.4.0-rc2-3-MANJARO"
 
-# The crypto modules nvidia depends on, as modprobe lists them.
+# The crypto modules nvidia.ko's own softdep names, with those they depend on, as modprobe lists
+# them.
 CRYPTO = [
     "builtin ecdh_generic",
     "builtin ecdsa_generic",

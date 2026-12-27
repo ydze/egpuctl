@@ -8,8 +8,8 @@ makes is one of these writes, made as root on the user's hardware (H2, H3). It r
 registers, in every build.
 
 On the reference the words, put into egpuctl's lines, must give what the user's machine logged on
-Nov 22, in texts.py's words. Then every word pcie.c has, and configuration spaces that are short,
-missing, all ones, or have capabilities that loop or point where no capability can be. libpci
+Nov 22, in texts.py's words. Then come every word pcie.c has, and configuration spaces that are
+short, missing or all ones, or whose capabilities loop or point where no capability can be. libpci
 must print nothing, log nothing, run no program and keep no file open.
 
 Then writes, as setpci's masked writes: each config file afterwards is compared byte for byte
@@ -226,7 +226,8 @@ PORT_WORDS = dict(type=texts.PCIE_TYPE_DOWNSTREAM, max=speed(4), current=speed(4
 # The words it logged for the reference's eGPU.
 GPU_WORDS = dict(type=texts.PCIE_TYPE_ENDPOINT, max=speed(5), current=speed(4), link=link(4, 4), lnkctl2=lnkctl2(5), aspm=texts.PCIE_ASPM_OFF, l1ss=texts.PCIE_L1SS_NONE)
 
-# The link to the box, a USB4 tunnel: assumed, apart from ASPM and L1 substates.
+# The words for the link to the box, a USB4 tunnel. Its speeds and widths are assumed; ASPM and L1
+# substates are what the user's machine logged.
 TUNNEL_WORDS = dict(max=speed(1), current=speed(1), link=link(1, 1), lnkctl2=lnkctl2(1), aspm=texts.PCIE_ASPM_OFF, l1ss=texts.PCIE_L1SS_NONE)
 
 # The words for Link Control 2 once the link is locked at Gen4.
@@ -253,10 +254,10 @@ LOGGED_AFTER = [
 
 
 def check_lines(name, words, want):
-    """Puts pcie_driver's words into the lines of show_state() and report_link(), and checks them.
+    """Puts pcie_driver's words into the lines of link_show() and report_link(), and checks them.
 
-    It is needed to show that the words, put together as lock.c puts them, give what the user's
-    machine logged on Nov 22. It is used before and after the lock.
+    It is needed to show that the words, put together as link.c and lock.c put them, give what the
+    user's machine logged on Nov 22. It is used before and after the lock.
 
     Args:
         name: the check, as one line.
@@ -289,7 +290,7 @@ def check_lines(name, words, want):
 
 
 print("== the reference: the eGPU path, as the user's machine logged it on Nov 22")
-# The link inside the box, to its own controller, which is not the eGPU's.
+# The link of the computer's built-in AMD GPU, which isn't on the eGPU's path.
 INSIDE = dict(max_speed=4, max_width=16, speed=4, width=16, target=4)
 
 # The reference's devices ready to lock: (address, register values, pcie.c's words).
@@ -343,7 +344,8 @@ ODD = Pcie(9, max_speed=6, max_width=32, speed=0, width=0, target=15, aspm=2, l1
 def every_word(system):
     """Builds a fake system of three devices, ALL_ON, SOME_ON and ODD, on the host bridge.
 
-    It is needed so that every word pcie.c has is printed once. It is used for one check.
+    It is needed for the words of pcie.c that the reference doesn't give, so that the test covers
+    every one. It is used for one check.
 
     Args:
         system: the FakeSystem to build on.
@@ -503,10 +505,10 @@ scenario("broken lists", broken, BROKEN)
 def write_scenario(name, build, writes, prefix=()):
     """Builds a fake system, has pcie_driver make masked writes, and checks every config file after.
 
-    pcie_driver must print what it did with each write, with the value a write "written" left, then
-    "files +0", with nothing on stderr, in the journal or run; and every config file must be as the
-    writes must leave it: a register "written" changed in its mask's bits, as setpci's write
-    VALUE:MASK changes it, and nothing else anywhere. It is needed because a write that changed a
+    pcie_driver must print what became of each write, and for one that was made ("written") also the
+    value it left, then "files +0"; it must print nothing on stderr, log nothing and run no program.
+    In the config files, only the registers written may have changed, and in those only the bits in
+    the mask, as setpci's write VALUE:MASK changes them. It is needed because a write that changed a
     bit outside its mask, or another register, would change the user's hardware in a way the lock
     never means to (H2). It is used for each set of writes.
 
@@ -603,7 +605,8 @@ NOT_WRITTEN = [
     ("0000:20:00.0", "CAP_EXP+10.w", 0x0000, 0x0003, "absent"),
     # No L1 PM Substates.
     (PORT, "ECAP_L1PM+08.l", 0x00000000, 0x0000000f, "absent"),
-    # Registers the lock never writes, so egpuctl can't: Link Status has bits a write clears.
+    # Registers the lock never writes, so pcie_write() refuses them. A write to Link Status, the
+    # first of them, would clear bits in it.
     (PORT, "CAP_EXP+12.w", 0xffff, 0xffff, "failed"),
     (PORT, "VENDOR_ID.w", 0x0000, 0xffff, "failed"),
     (PORT, "CAP_EXP+02.w", 0x0000, 0x00f0, "failed"),

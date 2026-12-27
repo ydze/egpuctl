@@ -21,7 +21,7 @@ The package check, `check_package.py`, isn't a CTest test, as it needs the packa
 
 `tests/texts.py` holds every text of texts.h that a Python check compares, in texts.h's groups and order; how a text is written there is in `.claude/rules/texts.md`.
 
-- The checks build each message they expect from it and the values, the harness's mask of the record's uptime among them.
+- The checks build each message they expect from these texts and the values; the harness builds the line that masks the record's uptime the same way.
 - A literal of their own is data: what a fake program prints, a record's text that status shows as it is, output_driver's sample messages.
 - The C tests use texts.h's names themselves.
 - Seven texts no Python check compares stay out: the environment not cleared, libpci failing, memory running out, a GRUB file that can't be read, the unlock's port not put back (not staged, `docs/testing/unlock.md`), a message too long and a bad one.
