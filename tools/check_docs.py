@@ -107,7 +107,7 @@ def blank(out, start, end, filler):
 
 
 def mask(text):
-    """Blanks the comments and literals of a C source, and returns its comments apart.
+    """Blanks the comments and literals of a C source, and returns its comments too.
 
     Every character of a comment, a string literal or a character literal becomes a space, apart
     from line breaks, so positions and line numbers stay as they were. It is needed so that the
@@ -647,10 +647,10 @@ class Source:
         """Reports every place that names the script egpuctl replaced.
 
         Its version and its name are refused on every line, in code, texts and comments alike. It
-        is needed because egpuctl is the base, and a comment that gives that script as the reason
-        hides the real one, as a name after it says nothing of the code (the user's request, Dec
-        8); the files prepare writes have names and texts of egpuctl's own. It is used by each
-        language's checks.
+        is needed because every reason and every name in the sources is egpuctl's own, at the
+        user's request (.claude/rules/comments.md): a comment that gives that script as the reason
+        hides the real one, and a name taken from it says nothing about the code. It is used by
+        each language's checks.
         """
         for number, line in enumerate(self.lines, 1):
             for match in OLD_VERSION.finditer(line):
@@ -759,10 +759,11 @@ class CSource(Source):
     def check_rules(self):
         """Runs the C checks on the file.
 
-        The file block first, then the names of the replaced script, the comments' layout and
-        the blocks' parts, the member groups, the lines of code, and last each file-scope item's
-        comment. It is needed so that the checks run in an order where each has what it needs:
-        the items' check needs the groups. It runs once, from check().
+        The file block first, then the names of the replaced script, the replaced words, the
+        comments' layout, the blocks' parts, the member groups, the lines of code, the structs'
+        initializers, and last each file-scope item's comment. It is needed so that the checks run
+        in an order where each has what it needs: the items' check needs the groups. It runs once,
+        from check().
         """
         self.check_file_block()
         self.check_old_names()
@@ -887,7 +888,8 @@ class CSource(Source):
         an attribute on a line of its own, a list of plain values that goes on past its line,
         and a text split midway all show a line wrapped (.claude/rules/lines.md). It is needed
         because a line of code stays one line however long it runs, so its end is never hidden
-        on the next. It runs on every C file; the texts of its macros are checked apart.
+        on the next. It runs on every C file, and leaves a macro over several lines to
+        check_wrapped_texts().
         """
         directives = self.preprocessor_lines()
         depth = 0
@@ -1076,8 +1078,8 @@ class CSource(Source):
 
         Each is a preprocessor directive, a declaration that ends with a semicolon, a function
         definition, a struct, union or enum definition (with a variable of that type or without),
-        or a variable with a braced initializer. It is needed because each kind of item needs
-        another comment. It is used by check_items().
+        or a variable with a braced initializer. It is needed because each kind of item needs a
+        different comment. It is used by check_items().
 
         Yields:
             A tuple (position, kind, text, body_start, body_end): where the item starts;
@@ -1138,11 +1140,11 @@ class CSource(Source):
     def check_items(self):
         """Checks that every file-scope item has the comment the rules ask for.
 
-        A macro has its block, an include guard apart; a function its block with its parts; a
-        type its block, and each field or enumerator its line; a constant or a variable its
-        block, unless a header declares it, where its block is. A static_assert needs none. It
-        is needed so that nothing in a file goes unexplained (.claude/rules/doxygen.md). It
-        runs on every C file, last, as it needs the member groups.
+        A macro has its block; a function its block with its parts; a type its block, and each
+        field or enumerator its line; a constant or a variable its block, unless a header declares
+        it, where its block is. An include guard and a static_assert need none. It is needed so
+        that nothing in a file goes unexplained (.claude/rules/doxygen.md). It runs on every C
+        file, last, as it needs the member groups.
         """
         for position, kind, text, body_start, body_end in self.items():
             flat = " ".join(text.split())
@@ -1386,7 +1388,7 @@ class PythonSource(Source):
         """Checks that a function has its docstring, with its Args: and its result.
 
         The docstring has a summary and a paragraph that says what, why and when; under Args:
-        an entry for each parameter, a method's self or cls apart, and no other; Returns: when
+        an entry for each parameter except a method's self or cls, and no other; Returns: when
         the function returns a value, Yields: when it yields one, and neither otherwise. It is
         needed so that a caller knows from the docstring alone what the function takes and
         gives, as a C function's block says it. It is used by check_definitions() on every
@@ -1881,7 +1883,7 @@ def main(arguments):
     subfolders. It is needed as the tool's entry point. It runs once, when the tool is started.
 
     Args:
-        arguments: the command line's arguments, the tool's name apart.
+        arguments: the command line's arguments, without the tool's name.
 
     Returns:
         The exit code: 0 with no findings, 1 with findings, 2 on wrong usage.

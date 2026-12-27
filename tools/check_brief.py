@@ -25,7 +25,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 # The folders of the brief besides CLAUDE.md: the facts, the rules that load by themselves and the
-# skills, each checked with its folders.
+# skills. The folders inside them count too.
 FOLDERS = ("docs", ".claude/rules", ".claude/skills")
 
 # The map of the brief, which lists every other file under docs/, a row each: it grows with them, so
@@ -48,17 +48,17 @@ REPO_PATH = re.compile(r"(?<![\w/.:~-])(?:docs|egpuctl|tests|tools|packaging|\.c
 # A list item's marker, which isn't part of the sentence after it.
 LIST_MARKER = re.compile(r"^(?:[-*]|\d+\.)\s+")
 
-# The shortest line the sentence rule compares: shorter ones, such as headings' words, repeat
-# without repeating a fact.
+# The shortest line the sentence rule compares: a shorter one, such as a table's header row, can be
+# in two places without repeating a fact.
 MIN_SENTENCE = 40
 
 
 def brief_files():
     """Returns the files of the brief, each as its path relative to ROOT.
 
-    Lists CLAUDE.md and every Markdown file under the folders of FOLDERS and theirs. It is needed
-    because every rule is checked on these files, and the map rule on those under docs/. It is
-    used once per run.
+    Lists CLAUDE.md and every Markdown file in FOLDERS and in the folders inside them. It is
+    needed because every rule is checked on these files, and the map rule on those under docs/. It
+    is used once per run.
 
     Returns:
         The paths, sorted in each folder, as strings such as docs/index.md.
@@ -70,10 +70,10 @@ def brief_files():
 def check_map(files):
     """Returns the findings on the map: files it misses, files it lists that don't exist.
 
-    Compares the paths in the first column of the map's table with the files under docs/, the
-    map itself apart. It is needed because a session finds a file through the map alone, so a
-    file the map misses is never read, and a file it lists that is gone sends a session to
-    nothing. It is used once per run.
+    Compares the paths in the first column of the map's table with the files under docs/, except
+    the map itself. It is needed because a session finds a file through the map alone, so a file
+    the map misses is never read, and a file it lists that is gone sends a session to nothing. It
+    is used once per run.
 
     Args:
         files: the brief's files, as brief_files() gives them.
@@ -130,10 +130,10 @@ def check_file(path, text):
 def check_sentences(texts):
     """Returns the findings on sentences that are in two places.
 
-    Compares every line of the brief, as one sentence per line makes each line a sentence or a
-    table's row, once its list marker is taken off; lines shorter than MIN_SENTENCE are left out.
-    It is needed because each fact is in one place, so that a change to it can't leave a stale
-    copy behind. It is used once per run.
+    Compares every line of the brief without its list marker: with one sentence per line, each is
+    a sentence or a table's row. Headings, the line of dashes under a table's header and lines
+    shorter than MIN_SENTENCE are left out. It is needed because each fact is in one place, so
+    that a change to it can't leave a stale copy behind. It is used once per run.
 
     Args:
         texts: a dict of each file's path, relative to ROOT, and its text.

@@ -24,7 +24,7 @@ With the tray come `egpuctl-tray/`, the C++23 tray, and in `packaging/` `egpuctl
 ## tests/
 
 - `tests/unit/`: the unit tests in C, and small driver programs for the checks.
-- `tests/fuzz/`: the fuzz targets (`fuzz_*.c`, `tests/fuzz/fuzz.h`), one for each parser or two, and one for the register reader; `tests/fuzz/replay.c`, their `main()` without libFuzzer; `tests/fuzz/seeds.py`, their seeds from the reference; `tests/fuzz/fake_device.py`, `fuzz_pcie`'s fake system.
+- `tests/fuzz/`: the fuzz targets (`fuzz_*.c`, `tests/fuzz/fuzz.h`), one for each source file with parsers, and one for the register reader; `tests/fuzz/replay.c`, their `main()` without libFuzzer; `tests/fuzz/seeds.py`, their seeds from the reference; `tests/fuzz/fake_device.py`, `fuzz_pcie`'s fake system.
 - `check_*.py`: the checks of the program, such as `tests/check_status.py`; `tests/check_harness.py`, which compares egpuctl's runs on the hardware simulator with `tests/expected/`; `tests/check_fuzz.py`, which runs the fuzz targets, replayed or with libFuzzer; `tests/check_package.py`, which checks the package file for `tools/package.sh`.
 - `tests/testlib.py`: what the checks share, running a program on the fake system and reporting each check.
 - `tests/texts.py`: every text of texts.h the checks compare, as they expect it.
@@ -44,5 +44,5 @@ With the tray come `egpuctl-tray/`, the C++23 tray, and in `packaging/` `egpuctl
 - `tools/check_docs.py`: the documentation comments and the code's layout, in C, Python and bash, against `.claude/rules/`.
 - `tools/check_brief.py`: the brief, against the rules of `.claude/rules/docs.md` that a program can check.
 - `tools/claude_hooks.py`: Claude Code's hooks, the shell rules enforced and what a session loads and reads logged in `build/logs/context.log`.
-- `tools/fuzz.sh`: every fuzz target with libFuzzer, for a minute or longer.
+- `tools/fuzz.sh`: every fuzz target with libFuzzer, for a minute or the time given.
 - `tools/package.sh`: the package built from master and checked, in `build/package`.

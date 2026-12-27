@@ -3,8 +3,8 @@
 #
 # clang-tidy reads each source in tests/ with the checks of the folder above, then leaves out
 # those below. It is needed because the tests do on purpose what those checks flag in egpuctl's
-# own code. It is read by the analyze preset, which runs clang-tidy on the tests as they are built
-# too, and by clangd in the editor.
+# own code. It is read by the analyze preset, which runs clang-tidy on the tests' sources too as it
+# builds them, and by clangd in the editor.
 #
 # Author: Claude Code (Anthropic)
 # Reviewer: Yuriy Dzera

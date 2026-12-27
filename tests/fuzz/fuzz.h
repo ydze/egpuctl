@@ -16,7 +16,7 @@
  * @par The two builds
  * @verbatim
  *   fuzz preset     clang, libFuzzer, AddressSanitizer and UBSan: tools/fuzz.sh runs every
- *                   target for a minute or longer, starting from its seeds
+ *                   target for a minute or the time given, starting from its seeds
  *   other presets   replay.c's main(), which runs the target on its seeds and a fixed series of
  *                   inputs made from them; the test fuzz does so (check_fuzz.py)
  * @endverbatim

@@ -36,7 +36,8 @@ depends=(glibc pciutils coreutils kmod systemd nvidia-utils grub)
 optdepends=("update-grub: system --prepare and --restore rebuild the GRUB menu with it, else grub-mkconfig")
 # What building it takes.
 makedepends=(cmake ninja git)
-# The tests are Python; besides, they need unprivileged user namespaces, which the kernel has.
+# Python, which runs the tests. They also need unprivileged user namespaces, which come with the
+# kernel, not with a package.
 checkdepends=(python)
 # The repository this file is in, wherever makepkg runs it from (tools/package.sh: a copy in
 # build/package), at the last commit of its master branch.
@@ -47,10 +48,11 @@ sha256sums=(SKIP)
 # Gives the package's version: the program's own, then the commit it is built from.
 #
 # The program's version as CMakeLists.txt sets it, 1.0.0 and the suffix "-dev", without the
-# dash, which a package version can't have; then the commit: 1.0.0dev.r21.g1a2b3c4. It is needed
-# so that each build of master has a version of its own: a later commit sorts higher, and all of
-# them below the release, 1.0.0. makepkg runs it once the source is cloned, before build();
-# tests/check_package.py checks its version against the one the program gives.
+# dash, which a package version can't have; then how many commits there are and the last one's
+# hash: 1.0.0dev.r21.g1a2b3c4. It is needed so that each build of master has a version of its
+# own: a later commit sorts higher, and all of them below the release, 1.0.0. makepkg runs it once
+# the source is cloned, before build(); tests/check_package.py checks its version against the one
+# the program gives.
 pkgver() {
     cd egpuctl
     local version suffix
@@ -74,10 +76,10 @@ build() {
 
 # Runs every test on the build the package ships.
 #
-# Every test, the comparison harness included, one at a time as the test presets run them, each
-# on the fake system, inside a namespace of its own. It is needed so that a build that fails a
-# test never becomes a package. makepkg runs it after build(), as tools/package.sh asks for it
-# with --check.
+# Every test, the comparison harness included, one at a time as the test presets run them; they
+# run egpuctl only on the fake system, inside a namespace of its own. It is needed so that a build
+# that fails a test never becomes a package. makepkg runs it after build(), as tools/package.sh
+# asks for it with --check.
 check() {
     ctest --test-dir build --output-on-failure --no-tests=error --timeout 300
 }

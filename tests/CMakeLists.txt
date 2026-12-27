@@ -1,17 +1,17 @@
 # The CMake file of egpuctl's tests: the unit tests, the checks of the program, the comparison
-# harness and the fuzz targets, each one a CTest test.
+# harness and the fuzz targets, which CTest runs.
 #
 # It builds the unit tests and the small driver programs in C, linked with the helper's own code
 # (egpuctl_core), and the fuzz targets, and gives each test its command: a unit test runs on its
-# own, and a check is a Python script that runs a program. Every test that starts a program runs
-# it on a fake system (fakesystem/run.sh): a private user and mount namespace with a fake /sys,
-# /proc/cmdline, /run, kernel log, journal and system programs, and fakes of the folders system
-# changes in /etc and /boot, mounted over the real ones, so no test reads or changes
-# the real system, writes to the real journal or runs a real system program. It is needed so that
-# one command runs every test on any build: "ctest --preset dev" (or sanitize, release) after a
-# build, or all at once with "cmake --workflow --preset dev"; makepkg runs them too, on the
-# package's own build. It is read by every configure, which the top CMakeLists.txt passes on to
-# this folder.
+# own, and a check is a Python script that runs a program. The checks run egpuctl and the driver
+# programs only on a fake system (fakesystem/run.sh): a private user and mount namespace with a
+# fake /sys, /proc/cmdline, /run, kernel log, journal and system programs, and fakes of the
+# folders "egpuctl system" changes in /etc and /boot, mounted over the real ones, so that none
+# reads or changes the real system, writes to the real journal or runs a real system program. It
+# is needed so that one command runs every test on any build: "ctest --preset dev" (or sanitize,
+# release) after a build, or all at once with "cmake --workflow --preset dev"; makepkg runs them
+# too, on the package's own build. It is read by every configure, which the top CMakeLists.txt
+# passes on to this folder.
 #
 # Author: Claude Code (Anthropic)
 # Reviewer: Yuriy Dzera
@@ -52,8 +52,8 @@ add_test(NAME discover COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE
 # PCI registers through pcie.c and libpci on fake systems, and pcie.c's words for them.
 add_test(NAME registers COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_registers.py $<TARGET_FILE:pcie_driver>)
 
-# Other programs through program.c: their paths, what they start with (S4), their output, and
-# time limits, a stuck program too (R1).
+# Running other programs through program.c: their paths, what they start with (S4), their output,
+# and their time limits, which hold for a program stuck in the kernel too (R1).
 add_test(NAME programs COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_programs.py $<TARGET_FILE:program_driver>)
 
 # egpuctl status on fake systems, with its lock record and clock record, the block's check, and
@@ -65,12 +65,13 @@ add_test(NAME status COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_D
 # record.
 add_test(NAME clock COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_clock.py $<TARGET_FILE:egpuctl>)
 
-# egpuctl link --unlock on fake systems: its checks, the two writes, both or neither, Ctrl+C held
-# (R3), its plan, which changes nothing, the run lock (H7) and the lock record.
+# egpuctl link --unlock on fake systems: its checks, its two writes, of which it leaves both or
+# neither, Ctrl+C held (R3), its plan, which changes nothing, the run lock (H7) and the lock record.
 add_test(NAME unlock COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_unlock.py $<TARGET_FILE:egpuctl>)
 
-# egpuctl system --prepare and --restore on fake systems: output, programs and every file they
-# change, the GRUB file's edit against sed and awk's; their plans, which change nothing.
+# egpuctl system --prepare and --restore on fake systems: what they print, the programs they run
+# and every file they change, with their edits of the GRUB file compared with sed's and awk's; and
+# their plans, which change nothing.
 add_test(NAME blocks COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_blocks.py $<TARGET_FILE:egpuctl>)
 
 # egpuctl link --lock on fake systems: its checks and five steps, link --plan lock's plan of
@@ -81,18 +82,19 @@ add_test(NAME lock COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR
 # expected file in expected/: what it prints, logs, runs and writes, and every file afterwards.
 add_test(NAME harness COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_harness.py $<TARGET_FILE:egpuctl>)
 
-# S7 on the built program, and what a release build must be: S2/S5, it clears and never reads the
-# environment; S4, it runs programs only through pidfd_spawn(); and its libraries come only from
-# the system's folders.
+# The built program itself, in every build: its hardening (S7); that it clears the environment and
+# never reads it (S2, S5); that it runs programs only through pidfd_spawn() (S4); and that its
+# libraries come only from the system's folders (S1, S2).
 add_test(NAME hardening COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_hardening.py $<TARGET_FILE:egpuctl> ${CMAKE_BINARY_DIR}/compile_commands.json)
 
-# The fuzz targets, one per parser or two, and the register reader (fuzz/fuzz.h). In the fuzz
-# preset each is a libFuzzer program, which tools/fuzz.sh runs; elsewhere replay.c gives it a
-# main(), and the test "fuzz" runs it on its seeds and on inputs made from them.
+# The fuzz targets, each named after the source file whose parsers it tries, and pcie, which tries
+# the register reader (fuzz/fuzz.h). In the fuzz preset each is a libFuzzer program, which
+# tools/fuzz.sh runs; elsewhere replay.c gives it a main(), and the test "fuzz" runs it on its
+# seeds and on inputs made from them.
 foreach(name IN ITEMS args egpu grub host json kmsg nvidia pcie record sysfs)
     add_executable(fuzz_${name} fuzz/fuzz_${name}.c fuzz/fuzz.h)
     target_link_libraries(fuzz_${name} PRIVATE egpuctl_core egpuctl_build_flags)
-    # libFuzzer gives the program its main(), or else replay.c does.
+    # The program's main(): libFuzzer's in the fuzz preset, replay.c's in the others.
     if(EGPUCTL_FUZZ)
         target_link_options(fuzz_${name} PRIVATE -fsanitize=fuzzer)
     else()

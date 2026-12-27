@@ -83,8 +83,8 @@ else
     report package 0 "makepkg failed" "$log" '==> ERROR|CMake Error|(error|warning): |\((Failed|Timeout|SEGFAULT|Subprocess aborted)\)'
 fi
 
-# The package itself; makepkg names it egpuctl-VERSION-RELEASE-ARCH, and a debug package, which
-# makepkg.conf could ask for, egpuctl-debug-...
+# The package's file, which makepkg names egpuctl-VERSION-RELEASE-ARCH. The pattern asks for a digit
+# after "egpuctl-", which leaves out the debug package makepkg.conf could ask for, egpuctl-debug-...
 shopt -s nullglob
 packages=(build/package/egpuctl-[0-9]*.pkg.tar.zst)
 log=build/logs/package-contents.log

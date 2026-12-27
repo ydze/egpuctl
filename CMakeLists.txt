@@ -31,8 +31,8 @@ set(CMAKE_C_EXTENSIONS OFF)
 # compile_commands.json, for clangd (see .clangd) and the analyzers.
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-# Where "cmake --install" puts things, below CMAKE_INSTALL_PREFIX: /usr for the package
-# (packaging/PKGBUILD), so bin and share/doc/egpuctl.
+# The names of the folders "cmake --install" puts things in, bin and share/doc/egpuctl, below
+# CMAKE_INSTALL_PREFIX, which is /usr for the package (packaging/PKGBUILD).
 include(GNUInstallDirs)
 
 # Warnings as errors. Off by default, so a newer compiler can't break the package build (C1); the
@@ -43,8 +43,8 @@ option(EGPUCTL_WERROR "Treat compiler warnings as errors" OFF)
 # preset. Both are slow, so the other builds leave them out.
 option(EGPUCTL_ANALYZE "Run GCC's analyzer and clang-tidy while building" OFF)
 
-# The analyzer with room to follow the paths through each function: at its own limits it gave up
-# early in 8 of egpuctl's 18 sources, and with these it doesn't.
+# The analyzer, with more room than its own limits give it to follow the paths through each
+# function, so that it gives up early in half as many of egpuctl's sources (docs/build/cmake.md).
 set(EGPUCTL_ANALYZER_FLAGS -fanalyzer --param=analyzer-bb-explosion-factor=50 --param=analyzer-max-enodes-per-program-point=32)
 
 # With EGPUCTL_ANALYZE, clang-tidy runs on every C source before it is compiled, and a finding
@@ -95,7 +95,8 @@ target_compile_options(egpuctl_build_flags INTERFACE $<$<BOOL:${EGPUCTL_WERROR}>
 if(EGPUCTL_ANALYZE)
     target_compile_options(egpuctl_build_flags INTERFACE ${EGPUCTL_ANALYZER_FLAGS})
 endif()
-# Full RELRO (S7): every symbol resolved when the program starts, and the tables made read-only.
+# Full RELRO (S7): every symbol is resolved when the program starts, and the tables that hold their
+# addresses are then made read-only.
 target_link_options(egpuctl_build_flags INTERFACE -Wl,-z,relro,-z,now)
 # A stack that can't be executed (S7).
 target_link_options(egpuctl_build_flags INTERFACE -Wl,-z,noexecstack)

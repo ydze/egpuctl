@@ -8,9 +8,10 @@
         "fuzz, the fuzz targets with clang and libFuzzer. The build, test and workflow presets of",
         "the same name build it, test it, or do all three in one command, as in",
         "'cmake --workflow --preset dev'. It is needed so that each build is made the same way",
-        "every time. It is read by tools/check.sh, tools/fuzz.sh and the user's own builds;",
-        "makepkg builds the package without it. A $comment field needs presets version 10, so",
-        "CMake 3.31 or newer, and can't go among the cache variables or the environment.",
+        "every time. CMake and CTest read it when a command names a preset, as those of",
+        "tools/check.sh, tools/fuzz.sh and the user do; makepkg builds the package without it.",
+        "A $comment field needs presets version 10, so CMake 3.31 or newer, and can't go among",
+        "the cache variables or the environment.",
         "",
         "Author: Claude Code (Anthropic)",
         "Reviewer: Yuriy Dzera"
@@ -72,8 +73,8 @@
         {
             "$comment": [
                 "The fuzz targets as libFuzzer programs (EGPUCTL_FUZZ), built with clang,",
-                "AddressSanitizer and UBSan, for tools/fuzz.sh. It builds everything, so it",
-                "is also clang's view of every source, with warnings as errors."
+                "AddressSanitizer and UBSan, for tools/fuzz.sh. It builds everything, so every",
+                "source is compiled by clang too, with its warnings as errors."
             ],
             "name": "fuzz",
             "displayName": "Fuzz targets with clang, libFuzzer, AddressSanitizer and UBSan",

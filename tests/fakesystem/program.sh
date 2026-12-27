@@ -15,7 +15,7 @@
 # and it never blocks SIGCHLD. Its own commands and its script's come from /usr/bin, whatever PATH
 # its caller has.
 #
-# modprobe's dry run, --show-depends, is answered apart: by the test's
+# modprobe's dry run, --show-depends, is answered separately: by the test's
 # ROOT/programs/modprobe-show-depends.sh if there is one, else by kmod.py, which works out what
 # kmod would print from the fake system's configuration. So a test's modprobe.sh sees only the
 # loads.

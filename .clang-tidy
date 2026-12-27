@@ -15,7 +15,8 @@ Checks:
   # Nothing, to start with: only the checks below run.
   - '-*'
   # Every file egpuctl opens must say O_CLOEXEC, so that none reaches a program it starts (S4):
-  # each open(), fopen(), pipe() and the like. program.c closes the rest there too.
+  # each open(), fopen(), pipe() and the like. program.c also has every file but stdin, stdout
+  # and stderr closed in that program.
   - 'android-cloexec-*'
   # Code that is easy to get wrong.
   - 'bugprone-*'

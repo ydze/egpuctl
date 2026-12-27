@@ -5,7 +5,7 @@ The package holds the helper alone; the tray's files, and its dependencies, join
 `tools/package.sh` builds it (`docs/build/package-sh.md`).
 
 - Its source: the repository it is in, through git, at the last commit of `master`: `git+file://` with the folder `git rev-parse --show-toplevel` finds from where makepkg runs it; only what is committed goes into the package.
-- Its version comes from `pkgver()`: the program's own, `1.0.0` and the suffix `-dev` from CMakeLists.txt, without the dash a package version can't have, then the commit, as `1.0.0dev.r21.g1a2b3c4`.
+- Its version comes from `pkgver()`: the program's own, `1.0.0` and the suffix `-dev` from CMakeLists.txt, without the dash a package version can't have, then how many commits there are and the last one's hash, as `1.0.0dev.r21.g1a2b3c4`.
 - A later commit sorts higher, and all of them below the release, `1.0.0` (`vercmp`); `check_package.py` checks the package's version against the one the program gives.
 - `build()`: CMake with makepkg's flags alone, which carry Manjaro's own hardening, `CMAKE_BUILD_TYPE=None` as Arch builds CMake packages; egpuctl has no `assert()`, so None and Release differ only in Release's `-O3`.
 - `EGPUCTL_WERROR` is off (C1).

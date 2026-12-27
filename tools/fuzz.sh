@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fuzzes egpuctl's parsers and its register reader with libFuzzer, for a minute or longer.
+# Fuzzes egpuctl's parsers and its register reader with libFuzzer, for a minute or the time given.
 #
 # It builds the fuzz preset (clang, libFuzzer, AddressSanitizer and UBSan), then runs every fuzz
 # target of tests/fuzz for SECONDS, all side by side (tests/check_fuzz.py). It is needed because
