@@ -10,17 +10,18 @@
 # mounts over the real program; it sets fake_root and fake_name, then sources this file, so it
 # runs as each fake program starts, in the test's namespace.
 #
-# Signals and files are read before bash starts anything, so they are what the caller set up,
-# apart from two changes bash makes as it starts: it ignores SIGQUIT, and it never blocks
-# SIGCHLD. Its own commands and its script's come from /usr/bin, whatever PATH its caller has.
+# The signals and open files recorded are those of bash itself, not of a program it starts, so they
+# are what the caller set up, apart from two changes bash makes as it starts: it ignores SIGQUIT,
+# and it never blocks SIGCHLD. Its own commands and its script's come from /usr/bin, whatever PATH
+# its caller has.
 #
 # modprobe's dry run, --show-depends, is answered apart: by the test's
 # ROOT/programs/modprobe-show-depends.sh if there is one, else by kmod.py, which works out what
 # kmod would print from the fake system's configuration. So a test's modprobe.sh sees only the
 # loads.
 #
-# Exits with 0, unless the test's script exits otherwise, or with 125 if it can't record the
-# call.
+# Exits with 0, unless the test's script or kmod.py exits otherwise, or with 125 if it can't record
+# the call.
 #
 # Author: Claude Code (Anthropic)
 # Reviewer: Yuriy Dzera
@@ -43,7 +44,7 @@ while IFS=$'\t' read -r key value; do
 done < /proc/self/status > "$call/signals"
 IFS= read -r stat < /proc/self/stat
 printf '%s\n' "$stat" > "$call/stat"
-# Every open file, as "NUMBER TARGET" lines. find reads bash's list, so it isn't in it itself.
+# Every open file, as "NUMBER TARGET" lines. find reads bash's list, so its own files aren't in it.
 find "/proc/$$/fd" -mindepth 1 -maxdepth 1 -printf '%f %l\n' > "$call/fds"
 printf '%s' "$fake_name" > "$call/name"
 printf '%s' "$0" > "$call/path"

@@ -15,8 +15,8 @@ Not chosen: a register layer in egpuctl for the tests to replace, which would be
 
 ## What the hardware does
 
-- Retrain Link on a root or downstream port retrains the link: both ends then show the lowest of the port's target and the two maximum speeds.
-- Or as the scenario says: the speed it had (a lock the hardware ignores), a link that keeps training, or one that goes down, the GPU no longer answering.
+- Retrain Link on a root or downstream port retrains the link: both ends then show the lowest of the port's target speed and each end's highest speed.
+- Or, as the scenario says, the link stays at the speed it had (the hardware ignores the lock), keeps training, or goes down, the GPU no longer answering.
 - The kernel can refuse a device's writes.
 - The box can drop off the bus and come back: new inode numbers, registers as they start out.
 - As the driver loads, which the fake modprobe tells the simulator, the driver can change registers or retrain the link, and the link can go down.

@@ -179,9 +179,9 @@ class Config:
     def __init__(self, root):
         """Reads the configuration of the fake system at ROOT.
 
-        Comments, lines of fewer than three words and other commands are skipped, as kmod skips
-        what it doesn't use here. It is needed before a module's lines can be looked up. It runs
-        once for each --show-depends.
+        Comments, lines of fewer than three words and other commands, such as blacklist, are
+        skipped, as none of them changes what modprobe prints here. It is needed before a
+        module's lines can be looked up. It runs once for each --show-depends.
 
         Args:
             root: the fake system's root.

@@ -107,7 +107,7 @@ def main():
             serve(device, parent)
         finally:
             os._exit(0)
-    # The server's is the only one left: once it exits, the file system aborts.
+    # The server's copy is then the only one: once the server exits, the file system aborts.
     os.close(device)
     os.stat(os.path.join(folder, "never"))
     # Not reached while the server runs

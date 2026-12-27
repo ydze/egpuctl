@@ -96,10 +96,10 @@ SOFTDEP = (
     "softdep nvidia_uvm pre:\n"
 )
 
-# The NVIDIA driver 620 on the user's computer (Nov 28, 2026), each with a softdep for nvidia that
-# makes modprobe skip its install line: nvidia-utils' /usr/lib/modprobe.d/nvidia-utils.conf, and
-# nvidia.ko's own softdep, as depmod put it in modules.softdep (MODULE_SOFTDEP). The fake
-# modprobe's --show-depends reads both (kmod.py); egpuctl reads neither.
+# The NVIDIA driver 620 brought two softdeps for nvidia to the user's computer (Nov 28, 2026), and
+# either makes modprobe skip nvidia's install line: the one in this file, nvidia-utils'
+# /usr/lib/modprobe.d/nvidia-utils.conf, and nvidia.ko's own, which depmod put in modules.softdep
+# (MODULE_SOFTDEP). The fake modprobe's --show-depends reads both (kmod.py); egpuctl reads neither.
 NVIDIA_UTILS_CONF = (
     "# Blacklist nouveau and nova\n"
     "blacklist nouveau\n"
@@ -117,7 +117,7 @@ NVIDIA_UTILS_CONF = (
 # nvidia.ko's own softdep, in modules.softdep (see NVIDIA_UTILS_CONF).
 MODULE_SOFTDEP = "softdep nvidia pre: ecdh_generic ecdsa_generic hmac x509_key_parser drbg jitterentropy_rng ghash_ce aesni_intel aes gcm ctr ghash\n"
 
-# Where /dev/log leads on this machine, into /run: run.sh mounts the test's journal socket
+# Where /dev/log leads on the user's computer, into /run: run.sh mounts the test's journal socket
 # there, over an empty file in the fake /run.
 JOURNAL_SOCKET = os.path.join("systemd", "journal", "dev-log")
 
@@ -125,7 +125,7 @@ JOURNAL_SOCKET = os.path.join("systemd", "journal", "dev-log")
 # and the message, then the record's dictionary, lines that start with a space. The real one
 # gives one record per read(); the fake is a regular file, which a read() may split anywhere.
 
-# The NVIDIA driver's first message, which link and status look for in the kernel log.
+# The NVIDIA driver's first message, which link --lock looks for in the kernel log.
 NVRM = "NVRM: loading NVIDIA UNIX Open Kernel Module for x86_64  610.57.04  Release Build  (builduser@manjaro)  Sat Oct 24 10:00:00 UTC 2026"
 
 # When the driver loads in reference(), in seconds after boot.
@@ -294,8 +294,8 @@ def write_bytes(path, data):
 
 # ---- PCI configuration space, as the kernel gives it to root in
 # /sys/bus/pci/devices/ADDRESS/config: 4096 bytes for a PCI Express device, 256 for any other.
-# The offsets are written here from the PCI and PCI Express specifications, apart from
-# egpuctl's own, so the tests compare two readings of them.
+# The offsets are written here from the PCI and PCI Express specifications, not taken from
+# egpuctl, so the tests compare two readings of them.
 
 # The size of a PCI Express device's configuration space, and of any other's.
 CONFIG_SIZE, COMPATIBLE_SIZE = 0x1000, 0x100
@@ -891,8 +891,7 @@ class FakeSystem:
 
         Each succeeds for the units given, and fails for any other, as for a unit that isn't
         installed; any other command fails. It is needed for the warning about supergfxd, which
-        status and link give. It is used as the fake system is built, and by the tests of that
-        warning.
+        status gives. It is used as the fake system is built, and by the tests of that warning.
 
         Args:
             enabled: the units is-enabled finds enabled.
@@ -1034,8 +1033,8 @@ class FakeSystem:
     def inode(self, address):
         """Gives the inode number of a device's sysfs folder, as egpuctl sees it.
 
-        It is needed because the lock record keeps the GPU's. It is used by the tests that
-        check a record.
+        It is needed because both records keep the GPU's. It is used by the tests that check a
+        record.
 
         Args:
             address: the device's PCI address.
@@ -1199,7 +1198,7 @@ class FakeSystem:
 
         Args:
             address: the device's PCI address.
-            value: such as "on", or None for none there.
+            value: such as "on", or None to remove it.
         """
         path = os.path.join(self.sys, self.devices[address], "power", "control")
         if value is None:
@@ -1214,7 +1213,7 @@ class FakeSystem:
 
         Args:
             address: the device's PCI address.
-            value: such as "D3hot", or None for none there.
+            value: such as "D3hot", or None to remove it.
         """
         path = os.path.join(self.sys, self.devices[address], "power_state")
         if value is None:
@@ -1245,12 +1244,12 @@ BRIDGE, VGA, DISPLAY, AUDIO, USB = 0x060400, 0x030000, 0x038000, 0x040300, 0x0c0
 # Their vendor IDs.
 AMD, INTEL, NVIDIA = 0x1022, 0x8086, 0x10de
 
-# The reference's eGPU path (sysfs on the user's machine, 2026-11-22): root port 00:01.1, the
+# The reference's eGPU path (sysfs on the user's computer, 2026-11-22): root port 00:01.1, the
 # box's switch with its upstream port 01:00.0 and downstream port 02:00.0, the GPU 03:00.0 and
 # its audio function 03:00.1.
 GPU, GPU_AUDIO, PORT, SWITCH, ROOT_PORT = ("0000:03:00.0", "0000:03:00.1", "0000:02:00.0", "0000:01:00.0", "0000:00:01.1")
 
-# Its links, as the user's machine logged them on Nov 22:
+# Its links, as the user's computer logged them on Nov 22:
 #   GPU link now: 16GT/s (Gen4) x4   (GPU max 32GT/s (Gen5), port max 16GT/s (Gen4))
 #   0000:02:00.0: target 16GT/s (Gen4), autonomous speed changes on; ASPM off; no L1 substates
 #   0000:03:00.0: target 32GT/s (Gen5), autonomous speed changes on; ASPM off; no L1 substates

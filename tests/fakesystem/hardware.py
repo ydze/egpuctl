@@ -14,22 +14,23 @@ As the hardware would:
     and the L1 PM Substates Capabilities register can't be written; power/control takes "on"
     or "auto".
   - Retrain Link on a root or downstream port retrains its link: both ends then show the lowest
-    of the port's target speed and the two highest speeds, or as the scenario says, the speed
-    it had (the hardware ignores the lock), or a link that keeps training, or one that goes
+    of the port's target speed and each end's highest speed. Or, as the scenario says, the
+    link stays at the speed it had (the hardware ignores the lock), keeps training, or goes
     down for good, the GPU no longer answering.
   - The kernel can refuse a device's writes: an I/O error.
   - A box that drops off the bus and comes back has new sysfs folders, so new inode numbers,
     and its devices' registers and power/control as they start out.
   - When the NVIDIA driver loads (the fake modprobe says so), the driver may change registers.
     If the link isn't locked then, Link Control 2 of the port or the GPU allowing autonomous
-    speed changes, the computer would reset once rendering starts: a hazard. The same at the end,
-    if the driver loaded.
-Each write, each program a fake stands in for (program.sh says so) and each hardware event goes
+    speed changes, the computer would reset once rendering starts: a hazard. The link is
+    looked at again at the end, if the driver loaded.
+Each write, each call of a fake program (program.sh reports it) and each hardware event goes
 to /dev/log as a marker between the program's own messages: a datagram of \\x01 and a JSON
 object. So the test sees one timeline of what the program said, ran and wrote, in order.
 
-The fakes talk to it through /sys/devices/pci0000:00/.egpuctl-hardware, the hub: what one open
-of it writes, fields with a NUL byte between them, counts when it is closed.
+The fakes talk to it through /sys/devices/pci0000:00/.egpuctl-hardware, the hub. What a fake
+writes to it, from opening it to closing it, is one message, with a NUL byte between its
+fields, and is read once the fake closes it:
   call NAME ARG...       a fake program starts
   driver MODULE          the fake modprobe loads MODULE
   trouble TEXT           a fake was asked for more than it can do: the test fails on it
@@ -197,7 +198,7 @@ ROOT_PORT, DOWNSTREAM = 4, 6
 # Status, Link Control 2.
 LINK_CAPABILITIES, LINK_CONTROL, LINK_STATUS, LINK_CONTROL_2 = 0x0c, 0x10, 0x12, 0x30
 
-# The speed field of each: the max, target or current speed, as a generation.
+# The speed field of all but Link Control: the highest, current or target speed, as a generation.
 SPEED = 0xf
 
 # The registers in L1 PM Substates: its Capabilities, which software can't write, and Control 1.
@@ -465,7 +466,7 @@ class Simulator:
         inodes: the inode number of each path, from the served root, the same for the same
             tree run after run, as the lock record keeps one.
         box: the folder of the box's upstream port, or None without a box.
-        epoch: the times the box came back.
+        epoch: how many times the box has come back.
         nodes: the path of each node the kernel knows, by its node number.
         handles: each open file or folder, by its handle number.
         next_handle: the next handle's number.
@@ -740,7 +741,7 @@ class Simulator:
         return number
 
     def listing(self, handle, offset, size):
-        """Gives READDIR's reply: a folder's entries from one on, as many as fit.
+        """Gives READDIR's reply: a folder's entries, from an offset on, as many as fit.
 
         An entry gone since the folder was opened is left out. It is needed so that a program
         can list a served folder. It is used for each READDIR.
@@ -936,7 +937,7 @@ class Simulator:
         """Retrains the link below a port, as the scenario's "retrain" says.
 
         "trains" (the default): after "training_ms" of training, both ends show the lowest of
-        the port's target speed, the two highest speeds and the scenario's "train_at"; "dies":
+        the port's target speed, each end's highest speed and the scenario's "train_at"; "dies":
         the link goes down; "stuck": it trains for good; any other, such as "ignores": it stays
         at the speed it had, as if the hardware ignored the lock. It is needed because the lock
         takes effect only through the retrain. It is used for each write of Retrain Link on a
@@ -1001,10 +1002,11 @@ class Simulator:
     def load_driver(self, module):
         """Does what the NVIDIA driver does as it loads, as the scenario's "driver" says.
 
-        A hazard for each device of the link not locked, then the driver's register writes, a
-        retrain at its speed, or the link going down, then the scenario's events on the load.
-        Other modules do nothing. It is needed for the checks after the load, and to catch a
-        load on an unlocked link. It is used when the fake modprobe loads a module.
+        First a hazard for each device of the link that isn't locked; then whichever of these the
+        scenario has: the driver's register writes, a retrain at its speed, the link going down;
+        then the scenario's events on the load. Other modules do nothing. It is needed for the
+        checks after the load, and to catch a load on an unlocked link. It is used when the fake
+        modprobe loads a module.
 
         Args:
             module: the module loaded.

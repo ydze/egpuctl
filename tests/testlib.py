@@ -31,7 +31,8 @@ RUN = os.path.join(HERE, "fakesystem", "run.sh")
 # syslog's severities, by their number: the low three bits of a message's priority.
 SEVERITY = ["emerg", "alert", "crit", "err", "warning", "notice", "info", "debug"]
 
-# The programs egpuctl runs when it fails, to get the journal onto the disk: (name, arguments).
+# The programs egpuctl runs to get the journal onto the disk, such as when it fails: (name,
+# arguments).
 SYNC = [("journalctl", ["--sync"]), ("sync", [])]
 
 # What glibc's syslog() sends: "<PRI>Mmm dd hh:mm:ss TAG[PID]: TEXT".
@@ -124,9 +125,9 @@ def run(command, root=None, stdout=subprocess.PIPE):
 def check(name, command, rc, out=b"", err=b"", journal=(), root=None, calls=None):
     """Runs a command and checks exactly its exit code, stdout, stderr and journal.
 
-    And the programs it called, when they are given. Each part that differs is shown, what was
-    got and what was wanted. It is needed for the checks that know every byte a run must give.
-    It is used by most of the checks.
+    It checks the programs the command called too, unless calls is None. Each part that differs
+    is shown, what was got and what was wanted. It is needed for the checks that know every byte
+    a run must give. It is used by most of the checks.
 
     Args:
         name: the check, as one line.
