@@ -3,8 +3,8 @@
  * @brief Prints each kind of message through output.c, for the check output.
  *
  * @details Prints every kind of message once, and a few awkward ones: two lines, quotes and a
- * backslash, a control code and UTF-8, and one too long for any buffer. Then it ends the way its
- * second argument says: done, done with data, failed, or done and then more messages and a
+ * backslash, a control code and UTF-8, and one too long for output.c's buffer. Then it ends the way
+ * its second argument says: done, done with data, failed, or done and then more messages and a
  * failure, which must all go to the journal only. With hook, the failure has a hook
  * (output_on_fail()), which gives a warning of its own before it; unhooked sets one and takes it
  * away again; hook-late sets one, then ends as late does, so the hook must not run. It is needed
@@ -16,8 +16,8 @@
  * @verbatim
  *   output_driver text|json done|data|fail|late|hook|unhooked|hook-late
  * @endverbatim
- * Exits with 0 after done or data, with 1 after a failure, as output_fail() exits, and with 2 on
- * wrong usage.
+ * Exits with 0 after done or data, with 1 after a failure, as output_fail() exits, and with 2 on a
+ * wrong number of arguments.
  *
  * @see output.h
  *
@@ -61,7 +61,7 @@ static void hook(enum result_code code, const char *text)
  * @param[in] argv  "text" or "json", then how to end.
  *
  * @retval 0  It ended with done or data.
- * @retval 2  Wrong usage.
+ * @retval 2  A wrong number of arguments.
  */
 int main(int argc, char *argv[])
 {

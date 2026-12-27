@@ -10,7 +10,7 @@ Each target of `tests/fuzz` (`docs/testing/fuzzing.md`) checks what egpuctl's co
 - `fuzz_egpu`: `egpu_parse_path()` against one that splits the whole path first, on paths of more devices than any real one can have too, and `egpu_join()`.
 - `fuzz_json`: the reader, whose members the writer gives back byte for byte; the writer, given things to add, some where they can't go, against a model with escapes of its own, and a flat object it wrote read back.
 - `fuzz_record`: `record_parse()` keeps every rule of the format or leaves the record empty.
-    - Records as the lock fills them are written and read back as written; the clock record the same way; and the unlock's record, which has neither GEN nor CLOCKS and is always of one that succeeded.
+    - Records as the lock fills them, and ones without the GPU's members, are written and read back as written; the clock record the same way; and the unlock's record, which has neither GEN nor CLOCKS and is always of one that succeeded.
 - `fuzz_nvidia`: `nvidia_parse()` against a naive splitter, its values rebuilding the line.
     - And `nvidia_lowest_clocks()` on the input as program.c keeps a program's output, whole and cut, against a reading that splits the lines first, matches each with `^[0-9]+, [0-9]+$` through regex.h and picks the lowest pair in two passes.
     - Its inputs are up to 72,000 bytes long, more than program.c keeps.

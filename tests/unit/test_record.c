@@ -5,14 +5,15 @@
  *
  * @details Gives record_parse() lock records built member by member: a run that succeeded, ones
  * that failed at each point, every member left out in turn, members that must come together,
- * members it doesn't know, a member twice, every wrong type and range and the ends of each range,
- * and the text it shows; then has record_format() write records and read them back as written,
- * with any byte in the text and the longest text that fits. The unlock's record, which has
- * "action" in place of gen and clocks, and the clock record get the same, and a clock record isn't
- * read as a lock record. It is needed because status and the tray decide from these records what
- * was done to the link and the clocks in this boot and whether it still holds: a record read
- * wrong, or one the writer can't read back, would tell the user a lock is in place that isn't.
- * It runs as CTest's test record; the check status reads records on fake systems and checks
+ * members it doesn't know, a member twice, wrong types, values outside each range and at its ends,
+ * and the text it shows; and has record_format() write records, which must read back as written,
+ * with any byte in the text, some of which the reader turns into '?', and the longest text that
+ * fits. The clock record gets the same, and isn't read as a lock record; the unlock's record, which
+ * has "action" in place of gen and clocks, gets what sets it apart from a lock's. It is needed
+ * because status and the tray decide from these records what was done to the link and the clocks in
+ * this boot and whether it still holds: a record read wrong could tell the user that a lock is in
+ * place that isn't, and one that doesn't read back would tell them nothing of a lock that is. It
+ * runs as CTest's test record; the check status reads records on fake systems and checks
  * whether their lock applies, and the checks lock, unlock and clock check the records link and
  * clock write there.
  *
@@ -312,7 +313,7 @@ static const char *make_unlock(unsigned skip, const char *more)
  * @brief Checks the unlock's record: written, read, and told apart from a lock's.
  *
  * @details Writes it as egpuctl does, byte for byte, and reads it back; then reads it with each
- * member left out in turn, with GEN or CLOCKS, as one that failed, with every wrong action, and a
+ * member left out in turn, with GEN or CLOCKS, as one that failed, with wrong actions, and a
  * lock's record with and without "action":"lock". It is needed because link --unlock writes its
  * record over the lock's, and status must tell which it reads. It runs after check_writer().
  */
@@ -578,8 +579,8 @@ static void check_clock_writer(void)
  *
  * @details Checks the writer, then reads a record of low with each member left out in turn, one of
  * none without the pair of clocks, ones of none with the pair or half of it, a failure of each,
- * members in another order, unknown or twice, every wrong type and range and the ends of each
- * range, and the text; and checks that a clock record isn't read as a lock record. It is needed
+ * members in another order, unknown or twice, wrong types, values outside the ranges and at their
+ * ends, and the text; and checks that a clock record isn't read as a lock record. It is needed
  * because status reads this record to show which clocks are locked. It runs after
  * check_unlock_record().
  */

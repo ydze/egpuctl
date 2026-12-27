@@ -9,9 +9,9 @@
  * as they are. When something doesn't fit, or a member is added where it can't go, the object is
  * marked and json_end() fails, so that a broken line is never printed. A writer of its own is
  * needed because egpuctl links no JSON library and every buffer must have a fixed size; the
- * reader takes only what the writer writes, so that a record that was tampered with or cut short
- * is an error. It is used for every line --json prints, and whenever a lock record or a clock
- * record is written or read.
+ * reader takes only the form the writer writes, so that a text of any other form, such as a record
+ * cut short, is an error. It is used for every line --json prints, and whenever a lock record or a
+ * clock record is written or read.
  *
  * @par Example
  * Building {"event":"info","path":["0000:03:00.0"]}, where the value in the array has no name:
@@ -149,8 +149,8 @@ void json_end_object(struct json *json);
  * @brief Opens an array, as a member or as a value in another array.
  *
  * @details Adds the name, if any, and opens the array; json_end_array() closes it. Values in an
- * array have no names. It is needed for lists, such as the PCI path from the root port to the
- * GPU. It is used where a line holds a list, up to JSON_DEPTH_MAX deep.
+ * array have no names. It is needed for lists, such as the PCI path from the GPU up to the root
+ * port. It is used where a line holds a list, up to JSON_DEPTH_MAX deep.
  *
  * @param[in,out] json  The object being built.
  * @param[in]     name  The member's name; nullptr in an array.
@@ -232,7 +232,7 @@ enum json_read {
 
 /** @brief A flat object being read, and where the reading has got to. */
 struct json_reader {
-    /** Where the next member, or the end of the object, starts. */
+    /** Where the next member starts, while there may be more; of no use once the reading ended. */
     const char *next;
     /** JSON_READ_MEMBER while there may be more members; otherwise how the reading ended. */
     enum json_read end;

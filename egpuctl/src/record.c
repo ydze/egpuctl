@@ -8,8 +8,8 @@
  * seen are kept as bits, and the record is taken only if the members that must come together do.
  * A record is written whole through files.c. Reading strictly is needed because status acts on
  * the record, and the tray shows it: a file that isn't quite a record must read as unreadable,
- * never as half a record. It runs when status reads the records, and when link --lock, link
- * --unlock and clock write theirs.
+ * never as half a record. It runs when status reads the records, when link --lock, link --unlock
+ * and clock write theirs, and when these check the GPU's sysfs inode (H1).
  *
  * @see record.h
  *
@@ -170,8 +170,8 @@ static constexpr unsigned CLOCK_PAIR = BIT(CLOCK_MEMBER_MEMORY) | BIT(CLOCK_MEMB
 /**
  * @brief Tells whether @p text is only printable ASCII.
  *
- * @details It is needed for egpuctl's version, which status shows. It is used for the version
- * member of both records.
+ * @details It is needed because egpuctl's version is printable ASCII, so any other text means that
+ * the line isn't a record. It is used for the version member of both records.
  *
  * @param[in] text  The text, NUL-terminated.
  *
@@ -388,7 +388,7 @@ static constexpr unsigned CLOCK_PAIR = BIT(CLOCK_MEMBER_MEMORY) | BIT(CLOCK_MEMB
  * @param[out] seen         Receives the members found, as bits.
  *
  * @retval true   @p text is one such object, and every member was taken.
- * @retval false  It isn't, a member comes twice, or @p take_member refused one.
+ * @retval false  It isn't, a member named in @p names comes twice, or @p take_member refused one.
  */
 [[nodiscard]] static bool read_members(const char *text, const char *const names[], size_t count, bool (*take_member)(void *record, unsigned which, const struct json_member *member), void *record, unsigned *seen)
 {
@@ -442,8 +442,8 @@ static void clean_text(char *text)
  * @details Reads the members, then checks those that must come together: every record's, the
  * GPU's, the two Link Control 2 values, which a run can only have written once it found the GPU,
  * and a lock's GEN and CLOCKS, which an unlock's record doesn't have. ok must be true exactly when
- * the code is "done", and a run that succeeded has written the lock. It is used by record_parse(),
- * which empties the record when it fails.
+ * the code is "done", and a run that succeeded, a lock or an unlock, has written Link Control 2. It
+ * is used by record_parse(), which empties the record when it fails.
  *
  * @param[in]  text    The record's line, NUL-terminated.
  * @param[out] record  Receives the record.
@@ -468,7 +468,8 @@ static void clean_text(char *text)
     record->has_gpu = gpu != 0;
     record->has_lnkctl2 = lnkctl2 != 0;
 
-    // ok exactly when the code is "done", and a run that succeeded has written the lock.
+    // ok exactly when the code is "done", and a run that succeeded, a lock or an unlock, has
+    // written Link Control 2.
     if (record->ok != (strcmp(record->code, result_name(RESULT_DONE)) == 0) || (record->ok && !record->has_lnkctl2)) {
         return false;
     }
@@ -506,7 +507,8 @@ bool record_parse(const char *text, struct record *record)
  *
  * @retval RECORD_READ        The line is in @p text.
  * @retval RECORD_MISSING     There is no file.
- * @retval RECORD_UNREADABLE  There is one, but not a regular file, or it is too long.
+ * @retval RECORD_UNREADABLE  There is one, but it isn't a regular file, can't be read, is too long
+ *                            or holds a NUL.
  */
 [[nodiscard]] static enum record_status read_file(const char *path, char text[static JSON_SIZE + 1])
 {

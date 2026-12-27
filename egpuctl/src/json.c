@@ -284,8 +284,9 @@ bool json_end(struct json *json)
  * @brief Tells whether the text ends right after the object, apart from at most one line break.
  *
  * @details Skips one line break, if there is one, and checks that the text ends there. It is
- * needed because a record's file holds its line and a line break, and nothing else. It is used
- * where the object's closing brace has been read.
+ * needed because nothing may follow a record's line but its file's line break, which sysfs_read()
+ * removes but another caller may leave there. It is used where the object's closing brace has been
+ * read.
  *
  * @param[in] p  The text right after the object.
  *
@@ -420,8 +421,8 @@ bool json_end(struct json *json)
  * @details Reads from the opening quote at @p at to the closing one, undoing each escape, and
  * moves @p at past it. A control code, DEL or a byte outside ASCII that isn't escaped, an escape
  * json.c doesn't write, a missing closing quote, or a string too long for @p string is an error. It
- * is needed so that a string reads back exactly as it was written. It is used for every string
- * value.
+ * is needed so that a string reads back exactly as it was written, but for its bytes outside ASCII,
+ * which json.c couldn't keep. It is used for every string value.
  *
  * @param[in,out] at      Where the opening quote is; on success, right after the closing quote.
  * @param[out]    string  Receives the string, NUL-terminated.
@@ -488,7 +489,7 @@ bool json_end(struct json *json)
     if (*p < '0' || *p > '9' || (*p == '0' && (negative || (p[1] >= '0' && p[1] <= '9')))) {
         return false;
     }
-    // Counted down from 0, as a negative number has room for LLONG_MIN
+    // Counted down from 0, as a negative number has room for LLONG_MIN and a positive one doesn't.
     long long result = 0;
     while (*p >= '0' && *p <= '9') {
         const int digit = *p - '0';

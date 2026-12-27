@@ -13,7 +13,6 @@ Proposed for it, not agreed: what the comments say, and which only repeat the do
 - Check names: batch 14 alone took what the tests print, at the user's request; the labels of the harness's runs stayed, as each names its expected file.
 - Left out: `tests/expected/`, as its words are those of `egpuctl/src/texts.h`, the simulator, the fake programs and the harness, which batches 1, 9 and 11 cover, and `tests/fakesystem/supported-clocks.csv`, which is numbers.
 - The second reading: each sentence is checked against the code it describes, as about half of what the first missed in batch 1 were wrong facts in clear sentences.
-- Under "Second", a file's name says that it alone is read again so far.
 
 | Batch | What it covers | KB | First | Second |
 | --- | --- | --- | --- | --- |
@@ -22,7 +21,7 @@ Proposed for it, not agreed: what the comments say, and which only repeat the do
 | 3 | In `docs/`: `helper/`, `commands/`, `build/`, `testing/`, `tray/` | 137 | Yes | Yes |
 | 4 | `lock.*`, `link.*`, `clock.*`, `nvidia.*`, `kmsg.*`, `signals.*`, `runlock.*`, with their unit tests and fuzz targets | 170 | Yes | Yes |
 | 5 | `pcie.*`, `pcie_regs.h`, `egpu.*`, `sysfs.*`, with theirs and their drivers | 174 | Yes | Yes |
-| 6 | `record.*`, `json.*`, `output.*`, with theirs and the output driver | 205 | Yes | `record.h` |
+| 6 | `record.*`, `json.*`, `output.*`, with theirs and the output driver | 205 | Yes | Yes |
 | 7 | `args.*`, `main.c`, `exit_codes.h`, `status.*`, `blocks.*`, `files.*`, `grub.*`, `host.*`, `program.*` | 163 | Yes | |
 | 8 | The unit tests and fuzz targets of batch 7, and the rest of `tests/unit/` and `tests/fuzz/` | 186 | Yes | |
 | 9 | `tests/fakesystem/`, `tests/testlib.py` | 141 | Yes | |

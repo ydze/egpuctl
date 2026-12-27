@@ -10,10 +10,11 @@
  * failure, once it has got to step 1; link --unlock writes it once it has unlocked the link; clock
  * at its end, success or failure, once it has asked nvidia-smi to change a clock. A run that stops
  * before then leaves the record as it was, and has changed nothing, unless it is an unlock that got
- * to the port alone and couldn't put it back. status reads both and checks that they still apply,
- * and the tray reads them too. /run is emptied at every boot, so a record is always of this boot.
- * The records are needed so that status and the tray can tell what was done to the link and the
- * clocks in this boot, and whether it still holds.
+ * to the port alone and couldn't put it back. A run that a signal ends, such as SIGKILL, or Ctrl+C
+ * where link --lock doesn't hold it, leaves the record as it was too, whatever it had changed.
+ * status reads both and checks that they still apply, and the tray reads them too. /run is emptied
+ * at every boot, so a record is always of this boot. The records are needed so that status and the
+ * tray can tell what was done to the link and the clocks in this boot, and whether it still holds.
  *
  * @par The lock record of link --lock
  * @verbatim
@@ -202,8 +203,8 @@ enum record_verdict {
     /** The GPU went away, or came back with a new sysfs inode. */
     RECORD_GPU_CHANGED,
     /**
-     * The same GPU, but Link Control 2 of the port or the GPU no longer holds the lock: a reset,
-     * or the driver changed it.
+     * The same GPU, but Link Control 2 of the port or the GPU no longer holds the lock, as after a
+     * reset or where the driver changed it, or can't be read.
      */
     RECORD_LNKCTL2_CHANGED,
 };

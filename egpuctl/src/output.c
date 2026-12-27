@@ -47,7 +47,7 @@ static constexpr unsigned SYNC_LIMIT = 60;
 /** @brief Whether to print JSON lines (--json) instead of messages for the terminal. */
 static bool json_mode;
 
-/** @brief The formatted text of a step, information, warning or success. */
+/** @brief The formatted text of a step, information, warning, closing text or success. */
 static char message[OUTPUT_MESSAGE_SIZE];
 
 /** @brief The formatted text of a failure, apart, so that the hook's warnings don't replace it. */
@@ -163,9 +163,9 @@ void output_init(bool json)
 /**
  * @brief Formats a message into the shared buffer, as format_into() does.
  *
- * @details Formats into the buffer that steps, information, warnings and successes share. It is
- * needed because those messages are printed at once and never kept, so one buffer serves them
- * all; a failure has its own. It is used for every message but a failure.
+ * @details Formats into the buffer that steps, information, warnings, closing texts and successes
+ * share. It is needed because those messages are printed at once and never kept, so one buffer
+ * serves them all; a failure has its own. It is used for every message but a failure.
  *
  * @param[in] format  printf format of the message.
  * @param[in] ap      The format's arguments.
@@ -353,7 +353,7 @@ void output_fail(enum result_code code, const char *format, ...)
     const char *text = format_into(failure, format, ap);
     va_end(ap);
 
-    // Cleared before it runs, so it runs once, even if it fails after all
+    // Cleared before it runs, so it runs once, even if it fails after all.
     void (*hook)(enum result_code, const char *) = fail_hook;
     fail_hook = nullptr;
     if (hook != nullptr && !finished) {

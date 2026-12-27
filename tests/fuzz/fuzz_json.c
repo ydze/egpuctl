@@ -4,17 +4,17 @@
  * list of things to add, against a model with escapes of its own.
  *
  * @details The reader reads the input as one flat object. A member it gives has a name of the form
- * json.h describes and a string of bytes 0x01 to 0x7f. If the object reads to its end, the
- * writer writes its members back, and they must read back the same; and since json.c's escapes
- * are the only ones the reader takes, the writer must give the input back byte for byte, without
- * its line break, unless it held json.c's escape for a byte outside ASCII (U+FFFD), which reads as
- * '?'. The writer gets the input as a list of things to add, strings and numbers of its bytes,
- * objects and arrays, some where they can't go. A model written here builds the line they must
- * give, with escapes of its own: json_end() must succeed exactly when the model's line is valid
- * and fits JSON_SIZE, and then give it byte for byte. A flat object it wrote must read back as
- * written, each byte outside ASCII as '?', unless a string is longer than the reader keeps. It is
- * needed because every line --json prints and every record is written by json.c, and every record
- * read back through it, so a text no test thought of must neither overrun a buffer, nor give
+ * json.h describes and a string of bytes 0x01 to 0x7f. If the object reads to its end, and fits
+ * JSON_SIZE once the writer has written its members back, they must read back the same; and since
+ * json.c's escapes are the only ones the reader takes, the writer must give the input back byte for
+ * byte, without its line break, unless it held json.c's escape for a byte outside ASCII (U+FFFD),
+ * which reads as '?'. The writer gets the input as a list of things to add, strings and numbers of
+ * its bytes, objects and arrays, some where they can't go. A model written here builds the line
+ * they must give, with escapes of its own: json_end() must succeed exactly when the model's line is
+ * valid and fits JSON_SIZE, and then give it byte for byte. A flat object it wrote must read back
+ * as written, each byte outside ASCII as '?', unless a string is longer than the reader keeps. It
+ * is needed because every line --json prints and every record is written by json.c, and every
+ * record read back through it, so a text no test thought of must neither overrun a buffer, nor give
  * invalid JSON, nor read wrong (C2, C5). It runs in the test fuzz and in tools/fuzz.sh, as fuzz.h
  * says.
  *

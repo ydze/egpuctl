@@ -9,7 +9,7 @@
  * leaves the record empty, every member of it to the last byte of each array; one it takes keeps
  * every rule of the format (record.h, docs/interface/lock-record.md and
  * docs/interface/clock-record.md), and the formatter writes it as a line that reads back the same.
- * Then the input gives the members of a record that link, or clock, could write, as it fills them:
+ * Then the input gives the members of a record of that format, filled as link or clock fills them:
  * the formatter must write every such record, and the parser read it back as written, with each
  * control code of its text but the line break, and each byte outside ASCII, as '?'. It is needed
  * because status and the tray decide from these records what was done to the link and the clocks in
@@ -125,11 +125,11 @@ static const char printable[] = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLM
 }
 
 /**
- * @brief Checks a text as the records keep it: shorter than @p size, with no control code but the
- * line break.
+ * @brief Checks a text as the records keep it: shorter than @p size, of printable ASCII and line
+ * breaks alone.
  *
- * @details It is needed because the tray shows the text as it is. It is used by check_rules() and
- * check_clock_rules().
+ * @details It is needed because status and the tray show the text as it is. It is used by
+ * check_rules() and check_clock_rules().
  *
  * @param[in] text  The text.
  * @param[in] size  The size of its array.
@@ -150,8 +150,8 @@ static void check_text(const char *text, size_t size)
  * together, and Link Control 2 only with them, and always in the record of a run that succeeded; an
  * unlock's record has neither GEN nor CLOCKS and is of an unlock that succeeded; any other has a
  * GEN, and "none" as its CLOCKS; ok exactly when the code is done; and the text as check_text()
- * checks it. It is needed so that whatever the parser takes is a record egpuctl could have written.
- * It is used by check_parse().
+ * checks it. It is needed so that whatever the parser takes is a record of the format, whole and
+ * with every value in its range. It is used by check_parse().
  *
  * @param[in] r  The record.
  */
@@ -247,8 +247,8 @@ static void check_parse(const char *text)
  * @details The version and the code are words; the times and the inode are not negative; the GPU
  * is an address; the clocks are "low", with a memory and a graphics clock in range, or "none",
  * without them; ok exactly when the code is done; and the text as check_text() checks it. It is
- * needed so that whatever the parser takes is a record clock could have written. It is used by
- * check_clock_parse().
+ * needed so that whatever the parser takes is a record of the format, whole and with every value in
+ * its range. It is used by check_clock_parse().
  *
  * @param[in] r  The record.
  */
@@ -290,7 +290,7 @@ static void check_clock_parse(const char *text)
     FUZZ_CHECK(clock_record_parse(json.text, &clock_again) && clock_same(&clock_record, &clock_again));
 }
 
-// ---- a record as the lock writes one, from the input's bytes
+// ---- a record as link writes one, from the input's bytes
 
 /** @brief The input, read byte by byte into a record's members. */
 struct bytes {
@@ -454,11 +454,11 @@ static void clean(char *text)
  * @brief Checks a lock record made from the input as link fills one: it is written, and read
  * back as written.
  *
- * @details The flags byte decides what comes together: the GPU's members, then Link Control 2
- * with them, then success with that, then whether it is an unlock's record, which only an unlock
- * that succeeded writes. A failure's code is never done. It is needed because link writes every
- * record through record_format(), and a record it wrote must always read back. It runs for each
- * input, after check_clock_parse().
+ * @details The flags byte decides what comes together: the GPU's members, which link always writes
+ * but the format allows a record without, then Link Control 2 with them, then success with that,
+ * then whether it is an unlock's record, which only an unlock that succeeded writes. A failure's
+ * code is never done. It is needed because link writes every record through record_format(), and a
+ * record it wrote must always read back. It runs for each input, after check_clock_parse().
  *
  * @param[in] data  The input.
  * @param[in] size  Its size in bytes.

@@ -1,12 +1,12 @@
 /**
  * @file test_json.c
  * @brief Unit test of json.c: the writer's members, nesting, escapes, size limit and overflow; then
- * the reader, on what the writer writes and on everything else.
+ * the reader, on what the writer writes and on what it doesn't.
  *
  * @details Writes objects with every kind of member, every escape and every byte, nested as deep as
  * the writer goes and a level deeper, as long as the longest line that fits and a byte longer, and
  * members where they can't go, each of which must mark the object as failed; then reads back
- * lines as the writer writes them, every form it doesn't write, the longest name and string kept
+ * lines as the writer writes them, many forms it doesn't write, the longest name and string kept
  * and ones a byte longer, and every byte the writer can be given. It is needed because every result
  * line and every record egpuctl writes goes through the writer, and the tray, status and the
  * records depend on lines that are whole and valid; and because the reader reads the records in
@@ -367,10 +367,12 @@ int main(void)
     // A printable character, which json.c writes as it is.
     READ("{\"a\":\"\\u0020\"}", "error");
     READ("{\"a\":\"\\u0041\"}", "error");
+    // A character outside ASCII, whose bytes json.c writes as U+FFFD.
     READ("{\"a\":\"\\u00e4\"}", "error");
     // json.c's hex digits are lowercase.
     READ("{\"a\":\"\\u001F\"}", "error");
     READ("{\"a\":\"\\uFFFD\"}", "error");
+    // Too few digits, and a code json.c never writes.
     READ("{\"a\":\"\\u00\"}", "error");
     READ("{\"a\":\"\\u0\"}", "error");
     READ("{\"a\":\"\\u\"}", "error");

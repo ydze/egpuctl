@@ -2,12 +2,13 @@
  * @file output.h
  * @brief egpuctl's messages: on the terminal, in the journal, and as JSON lines.
  *
- * @details Prints a command's steps, information, warnings, failure and result, each on the
- * terminal, or with --json as one JSON object per line on stdout, and each into the journal (R5).
- * One place for every message is needed so that the terminal has one look, the tray gets a
- * stream it can read line by line, and the journal keeps the record of every run, even one whose
- * reader went away. It is used by every command, from output_init() at its start to its result
- * at its end.
+ * @details Prints a command's steps, information, warnings and failure, each on the terminal, or
+ * with --json as one JSON object per line on stdout, and each into the journal (R5); the result of
+ * a success is a line of --json alone. One place for every message is needed so that the terminal
+ * has one look, the tray gets a stream it can read line by line, and the journal keeps the record
+ * of every run, even one whose reader went away. It is used by every command, from output_init()
+ * at its start to its result at its end, but for help, and version without --json, which print
+ * their text in main.c.
  *
  * @par On the terminal
  * The four kinds of message, where BULLET is TXT_OUTPUT_BULLET, a bullet and a space:
@@ -51,9 +52,9 @@
 /**
  * @brief The code in the result line: done, or why the command stopped.
  *
- * @details One code for each way a command can stop; the comment on each quotes its message, or the
- * main one where there are several. A code may be added, but a name never changes once it is out,
- * as the tray acts on the names.
+ * @details One code for each reason a command can stop for; the comment on each quotes its message,
+ * or the main ones of several, or says when it is given. A code may be added, but a name never
+ * changes once it is out, as the tray acts on the names.
  */
 enum result_code {
     /** done. */
@@ -166,7 +167,8 @@ constexpr size_t OUTPUT_MESSAGE_SIZE = 2048;
  * SIGPIPE, and opens the journal with the tag egpuctl and the facility user. Line buffering is
  * needed so that the tray gets each JSON line at once and a terminal shows stdout and stderr in
  * order; ignoring SIGPIPE so that a reader that goes away makes writes fail instead of ending
- * egpuctl mid-run (R2). It is used once in every call of egpuctl, before anything is printed.
+ * egpuctl mid-run (R2). It is used once in every call of egpuctl, right after the command line is
+ * parsed.
  *
  * @param[in] json  Whether to print JSON lines (--json) instead of messages for the terminal.
  */
