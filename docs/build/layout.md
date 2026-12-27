@@ -26,7 +26,7 @@ With the tray come `egpuctl-tray/`, the C++23 tray, and in `packaging/` `egpuctl
 - `tests/unit/`: the unit tests in C, and small driver programs for the checks.
 - `tests/fuzz/`: the fuzz targets (`fuzz_*.c`, `tests/fuzz/fuzz.h`), one for each source file with parsers, and one for the register reader; `tests/fuzz/replay.c`, their `main()` without libFuzzer; `tests/fuzz/seeds.py`, their seeds from the reference; `tests/fuzz/fake_device.py`, `fuzz_pcie`'s fake system.
 - `check_*.py`: the checks of the program, such as `tests/check_status.py`; `tests/check_harness.py`, which compares egpuctl's runs on the hardware simulator with `tests/expected/`; `tests/check_fuzz.py`, which runs the fuzz targets, replayed or with libFuzzer; `tests/check_package.py`, which checks the package file for `tools/package.sh`.
-- `tests/testlib.py`: what the checks share, running a program on the fake system and reporting each check.
+- `tests/testlib.py`: what the checks share, running a program on the fake system, many at once where a script asks for it, and reporting each check.
 - `tests/texts.py`: every text of texts.h the checks compare, as they expect it.
 - `tests/expected/`: the harness's expected files, one per check.
 - `tests/.clang-tidy`: the checks the tests leave out.

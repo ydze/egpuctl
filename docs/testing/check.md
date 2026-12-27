@@ -8,8 +8,10 @@ What `./tools/check.sh` runs, the sanitizers and the analyzers among it, and the
     1. `tools/check_docs.py` (`docs/testing/check-docs.md`) on `egpuctl/src`, `tools/`, `packaging/PKGBUILD`, `tests/` (`testlib.py` and the checks), `tests/unit`, `tests/fuzz` and `tests/fakesystem`.
     2. `tools/check_brief.py` on the brief: CLAUDE.md, `docs/`, `.claude/rules/` and `.claude/skills/` (`.claude/rules/docs.md`).
     3. The analyze build, from clean.
-    4. The dev, sanitize and release workflows: each configures, builds and runs every test.
+    4. The dev, sanitize and release presets: each configured and built, one after another, then every test on the three builds at the same time.
 - Logs go to `build/logs/`; it prints a line for each check as it finishes, and a last one that sums up.
+- Time: about 75 s when little needs building, 60 s of it the tests (`docs/testing/parallel.md`).
+- Not chosen: a way to run only some of the checks, as a step needs them all, and `ctest` runs one test alone.
 
 ## Sanitizers and analyzers
 

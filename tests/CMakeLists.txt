@@ -59,6 +59,10 @@ add_test(NAME programs COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE
 # egpuctl status on fake systems, with its lock record and clock record, the block's check, and
 # its JSON.
 add_test(NAME status COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_status.py $<TARGET_FILE:egpuctl>)
+# The cores it keeps busy, as its runs go on side by side (testlib.py), so that CTest starts no more
+# beside it than the computer can run; and only once the harness is done, whose time limits would
+# fail a good build on a busy computer. The same holds for lock and fuzz.
+set_tests_properties(status PROPERTIES PROCESSORS 8 DEPENDS harness)
 
 # egpuctl clock --lock and --unlock on fake systems: the checks before nvidia-smi, the driver's
 # list of clocks, the calls, the plans, which change nothing, the run lock (H7) and the clock
@@ -77,10 +81,15 @@ add_test(NAME blocks COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_D
 # egpuctl link --lock on fake systems: its checks and five steps, link --plan lock's plan of
 # every write, which changes nothing, the run lock (H7) and the lock record.
 add_test(NAME lock COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_lock.py $<TARGET_FILE:egpuctl>)
+# The cores it keeps busy on average: most of its runs wait, but the first ones don't.
+set_tests_properties(lock PROPERTIES PROCESSORS 3 DEPENDS harness)
 
 # The harness: egpuctl on a simulated computer (fakesystem/hardware.py), each run against its
 # expected file in expected/: what it prints, logs, runs and writes, and every file afterwards.
 add_test(NAME harness COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_harness.py $<TARGET_FILE:egpuctl>)
+# It keeps 2 cores busy, its scenarios side by side, which mostly wait; the other 4 are kept free, so
+# that its time limits hold.
+set_tests_properties(harness PROPERTIES PROCESSORS 6)
 
 # The built program itself, in every build: its hardening (S7); that it clears the environment and
 # never reads it (S2, S5); that it runs programs only through pidfd_spawn() (S4); and that its
@@ -102,8 +111,16 @@ foreach(name IN ITEMS args egpu grub host json kmsg nvidia pcie record sysfs)
     endif()
 endforeach()
 
+# With the analyzers, fuzz_args.c alone gets less room from GCC's (EGPUCTL_ANALYZER_LESS_ROOM in the
+# top CMakeLists.txt).
+if(EGPUCTL_ANALYZE)
+    set_source_files_properties(fuzz/fuzz_args.c PROPERTIES COMPILE_OPTIONS "${EGPUCTL_ANALYZER_LESS_ROOM}")
+endif()
+
 # Every fuzz target (fuzz/fuzz_*.c) on its seeds and on inputs made from them (fuzz/replay.c);
 # tools/fuzz.sh runs them with libFuzzer instead.
 if(NOT EGPUCTL_FUZZ)
     add_test(NAME fuzz COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_fuzz.py $<TARGET_FILE_DIR:fuzz_args>)
+    # The cores it keeps busy on average: every target runs at once, but most are soon done.
+    set_tests_properties(fuzz PROPERTIES PROCESSORS 3 DEPENDS harness)
 endif()

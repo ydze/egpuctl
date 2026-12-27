@@ -120,7 +120,10 @@
         {
             "$comment": [
                 "What every test preset shares: a failed test's output is shown, finding no tests",
-                "is an error, and a test that runs over 300 seconds fails."
+                "is an error, and a test that runs over 300 seconds fails. Tests go on side by side,",
+                "on 8 cores in all, a third of the user's computer's 24, as tools/check.sh tests three",
+                "builds at once; a test that keeps more than one core busy counts as that many",
+                "(PROCESSORS in tests/CMakeLists.txt)."
             ],
             "name": "base",
             "hidden": true,
@@ -129,7 +132,8 @@
             },
             "execution": {
                 "noTestsAction": "error",
-                "timeout": 300
+                "timeout": 300,
+                "jobs": 8
             }
         },
         {

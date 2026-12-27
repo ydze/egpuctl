@@ -47,13 +47,19 @@ option(EGPUCTL_ANALYZE "Run GCC's analyzer and clang-tidy while building" OFF)
 # function, so that it gives up early in half as many of egpuctl's sources (docs/build/cmake.md).
 set(EGPUCTL_ANALYZER_FLAGS -fanalyzer --param=analyzer-bb-explosion-factor=50 --param=analyzer-max-enodes-per-program-point=32)
 
+# Half that room at each point of a function, for a source the analyzer would take far longer over
+# than over any other, and still not follow to the end (docs/build/cmake.md).
+set(EGPUCTL_ANALYZER_LESS_ROOM --param=analyzer-max-enodes-per-program-point=16)
+
 # With EGPUCTL_ANALYZE, clang-tidy runs on every C source before it is compiled, and a finding
 # stops the build (WarningsAsErrors in .clang-tidy).
 if(EGPUCTL_ANALYZE)
     # clang-tidy itself; configuring stops if it isn't installed.
     find_program(CLANG_TIDY clang-tidy REQUIRED)
-    # clang-tidy gets GCC's command line, minus the analyzer's flags, which clang doesn't know.
-    list(TRANSFORM EGPUCTL_ANALYZER_FLAGS PREPEND "--removed-arg=" OUTPUT_VARIABLE removed)
+    # Every flag of the analyzer a source can have.
+    set(removed ${EGPUCTL_ANALYZER_FLAGS} ${EGPUCTL_ANALYZER_LESS_ROOM})
+    # clang-tidy gets GCC's command line, minus those flags, which clang doesn't know.
+    list(TRANSFORM removed PREPEND "--removed-arg=")
     # And clang's checks of the Doxygen comments, which .clang-tidy turns into findings.
     set(documentation --extra-arg=-Wdocumentation --extra-arg=-Wdocumentation-pedantic --extra-arg=-Wdocumentation-unknown-command)
     # The command CMake runs on each C source: clang-tidy with both.

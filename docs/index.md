@@ -89,6 +89,7 @@ The brief replaces the planning conversations of Oct–Nov 2026 and the original
 | `docs/testing/fake-programs.md` | The fake programs: program.sh, the fakes that do more (systemctl, update-grub, modprobe's `--show-depends`), the tests' own programs, the `lock` test's stand-ins | When a step runs a program, or changes what one is asked |
 | `docs/testing/hardening.md` | The `hardening` test: what every build must be (S1, S2, S4, S5, S7) | When a step changes the build's flags, the libraries, the environment or how programs start |
 | `docs/testing/check.md` | What `./tools/check.sh` runs, in order; the sanitizers and the analyzers; deliberate faults | When a step changes check.sh or the checks a step must pass |
+| `docs/testing/parallel.md` | Tests side by side: why they can be, the runs in a script, the tests on a build and the three builds, the cores each test counts for, the rules for a script whose runs go on side by side | When a step adds a slow test, changes `tests/testlib.py`, or a time check fails only under load |
 | `docs/testing/check-docs.md` | What `tools/check_docs.py` checks, in every language and in C, Python and bash | When a step changes check_docs.py, or a rule it checks |
 | `docs/testing/fuzzing.md` | Fuzzing: when `./tools/fuzz.sh` runs, the two builds, the `fuzz` test, the seeds | When a step changes a parser or the register reader |
 | `docs/testing/fuzz-targets.md` | Each fuzz target and the naive version it is checked against | When a step changes a parser, the register reader or a fuzz target |

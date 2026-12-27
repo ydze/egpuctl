@@ -16,6 +16,8 @@ NVIDIA driver 620's softdeps and the softdep file, or as a scenario says. The cl
 every state it can be in, and the unlock's record. Last, R2: status finishes even when nobody
 reads its output.
 
+The scenarios go on side by side (testlib.py), as most of their time goes to starting programs.
+
 Usage: check_status.py EGPUCTL
 
 EGPUCTL is the egpuctl built. It prints one line per check, then a last line that sums up. Exits
@@ -32,7 +34,7 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 # testlib is in tests/, which the line above puts on the path.
-from testlib import check, fail, finish, ok, result, run
+from testlib import check, fail, finish, heading, ok, result, run, settle, side_by_side
 # texts too: the texts egpuctl shows, as the tests expect them.
 import texts
 # testlib puts tests/fakesystem, where fakesys is, on the path.
@@ -436,8 +438,8 @@ def expected(events, json_mode, fails, data_):
 def scenario(name, build, events, data_=None, fails=None, calls=CHECKED, args=(), prefix=()):
     """Runs status on a fake system, on the terminal and with --json, and checks what it did.
 
-    It is needed so that every state is checked alike, in both modes. It is used for every
-    state.
+    The two runs go on side by side with the script's other scenarios. It is needed so that every
+    state is checked alike, in both modes. It is used for every state.
 
     Args:
         name: the check, as one line.
@@ -449,13 +451,19 @@ def scenario(name, build, events, data_=None, fails=None, calls=CHECKED, args=()
         args: its arguments after status, such as ("--gpu", GPU).
         prefix: a command to run egpuctl through.
     """
-    with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
-        system = fakesys.FakeSystem(os.path.join(folder, "root"))
-        build(system)
-        for json_mode in (False, True):
-            out, err, journal = expected(events, json_mode, fails, data_)
-            command = [*prefix, egpuctl, "status", *args] + (["--json"] if json_mode else [])
-            check(f"{name}{', --json' if json_mode else ''}", command, 1 if fails else 0, out, err, journal, root=system.root, calls=list(calls) + (SYNC if fails else []))
+    def both():
+        """Runs status in both modes on one fresh system, and checks each run.
+
+        It is needed as the work of one thread. It is used once per scenario.
+        """
+        with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
+            system = fakesys.FakeSystem(os.path.join(folder, "root"))
+            build(system)
+            for json_mode in (False, True):
+                out, err, journal = expected(events, json_mode, fails, data_)
+                command = [*prefix, egpuctl, "status", *args] + (["--json"] if json_mode else [])
+                check(f"{name}{', --json' if json_mode else ''}", command, 1 if fails else 0, out, err, journal, root=system.root, calls=list(calls) + (SYNC if fails else []))
+    side_by_side(name, both)
 
 
 def printing(text):
@@ -521,7 +529,7 @@ def with_record(locked=True, driver=False, inode=0, **changes):
 
 # ---- the scenarios
 
-print("== the preflight: root, then kernel lockdown")
+heading("the preflight: root, then kernel lockdown")
 scenario("not root", fakesys.reference, [], fails=("not-root", texts.PREFLIGHT_NOT_ROOT), calls=(), prefix=("/usr/bin/unshare", "--map-user=1000", "--map-group=1000"))
 for mode in ("integrity", "confidentiality"):
     def locked_down(system, mode=mode):
@@ -553,12 +561,14 @@ def no_lockdown_file(system):
 
 scenario("no lockdown file: nothing stops it", no_lockdown_file, READY, data())
 
-print("== the reference: ready to lock, locked without a record or by egpuctl, and the driver loaded without the lock")
+heading("the reference: ready to lock, locked without a record or by egpuctl, and the driver loaded without the lock")
 scenario("ready to lock", fakesys.reference, READY, data())
 scenario("--gpu the eGPU", fakesys.reference, READY, data(), args=("--gpu", GPU))
 # The run locks taken, as another egpuctl would hold them, until the scenario has run.
 held = []
 scenario("while another egpuctl holds the run lock (H7): the same output, as status takes none", lambda system: (fakesys.reference(system), held.append(system.hold_run_lock())), READY, data())
+# Only once its runs are over: closed earlier, a lock would no longer be held during them.
+settle()
 for holder in held:
     holder.close()
 scenario("locked without a record, the driver loaded: nvidia-smi's numbers", locked_reference, lock(info(NO_RECORD)) + blocks(driver=True) + link_state(LOCKED_LINES) + smi_lines(f"{SMI_HEADER}\n{SMI_VALUES}"), data(driver=True, ports=LOCKED_PORTS, nvidia=NUMBERS), calls=(*CHECKED, SMI))
@@ -608,16 +618,16 @@ def port_link_down(system):
     system.patch_config(PORT, LINK_STATUS, 2, 0x1044)
 
 
-print("== a GPU that doesn't answer: no nvidia-smi")
+heading("a GPU that doesn't answer: no nvidia-smi")
 scenario("the GPU reads as all ones", gpu_gone_silent, lock(info(NO_RECORD)) + blocks(driver=True) + link_state(link_lines(port=LOCKED, gpu=texts.PCIE_LNKCTL2_UNREADABLE, now=texts.PCIE_LINK_UNREADABLE, gpu_max=texts.PCIE_SPEED_UNKNOWN.format(value=0), gpu_aspm=texts.PCIE_ASPM_UNREADABLE), answers=False) + [warn(NOT_ANSWERING)], data(driver=True, answers=False, link=dict(speed=None, width=None, gpu_max_speed=None, port_max_speed=4), ports=(PORT_LOCKED, dict(address=GPU, target_speed=None, autonomous=None, aspm=None, l1ss=None))))
 scenario("the port reports its link down", port_link_down, lock(info(NO_RECORD)) + blocks(driver=True) + link_state(LOCKED_LINES, answers=False) + [warn(NOT_ANSWERING)], data(driver=True, answers=False, ports=LOCKED_PORTS))
 
-print("== no box: the failure, after the lines of the driver autoload blocks")
+heading("no box: the failure, after the lines of the driver autoload blocks")
 scenario("no box", lambda s: fakesys.reference(s, box=False), lock(info(NO_RECORD)) + blocks(), fails=NO_GPU)
 scenario("no box, --gpu", lambda s: fakesys.reference(s, box=False), lock(info(NO_RECORD)) + blocks(), fails=("gpu-not-found", texts.EGPU_NOT_FOUND.format(address=GPU)), args=("--gpu", GPU))
 scenario("no box, the driver loaded", lambda s: fakesys.reference(s, box=False, driver=True), lock(info(NO_RECORD)) + blocks(driver=True), fails=NO_GPU)
 
-print("== the lock record: what the last run in this boot did, and whether it still applies")
+heading("the lock record: what the last run in this boot did, and whether it still applies")
 scenario("it applies", with_record(), lock(info(RECORDED), info(APPLIES)) + blocks() + link_state(LOCKED_LINES), data(lock=lock_data("applies"), ports=LOCKED_PORTS))
 scenario("a member it doesn't know is passed over", with_record(later=1), lock(info(RECORDED), info(APPLIES)) + blocks() + link_state(LOCKED_LINES), data(lock=lock_data("applies"), ports=LOCKED_PORTS))
 scenario("the run failed", with_record(locked=False, ok=False, code="gpu-lost-after-retrain", text=FAILED_TEXT), lock(warn(texts.RECORD_FAILED.format(uptime=754, text=FAILED_TEXT))) + blocks() + link_state(), data(lock=lock_data("failed", ok=False, code="gpu-lost-after-retrain", text=FAILED_TEXT)))
@@ -676,7 +686,7 @@ scenario("the GPU's Link Control 2 reads as all ones", lambda s: gpu_reset(s, 0x
 scenario("the port's Link Control 2 doesn't hold the lock", with_record(locked=False), lock(info(RECORDED), warn(lnkctl2_changed(PORT, PORT_TARGET))) + blocks() + link_state(), data(lock=lock_data("lost")))
 scenario("a lock's record with its action", with_record(action="lock"), lock(info(RECORDED), info(APPLIES)) + blocks() + link_state(LOCKED_LINES), data(lock=lock_data("applies"), ports=LOCKED_PORTS))
 
-print("== the unlock's record: the last link command unlocked the link")
+heading("the unlock's record: the last link command unlocked the link")
 # What status says of the unlock's record, as fakesys.unlock_record() writes it.
 UNLOCKED = texts.RECORD_DONE.format(text=fakesys.UNLOCKED_TEXT, uptime=1903)
 
@@ -728,7 +738,7 @@ scenario("unlocked, then locked without a record: Link Control 2 shows it", with
 scenario("unlocked, then the driver loaded: no nvidia-smi", with_unlock_record(driver=True), lock(info(UNLOCKED)) + blocks(driver=True) + link_state() + [warn(NOT_LOCKED)], data(lock=unlock_data(), driver=True))
 scenario("unlocked, and the GPU has gone", with_unlock_record(box=False), lock(info(UNLOCKED)) + blocks(), fails=NO_GPU)
 
-print("== lock records egpuctl can't read")
+heading("lock records egpuctl can't read")
 # A good lock record, which the records below change.
 GOOD = fakesys.record()
 # Each record status can't read, with what is wrong with it.
@@ -801,7 +811,7 @@ def record_folder(system):
 for name, build in (("a link to a good record", record_link), ("a folder", record_folder)):
     scenario(f"a record that is {name}", build, lock(warn(UNREADABLE)) + blocks() + link_state(LOCKED_LINES), data(lock=dict(state="unreadable"), ports=LOCKED_PORTS))
 
-print("== the clock record: what the last clock command in this boot set")
+heading("the clock record: what the last clock command in this boot set")
 # The text of the record of clock --lock low that succeeded.
 LOW_TEXT = "Clocks locked low: memory 405 MHz, graphics 180 MHz"
 
@@ -926,7 +936,7 @@ def clock_record_link(system):
 
 scenario("a clock record that is a link to a good one", clock_record_link, lock(info(RECORDED), info(APPLIES), warn(CLOCK_UNREADABLE)) + LOCKED_STATUS, data(**LOCKED_DATA, clock=dict(state="unreadable")), calls=(*CHECKED, SMI))
 
-print("== supergfxd, as systemctl reports it: enabled, or running")
+heading("supergfxd, as systemctl reports it: enabled, or running")
 
 
 def services(enabled=(), active=(), installed=True):
@@ -964,7 +974,7 @@ scenario("supergfxd running, not enabled", services(active=["supergfxd.service"]
 scenario("another service enabled", services(enabled=["nvidia-powerd.service"]), READY, data())
 scenario("no systemctl: no systemd to run supergfxd, no warning", services(installed=False), READY, data(), calls=SHOW)
 
-print("== the driver autoload blocks: the boot blacklist on the command line, and the block file")
+heading("the driver autoload blocks: the boot blacklist on the command line, and the block file")
 
 
 def cmdline(text):
@@ -1072,7 +1082,7 @@ for name, build, active, checked, works, calls in (
 ):
     scenario(name, build, lock(info(NO_RECORD)) + blocks(block=active, checked=checked) + link_state(), data(block=active, works=works), calls=calls)
 
-print("== whether the block works, as modprobe --show-depends shows it")
+heading("whether the block works, as modprobe --show-depends shows it")
 
 
 def changed(*changes, driver=False):
@@ -1166,7 +1176,7 @@ for name, build, checked, works, calls in (
 
 scenario("the boot of Nov 28: the driver 620 loaded at boot, past the block", changed(driver_620(), driver=True), lock(info(NO_RECORD)) + blocks(driver=True, checked=NVIDIA_SKIPPED) + link_state() + [warn(NOT_LOCKED)], data(driver=True, works=False), calls=CHECKED[:3])
 
-print("== nvidia-smi: what it prints, line by line, and its values for the JSON")
+heading("nvidia-smi: what it prints, line by line, and its values for the JSON")
 # What status shows on the reference locked without a record, the driver loaded, before nvidia-smi's
 # lines.
 LOCKED_EVENTS = lock(info(NO_RECORD)) + blocks(driver=True) + link_state(LOCKED_LINES)
@@ -1203,7 +1213,7 @@ def no_smi(system):
 
 scenario("nvidia-smi not installed: nothing said", no_smi, LOCKED_EVENTS, data(driver=True, ports=LOCKED_PORTS))
 
-print("== R2: nobody reads stdout; status still finishes, logs everything and exits with 0")
+heading("R2: nobody reads stdout; status still finishes, logs everything and exits with 0")
 with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
     system = fakesys.FakeSystem(os.path.join(folder, "root"))
     fakesys.reference(system)

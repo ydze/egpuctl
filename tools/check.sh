@@ -2,12 +2,11 @@
 # Runs every check a development step must pass before it is called done.
 #
 # It checks the documentation comments and the layout of the sources, and the brief, builds the
-# analyze preset from clean, so GCC's analyzer and clang-tidy see every source, then runs the
-# dev, sanitize and release workflows, each of which configures, builds and runs every test. It
-# is needed because a step is done only when all of them pass (.claude/skills/step/SKILL.md), and
-# running each by hand, with its own command and log, is slow and easy to get wrong. It runs at
-# the end of every step, before the step is shown for review, and after any change that needs
-# checking.
+# analyze preset from clean, so GCC's analyzer and clang-tidy see every source, then builds the
+# dev, sanitize and release presets and runs every test on all three at once. It is needed because
+# a step is done only when all of them pass (.claude/skills/step/SKILL.md), and running each by
+# hand, with its own command and log, is slow and easy to get wrong. It runs at the end of every
+# step, before the step is shown for review, and after any change that needs checking.
 #
 # The checks, in the order they run:
 #
@@ -20,8 +19,8 @@
 #   analyze    the analyze preset, built from clean, so GCC's analyzer and clang-tidy see
 #              every source (also after a change to .clang-tidy, which isn't a build input),
 #              and clang checks the Doxygen comments
-#   dev        the dev, sanitize and release workflows: configure, build, and all the tests
-#   sanitize
+#   dev        the dev, sanitize and release presets: each configured and built, one after
+#   sanitize   another, and then all the tests on the three builds at the same time
 #   release
 #
 # Usage: tools/check.sh
@@ -76,9 +75,25 @@ else
     report analyze 0 "$(grep -cE '(error|warning): ' build/logs/analyze.log) finding(s)"
 fi
 
+# Every build is done before a test starts: a build keeps every core busy, which would hold up the
+# tests that measure times.
+built=()
+for preset in dev sanitize release; do
+    cmake --preset "$preset" > "build/logs/$preset.log" 2>&1 && cmake --build --preset "$preset" >> "build/logs/$preset.log" 2>&1 && built+=("$preset")
+done
+
+# The process ID of the ctest on each build.
+declare -A running=()
+for preset in "${built[@]}"; do
+    # bash starts a job in the background with Ctrl+C ignored, so without the trap the tests would
+    # go on after a Ctrl+C had stopped this script.
+    (trap - INT QUIT; exec ctest --preset "$preset") >> "build/logs/$preset.log" 2>&1 &
+    running[$preset]=$!
+done
+
 for preset in dev sanitize release; do
     passed=0
-    cmake --workflow --preset "$preset" > "build/logs/$preset.log" 2>&1 && passed=1
+    [[ -v running[$preset] ]] && wait "${running[$preset]}" && passed=1
     tests=$(grep -E 'tests passed' "build/logs/$preset.log" | tail -n 1)
     report "$preset" "$passed" "${tests:-no tests ran}"
 done
