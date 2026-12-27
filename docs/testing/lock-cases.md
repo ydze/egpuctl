@@ -17,7 +17,7 @@ The cases of the `lock` test (`docs/testing/lock.md`) that lock, without `--plan
 - Step 5: persistence mode failing; neither udevadm nor nvidia-smi installed.
 - H7: a run while another egpuctl holds the lock, `busy`; a plan while it does, which runs as usual; `link --lock`, `system --prepare` and `system --restore` started from the fake udevadm while a run goes on, each `busy`.
 - The lock record: umask 077 and `/run/egpuctl` closed to others, both made right; the record a link, replaced; a folder where it goes, a warning and the run's own result.
-    - `/run/egpuctl` a link and the lock a link or a folder, which stop the run before anything; a record that a run stopping in its checks leaves as it was; status reading back a run's record, which applies, and a second run leaving it.
+    - `/run/egpuctl` a link and the run lock's file a link or a folder, which stop the run right after the preflight; a record that a run stopping in its checks leaves as it was; status reading back a run's record, which applies, and a second run leaving it.
 - The closing text, on a terminal (a pty), and never in the journal.
 - R4: the config files copied at each sync, which show the lock written and the retrain not yet at the first, and the second right before nvidia's modprobe.
 - R2 for a run as for a plan.
