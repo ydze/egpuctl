@@ -33,8 +33,8 @@
  *
  *   0000:02:00.0 CAP_EXP+30.w=0024:002f written 0024
  * @endverbatim
- * Exits with 0 once it has printed its lines, and with 2 on wrong usage, an address longer than a
- * PCI address, or a register egpuctl doesn't know.
+ * Exits with 0 once it has printed its lines, and with 2 where --write's arguments don't come in
+ * fours, an address is longer than a PCI address, or a register isn't one egpuctl knows.
  *
  * @see pcie.h
  *
@@ -240,7 +240,8 @@ static bool write_one(char *const args[static 4])
  * @param[in] argv  The addresses, or --write and groups of four.
  *
  * @retval 0  Every address was read, or every write made.
- * @retval 2  Wrong usage, an address too long, or a register egpuctl doesn't know.
+ * @retval 2  Arguments of --write not in fours, an address too long, or a register egpuctl doesn't
+ *            know.
  */
 int main(int argc, char *argv[])
 {

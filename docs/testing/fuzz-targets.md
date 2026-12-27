@@ -19,6 +19,6 @@ Each target of `tests/fuzz` (`docs/testing/fuzzing.md`) checks what egpuctl's co
 - `fuzz_grub`: the search and edits against `grep -F`, `grep -E`, sed and awk written again, the expression through regex.h, each edit into buffers with room, just enough and a byte short, and restore after prepare giving the file back.
     - And the menu's search, `files_contains()`, on the input as a file, which reads it 4 KiB at a time: it must find the parameters wherever they are, and the 8 bytes across the end of each chunk.
 - `fuzz_kmsg`: `kmsg_parse_line()` against a parser that finds the commas first, and the scanner, fed whole and in pieces of random sizes, against a naive search of the whole log.
-- `fuzz_pcie`: the register reader on the input as the fake device's config file, against a model of libpci 3.15's capability walk and pcie.c's rules, with the words for each register.
+- `fuzz_pcie`: the register reader on the input as the fake device's config file, against a model of libpci 3.15's capability walk and pcie.c's rules, with the port type, the speeds and the words pcie.c gives.
     - Then masked writes of the three registers egpuctl writes, and of Link Status, which it never writes, with the config file compared byte for byte after each (H2, H3).
     - It runs only on the fake system, through `fake_device.py`, and refuses to start where `/sys` isn't the fake one, which it knows by a marker file there and by its not being a sysfs.

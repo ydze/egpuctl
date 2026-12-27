@@ -4,12 +4,12 @@
  * path, and addresses joined for a message.
  *
  * @details Gives egpu_parse_path() the paths realpath() gives on the reference, paths whose parts
- * aren't all PCI addresses, paths realpath() never gives, the deepest path that fits, and one a
- * device deeper; then joins addresses with egpu_join(), to the longest list that fits its
- * buffer. It is needed because egpuctl finds the port above the GPU, and every device whose runtime
- * power management it turns off, from this path alone: an address read wrong, or a path cut
- * short, would make it write the registers of another device (C2). It runs as CTest's test egpu;
- * the check discover tests finding the eGPU itself, on fake systems.
+ * aren't all PCI addresses, paths realpath() never gives for a PCI device, the deepest path that
+ * fits, and one a device deeper; then joins addresses with egpu_join(), to the longest list that
+ * fits its buffer. It is needed because egpuctl finds the port above the GPU, and every link whose
+ * ASPM it turns off, from this path alone: an address read wrong, or a path cut short, would make
+ * it write the registers of another device (C2). It runs as CTest's test egpu; the check discover
+ * tests finding the eGPU itself, on fake systems.
  *
  * @see egpu.h
  *
@@ -40,7 +40,7 @@ static char text[EGPU_LIST_SIZE + 16];
  * then joins the path it found with egpu_join() and compares it with @p want, the addresses from
  * the GPU up, a space between each. A failure prints the path, what it got and what it wanted. It
  * is needed so that each case is one line of the test. It is used through PATH() for every path
- * the test gives.
+ * the test gives but the two deepest.
  *
  * @param[in] line     The test's line, which a failure names.
  * @param[in] path     The path to parse, as realpath() would give it.
@@ -84,7 +84,7 @@ int main(void)
 
     // The PCI path ends at the first part that isn't a full PCI address: a function 8, capitals,
     // a domain above ffff, a part too short, too long or with another separator, and an empty
-    // last part.
+    // last part. 1f.7, the last device and function a bus can have, still counts.
     PATH("/sys/devices/pci0000:00/0000:00:01.1/x/0000:03:00.0", true, "0000:03:00.0");
     PATH("/sys/devices/pci0000:00/0000:00:01.1/0000:03:1f.7", true, "0000:03:1f.7 0000:00:01.1");
     PATH("/sys/devices/pci0000:00/0000:00:01.1/0000:03:00.8", true, "");
@@ -96,7 +96,7 @@ int main(void)
     PATH("/sys/devices/pci0000:00/0000:00:01.1/0000-03:00.0", true, "");
     PATH("/sys/devices/pci0000:00/0000:00:01.1/", true, "");
 
-    // Paths realpath() never gives
+    // Paths realpath() never gives for a PCI device
     PATH("", true, "");
     PATH("/", true, "");
     PATH("/0000:03:00.0", true, "0000:03:00.0");

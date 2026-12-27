@@ -70,7 +70,10 @@ enum pcie_status {
      * is gone gives (H3); or its capability is malformed.
      */
     PCIE_UNREADABLE,
-    /** pcie_write() only: the register was read, but writing it failed. */
+    /**
+     * pcie_write() only: the register was read, but writing it failed; or it isn't one egpuctl
+     * writes, and was left alone.
+     */
     PCIE_WRITE_FAILED,
 };
 
@@ -150,8 +153,8 @@ void pcie_close(void);
  *
  * @details Masks @p value and shifts the result right past the zero bits below the mask; a mask
  * of 0 gives 0. It is needed to read the fields pcie_regs.h names, such as a Device/Port Type or
- * a link speed, without a shift written by hand at each use. It is used wherever a field of a
- * register is judged or shown.
+ * a link speed, without a shift written by hand at each use. It is used wherever a field's value
+ * is needed; whether any bit of a field is set is tested with the mask alone.
  *
  * @param[in] value  The register's value.
  * @param[in] mask   The field: one of the masks in pcie_regs.h.
@@ -228,7 +231,8 @@ void pcie_speed_text(char text[static PCIE_TEXT_SIZE], unsigned speed);
  *
  * @details Names the five types the path can hold; any other is "port type N". It is needed for
  * the message that stops link when the port above the GPU isn't a switch downstream port. It is
- * used in link's checks.
+ * used in link's checks, and when the target is checked again before a write, until the driver
+ * loads (H1).
  *
  * @param[out] text  Receives the words.
  * @param[in]  type  The Device/Port Type field.

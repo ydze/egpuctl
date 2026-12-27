@@ -10,7 +10,7 @@
  * needed because egpuctl decides from these values whether the link is locked, writes the lock
  * through these masks, and shows the registers in these words, which the user reads to tell
  * whether the lock holds: a constant or a word wrong here would be wrong everywhere. It runs as
- * CTest's test pcie; the check registers reads registers on fake systems.
+ * CTest's test pcie; the check registers reads and writes registers on fake systems.
  *
  * @see pcie.h
  * @see pcie_regs.h
@@ -30,8 +30,8 @@
 #include "pcie.h"
 #include "pcie_regs.h"
 
-// ---- pcie_regs.h agrees with libpci, whose header setpci's names come from. The compiler
-// checks these; a mismatch stops the build.
+// ---- pcie_regs.h agrees with libpci's header. The compiler checks these; a mismatch stops the
+// build.
 
 static_assert(PCIE_VENDOR_ID == PCI_VENDOR_ID);
 static_assert(PCIE_CAP_ID_PCI_EXPRESS == PCI_CAP_ID_EXP);
@@ -92,7 +92,7 @@ static char want[2 * PCIE_TEXT_SIZE];
 /** @brief The words for a speed, as write_speed() writes them. */
 static char speed[PCIE_TEXT_SIZE];
 
-/** @brief The length of the longest text pcie.c wrote, which must leave room in its buffer. */
+/** @brief The length of the longest words pcie.c wrote, which must leave room in their buffer. */
 static size_t longest;
 
 /**
@@ -100,7 +100,8 @@ static size_t longest;
  *
  * @details Writes the words for a speed with a name, or "unknown (N)" for any other value. It is
  * needed because pcie.c's words for a speed appear in the words for the link and for Link
- * Control 2 too. It is used for every speed the test gives.
+ * Control 2 too. It is used for every speed the test gives but the largest, whose words are written
+ * out where it is checked.
  *
  * @param[in] value  The speed field's value.
  */
@@ -118,7 +119,8 @@ static void write_speed(unsigned value)
  *
  * @details Counts one check for @p line, and if it failed prints the register's value with what
  * pcie.c wrote and what it should have. It is needed so that each check of the words is one line
- * of the test. It is used after each text pcie.c writes.
+ * of the test. It is used for all of pcie.c's words; CHECK() checks its values and writes in
+ * setpci's notation.
  *
  * @param[in] line   The test's line, which a failure names.
  * @param[in] what   The function checked, as a failure names it.
@@ -137,8 +139,8 @@ static void same(int line, const char *what, uint32_t value)
  * @brief Gives every bit outside @p mask set.
  *
  * @details It is needed because the words for a field must not depend on the register's other
- * bits: each value is checked again with them all set. It is used for every field whose words are
- * checked.
+ * bits: each value is checked again with them all set. It is used for each of pcie.c's functions
+ * that takes a whole register, not a field's value.
  *
  * @param[in] mask  The field's bits.
  *

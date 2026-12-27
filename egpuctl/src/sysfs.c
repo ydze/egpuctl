@@ -2,12 +2,13 @@
  * @file sysfs.c
  * @brief Implementation of sysfs.h: small files read and written with plain system calls.
  *
- * @details Implements sysfs.h with open(), fstat(), read(), write() and readlink(). A file is
- * opened with O_NOFOLLOW unless a link at the end of its path is to be followed, O_NONBLOCK so
- * that a FIFO can't make open() hang, and O_CLOEXEC so that no program egpuctl starts inherits
- * it. Keeping every check in this one file, the file's type, the buffer's size, a NUL inside a
- * value and a link at the end of a path, is needed so that a review finds them all and no caller
- * can skip one. It runs whenever egpuctl reads or writes one of these files.
+ * @details Implements sysfs.h with open(), fstat(), read() and write(), readlink(), stat() and
+ * lstat(). A file is opened with O_NOFOLLOW unless a link at the end of its path is to be followed,
+ * O_NONBLOCK so that a FIFO can't make open() hang, and O_CLOEXEC so that no program egpuctl starts
+ * inherits it. Keeping every check in this one file, the file's type, the buffer's size, a NUL
+ * inside a value and a link at the end of a path, is needed so that a review finds them all and no
+ * caller can skip one. It runs whenever egpuctl reads or writes one of these files, or checks what
+ * is at a path.
  *
  * @see sysfs.h
  *
@@ -149,7 +150,8 @@ bool sysfs_write(const char *path, const char *text)
 {
     // No O_CREAT: only a file that is there. O_TRUNC, as a shell's > opens it: sysfs ignores it,
     // and a regular file elsewhere, such as the tests' fakes, then holds the value alone.
-    // O_NONBLOCK, so a FIFO in the way can't make open() hang; fstat() then turns it away.
+    // O_NONBLOCK, so a FIFO in the way can't make open() hang: open() fails on one that nothing
+    // reads, and fstat() turns any other away.
     const int fd = open(path, O_WRONLY | O_TRUNC | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK | O_NOCTTY);
     if (fd < 0) {
         return false;

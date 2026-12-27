@@ -4,15 +4,15 @@
  * PCI Express Base Specification (C4).
  *
  * @details Gives the offset of every register egpuctl reads or writes, the mask of every field
- * in them it looks at, and the values of those fields, under the specification's names, so that
- * the code says Link Control 2 and Target Link Speed, not CAP_EXP+30.w and 000f. A register lies
- * at an offset into a capability: a structure in the device's configuration space, whose own place
- * differs from device to device and which libpci finds (pcie.c). Each register's name in setpci's
- * notation, which plans and messages show, is quoted below in brackets: CAP_EXP+30.w is the
- * 16-bit register 0x30 bytes into the PCI Express capability, ECAP_L1PM+08.l the 32-bit one 8
- * bytes into the L1 PM Substates extended capability. It is needed so that each number is written
- * once, where a review can check it against the specification. It is used wherever egpuctl reads,
- * writes or shows a register.
+ * in them it looks at, and the values of two of those fields, Device/Port Type and ASPM Control,
+ * under the specification's names, so that the code says Link Control 2 and Target Link Speed, not
+ * CAP_EXP+30.w and 000f. Every register but Vendor ID lies at an offset into a capability: a
+ * structure in the device's configuration space, whose own place differs from device to device and
+ * which libpci finds (pcie.c). Each register's name in setpci's notation, which plans and messages
+ * show, is quoted below in brackets: CAP_EXP+30.w is the 16-bit register 0x30 bytes into the PCI
+ * Express capability, ECAP_L1PM+08.l the 32-bit one 8 bytes into the L1 PM Substates extended
+ * capability. It is needed so that each number is written once, where a review can check it against
+ * the specification. It is used wherever egpuctl reads, writes or shows a register.
  *
  * @par Fields
  * A field is a mask over its register, and pcie_field() shifts it down: the PCI Express
@@ -36,7 +36,7 @@
  * part, then the extended configuration space.
  */
 /** @{ */
-/** The header, the same in every device; the capabilities follow it. */
+/** The header, of this size in every device; the capabilities follow it. */
 constexpr unsigned PCIE_CONFIG_HEADER_SIZE = 0x40;
 /** The PCI-compatible part, where the PCI Express capability lies. */
 constexpr unsigned PCIE_CONFIG_COMPATIBLE_SIZE = 0x100;

@@ -7,7 +7,7 @@
  * links to under /sys/devices for its path. The GPUs found are kept sorted by address, so what
  * egpuctl lists doesn't depend on the order the folder is read in. Keeping the search in one file
  * is needed so that every command finds the GPU the same way, and a review finds each test in one
- * place. It runs at the start of link, clock and status, and again when link --lock or link
+ * place. It runs in link's and clock's checks and in status, and again when link --lock or link
  * --unlock checks the target (H1).
  *
  * @see egpu.h
@@ -47,8 +47,8 @@ static constexpr unsigned CLASS_3D = 0x0302;
  *
  * @details Reads the device's vendor and class from sysfs: vendor 0x10de, and class 0x0300xx or
  * 0x0302xx. A device whose vendor or class can't be read isn't one. It is needed to tell the GPU
- * from the other devices on the bus. It is used for every entry of /sys/bus/pci/devices when no
- * --gpu is given.
+ * from the other devices on the bus. It is used for every entry of /sys/bus/pci/devices named by a
+ * PCI address when no --gpu is given.
  *
  * @param[in] address  The device's PCI address.
  *
@@ -240,13 +240,14 @@ bool egpu_parse_path(const char *path, struct egpu *egpu)
         }
         char name[PCI_ADDRESS_SIZE];
         if (end - start != sizeof name - 1) {
-            // Too short or too long for a PCI address.
+            // Too short or too long for a PCI address, such as pci0000:00, the host bridge, where
+            // the PCI path starts.
             return true;
         }
         memcpy(name, &path[start], sizeof name - 1);
         name[sizeof name - 1] = '\0';
         if (!args_is_pci_address(name)) {
-            // Such as pci0000:00, the host bridge, where the PCI path starts.
+            // As long as a PCI address, but not one.
             return true;
         }
         if (egpu->path_length == EGPU_PATH_MAX) {

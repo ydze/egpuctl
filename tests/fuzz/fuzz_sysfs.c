@@ -5,12 +5,12 @@
  *
  * @details Checks sysfs_parse_hex(), sysfs_parse_yes_no() and sysfs_lockdown_blocks_writes() on
  * the input as text, each against a naive version; then, in a scratch folder in /tmp, writes the
- * input to a file and makes a link that points to the input as text, and checks sysfs_read(),
- * sysfs_read_hex(), sysfs_read_yes_no() and sysfs_link_name() on them, into buffers of several
- * sizes, each allocated at exactly its size. It is needed because egpuctl reads the PCI devices'
- * attributes, the driver bound to the GPU and the kernel's settings through these functions as
- * root, and a file or a link no test thought of must neither overrun a buffer nor read wrong (C2,
- * C5). It runs in the test fuzz and in tools/fuzz.sh, as fuzz.h says.
+ * input to a file and makes a link that points to the input as text, and checks sysfs_read_hex(),
+ * sysfs_read_yes_no() and sysfs_kind() on them, and sysfs_read() and sysfs_link_name() into buffers
+ * of several sizes, each allocated at exactly its size. It is needed because egpuctl reads the PCI
+ * devices' attributes, the driver bound to the GPU and the kernel's settings through these
+ * functions as root, and a file or a link no test thought of must neither overrun a buffer nor read
+ * wrong (C2, C5). It runs in the test fuzz and in tools/fuzz.sh, as fuzz.h says.
  *
  * @see sysfs.h
  *
@@ -266,13 +266,13 @@ static void check_read(const uint8_t *data, size_t size)
 // ---- a link
 
 /**
- * @brief Checks sysfs_link_name() on a link to @p target.
+ * @brief Checks sysfs_kind() and sysfs_link_name() on a link to @p target.
  *
- * @details Makes the link, if one can be made, and reads its name into buffers of several sizes,
- * each allocated at exactly its size: the last part of where it points, its trailing slashes aside,
- * or too long, or malformed where there is no such part; a buffer of size 0 must stay untouched. It
- * is needed because link names the driver bound to the GPU from its link in sysfs. It runs for each
- * input, last.
+ * @details Makes the link, if one can be made, which sysfs_kind() must see as a link, and reads its
+ * name into buffers of several sizes, each allocated at exactly its size: the last part of where it
+ * points, its trailing slashes aside, or too long, or malformed where there is no such part; a
+ * buffer of size 0 must stay untouched. It is needed because link names the driver bound to the GPU
+ * from its link in sysfs. It runs for each input, last.
  *
  * @param[in] target  The input as text, which the link points to.
  */

@@ -4,7 +4,7 @@ It builds fake systems: the reference with and without the box, other devices in
 GPUs, other ways to connect a GPU, and odd sysfs entries. On each, egpu_driver prints what it found
 (the GPU, the port above it, its functions and the PCI path), or stops with egpu_fail()'s message,
 which is checked on the terminal, as JSON and in the journal, with the journal's sync. It is needed
-because link, clock and status start by finding the eGPU, and if egpuctl took another device for
+because link, clock and status all find the eGPU this way, and if egpuctl took another device for
 it, it would lock that device's link; egpu.h says what counts as the eGPU, and egpu_fail() gives
 the messages. It runs as CTest's test discover, in every build.
 

@@ -3,7 +3,7 @@
  * @brief Unit test of sysfs.c: small files read safely, what is at a path, links, a value
  * written, the parsers and paths.
  *
- * @details Makes files, folders, links and a FIFO in a scratch folder in /tmp and reads them
+ * @details Makes files, a folder, links and a FIFO in a scratch folder in /tmp and reads them
  * through sysfs.c: values that just fit their buffer and ones a byte longer, a NUL inside a value,
  * a folder, a link, a FIFO and a file that can't be read; a procfs file, which says it is empty;
  * what is at each path; where links point; sysfs_write(), which replaces all that was there with
@@ -318,7 +318,8 @@ int main(void)
     }
     READ("control", 64, SYSFS_OK, "o");
 
-    // The hexadecimal parser accepts exactly what the kernel writes
+    // The hexadecimal parser accepts the kernel's form, with any number of leading zeros, and
+    // nothing else
     HEX("0x10de", 0xffff, true, 0x10de);
     HEX("0x0", 0xffff, true, 0);
     HEX("0x030000", 0xffffff, true, 0x030000);

@@ -9,8 +9,8 @@
  * has an entry for every PCI device, named by its address, with the device's vendor and class in
  * it, and each entry links to the device's folder under /sys/devices, whose path runs through every
  * bridge above the device. It is needed because every register egpuctl reads or writes belongs to a
- * device on that path, the GPU included, or to another function of one. It is used at the start of
- * link, clock and status, before they look at the hardware.
+ * device on that path, the GPU included, or to another function of one. It is used in link's and
+ * clock's checks, before they read a register, and in status, before it shows the link.
  *
  * @par The path on the user's computer
  * The GPU's folder under /sys/devices, and what each device on its path is:
@@ -107,11 +107,12 @@ enum egpu_result {
  * takes that address without a search, whatever the device is, so the user can name a GPU the
  * search wouldn't count. Then it checks that the GPU is on the bus, lists its device's functions,
  * and takes the PCI path from the end of its resolved sysfs path. It is needed because every
- * command that looks at the hardware works on that GPU and the devices above it. It is used at the
- * start of link, clock and status, and again by link --lock and link --unlock to check that the GPU
- * and the port above it are still the same (H1).
+ * command that looks at the hardware works on that GPU and the devices above it. It is used in
+ * link's and clock's checks and in status, and again by link --lock and link --unlock to check that
+ * the GPU and the port above it are still the same (H1).
  *
- * @param[in]  address  --gpu's address, as args_parse() checked it, or "" to search the bus.
+ * @param[in]  address  The GPU's address: --gpu's, or the one found before, to check it again; or
+ *                      "" to search the bus.
  * @param[out] egpu     Receives what was found; after a failure, what egpu_fail() needs.
  *
  * @retval EGPU_FOUND  @p egpu holds the GPU, its functions, its path and the port above it.

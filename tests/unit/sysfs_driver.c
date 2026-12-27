@@ -3,12 +3,13 @@
  * @brief Reads values through sysfs.c and prints what each read gave, for the check fakesys.
  *
  * @details For each pair of arguments, a query and a path, reads the path as the query says and
- * prints one line: "ok" and the value, or what went wrong. The queries are read (sysfs_read()),
- * hex16 and hex24 (sysfs_read_hex() up to 0xffff and 0xffffff, as for a vendor and a class),
- * yes-no (sysfs_read_yes_no()), lockdown (whether the lockdown file's text blocks register
- * writes), kind and kind-follow (sysfs_kind()) and link-name (sysfs_link_name()). It is needed so
- * that the check can see sysfs.c read the reference through the real paths, as egpuctl reads the
- * real system. It runs only from check_fakesys.py, on a fake system, as CTest's test fakesys.
+ * prints one line: "ok" and the value, or what went wrong; for kind and kind-follow, only the word
+ * for what is there. The queries are read (sysfs_read()), hex16 and hex24 (sysfs_read_hex() up to
+ * 0xffff and 0xffffff, as for a vendor and a class), yes-no (sysfs_read_yes_no()), lockdown
+ * (whether the lockdown file's text blocks register writes), kind and kind-follow (sysfs_kind())
+ * and link-name (sysfs_link_name()). It is needed so that the check can see sysfs.c read the
+ * reference through the real paths, as egpuctl reads the real system. It runs only from
+ * check_fakesys.py, on a fake system, as CTest's test fakesys.
  *
  * @par Usage
  * @verbatim

@@ -19,7 +19,7 @@
  *   path 0000:03:00.0 0000:02:00.0 0000:01:00.0 0000:00:01.1
  * @endverbatim
  * Exits with 0 once it has printed the four lines, with 1 when egpu_fail() stops it, as egpuctl
- * does, and with 2 on wrong usage.
+ * does, and with 2 on a wrong number of arguments or an address longer than a PCI address.
  *
  * @see egpu.h
  *
@@ -42,13 +42,15 @@ static struct egpu egpu;
  *
  * @details Sets up the output for the terminal or for JSON lines, takes the address, if one is
  * given, as egpuctl takes --gpu's, and runs egpu_find(). It is needed as the driver's program. It
- * runs once per case of the check discover.
+ * runs for each case of the check discover: once where the eGPU is found, and once in each mode
+ * where it isn't.
  *
  * @param[in] argc  Number of arguments, the program's name included.
  * @param[in] argv  "text" or "json", then the address, if any.
  *
  * @retval 0  The eGPU was found, and printed.
- * @retval 2  Wrong usage, or an address longer than a PCI address, which egpuctl refuses.
+ * @retval 2  A wrong number of arguments, or an address longer than a PCI address, which egpuctl
+ *            refuses.
  */
 int main(int argc, char *argv[])
 {

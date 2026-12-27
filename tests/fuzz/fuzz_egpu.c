@@ -8,9 +8,9 @@
  * found, the addresses separated by spaces, as link's messages show the path. The input is the
  * path, as text: a path longer than SYSFS_PATH_SIZE never comes from realpath(), but
  * egpu_parse_path() must take any, and one with more PCI devices than EGPU_PATH_MAX fails with
- * nothing kept. It is needed because the PCI path decides which port and which GPU link and clock
- * write to as root, and a path no test thought of must neither overrun the path's array nor give
- * the wrong devices (C2, C5). It runs in the test fuzz and in tools/fuzz.sh, as fuzz.h says.
+ * nothing kept. It is needed because the PCI path decides which devices above the GPU link writes
+ * to as root, and a path no test thought of must neither overrun the path's array nor give the
+ * wrong devices (C2, C5). It runs in the test fuzz and in tools/fuzz.sh, as fuzz.h says.
  *
  * @see egpu.h
  *

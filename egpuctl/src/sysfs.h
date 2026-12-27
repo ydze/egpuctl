@@ -5,13 +5,14 @@
  * @details Reads a file's value whole into a fixed buffer, without the kernel's trailing line
  * break, parses values in the forms the kernel writes them, tells what is at a path and where a
  * link points, and writes a value to an attribute that is already there. Only regular files are
- * read or written, and a symbolic link at the end of a path is followed only by
- * sysfs_read_followed(). These rules are needed because egpuctl runs as root and decides from
- * these values which devices are the eGPU and which registers to write: a value cut to fit its
- * buffer (C2), or one read from a FIFO or through a link where the kernel keeps a plain file,
- * must be an error, never a value acted on. It is used whenever a command reads the state of a
- * device, a module, the kernel or one of egpuctl's records in /run/egpuctl, and when link --lock
- * turns off runtime power management on the path to the GPU.
+ * read or written, and of the reads and writes only sysfs_read_followed() follows a symbolic link
+ * at the end of a path. These rules are needed because egpuctl runs as root and decides from these
+ * values which device is the eGPU and whether a command may go on: a value cut to fit its buffer
+ * (C2), or one read from a FIFO or through a link where the kernel keeps a plain file, must be an
+ * error, never a value acted on. It is used whenever a command looks in /sys or /proc for the state
+ * of a device, a module or the kernel, or reads the block file or one of egpuctl's records in
+ * /run/egpuctl, and when link --lock turns off runtime power management on the path to the GPU and
+ * on the GPU's other functions.
  *
  * @see sysfs.c
  *
@@ -62,8 +63,9 @@ enum sysfs_kind {
  *
  * @details Formats the path into a buffer of SYSFS_PATH_SIZE bytes and reports whether all of it
  * fit. It is needed because a path cut short by its buffer names another file than the one
- * meant, which egpuctl would then read or write as root (C2). It is used to build every path to
- * a device, a module or a record before that path is read, written or looked at.
+ * meant, which egpuctl would then read or write as root (C2). It is used for every path egpuctl
+ * puts together: to a device or a module, and to the folder and the temporary file of a file it
+ * writes (files.c).
  *
  * @param[out] path    Receives the path; empty if it doesn't fit.
  * @param[in]  format  printf format of the path.
@@ -81,8 +83,8 @@ enum sysfs_kind {
  * symbolic link at the end of @p path is not followed. Reading this way is needed so that a
  * value is either whole or an error: a file too long for @p text, anything but a regular file,
  * and a NUL byte inside the value are all refused instead of read in part. It is used for every
- * small text file egpuctl reads itself, such as a device's power state, the kernel command line,
- * the lockdown mode and the records in /run/egpuctl.
+ * value egpuctl reads itself in /sys and /proc, such as a device's power state, the lockdown mode
+ * and the kernel command line, and for the records in /run/egpuctl.
  *
  * @param[in]  path  Absolute path of the file.
  * @param[out] text  Receives the value, NUL-terminated; empty after any failure.
@@ -122,8 +124,8 @@ enum sysfs_kind {
  * never makes a file, and it reports a value the kernel refused, which sysfs reports from
  * write(). This care is needed because egpuctl writes as root: a link or a FIFO where an
  * attribute should be must neither redirect the write nor make it hang. It is used when link
- * --lock sets power/control to "on" on each device on the path to the GPU, which keeps them out
- * of runtime suspend.
+ * --lock sets power/control to "on" on each device on the path to the GPU and on each function of
+ * the GPU, which keeps them out of runtime suspend.
  *
  * @param[in] path  Absolute path of the attribute.
  * @param[in] text  The value, with its trailing line break.
@@ -256,7 +258,7 @@ enum sysfs_kind {
  * @param[in] text  Contents of the lockdown file, NUL-terminated.
  *
  * @retval true   Lockdown is in integrity or confidentiality mode.
- * @retval false  It is off ("[none]"), or the text names neither mode.
+ * @retval false  It is off ("[none]"), or the text has neither mode in brackets.
  */
 [[nodiscard]] bool sysfs_lockdown_blocks_writes(const char *text);
 
