@@ -285,12 +285,12 @@ def check_lines(name, words, want):
         *(texts.LOCK_LINK.format(port=p, device=c, port_aspm=w(p, "aspm"), device_aspm=w(c, "aspm"), device_l1ss=w(c, "l1ss")) for p, c in ((PORT, GPU), (ROOT_PORT, SWITCH))),
     ][:len(want)]
     if got == want:
-        ok(f"{name}: egpuctl's lines are those the user's computer logged")
+        ok(f"{name}: egpuctl's lines are those the user's computer logged on Nov 22")
     else:
         fail(f"{name}: egpuctl's lines", "\n".join(f"got  {g}\nwant {w_}" for g, w_ in zip(got, want) if g != w_))
 
 
-print("== the reference: the eGPU path, as the user's computer logged it on Nov 22")
+print("== the reference: ready to lock, locked, and without the box")
 # The link of the computer's built-in AMD GPU, which isn't on the eGPU's path.
 INSIDE = dict(max_speed=4, max_width=16, speed=4, width=16, target=4)
 
@@ -424,7 +424,7 @@ def without(system):
     system.patch_config("0000:26:00.0", fakesys.L1PM_AT + 0x08, 4, 0xffffffff)
 
 
-print("== configuration spaces without the registers")
+print("== configuration spaces that lack some or all of the registers")
 # The devices without() builds, and one at an address with nothing there.
 WITHOUT = [
     ("0000:20:00.0", {"VENDOR_ID.w": INTEL}, NO_WORDS),
@@ -440,7 +440,7 @@ WITHOUT = [
     # Nothing at that address.
     ("0000:2f:00.0", UNREADABLE, NO_WORDS),
 ]
-scenario("short, missing or all ones", without, WITHOUT)
+scenario("without capabilities, short, missing, or all ones in whole or in part", without, WITHOUT)
 
 
 # ---- capability lists that loop, or point where no capability can be
@@ -485,7 +485,7 @@ def broken(system):
 
 # What pcie_driver reads in a device without a PCI Express capability it can use.
 NO_EXP = {"VENDOR_ID.w": NVIDIA}
-print("== capability lists that loop, or point where no capability can be")
+print("== capability lists that loop, point where no capability can be, or hold two PCI Express capabilities")
 # The devices broken() builds.
 BROKEN = [
     ("0000:30:00.0", NO_EXP, NO_WORDS),
@@ -591,9 +591,9 @@ LOCK_WRITES = [
     (GPU_AUDIO, "CAP_EXP+10.w", 0xffff, 0x0003, "written"),
     (GPU_AUDIO, "CAP_EXP+30.w", 0xffd0, 0x002f, "written"),
 ]
-write_scenario("the lock's writes on the reference and on a device with L1 PM Substates", with_l1ss, LOCK_WRITES)
+write_scenario("the lock's writes, and two with bits outside the mask, on the reference and on a device with L1 PM Substates", with_l1ss, LOCK_WRITES)
 
-print("== writes that aren't made: a register that can't be read (H3), or that egpuctl never writes")
+print("== writes that aren't made: to a register that can't be read (H3), that isn't there, or that egpuctl never writes")
 # Writes to registers that can't be read, that aren't there, or that egpuctl never writes.
 NOT_WRITTEN = [
     # All ones.

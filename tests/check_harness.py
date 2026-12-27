@@ -1463,7 +1463,7 @@ def odd_power(system):
     system.set_power_state(SWITCH, None)
 
 
-@scenario("power-odd", "power/control on, missing, odd or a folder, and power states other than D0: warnings")
+@scenario("power-odd", "power/control on, missing, odd or a folder, and a power state D3hot or missing: warnings of the folder and of D3hot")
 def _(s):
     """Checks a lock with odd power/control files and power states, and its plan.
 

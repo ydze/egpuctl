@@ -2770,7 +2770,7 @@ scenario("nvidia doesn't load: modprobe's message, then the failure", fakesys.re
 scenario("nvidia_uvm doesn't load: modprobe's lines as one warning, then egpuctl's, and the run goes on", fakesys.reference, **real_run(load=Load(fails=("nvidia_uvm",), output=UVM_MISSING, exits=1)), outputs=(False,))
 scenario("modprobe fails, but the modules are there: the driver counts as loaded, as /sys/module shows it", fakesys.reference, **real_run(load=Load(exits=1)), outputs=(False,))
 scenario("the driver changes Link Control 2, and power states other than D0: the warnings, the lock written again", power_states, **real_run(load=Load(at_load=driver_changes_lnkctl2)), outputs=(False,))
-scenario("the driver turns ASPM on again: turned off again on every link, L1 substates too", reference_with(**L1SS_ON), **real_run(load=Load(at_load=driver_turns_aspm_on)), outputs=(False,))
+scenario("the driver turns ASPM on: turned off again on every link, L1 substates too", reference_with(**L1SS_ON), **real_run(load=Load(at_load=driver_turns_aspm_on)), outputs=(False,))
 scenario("the GPU's Link Control 2 can't be read after the load: a warning, and the run goes on", fakesys.reference, **real_run(load=Load(replace=gpu_lnkctl2_cut)), outputs=(False,))
 scenario("the link above GEN after the load: a warning, and the run goes on", fakesys.reference, **real_run(load=Load(at_load=gpu_link_at_gen5)), outputs=(False,))
 scenario("the port's link goes down as the driver loads: the failure", fakesys.reference, **real_run(load=Load(at_load=port_link_down)), outputs=(False,))
@@ -3038,12 +3038,13 @@ if rc == 1 and seen == [(0x0024, 0x0024, 0x0040), (0x0024, 0x0024, 0x0060), (0x0
 else:
     fail("the syncs of R4", f"exit {rc}, calls {calls}, at each sync {seen}")
 
+heading("the fake system's files after the runs above")
 # Every run must be over before what they changed is summed up.
 settle()
 if changed:
     fail("every run changes what it must, and a plan nothing", "not as expected after: " + ", ".join(sorted(changed)))
 else:
-    ok(f"every run changed only what it must, a plan nothing, and a run its checks stopped only the run lock: {scenarios} runs, every file of sys, run, etc and boot")
+    ok(f"{scenarios} runs changed only what they must, a plan nothing, and a run its checks stopped only the run lock: every file is compared, except the record of the programs' calls and /run/mount")
 
 heading("JSON lines, and R2: nobody reads stdout; a run still finishes and logs it all")
 for args in (

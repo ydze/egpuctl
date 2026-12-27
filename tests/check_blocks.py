@@ -871,6 +871,8 @@ scenario("without the softdep file: it is added", without_softdep, [step(PREPARE
 scenario("without the softdep file", without_softdep, [step(PREPARE_PLAN), info(IN_PLACE), info(SOFTDEP_WOULD_CREATE), info(PARAMS_IN_PLACE), info(UP_TO_DATE)], plan=True)
 scenario("a fresh computer", fresh, FRESH_DONE, calls=[UPDATE_GRUB], changes=prepared())
 scenario("a fresh computer: what would change", fresh, FRESH_PLAN, plan=True)
+
+print("== the output with --json, of --prepare, --restore and their plans: JSON lines, valid and in order")
 for build, args in (
     (fresh, ["--prepare"]),
     (fresh, ["--plan", "prepare"]),
@@ -1001,14 +1003,14 @@ ADDED_ONLY = [
 ]
 for name, text in (
     ("double quotes", FRESH.replace(BARE_LINE, BARE_LINE.replace("'", '"'))),
-    ("two such lines", FRESH + 'GRUB_CMDLINE_LINUX_DEFAULT="nomodeset"\n'),
+    ("two GRUB_CMDLINE_LINUX_DEFAULT lines", FRESH + 'GRUB_CMDLINE_LINUX_DEFAULT="nomodeset"\n'),
     ("an empty value", FRESH.replace(BARE_LINE, "GRUB_CMDLINE_LINUX_DEFAULT=''\n")),
     ("the line last, without a line break", FRESH.replace(BARE_LINE, "") + BARE_LINE.rstrip("\n")),
     ("Windows line breaks", FRESH.replace("\n", "\r\n")),
     ("bytes beyond ASCII and control codes", FRESH.encode() + "# Gr\u00fc\u00dfe \x1b[31m\0\n".encode()),
 ):
     scenario(f"{name}: as sed adds them", grub(text), ADDED_ONLY, calls=[UPDATE_GRUB], changes=prepared(block=False))
-scenario("two lines with odd bytes: each as it would read, control codes as '?'", grub(FRESH + "GRUB_CMDLINE_LINUX_DEFAULT='a\x1b[31m b'\r\n"), [step(PREPARE_PLAN), info(IN_PLACE), info(SOFTDEP_IN_PLACE), info(WOULD_ADD), info(texts.GRUB_LINE_WOULD_READ.format(number=6, line=FRESH_LINE)), info(f"Line 22 would read: GRUB_CMDLINE_LINUX_DEFAULT='{PARAMS} a?[31m b'?"), info(WOULD_BACK_UP), info(WOULD_UPDATE)], plan=True)
+scenario("two GRUB_CMDLINE_LINUX_DEFAULT lines, one with odd bytes: each as it would read, control codes as '?'", grub(FRESH + "GRUB_CMDLINE_LINUX_DEFAULT='a\x1b[31m b'\r\n"), [step(PREPARE_PLAN), info(IN_PLACE), info(SOFTDEP_IN_PLACE), info(WOULD_ADD), info(texts.GRUB_LINE_WOULD_READ.format(number=6, line=FRESH_LINE)), info(f"Line 22 would read: GRUB_CMDLINE_LINUX_DEFAULT='{PARAMS} a?[31m b'?"), info(WOULD_BACK_UP), info(WOULD_UPDATE)], plan=True)
 scenario("the parameters only in a comment: already in, as for grep -F", grub(FRESH + f"# {PARAMS}\n"), [step(PREPARE), info(IN_PLACE), info(SOFTDEP_IN_PLACE), info(PARAMS_IN_PLACE), *updating()], calls=[UPDATE_GRUB])
 scenario("the parameters in GRUB_CMDLINE_LINUX: already in, and in the menu", grub(FRESH.replace('GRUB_CMDLINE_LINUX=""', f'GRUB_CMDLINE_LINUX="{PARAMS}"')), NOTHING_TO_DO)
 scenario("a GRUB file only root reads: the new one and the backup keep its permissions", grub(FRESH, 0o600), ADDED_ONLY, calls=[UPDATE_GRUB], changes=prepared(block=False))
@@ -1058,7 +1060,7 @@ scenario("a byte longer: too long to edit (C2)", grub(padded(65537)), [step(PREP
 # added to each, it is too long.
 EVERY_LINE = "GRUB_CMDLINE_LINUX_DEFAULT=''\n" * (65536 // 30)
 for plan, title in ((False, PREPARE), (True, PREPARE_PLAN)):
-    scenario("64 KiB of such lines: too long once each has the parameters (C2)", grub(EVERY_LINE), [step(title), info(IN_PLACE), info(SOFTDEP_IN_PLACE)], fails=EDIT_FAILED, plan=plan)
+    scenario("nearly 64 KiB of empty GRUB_CMDLINE_LINUX_DEFAULT lines: too long once each has the parameters (C2)", grub(EVERY_LINE), [step(title), info(IN_PLACE), info(SOFTDEP_IN_PLACE)], fails=EDIT_FAILED, plan=plan)
 
 print("== system --prepare: the backup")
 scenario("an older backup: replaced", then(grub(FRESH), put(BACKUP, "an older backup\n")), ADDED_ONLY, calls=[UPDATE_GRUB], changes=prepared(block=False))
@@ -1144,7 +1146,7 @@ RESTORE_PLAN = [
 ]
 restore("as prepare leaves it", as_prepare_leaves_it, RESTORE_PLAN, plan=True)
 restore("without the softdep file", without_softdep, [*RESTORE_PLAN[:2], info(NO_SOFTDEP), *RESTORE_PLAN[3:]], plan=True)
-restore("nothing to remove: the menu rebuilt all the same", fresh, [step(BLOCKS_PLAN), info(NO_BLOCK), info(NO_SOFTDEP), info(NO_PARAMS), info(WOULD_UPDATE)], plan=True)
+restore("nothing to remove: it would rebuild the menu all the same", fresh, [step(BLOCKS_PLAN), info(NO_BLOCK), info(NO_SOFTDEP), info(NO_PARAMS), info(WOULD_UPDATE)], plan=True)
 # The GRUB file as prepare leaves it, and a second line with the parameters and odd bytes.
 ODD = PREPARED + f"GRUB_CMDLINE_LINUX_DEFAULT='{PARAMS} a\x1b[31m b'\r\n"
 restore("two lines with the parameters, one with odd bytes: each as awk would leave it", grub(ODD), [*RESTORE_PLAN[:4], *would_read(ODD.encode()), info(WOULD_UPDATE)], plan=True)

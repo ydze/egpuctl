@@ -327,6 +327,8 @@ for args, message in (
     (["system", "--restore", "--json", "--prepare"], two_actions("system", "--restore", "--prepare")),
 ):
     check(" ".join(args), [egpuctl] + args, 1, result(False, "bad-arguments", message), journal=logged(message), calls=SYNC)
+
+print("== the output with --json, of runs that succeed and runs that fail: JSON lines, valid and in order")
 for args in (
     ["version", "--json"],
     ["status", "--json"],

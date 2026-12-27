@@ -105,7 +105,9 @@ def replay(fuzz_dir):
             # The failed check or the sanitizer's finding, then which input it was: the first
             # lines, each cut short, as an input can be long.
             shown = [line[:300] for line in err.decode("utf-8", "replace").splitlines()[:30]]
-            fail(name, "\n".join([f"exit {p.returncode}", *shown, f"To have that input as a file: seeds.py FOLDER, then fuzz_{name} --mutations {mutations} --max-length {max_length} --save NUMBER FILE FOLDER/{name}"]))
+            # fuzz_pcie refuses to start outside the fake system, even to save an input.
+            target = f"fake_device.py fuzz_{name}" if name == "pcie" else f"fuzz_{name}"
+            fail(name, "\n".join([f"exit {p.returncode}", *shown, f"To have that input as a file: seeds.py FOLDER, then {target} --mutations {mutations} --max-length {max_length} --save NUMBER FILE FOLDER/{name}"]))
     print(f"  ({time.monotonic() - started:.1f} s, side by side)")
 
 

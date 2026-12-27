@@ -565,7 +565,7 @@ print("== the preflight: root, then kernel lockdown, before anything else")
 scenario("not root", reference(), ("--lock", "low"), [], fails=("not-root", texts.PREFLIGHT_NOT_ROOT), locks=False, prefix=("/usr/bin/unshare", "--map-user=1000", "--map-group=1000"))
 scenario("lockdown", then(reference(), lambda s: s.set_lockdown("integrity")), ("--unlock",), [], fails=("lockdown", texts.PREFLIGHT_LOCKDOWN), locks=False)
 
-print("== low on the reference: its driver's list, then the memory clock and the graphics clock")
+print("== low: the driver's list, the reference's or another, then the memory clock and the graphics clock")
 scenario("--lock low", reference(), ("--lock", "low"), LOW, LOW_CALLS, done=LOW_DONE, record=recorded)
 scenario("--lock low --gpu", reference(), ("--lock", "low"), LOW, LOW_CALLS, done=LOW_DONE, record=recorded, args=("--gpu", GPU))
 scenario("--lock low over an earlier record", then(reference(), lambda s: s.set_clock_record(fakesys.clock_record(clocks="none", memory=None, graphics=None, text=NONE_DONE))), ("--lock", "low"), LOW, LOW_CALLS, done=LOW_DONE, record=recorded)

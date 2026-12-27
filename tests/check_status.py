@@ -683,7 +683,7 @@ def gpu_reset(system, value=0x0005):
 
 scenario("the GPU's Link Control 2 was reset", gpu_reset, lock(info(RECORDED), warn(lnkctl2_changed(GPU, GPU_TARGET))) + blocks() + link_state(link_lines(port=LOCKED)), data(lock=lock_data("lost"), ports=(PORT_LOCKED, GPU_OPEN)))
 scenario("the GPU's Link Control 2 reads as all ones", lambda s: gpu_reset(s, 0xffff), lock(info(RECORDED), warn(lnkctl2_changed(GPU, texts.PCIE_LNKCTL2_UNREADABLE))) + blocks() + link_state(link_lines(port=LOCKED, gpu=texts.PCIE_LNKCTL2_UNREADABLE)), data(lock=lock_data("lost"), ports=(PORT_LOCKED, dict(GPU_OPEN, target_speed=None, autonomous=None))))
-scenario("the port's Link Control 2 doesn't hold the lock", with_record(locked=False), lock(info(RECORDED), warn(lnkctl2_changed(PORT, PORT_TARGET))) + blocks() + link_state(), data(lock=lock_data("lost")))
+scenario("neither end's Link Control 2 holds the lock: the port's is shown, as it is checked first", with_record(locked=False), lock(info(RECORDED), warn(lnkctl2_changed(PORT, PORT_TARGET))) + blocks() + link_state(), data(lock=lock_data("lost")))
 scenario("a lock's record with its action", with_record(action="lock"), lock(info(RECORDED), info(APPLIES)) + blocks() + link_state(LOCKED_LINES), data(lock=lock_data("applies"), ports=LOCKED_PORTS))
 
 heading("the unlock's record: the last link command unlocked the link")
@@ -1071,11 +1071,11 @@ NOT_CHECKED = (IS_ENABLED, IS_ACTIVE)
 # says, whether the block works, and the programs status runs.
 for name, build, active, checked, works, calls in (
     ("no block file", block_file(None), False, (), None, NOT_CHECKED),
-    ("the block without its first line", block_file(fakesys.BLOCK_TEXT.replace("install nvidia /bin/false\n", "")), False, (), None, NOT_CHECKED),
-    ("the line commented out", block_file("#install nvidia /bin/false\n"), False, (), None, NOT_CHECKED),
-    ("the line indented", block_file(" install nvidia /bin/false\n"), False, (), None, NOT_CHECKED),
-    ("the line alone, without a line break: modprobe gets past it for nvidia_modeset", block_file("install nvidia /bin/false"), True, MODESET, False, CHECKED[:4]),
-    ("the line with more after it: the same", block_file("install nvidia /bin/false # mine\n"), True, MODESET, False, CHECKED[:4]),
+    ("the block without nvidia's line", block_file(fakesys.BLOCK_TEXT.replace("install nvidia /bin/false\n", "")), False, (), None, NOT_CHECKED),
+    ("nvidia's line commented out", block_file("#install nvidia /bin/false\n"), False, (), None, NOT_CHECKED),
+    ("nvidia's line indented", block_file(" install nvidia /bin/false\n"), False, (), None, NOT_CHECKED),
+    ("nvidia's line alone, without a line break: nvidia_modeset, which has none, counts as loaded", block_file("install nvidia /bin/false"), True, MODESET, False, CHECKED[:4]),
+    ("nvidia's line alone, with more after it: the same", block_file("install nvidia /bin/false # mine\n"), True, MODESET, False, CHECKED[:4]),
     ("a file with Windows line breaks: modprobe's install line can't be judged", block_file("# mine\r\ninstall nvidia /bin/false\r\n"), True, WINDOWS, None, CHECKED[:3]),
     ("over 64 KiB: too long to read", block_file("#" * 70000 + "\n" + fakesys.BLOCK_TEXT), False, (), None, NOT_CHECKED),
     ("a link to the block's text", block_link, True, (info(WORKS),), True, CHECKED),
@@ -1167,11 +1167,11 @@ for name, build, checked, works, calls in (
     ("an install line for nvidia read first, which loads it: can't be judged", changed(lambda s: s.set_file("/etc/modprobe.d/00-load.conf", "install nvidia /sbin/modprobe --ignore-install nvidia\n")), (warn(texts.HOST_UNCHECKED_LINE.format(module="nvidia", line="install /sbin/modprobe --ignore-install ...")),), None, CHECKED[:3]),
     ("modprobe not installed", changed(lambda s: s.add_program("modprobe", installed=False)), (warn(texts.HOST_UNCHECKED_NO_MODPROBE),), None, NOT_CHECKED),
     ("modprobe fails", changed(show_depends("echo oops >&2\nexit 1\n")), (warn(texts.HOST_UNCHECKED_EXIT.format(module="nvidia", code=1)),), None, CHECKED[:3]),
-    ("a signal ends it", changed(show_depends("kill -KILL $$\n")), (warn(texts.HOST_UNCHECKED_ENDED.format(module="nvidia")),), None, CHECKED[:3]),
-    ("it prints nothing", changed(show_depends("")), (warn(texts.HOST_UNCHECKED_NO_INSTALL.format(module="nvidia")),), None, CHECKED[:3]),
-    ("it prints a line kmod doesn't", changed(show_depends("echo 'modprobe: WARNING: \x1b[31mx'\necho 'install /bin/false '\n")), (warn(texts.HOST_UNCHECKED_LINE.format(module="nvidia", line="modprobe: WARNING: ?[31mx")),), None, CHECKED[:3]),
-    ("it prints more than egpuctl reads, 64 KiB", changed(show_depends("head -c 70000 /dev/zero | tr '\\0' x\n")), (warn(texts.HOST_UNCHECKED_CUT.format(module="nvidia")),), None, CHECKED[:3]),
-    ("its stderr isn't read", changed(show_depends("echo 'modprobe: WARNING: x' >&2\necho 'install /bin/false '\n")), (info(WORKS),), True, CHECKED),
+    ("a signal ends modprobe", changed(show_depends("kill -KILL $$\n")), (warn(texts.HOST_UNCHECKED_ENDED.format(module="nvidia")),), None, CHECKED[:3]),
+    ("modprobe prints nothing", changed(show_depends("")), (warn(texts.HOST_UNCHECKED_NO_INSTALL.format(module="nvidia")),), None, CHECKED[:3]),
+    ("modprobe prints a line kmod doesn't", changed(show_depends("echo 'modprobe: WARNING: \x1b[31mx'\necho 'install /bin/false '\n")), (warn(texts.HOST_UNCHECKED_LINE.format(module="nvidia", line="modprobe: WARNING: ?[31mx")),), None, CHECKED[:3]),
+    ("modprobe prints more than egpuctl reads, 64 KiB", changed(show_depends("head -c 70000 /dev/zero | tr '\\0' x\n")), (warn(texts.HOST_UNCHECKED_CUT.format(module="nvidia")),), None, CHECKED[:3]),
+    ("modprobe's stderr isn't read", changed(show_depends("echo 'modprobe: WARNING: x' >&2\necho 'install /bin/false '\n")), (info(WORKS),), True, CHECKED),
 ):
     scenario(name, build, lock(info(NO_RECORD)) + blocks(checked=checked) + link_state(), data(works=works), calls=calls)
 

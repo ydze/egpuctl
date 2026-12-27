@@ -111,7 +111,7 @@ for what, good in (
     ("calls __stack_chk_fail (readelf --dyn-syms)", "__stack_chk_fail" in imports),
     ("no text relocations (readelf -d)", "TEXTREL" not in dynamic),
     ("no RPATH or RUNPATH: its libraries come from the system's folders (readelf -d)", not re.search(r"\((RPATH|RUNPATH)\)", dynamic)),
-    (f"needs libc and libpci, nothing more{': ' if others else ''}{' '.join(others)}", "libc.so.6" in needed and "libpci.so.3" in needed and not others),
+    (f"needs libc and libpci, and nothing more except a sanitizer's runtime{': ' if others else ''}{' '.join(others)}", "libc.so.6" in needed and "libpci.so.3" in needed and not others),
     (f"imports nothing that reads the environment (S2, S5){': ' if environment else ''}{' '.join(environment)}", not environment and len(imports) > 10),
     ("imports clearenv (S2)", "clearenv" in imports),
     (f"starts programs only through pidfd_spawn (S4){': ' if spawners else ''}{' '.join(spawners)}", not spawners and "pidfd_spawn" in imports),
@@ -127,9 +127,9 @@ entries = json.load(open(compile_commands, encoding="utf-8"))
 # The sources compiled without -fstack-protector-strong, or with neither -fPIE nor -fPIC.
 missing = sorted(os.path.basename(e["file"]) for e in entries if "-fstack-protector-strong" not in e["command"].split() or not {"-fPIE", "-fPIC"} & set(e["command"].split()))
 if entries and not missing:
-    ok(f"all {len(entries)} sources compiled with -fstack-protector-strong and -fPIE or -fPIC")
+    ok(f"all {len(entries)} compile commands have -fstack-protector-strong, and -fPIE or -fPIC")
 else:
-    fail("compile flags", f"missing in: {missing or 'no sources'}")
+    fail("compile flags", f"missing in: {missing or 'nothing, as the build has no compile commands'}")
 
 
 # ---- S2: the environment is cleared before any library reads it

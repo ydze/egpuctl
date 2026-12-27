@@ -11,7 +11,7 @@ The cases of the `lock` test (`docs/testing/lock.md`) that lock, without `--plan
 - R3: SIGINT and SIGTERM at the sync, held until the lock is done; SIGHUP ignored as under nohup; Ctrl+C before the lock, which ends egpuctl at once with nothing written but the run lock.
     - These runs start with those signals at their defaults, whatever the tests were started with.
 - Step 4: the reference, the driver loaded; nvidia not loading, with modprobe's message; nvidia_uvm not loading, two lines of modprobe's as one warning; modprobe failing with the modules loaded.
-    - The driver changing Link Control 2, with power states other than D0; the driver turning ASPM on again, with L1 PM Substates; the GPU's Link Control 2 unreadable after the load; the link above GEN after it; the port's link going down as the driver loads (`gpu-lost-after-load`).
+    - The driver changing Link Control 2, with power states other than D0; the driver turning ASPM on, with L1 PM Substates; the GPU's Link Control 2 unreadable after the load; the link above GEN after it; the port's link going down as the driver loads (`gpu-lost-after-load`).
 - H1 once the driver is loaded: the GPU not answering, the GPU coming back, the port turning into an upstream port.
 - R3 while the driver loads: Ctrl+C from modprobe, held until the checks of step 4 are done; Ctrl+C in step 5, which ends egpuctl at once, the driver loaded and no record written.
 - Step 5: persistence mode failing; neither udevadm nor nvidia-smi installed.
