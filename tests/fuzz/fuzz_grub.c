@@ -6,19 +6,19 @@
  * @details The input's bytes are the file, any bytes, NUL bytes and a last line without a line
  * break too. grub_has_params() is checked against grep -qF -- "$PARAMS", the parameters anywhere;
  * grub_has_cmdline() against grep -qE "^GRUB_CMDLINE_LINUX_DEFAULT=[\"']", the expression through
- * regex.h, line by line; grub_add_params() against sed -E
- * "s/^(GRUB_CMDLINE_LINUX_DEFAULT=[\"'])/\1$PARAMS /", the same expression with the parameters and
- * a space where its match ends; and grub_remove_params() against an awk program,
- * i = index($0, p " "), or where that is 0, index($0, p), the parameters cut out there, and print,
- * which ends every line with a line break. Each edit goes into three buffers, each allocated at
- * exactly its size: one with room, one just big enough, one a byte short. Restore after prepare
- * must give the file back, with a line break at its end, when the file didn't hold the parameters
- * before. Then files_contains(), as grep -qF over /boot/grub/grub.cfg, searches the input as a file
- * in a scratch folder in /tmp: it reads FILES_CHUNK bytes at a time, so the parameters must be
- * found wherever they are, and so must the 8 bytes that straddle the end of each chunk. It is
- * needed because system --prepare and --restore edit GRUB's settings as root, and a file no test
- * thought of must neither overrun a buffer nor be edited other than as sed and awk would (C2, C5).
- * It runs in the test fuzz and in tools/fuzz.sh, as fuzz.h says.
+ * regex.h, on each line as sed reads it, where grep would end one at a NUL byte too;
+ * grub_add_params() against sed -E "s/^(GRUB_CMDLINE_LINUX_DEFAULT=[\"'])/\1$PARAMS /", the same
+ * expression with the parameters and a space where its match ends; and grub_remove_params() against
+ * an awk program, i = index($0, p " "), or where that is 0, index($0, p), the parameters cut out
+ * there, and print, which ends every line with a line break. Each edit goes into three buffers,
+ * each allocated at exactly its size: one with room, one just big enough, one a byte short. Restore
+ * after prepare must give the file back, with a line break at its end, when the file didn't hold
+ * the parameters before. Then files_contains(), as grep -qF over /boot/grub/grub.cfg, searches the
+ * input as a file in a scratch folder in /tmp: it reads FILES_CHUNK bytes at a time, so the
+ * parameters must be found wherever they are, and so must the 8 bytes that straddle the end of each
+ * chunk. It is needed because system --prepare and --restore edit GRUB's settings as root, and a
+ * file no test thought of must neither overrun a buffer nor be edited other than as sed and awk
+ * would (C2, C5). It runs in the test fuzz and in tools/fuzz.sh, as fuzz.h says.
  *
  * @see grub.h
  *

@@ -36,7 +36,8 @@ static int check_failures;
  *
  * @param[in] ok    Whether the check passed.
  * @param[in] line  The test's line that made the check.
- * @param[in] what  What was checked, as a failure names it: CHECK()'s condition.
+ * @param[in] what  What was checked, as a failure names it: CHECK()'s condition, or a helper's own
+ *                  words, such as "args_parse".
  *
  * @return @p ok.
  */

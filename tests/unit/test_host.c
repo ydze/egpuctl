@@ -11,9 +11,10 @@
  * modprobe --show-depends printed on the user's computer on Nov 28, 2026, with every kind of line
  * it could print and some it doesn't, for the block's check. It is needed because status, the lock
  * and prepare decide from these tests whether the driver is kept from loading on its own: a test
- * that says the block holds when it doesn't would let the driver load before the lock, which resets
- * the computer. It runs as CTest's test host; the check status reads these files on fake systems,
- * and the check blocks compares the block file prepare writes with fakesys.py's copy.
+ * that says the block holds when it doesn't could let the driver load before the lock, which can
+ * reset the computer. It runs as CTest's test host; the check status runs status, which reads these
+ * files, on fake systems, and the check blocks compares the block file prepare writes with
+ * fakesys.py's copy.
  *
  * @see host.h
  *
@@ -35,8 +36,9 @@
 
 /**
  * @name What modprobe --show-depends printed
- * What it printed on the user's computer on Nov 28, 2026 for the four modules, in parts, as
- * program.c keeps it: the line breaks at the end removed. The check fakesys has the same lines.
+ * What it printed on the user's computer on Nov 28, 2026 for nvidia, nvidia_drm and nvidia_uvm, in
+ * parts, as program.c keeps it: the line breaks at the end removed. The check fakesys has the same
+ * lines.
  */
 /** @{ */
 #define LIB "insmod /lib/modules/7.4.0-rc2-3-MANJARO"
@@ -198,8 +200,8 @@ int main(void)
     // The softdep file, the same way; the block file's text isn't it, nor the other way round
     CHECK(SOFTDEP_IN_PLACE(HOST_SOFTDEP_TEXT));
     CHECK(!host_softdep_text_in_place(HOST_SOFTDEP_TEXT, sizeof HOST_SOFTDEP_TEXT - 2));
-    // It holds a NUL byte, the text and an extra line break: the text alone is in place, but not
-    // with either of them.
+    // padded holds a NUL byte, the text and an extra line break: the text alone is in place, but
+    // not with either of them.
     char padded[sizeof HOST_SOFTDEP_TEXT + 1];
     padded[0] = '\0';
     memcpy(padded + 1, HOST_SOFTDEP_TEXT, sizeof HOST_SOFTDEP_TEXT - 1);

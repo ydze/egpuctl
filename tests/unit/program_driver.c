@@ -3,9 +3,9 @@
  * @brief Runs programs through program.c and prints how each run went, for the check programs.
  *
  * @details With list, prints a line for each program egpuctl can run: its name, its path, and
- * "installed" or "missing". With run, runs one program by its name through program_run(), for at
- * most LIMIT seconds, and prints how it ended, what program_run() returned, whether the output
- * was cut, the output in hex, and how long the run took. What program_run() reports goes to
+ * "installed" or "missing". With run, runs one program by its name through program_run(), with a
+ * time limit of LIMIT seconds, and prints how it ended, what program_run() returned, whether the
+ * output was cut, the output in hex, and how long the run took. What program_run() reports goes to
  * stderr and the journal, as egpuctl's warnings do. Before a run, the driver leaves its own
  * process as awkward as whoever starts egpuctl could: stdin closed, a file open that isn't closed
  * on exec, SIGCHLD and SIGHUP ignored (and SIGPIPE, by output_init()), SIGINT and SIGTERM

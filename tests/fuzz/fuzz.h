@@ -10,8 +10,7 @@
  * needed because the parsers read, as root, what the command line, the kernel, the driver, GRUB and
  * the records give them, and an input no test thought of must neither crash them nor be read wrong
  * (S3, C5). It is included by every fuzz target and by replay.c; each target builds two ways, as
- * tests/CMakeLists.txt says, and the seeds both builds start from come from the reference's fake
- * system (seeds.py).
+ * tests/CMakeLists.txt says, and seeds.py writes the seeds both builds start from.
  *
  * @par The two builds
  * @verbatim
@@ -87,8 +86,8 @@ int LLVMFuzzerInitialize(int *argc, char ***argv);
  * @brief Copies @p length bytes at @p data into a new C string.
  *
  * @details The bytes, then a NUL, in a buffer of exactly that size. It is needed so that
- * AddressSanitizer catches a read past the string's end. It is used wherever a target hands part
- * of an input to a parser that takes a C string.
+ * AddressSanitizer catches a read past the string's end. It is used wherever a target hands an
+ * input, or a part of one, to a function that takes a C string.
  *
  * @param[in] data    The bytes.
  * @param[in] length  How many.
@@ -108,11 +107,11 @@ int LLVMFuzzerInitialize(int *argc, char ***argv);
 }
 
 /**
- * @brief Returns the input as a C string, as a file read whole as text would give it.
+ * @brief Returns the input as a C string: its bytes up to its first NUL.
  *
- * @details The string holds the input's bytes up to its first NUL, in a buffer of exactly its size
- * (fuzz_string()). It is needed by the targets whose parser reads a file's text, which ends at its
- * first NUL. It is used at the start of those targets.
+ * @details The string is in a buffer of exactly its size (fuzz_string()). It is needed by the
+ * targets whose parsers get a text without NUL bytes: sysfs_read() refuses a file that holds one,
+ * and program.c drops those a program prints. It is used for each input of those targets.
  *
  * @param[in]  data    The input.
  * @param[in]  size    Its size in bytes.
@@ -158,8 +157,8 @@ int LLVMFuzzerInitialize(int *argc, char ***argv);
  *
  * @details Checks the characters each place allows, then the end, against the pattern args.h
  * gives, `^[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7]$`. It is needed as the naive version that
- * args_is_pci_address() is checked against. It is used by fuzz_args, and by the targets that check
- * an address a parser gave back.
+ * args_is_pci_address() is checked against. It is used by fuzz_args, and by the targets whose
+ * parsers read addresses, in a path or a record.
  *
  * @param[in] text  NUL-terminated text to check.
  *

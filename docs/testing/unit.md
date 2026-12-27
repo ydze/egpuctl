@@ -7,7 +7,7 @@ They run nothing outside themselves, so they run directly, outside the fake syst
 
 - `args`: the argument grammar, `args_parse()` on every command, action and option and every error, and `args_show()`.
 - `egpu`: `egpu_parse_path()` on the paths realpath() gives, and `egpu_join()`; the `discover` check finds the eGPU itself.
-- `files`: reading, searching, writing and removing files in a scratch folder: every byte, the 64 KiB limit, a text across the 4 KiB chunks, links replaced and never followed, permissions whatever the umask, kept times, and failures that leave nothing behind.
+- `files`: reading, searching, writing and removing files in a scratch folder: every byte, the 64 KiB limit, a text across the 4 KiB chunks, links followed when read and replaced when written, permissions whatever the umask, kept times, and failures that leave nothing behind.
 - `grub`: the GRUB file's search and edits, which do what grep, sed and awk do, with the results those commands gave.
 - `host`: the checks of the command line and the block file, and prepare's comparison, byte for byte, where even one NUL byte or line break too many or too few counts, for the softdep file too, whose name must sort before `modules.softdep` and `nvidia-utils.conf`.
     - And `host_parse_depends()` on what the user's computer's modprobe printed on Nov 28 (`docs/hardware/program-readings.md`) and on every kind of line: each module by its file's name, dashes and the parts after the first dot, `builtin`, install lines that aren't `/bin/false`, lines kmod doesn't print, empty ones, a loaded module after one it can't judge, and only LENGTH bytes read.

@@ -4,16 +4,16 @@
  * command, action and option, and every error.
  *
  * @details Calls args_parse() with command lines and checks what it reports: the command, its
- * action and options, or the error, the argument at fault and the action given first. It covers
- * help in every form, unknown commands with the old command names among them, version, link's and
- * clock's --lock, --unlock and --plan, status, system, each option anywhere and at most once, GEN,
- * CLOCKS and ADDRESS wrong in every way, a command line of no arguments and a very long argument;
- * then the names of CLOCKS both ways, and args_show(), which shows an argument safely in a
- * message. It is needed because the grammar keeps a command line egpuctl doesn't know from
- * reaching any action, which runs as root (S3); args_parse() is called directly, so the grammar is
- * tested without running any command. It runs as CTest's test args; the check cli runs egpuctl
- * with command lines it refuses and checks its messages, and the fuzz target fuzz_args feeds
- * args_parse() any command line.
+ * action and options, or the error, the argument at fault and what asked for the first of two
+ * actions. It covers help in every form, unknown commands with the old command names among them,
+ * version, link's and clock's --lock, --unlock and --plan, status, system, options before and after
+ * the action, each at most once, GEN, CLOCKS and ADDRESS wrong in many ways, an argv without even
+ * the program's name and a very long argument; then the names of CLOCKS both ways, and
+ * args_show(), which makes a text safe to show in a message. It is needed because the grammar keeps
+ * a command line egpuctl doesn't know from reaching any action, which runs as root (S3);
+ * args_parse() is called directly, so the grammar is tested without running any command. It runs as
+ * CTest's test args; the check cli runs egpuctl with command lines it refuses and checks its
+ * messages, and the fuzz target fuzz_args feeds args_parse() any command line.
  *
  * @see args.h
  *
@@ -45,15 +45,15 @@ struct expect {
     const char *topic;
     /** The argument at fault; nullptr for none. */
     const char *bad_arg;
-    /** After ARGS_TWO_ACTIONS: the action given first; nullptr for none. */
+    /** After ARGS_TWO_ACTIONS: what asked for the first action, such as --lock or --plan. */
     const char *first_action;
     /** The action, without an error. */
     enum action action;
     /** Whether --plan was given. */
     bool plan;
-    /** The GEN after --lock, for link. */
+    /** For link: the GEN after --lock or --plan lock. */
     unsigned gen;
-    /** The CLOCKS after --lock, for clock. */
+    /** For clock: the CLOCKS after --lock or --plan lock. */
     enum clocks clocks;
     /** Whether --json was given; after an error too. */
     bool json;
@@ -115,10 +115,11 @@ static const char *or_null(const char *s)
  *
  * @details Copies the words into an argv of their own, so that bad_arg can be checked to point into
  * it, and fills the result with garbage first, so that a field args_parse() forgets shows. Without
- * an error every field must match; after one, the error's fields: the argument at fault, the
- * command, --json and, after ARGS_TWO_ACTIONS, the action given first. A failure prints the
- * arguments, what it got and what it wanted. It is needed so that each case is one line of the
- * test. It is used through PARSE().
+ * an error every field but first_action must match; after one, the argument at fault, the command's
+ * row, --json and, after ARGS_TWO_ACTIONS, what asked for the first action; an unknown command has
+ * no row, and its --json isn't seen. A failure prints the arguments, what it got and what it
+ * wanted, first_action aside. It is needed so that each case is one line of the test. It is used
+ * through PARSE().
  *
  * @param[in] line   The test's line, which a failure names.
  * @param[in] words  The arguments after egpuctl, ending with nullptr.
@@ -355,7 +356,7 @@ int main(void)
     PARSE(ARGV("link", "--lock", "4", "--plan"), .error = ARGS_TWO_ACTIONS, .info = "link", .bad_arg = "--plan", .first_action = "--lock");
     PARSE(ARGV("link", "--plan", "lock", "4", "--plan", "lock", "4"), .error = ARGS_REPEATED, .info = "link", .bad_arg = "--plan");
 
-    // link --unlock and --plan unlock: it takes nothing after it
+    // link --unlock and --plan unlock: the unlock takes no argument of its own, only options
     PARSE(ARGV("link", "--unlock"), LINK_UNLOCK);
     PARSE(ARGV("link", "--plan", "unlock"), LINK_UNLOCK, .plan = true);
     PARSE(ARGV("link", "--force", "--unlock", "--gpu", "0000:03:00.0", "--json"), LINK_UNLOCK, .json = true, .force = true, .gpu = "0000:03:00.0");

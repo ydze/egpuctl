@@ -6,15 +6,15 @@
  * @details Each SEED is a file, or a folder of files: an input the fuzzer starts from, as seeds.py
  * writes them. It runs the target on each seed as it is, then on N inputs made from the seeds by a
  * fixed series of random changes, the same every time, so that a failure repeats: a bit flipped,
- * bytes changed, put in or taken out, a part repeated, the input cut short, or the end of another
- * seed spliced in. No input is longer than BYTES, 65536 by default. Each one reaches the target in
+ * bytes changed, put in or taken out, a part repeated, the input cut short, or its end replaced by
+ * another seed's. No input is longer than BYTES, 65536 by default. Each one reaches the target in
  * a buffer of exactly its size, so that AddressSanitizer catches a read past its end. When the
  * target fails, at one of its checks or at a sanitizer's finding, it first shows which input it was
  * given, as a C string; --save I FILE writes input I, counted from 0 with the seeds first, to FILE
  * instead of running anything, for a closer look with libFuzzer's build. It is needed so that CTest
  * runs the fuzz targets on many inputs in a few seconds, under the sanitizers too, without clang's
- * libFuzzer (C5). It is linked into each target in the dev, sanitize and release presets, whose
- * test fuzz (check_fuzz.py) runs every target this way.
+ * libFuzzer (C5). It is linked into each target in every build but the fuzz preset's, and the test
+ * fuzz (check_fuzz.py) runs every target this way.
  *
  * @par Usage
  * @verbatim
@@ -96,7 +96,7 @@ static size_t current_size;
  * @brief Reports a wrong command line, with the usage, and exits with 2.
  *
  * @details It is needed so that a test that runs a target wrong fails at once, saying why. It is
- * used by main() and by the reading of the seeds.
+ * used while the options and the seeds are read.
  *
  * @param[in] what  What was wrong.
  */
@@ -221,7 +221,7 @@ static void add_seeds(const char *path)
 
 // ---- inputs made from the seeds
 
-/** @brief The input being made, of max_length bytes. */
+/** @brief The input being made, in a buffer of max_length bytes. */
 static uint8_t *work;
 
 /** @brief How many bytes of it the input has. */
@@ -268,7 +268,7 @@ static size_t smaller(size_t a, size_t b)
  * @brief Makes the next input of the series in work: a seed with one to four changes.
  *
  * @details Each change is a bit flipped, a byte changed, bytes put in or taken out, a part
- * repeated somewhere else, the input cut short, or the end of another seed spliced in; none makes
+ * repeated somewhere else, the input cut short, or its end replaced by another seed's; none makes
  * the input longer than max_length. It is needed to try inputs near the seeds, which reach deep
  * into the parsers. It is used by main() for each input after the seeds.
  *
@@ -339,7 +339,7 @@ static void mutate(struct fuzz_random *random)
         case 6:
             work_size = fuzz_random_below(random, work_size + 1);
             break;
-        // The end of another seed spliced in
+        // Its end replaced by another seed's
         default: {
             const struct seed *other = &seeds[fuzz_random_below(random, seed_count)];
             if (other->size > 0) {
@@ -380,7 +380,7 @@ static void run_one(const uint8_t *data, size_t size)
  * @brief Writes @p length bytes to stderr through write() alone.
  *
  * @details It is needed because the report is written from a signal handler, which may call
- * write() but not stdio. It is used by every put function.
+ * write() but not stdio. It is used for everything the report writes.
  *
  * @param[in] bytes   The bytes.
  * @param[in] length  How many.

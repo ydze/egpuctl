@@ -1,17 +1,18 @@
 """Writes the seeds of the fuzz targets, the inputs each starts from, to FOLDER/NAME.
 
-Builds each target's seeds from the reference's fake system (fakesystem/fakesys.py), so that each
-target starts from what egpuctl reads on the user's computer: its command lines, sysfs values and
-paths, the lock record and the clock record, nvidia-smi's answers and its list of supported clocks,
-the kernel's command line, the block file and the softdep file, what modprobe --show-depends prints,
-the GRUB file, the kernel log and the eGPU path's configuration spaces. A few more sit at the
-limits egpuctl keeps (C2), so that inputs made from them cross them: an argument one character
-longer than egpuctl shows, the most devices on a path, the longest string the JSON reader keeps, a
-kernel log line longer than any record, a GRUB file over several of the chunks the menu's search
-reads, a list of clocks longer than egpuctl keeps of a program's output. It is needed because a
-fuzzer that starts from inputs a parser takes reaches deep into it at once, where random bytes
-would be refused at the first one. check_fuzz.py imports it to write the seeds before each run, for
-the test fuzz and for tools/fuzz.sh; run on its own, it writes them for a closer look at one input.
+Takes some of the seeds from the reference's fake system (fakesystem/fakesys.py) and writes the
+others out here, so that each target starts from what egpuctl reads on the user's computer: its
+command lines, sysfs values and paths, the lock record and the clock record, nvidia-smi's answers
+and its list of supported clocks, the kernel's command line, the block file and the softdep file,
+what modprobe --show-depends prints, the GRUB file, the kernel log and the eGPU path's
+configuration spaces; with them go odd and wrong ones. A few more sit at the limits egpuctl keeps
+(C2), so that inputs made from them cross them: an argument one character longer than egpuctl
+shows, the most devices on a path, the longest string the JSON reader keeps, a kernel log line
+longer than any record, a GRUB file over several of the chunks the menu's search reads, a list of
+clocks longer than egpuctl keeps of a program's output. It is needed because a fuzzer that starts
+from inputs a parser takes reaches deep into it at once, where random bytes would be refused at the
+first one. check_fuzz.py imports it to write the seeds before each run, for the test fuzz and for
+tools/fuzz.sh; run on its own, it writes them for a closer look at one input.
 
 Usage: seeds.py FOLDER
 
@@ -156,13 +157,14 @@ def paths():
 
 
 def records():
-    """Returns fuzz_record's seeds: lock records and clock records as egpuctl writes them.
+    """Returns fuzz_record's seeds: lock records and clock records, most as egpuctl writes them.
 
     Lock records of a run that succeeded, of ones that failed after the lock, before it and
-    before the GPU was found, of a later egpuctl, with the longest text; the unlock's record and a
-    lock's with its action; clock records of low and none, of a run that failed, and with the
-    highest clocks. It is needed so that fuzz_record starts from every form a record takes. It is
-    used by seeds() and json_lines().
+    before the GPU was found, of a later egpuctl, with the longest text; the unlock's record, and
+    one with a GEN, which egpuctl refuses; a lock's with its action, which egpuctl reads but never
+    writes; clock records of low and none, of a run that failed, and with the highest clocks. It is
+    needed so that fuzz_record starts from every form a record takes. It is used by seeds() and
+    json_lines().
 
     Returns:
         A list of (what it is, bytes).

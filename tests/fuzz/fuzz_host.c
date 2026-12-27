@@ -1,7 +1,7 @@
 /**
  * @file fuzz_host.c
  * @brief Fuzz target of host.c: its tests of the computer's driver blocks, each against a naive
- * version, as grep or bash would make it, and its reader of what modprobe --show-depends printed.
+ * version, as grep or cmp would make it, and its reader of what modprobe --show-depends printed.
  *
  * @details host_cmdline_blacklists() gets the input as /proc/cmdline, against grep -F for
  * "modprobe.blacklist=nvidia" anywhere in it; host_block_text_blocks() gets it as the block file,
@@ -232,9 +232,9 @@ int LLVMFuzzerInitialize(int *, char ***)
  * @brief Checks host_parse_depends() against a reading that splits the lines first and reads
  * each whole with regex.h.
  *
- * @details The first line that loads one of the four modules decides; before it, the first line
- * egpuctl can't judge makes the verdict unknown; output with neither and no install line is
- * unknown too, without a line. The verdict, the module and the line that decided it must be the
+ * @details The first line that loads one of the four modules decides; where there is none, the
+ * first line egpuctl can't judge makes the verdict unknown; output with neither and no install line
+ * is unknown too, without a line. The verdict, the module and the line that decided it must be the
  * same. It is needed because status and link --lock tell from this whether a load would get past
  * the block. It runs for each input, last.
  *

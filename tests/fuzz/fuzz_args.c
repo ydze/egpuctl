@@ -10,11 +10,11 @@
  * when the command line is wrong, if the command takes it; otherwise a model walks the arguments as
  * the grammar reads them, the actions and --plan with them, and must find the same result, the same
  * argument at fault or none, and for a command line it takes the same action, GEN or CLOCKS, and
- * options. args_show() must keep the first 40 characters, each printable or '?', then "..."; and
- * args_is_pci_address() and args_parse_clocks() must agree with naive versions. It is needed
- * because the grammar keeps a command line egpuctl doesn't know from reaching any action, which
- * runs as root, and an argument no test thought of must neither overrun a buffer nor be taken for
- * another (S3, C5). It runs in the test fuzz and in tools/fuzz.sh, as fuzz.h says.
+ * options. args_show() must keep the first 40 characters, each printable or '?', then "..." if
+ * there are more; and args_is_pci_address() and args_parse_clocks() must agree with naive versions.
+ * It is needed because the grammar keeps a command line egpuctl doesn't know from reaching any
+ * action, which runs as root, and an argument no test thought of must neither overrun a buffer nor
+ * be taken for another (S3, C5). It runs in the test fuzz and in tools/fuzz.sh, as fuzz.h says.
  *
  * @see args.h
  *
@@ -244,7 +244,7 @@ struct model {
     enum args_error error;
     /** The argument at fault, as an index into the tokens; -1 for none. */
     int bad;
-    /** After ARGS_TWO_ACTIONS: the action given first. */
+    /** After ARGS_TWO_ACTIONS: what asked for the first action, such as --lock or --plan. */
     const char *first;
     /** The action. */
     enum action action;
@@ -285,10 +285,10 @@ static struct model refuse(struct model model, enum args_error error, int bad)
  * first that is wrong.
  *
  * @details An action, or --plan and an action's name, comes once: a second is ARGS_REPEATED if
- * it is the same, else ARGS_TWO_ACTIONS. --lock takes a GEN for link and CLOCKS for clock. Each
- * option the command takes comes at most once, --gpu with an ADDRESS; anything else is
- * ARGS_UNEXPECTED. A command with actions needs one. It is needed as the model args_parse() is
- * checked against. It is used by check_parse().
+ * the same option asks for it, --plan twice too, whatever they plan, else ARGS_TWO_ACTIONS. --lock
+ * takes a GEN for link and CLOCKS for clock. Each option the command takes comes at most once,
+ * --gpu with an ADDRESS; anything else is ARGS_UNEXPECTED. A command with actions needs one. It is
+ * needed as the model args_parse() is checked against. It is used by check_parse().
  *
  * @param[in] row     The command's row.
  * @param[in] count   How many arguments there are after the command.

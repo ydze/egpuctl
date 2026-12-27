@@ -6,7 +6,7 @@ libFuzzer, runs for a given time on inputs libFuzzer makes. All the targets run 
 fuzz_pcie on a fake system with one device (fuzz/fake_device.py). Each must find nothing: exit 0,
 and in the test build nothing on stderr. It is needed because egpuctl parses what the kernel,
 other programs and files give it, as root, and the fuzz targets feed those parsers what a
-review would not think of (S7). It runs as CTest's test fuzz, in every build but the fuzz
+review would not think of (C5). It runs as CTest's test fuzz, in every build but the fuzz
 preset's, and with --libfuzzer from tools/fuzz.sh, on the fuzz preset's build.
 
 Usage: check_fuzz.py FUZZ_DIR

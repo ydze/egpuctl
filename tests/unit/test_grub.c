@@ -2,17 +2,18 @@
  * @file test_grub.c
  * @brief Unit test of grub.c's text functions on the GRUB file, against grep, sed and awk.
  *
- * @details Gives grub.c the lines of a GRUB file as sed and awk read them, the searches for the
- * parameters and the line as grep -qF and grep -qE make them, the kernel parameters added as the
- * sed command in check_blocks.py adds them and removed as its awk program removes them, on
- * Manjaro's GRUB file and on every odd form of the line: either quote, Windows line breaks, NUL
- * bytes, no last line break, a comment, the parameters twice; then results that just fit their
- * buffer and a byte more, and a file whose every line would get the parameters. Each result here is
- * what those commands gave for the same bytes, run with LC_ALL=C, except for one search of a file
- * with a NUL byte, whose comment says why. It is needed because prepare and restore edit
- * /etc/default/grub as root through this code, and a wrong edit can stop the computer from booting;
- * a result cut to fit its buffer must be an error (C2). It runs as CTest's test grub; the check
- * blocks runs the sed and the awk on the fake GRUB files of its scenarios too.
+ * @details Checks that grub.c reads a GRUB file's lines as sed and awk do, looks for the parameters
+ * and for the line they go in as grep -qF and grep -qE do, and adds the parameters as the sed
+ * command in check_blocks.py does and removes them as its awk program does, on Manjaro's GRUB file
+ * and on many odd forms of the line: either quote, Windows line breaks, NUL bytes, no last line
+ * break, a comment, the parameters twice; then results that just fit their buffer and ones a byte
+ * too long for it, and a file whose every line would get the parameters. What a search or an edit
+ * must give here is what those commands gave for the same bytes, run with LC_ALL=C, except for one
+ * search of a file with a NUL byte, whose comment says why. It is needed because prepare and
+ * restore edit /etc/default/grub as root through this code, and a wrong edit can stop the computer
+ * from booting; a result too long for its buffer must be an error, never cut to fit (C2). It runs
+ * as CTest's test grub; the check blocks runs the sed and the awk on the fake GRUB files of its
+ * scenarios too.
  *
  * @see grub.h
  *

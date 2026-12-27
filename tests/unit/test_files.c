@@ -5,14 +5,15 @@
  *
  * @details Makes files, links, a folder and a FIFO in a scratch folder in /tmp, and runs files.c on
  * them: files_is_file(); a file read whole, every byte, its owner, group, permissions and times, up
- * to FILES_SIZE and one byte more; a text found wherever it is, across the chunks the search reads
- * too; files written whole with the permissions given whatever the umask, a link in the way
- * replaced and never followed, times kept; failures that leave nothing behind and what was there as
- * it was; and files removed, a link itself. The test runs as the user, so the files it writes have
- * the user as owner; in the check blocks, on the fake system, they are owned by root. It is needed
- * because prepare and restore write and remove files in /etc as root through this code, and a file
- * written in part, through a link or with the wrong owner or permissions could stop the computer
- * from booting or let another user change what root runs (S6). It runs as CTest's test files.
+ * to FILES_SIZE, and one a byte longer refused; a text found wherever it is, across the chunks the
+ * search reads too; files written whole with the permissions given whatever the umask, a link in
+ * the way replaced and never followed, times kept; failures that leave nothing behind and what was
+ * there as it was; and files removed, a link itself. The test runs as the user, so the files it
+ * writes have the user as owner; in the check blocks, on the fake system, they are owned by root.
+ * It is needed because prepare and restore write and remove files in /etc as root through this
+ * code, and a file written in part, through a link or with the wrong owner or permissions could
+ * stop the computer from booting or let another user change what root runs (S6). It runs as CTest's
+ * test files.
  *
  * @see files.h
  *
@@ -63,10 +64,10 @@ static const char *at(const char *name)
  * @brief Makes the file @p name, or makes it again, with @p length bytes of @p data and the
  * permissions @p mode.
  *
- * @details Writes the file and sets its permissions after the write, so that a file no one can
- * read can still be filled; aborts the test if any of it fails. It is needed for the files the
- * test reads and searches. It is used through MAKE(), and directly for data that isn't a string
- * literal.
+ * @details Writes the file, then sets its permissions with chmod(), as the umask would take some of
+ * those given to open(); aborts the test if any of it fails. It is needed for the files the test
+ * reads and searches. It is used through MAKE(), and directly for data that isn't a string literal
+ * or permissions other than 0644.
  *
  * @param[in] name    The name in the scratch folder.
  * @param[in] data    What the file holds.
@@ -81,7 +82,7 @@ static void make(const char *name, const char *data, size_t length, mode_t mode)
     }
 }
 
-/** @brief Makes the file @p name holding the string literal @p text, without its NUL. */
+/** @brief Makes the file @p name, 0644, holding the string literal @p text, without its NUL. */
 #define MAKE(name, text) make((name), (text), sizeof (text) - 1, 0644)
 
 /**
@@ -105,8 +106,8 @@ static void make_link(const char *name, const char *target)
  * permissions @p mode.
  *
  * @details Looks at the file itself, not through a link, and reads it with files_read(). It is
- * needed to check what a write left. It is used through HOLDS() after each write, and on the
- * files a write must leave as they were.
+ * needed to check what a write left. It is used through HOLDS() on files a write made or replaced,
+ * and on those a write must leave as they were.
  *
  * @param[in] name    The name in the scratch folder.
  * @param[in] data    What the file must hold.
@@ -217,7 +218,8 @@ int main(void)
     if (mkdtemp(folder) == nullptr) {
         abort();
     }
-    // The modes below come from files.c, never from the umask.
+    // It takes every permission from the group and the others, so permissions files.c left to the
+    // umask would show below.
     (void)umask(0077);
 
     // files_is_file(): a regular file, behind a link too
