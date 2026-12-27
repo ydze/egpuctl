@@ -23,18 +23,21 @@ What the run did:
 
 ## Rules no file can change
 
-Every check also holds egpuctl to these:
+Every check with an expected file also holds egpuctl to these:
 
 - No hazard, and no trouble in the harness.
 - What it printed is its messages by output.c's rules, on the terminal between what it printed first and its closing text, with `--json` one line per message and the result line last (R5).
 - Its lock record is readable by all, with the inode the simulator gave the GPU's folder and times within the run.
+
+The 7 checks that measure times hold it to these:
+
 - H4: after the retrain, a slow retrain, a link that keeps training and udev's settle, egpuctl waits at least as long as the lock needs (0.4 s, 0.6 s, 4.0 s and 4.4 s, 2.0 s), and at most 0.5 s longer, and the whole lock on the reference takes at most 4 s.
 - R1: a udevadm settle that hangs is stopped after 15 s.
 
 ## --update and --update-all
 
 - `--update` takes a check whose run differs from its file only in texts: its messages, its closing text, what it printed before its messages and its result's text.
-- It compares the file and the run with those texts masked (`skeleton()`), so a write, a program, a wait or a file that changed fails it; so does a changed failure text that is also in the lock record, where it isn't masked.
+- It compares the file and the run with those texts masked (`skeleton()`), so a write, a program or a file that changed fails it; so does a changed failure text that is also in the lock record, where it isn't masked.
 - A value inside a message, such as a write in a plan, counts as text to `--update`; the `lock` test checks those values against constants of its own.
 - `--update-all` takes every check that differs, and removes the files no check has.
 - Either writes only once every check passes, or else changes nothing, and `git diff tests/expected` shows the change for review.

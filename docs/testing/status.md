@@ -10,7 +10,7 @@
 - The lock record in every state, and 14 records it can't read.
 - supergfxd enabled or running, another service, no systemctl.
 - The boot blacklist, and ten forms of the block file.
-- What nvidia-smi prints: a failure, two GPUs, values it can't read, stderr between its lines, a short line, nothing, 70,000 bytes, more than egpuctl reads, not installed.
+- What nvidia-smi prints: a failure, two GPUs, values it can't read, stderr between its lines, a short line, nothing, not installed.
 - The run lock held by another egpuctl, which status doesn't take; and R2.
 
 ## The block's check

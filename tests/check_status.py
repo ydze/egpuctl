@@ -2,19 +2,19 @@
 
 It builds the reference in many states and runs status on each, on the terminal and with --json.
 stdout, stderr, the journal and the programs called are compared byte for byte with the lines
-status must show, written out here, and with --json the result line and its data too. It is
-needed because status is what the user and the tray read to know whether the link is locked and
-safe to use, so every state must show for what it is, and the JSON must give the tray the same
-facts; and status must run nothing that could wake an unlocked GPU. It runs as CTest's test
-status, in every build.
+status must show, made here from the texts in texts.py, and with --json the result line and its
+data too. It is needed because status is what the user and the tray read to know whether the link
+is locked and safe to use, so every state must show for what it is, and the JSON must give the
+tray the same facts; and status must run nothing that could wake a GPU whose link isn't locked.
+It runs as CTest's test status, in every build.
 
 The states: not root and kernel lockdown (the preflight), the lock record in every state it can
 be in, supergfxd, the driver autoload blocks, the driver loaded with and without the lock, a GPU
 that doesn't answer, no box, and what nvidia-smi prints. Whether the block works, as modprobe
 --show-depends tells it: the fake modprobe answers as kmod would (fakesystem/kmod.py), with the
 NVIDIA driver 620's softdeps and the softdep file, or as a scenario says. The clock record in
-every state it can be in, and the unlock's record. Last, R2: status finishes when nobody reads
-its output.
+every state it can be in, and the unlock's record. Last, R2: status finishes even when nobody
+reads its output.
 
 Usage: check_status.py EGPUCTL
 
@@ -51,11 +51,10 @@ BLOCK = "/etc/modprobe.d/egpuctl-block.conf"
 # Where the fakes have Link Status and Link Control 2.
 LINK_STATUS, LINK_CONTROL_2 = EXP_AT + 0x12, EXP_AT + 0x30
 
-# The programs status runs: systemctl for supergfxd, the check of the block, its nvidia-smi
-# query, and after a failure the journal's sync. This one asks whether supergfxd is enabled.
+# The first program status runs, which asks whether supergfxd is enabled.
 IS_ENABLED = ("systemctl", ["is-enabled", "supergfxd.service"])
 
-# This one asks whether supergfxd is running.
+# The program that asks whether supergfxd is running, which status runs where it isn't enabled.
 IS_ACTIVE = ("systemctl", ["is-active", "supergfxd.service"])
 
 # The modules the block's check asks modprobe about, in its order.
@@ -141,13 +140,13 @@ def skipped(asked, loaded):
     return texts.HOST_BLOCK_SKIPPED.format(module=asked, loaded=loaded)
 
 
-# pcie.c's words for the reference's Link Control 2 of the port before the lock.
+# pcie.c's words for the port's Link Control 2 on the reference, before the lock.
 PORT_TARGET = texts.PCIE_LNKCTL2.format(target=texts.PCIE_SPEED_GEN4, autonomous=texts.PCIE_AUTONOMOUS_ON)
 
-# pcie.c's words for the GPU's before the lock.
+# pcie.c's words for the GPU's, before the lock.
 GPU_TARGET = texts.PCIE_LNKCTL2.format(target=texts.PCIE_SPEED_GEN5, autonomous=texts.PCIE_AUTONOMOUS_ON)
 
-# pcie.c's words for either after the lock.
+# pcie.c's words for either, after the lock.
 LOCKED = texts.PCIE_LNKCTL2.format(target=texts.PCIE_SPEED_GEN4, autonomous=texts.PCIE_AUTONOMOUS_OFF)
 
 
@@ -230,9 +229,10 @@ def lock(*lines):
 
 
 def blocks(blacklist=True, block=True, driver=False, checked=(info(WORKS),)):
-    """Gives the step "Driver autoload blocks", and with the block file what its check says.
+    """Gives the step "Driver autoload blocks", with its lines.
 
-    It is needed by every run that gets past the preflight. It is used for each of them.
+    Where the block file is in place, what the block's check says is among them. It is needed
+    by every run that gets past the preflight. It is used for each of them.
 
     Args:
         blacklist: whether the boot blacklist is active.
@@ -253,7 +253,7 @@ def blocks(blacklist=True, block=True, driver=False, checked=(info(WORKS),)):
 
 
 def link_lines(port=PORT_TARGET, gpu=GPU_TARGET, now=texts.PCIE_LINK.format(speed=texts.PCIE_SPEED_GEN4, width=4), gpu_max=texts.PCIE_SPEED_GEN5, gpu_aspm=texts.PCIE_ASPM_OFF):
-    """Gives show_state()'s lines for the reference, with the values given.
+    """Gives link_show()'s lines for the reference, with the values given.
 
     It is needed so that each scenario says only the values that differ. It is used by
     link_state().
@@ -281,7 +281,7 @@ def link_state(lines=None, answers=True):
     It is needed by every run that finds the GPU. It is used for each of them.
 
     Args:
-        lines: the lines of show_state(), as link_lines() gives them, or None for the reference's
+        lines: the lines of link_show(), as link_lines() gives them, or None for the reference's
             before the lock.
         answers: whether the GPU answers on the bus.
 
@@ -310,7 +310,7 @@ def smi_lines(output):
     return [info(line) for line in output.splitlines()]
 
 
-# show_state() of the reference locked.
+# link_show()'s lines for the reference locked.
 LOCKED_LINES = link_lines(port=LOCKED, gpu=LOCKED)
 
 # What status shows on the reference ready to lock.
@@ -348,7 +348,7 @@ def data(lock=None, conflicts=(), blacklist=True, block=True, works=True, driver
         conflicts: the services that conflict, such as supergfxd.
         blacklist: whether the boot blacklist is active.
         block: whether the block file is in place.
-        works: whether the block works, when it is in place.
+        works: whether the block works, when it is in place, or None where its check can't tell.
         driver: whether the driver is loaded.
         answers: whether the GPU answers on the bus.
         link: the member link.
@@ -480,7 +480,8 @@ SMI_PRINTS = printing(f"{SMI_HEADER}\n{SMI_VALUES}\n")
 def locked_reference(system, driver=True, smi=SMI_PRINTS):
     """Builds the reference, locked, with the driver loaded and the fake nvidia-smi.
 
-    It is needed for the states where status runs nvidia-smi. It is used for each of them.
+    It is needed for the states where status runs nvidia-smi, and for those where a single thing
+    keeps it from that, such as a GPU that doesn't answer. It is used for each of them.
 
     Args:
         system: the FakeSystem to build on.
@@ -538,9 +539,9 @@ for mode in ("integrity", "confidentiality"):
 
 
 def no_lockdown_file(system):
-    """Builds the reference without the kernel's lockdown file, as a kernel without it has.
+    """Builds the reference without the lockdown file, as on a kernel built without lockdown.
 
-    It is needed to show that status goes on, as such a kernel has no lockdown to refuse the
+    It is needed to show that status goes on, as such a kernel has no lockdown to refuse register
     writes. It is used for one scenario.
 
     Args:
@@ -583,8 +584,8 @@ scenario("the driver loaded without the lock: no nvidia-smi", lambda s: fakesys.
 def gpu_gone_silent(system):
     """Builds the reference, locked, whose GPU's configuration space reads as all ones.
 
-    That is what a GPU gives once it fell off the bus. It is needed to show that status runs no
-    nvidia-smi then. It is used for one scenario.
+    That is what a GPU gives once it has fallen off the bus. It is needed to show that status runs
+    no nvidia-smi then. It is used for one scenario.
 
     Args:
         system: the FakeSystem to build on.
@@ -596,7 +597,7 @@ def gpu_gone_silent(system):
 def port_link_down(system):
     """Builds the reference, locked, whose port above the GPU reports its link down.
 
-    The port has no Data Link Layer Link Active. It is needed to show that status runs no
+    The port's Data Link Layer Link Active bit is clear. It is needed to show that status runs no
     nvidia-smi then. It is used for one scenario.
 
     Args:
@@ -643,8 +644,8 @@ scenario("the GPU came back since: a new sysfs inode", with_record(inode=1), loc
 def gpu_gone(system):
     """Builds the reference without the box, but with a lock record of a GPU.
 
-    It is needed to show that status says the lock is lost, then fails as without the box. It is
-    used for one scenario.
+    It is needed to show that status says the lock is lost, then fails as it does where no box is
+    connected. It is used for one scenario.
 
     Args:
         system: the FakeSystem to build on.
@@ -686,7 +687,7 @@ def unlock_data(**changes):
     It is needed for every run with an unlock's record. It is used for each of them.
 
     Args:
-        **changes: the members that differ from those of the record as it is.
+        **changes: the record's members that differ from fakesys.unlock_record()'s.
 
     Returns:
         The member, as a dict in egpuctl's order.
@@ -697,7 +698,7 @@ def unlock_data(**changes):
 def with_unlock_record(locked=False, driver=False, box=True, inode=0):
     """Gives a builder of the reference with an unlock's record.
 
-    It is needed for the unlock's record's states. It is used for each of them.
+    It is needed for the states of the unlock's record. It is used for each of them.
 
     Args:
         locked: whether the link is locked.
@@ -744,7 +745,7 @@ for name, text in (
     ("two lines", GOOD + GOOD),
     ("white space", json.dumps(json.loads(GOOD)) + "\n"),
     ("longer than any record", GOOD[:-2] + "," + '"x":' + '"' + "x" * 17000 + '"}\n'),
-    # An unlock's record: never of one that failed, never with GEN or CLOCKS.
+    # An unlock writes its record only where it succeeds, and without GEN or CLOCKS.
     ("of an unlock that failed", fakesys.unlock_record(ok=False, code="write-failed")),
     ("of an unlock with GEN", fakesys.unlock_record(gen=4)),
     ("of an unlock with CLOCKS", fakesys.unlock_record(clocks="none")),
@@ -772,8 +773,8 @@ for name, text in (
 def record_link(system):
     """Builds the reference, locked, whose lock record is a link to a good record.
 
-    egpuctl doesn't follow it, as a link in /run/egpuctl is no record of its own. It is needed to
-    show that status reads it as a record it can't read. It is used for one scenario.
+    egpuctl doesn't follow it, as it writes its record as a file, never as a link. It is needed to
+    show that status treats it as a record it can't read. It is used for one scenario.
 
     Args:
         system: the FakeSystem to build on.
@@ -787,7 +788,7 @@ def record_link(system):
 def record_folder(system):
     """Builds the reference, locked, with a folder where the lock record goes.
 
-    It is needed to show that status reads it as a record it can't read. It is used for one
+    It is needed to show that status treats it as a record it can't read. It is used for one
     scenario.
 
     Args:
@@ -856,10 +857,10 @@ def with_clock_record(inode=0, **changes):
     return build
 
 
-# What status shows after the steps' first, on the reference locked by egpuctl.
+# What status shows after its first step, on the reference locked by egpuctl.
 LOCKED_STATUS = blocks(driver=True) + link_state(LOCKED_LINES) + smi_lines(f"{SMI_HEADER}\n{SMI_VALUES}")
 
-# The result line's data on the reference locked by egpuctl, but for the member clock.
+# The result line's data on the reference locked by egpuctl, except the member clock.
 LOCKED_DATA = dict(lock=lock_data("applies"), driver=True, ports=LOCKED_PORTS, nvidia=NUMBERS)
 
 # The text of the record of clock --lock low that failed.
@@ -911,7 +912,7 @@ for name, text in (
 def clock_record_link(system):
     """Builds the reference, locked by egpuctl, whose clock record is a link to a good record.
 
-    egpuctl doesn't follow it. It is needed to show that status reads it as a record it can't
+    egpuctl doesn't follow it. It is needed to show that status treats it as a record it can't
     read. It is used for one scenario.
 
     Args:
@@ -1036,7 +1037,7 @@ def block_link(system):
 def block_folder(system):
     """Builds the reference with a folder where the block file goes.
 
-    It is needed to show that status reads it as no block. It is used for one scenario.
+    It is needed to show that status counts it as no block file. It is used for one scenario.
 
     Args:
         system: the FakeSystem to build on.
@@ -1053,7 +1054,7 @@ MODESET = (warn(skipped("nvidia_modeset", "nvidia_modeset")), warn(FIX))
 # What it says of a block file with Windows line breaks.
 WINDOWS = (warn(texts.HOST_UNCHECKED_LINE.format(module="nvidia", line="install /bin/false? ")),)
 
-# The programs status runs without the block's check.
+# The programs status runs where it can't run the block's check.
 NOT_CHECKED = (IS_ENABLED, IS_ACTIVE)
 # Each form of the block file: its builder, whether status counts it as in place, what the check
 # says, whether the block works, and the programs status runs.
@@ -1130,7 +1131,8 @@ def softdep_file(system):
 def show_depends(script):
     """Gives a change that has the fake modprobe answer --show-depends with a script.
 
-    It is needed for modprobe's answers the block's check can't judge. It is used with changed().
+    It is needed for answers the block's check can't judge, and for a warning on stderr, which it
+    doesn't read. It is used with changed().
 
     Args:
         script: bash code.

@@ -2,20 +2,20 @@
 
 It runs each on fake systems, on the terminal and with --json, and compares stdout, stderr, the
 journal and the programs called byte for byte. Afterwards every file of the fake system must be
-as it was, but for the run lock and the clock record in /run/egpuctl, whose members are compared
-too. It is needed because clock changes the GPU's clocks through nvidia-smi as root, after the
-link's lock, and must change both clocks or neither, keep a record the tray reads, and change
-nothing when a check fails. It runs as CTest's test clock, in every build.
+as it was, except for the run lock and the clock record in /run/egpuctl, whose members are
+compared too. It is needed because clock changes the GPU's clocks through nvidia-smi as root,
+after the link's lock, and must change both clocks or neither, keep a record that status and the
+tray read, and change nothing when a check fails. It runs as CTest's test clock, in every build.
 
 The fake nvidia-smi answers --query-supported-clocks with the user's computer's own list, as its
-driver printed it on Dec 3 (fakesystem/supported-clocks.csv), or as a scenario says; it answers
--lmc, -lgc, -rmc and -rgc as a scenario says.
+driver printed it on Dec 3 (fakesystem/supported-clocks.csv), and -lmc, -lgc, -rmc and -rgc as
+nvidia-smi answered them there on Dec 4, unless a scenario says otherwise.
 
-The scenarios: the preflight; each check before nvidia-smi runs, which leave everything as it
-was; low on the reference's list, on lists in another order, and on lists egpuctl can't read, which
-change nothing; none and --unlock; nvidia-smi refusing a clock, which the record keeps; Ctrl+C
-and termination signals held from the first change to the end (R3); the run lock (H7), which a
-plan doesn't take; and a clock record that can't be written.
+The scenarios: the preflight; the checks before nvidia-smi runs, each of which leaves everything
+as it was where it fails; low on the reference's list, on lists in another order, and on lists
+egpuctl can't read, which change nothing; none and --unlock; nvidia-smi refusing a clock, which
+the record keeps; Ctrl+C and termination signals held from the first change to the end (R3); the
+run lock (H7), which a plan doesn't take; and a clock record that can't be written.
 
 Usage: check_clock.py EGPUCTL
 
@@ -49,7 +49,8 @@ egpuctl = sys.argv[1]
 # Where the fakes have the Link Status register.
 LINK_STATUS = EXP_AT + 0x12
 
-# The programs egpuctl runs to get the journal onto the disk: when it fails, and before each change.
+# The programs egpuctl runs to get the journal onto the disk: when it fails, and before and after
+# the changes.
 SYNC = [("journalctl", ["--sync"]), ("sync", [])]
 
 # The clock record's path.
@@ -59,8 +60,8 @@ RECORD_FILE = "/run/egpuctl/clocks.json"
 def smi(*args):
     """Gives a call of nvidia-smi for the eGPU, as the fakes record it.
 
-    It is needed so that every call egpuctl must make names the GPU as it does, with -i first.
-    It is used for each call the checks expect.
+    It is needed so that every call the checks expect names the GPU as egpuctl must, with -i
+    first. It is used for each of them.
 
     Args:
         *args: the arguments after -i and the GPU's address.
@@ -86,8 +87,8 @@ RESET_MEMORY = smi("-rmc")
 # The reset of the graphics clock to the driver's defaults.
 RESET_GRAPHICS = smi("-rgc")
 
-# What nvidia-smi prints where it succeeds, the user's computer's on Dec 4 word for word; egpuctl
-# shows its lines as they are, whatever they say.
+# What nvidia-smi prints when it has locked the memory clock, word for word as it did on the user's
+# computer on Dec 4; egpuctl shows its lines as they are, whatever they say.
 SET_MEMORY = f'Memory clocks set to "(memClkMin 405, memClkMax 405)" for GPU 00000000:{GPU[5:]}'
 
 # What nvidia-smi prints when it has locked the graphics clock.
@@ -280,7 +281,7 @@ def fake_smi(clocks=None, query=0, lmc=None, lgc=None, rmc=None, rgc=None):
 
 
 def reference(locked=True, driver=True, **smi_changes):
-    """Gives a builder of the reference, as link --lock leaves it, with the fake nvidia-smi.
+    """Gives a builder of the reference with the fake nvidia-smi, by default as the lock leaves it.
 
     It is needed as the system clock runs on. It is used for nearly every scenario.
 
@@ -368,9 +369,9 @@ def everything(system):
 def lock_files(system):
     """Gives the run lock's files as egpuctl leaves them, in everything()'s form.
 
-    They are its folder, root's and readable by all, with the lock file in it, empty and root's
-    alone. It is needed because a command that changes something takes the run lock, and leaves
-    its file (H7). It is used for every run that takes it.
+    They are its folder, which all can read and only root can write, and the lock file in it,
+    empty and open to root alone. It is needed because a command that changes something takes the
+    run lock, and leaves its file (H7). It is used for every run that takes it.
 
     Args:
         system: the FakeSystem.
@@ -388,14 +389,15 @@ def lock_files(system):
 def record_state(got, want, started, ended):
     """Gives the state the clock record's file must be in, in everything()'s form.
 
-    It is root's and readable by all, and one line with the members in egpuctl's order, and a
-    time and an uptime of the command, taken from the file where they lie between its start and
-    its end. It is needed because the time and the uptime differ from run to run, while every
-    other byte must be egpuctl's. It is used after every run that writes the record.
+    It must be a regular file that all can read and only root can write. It holds one line, with
+    the members in egpuctl's order. The time and the uptime are the file's own where they lie
+    between the run's start and its end; one that doesn't is -1 here, so the state given doesn't
+    match the file's. It is needed because those two differ from run to run, while every other
+    byte is known. It is used after every run that writes the record.
 
     Args:
         got: the file's state after the run, as everything() gives it, or None.
-        want: the record's members but its times, as recorded() gives them.
+        want: the record's members after its uptime, as recorded() gives them.
         started: the time and the time since boot when the run started, as clocks_now() gives
             them.
         ended: the same when it ended.
@@ -431,10 +433,11 @@ def clocks_now():
 
 
 def recorded(system, clocks="low", ok_=True, code="done", text=LOW_DONE):
-    """Gives a clock record's members but its times, as clock writes them on a fake system.
+    """Gives the members after the uptime in the record clock writes on a fake system.
 
-    It is needed so that each scenario says only how its record differs from a lock that
-    succeeded. It is used for every run that writes the record.
+    record_state() adds those before them: v, version, time and uptime. It is needed so that each
+    scenario says only how its record differs from that of a lock that succeeded. It is used for
+    every run that writes the record.
 
     Args:
         system: the FakeSystem, whose GPU's inode the record holds.
@@ -463,7 +466,7 @@ def scenario(name, build, action, events, calls=(), fails=None, done=None, recor
     """Runs egpuctl clock with an action on fake systems, and checks what it did.
 
     It runs on the terminal and with --json, each on a fresh system; checks its output, journal
-    and calls; and afterwards every file must be as it was, but for the run lock, the clock
+    and calls; and afterwards every file must be as it was, except for the run lock, the clock
     record and the changes given. It is needed so that every case is checked alike, in both
     modes. It is used for every case.
 
@@ -477,7 +480,8 @@ def scenario(name, build, action, events, calls=(), fails=None, done=None, recor
         done: the text of its result when it succeeds, or None for a plan's end.
         record: a function of the system that gives the clock record's members, as recorded()
             does, or None if it writes no record.
-        locks: whether it takes the run lock; by default unless it is a plan.
+        locks: whether the run lock's files must be there afterwards; by default unless it is a
+            plan.
         args: its arguments after the action, such as ("--gpu", GPU).
         prefix: a command to run egpuctl through.
         changes: a function of the system that gives the other files it changes, {path: state},
@@ -518,10 +522,10 @@ def scenario(name, build, action, events, calls=(), fails=None, done=None, recor
 
 
 def low_lines(memory=(SET_MEMORY, ALL_DONE), graphics=(SET_GRAPHICS, ALL_DONE)):
-    """Gives what clock --lock low shows once it has the lowest pair.
+    """Gives what clock --lock low shows once it has the lowest pair, up to its result.
 
-    That is nvidia-smi's lines for each clock, then egpuctl's. It is needed so that a scenario
-    can change what nvidia-smi prints. It is used for the locks that succeed.
+    That is, for each clock, nvidia-smi's lines, then egpuctl's. It is needed so that a scenario
+    can have a warning between them and the result. It is used for the locks that succeed.
 
     Args:
         memory: nvidia-smi's lines for -lmc.
@@ -640,7 +644,7 @@ GRAPHICS_NOT_BACK = warn(texts.CLOCK_GRAPHICS_RESET_FAILED)
 # The failure when a clock couldn't be locked, and both are back.
 UNDONE = ("clocks-not-set", texts.CLOCK_LOCK_UNDONE.format(memory=405, graphics=180))
 
-# The failure when a clock couldn't be locked, nor both put back.
+# The failure when a clock couldn't be locked, and at least one couldn't be put back.
 NOT_UNDONE = ("clocks-not-set", texts.CLOCK_LOCK_NOT_UNDONE.format(memory=405, graphics=180))
 
 # What clock shows when it has locked the memory clock.
@@ -680,7 +684,7 @@ def none_record(system):
         system: the FakeSystem.
 
     Returns:
-        The record's members but its times.
+        The record's members after its uptime.
     """
     return recorded(system, clocks="none", text=NONE_DONE)
 
@@ -697,11 +701,11 @@ scenario("--unlock: -rmc fails, -rgc still runs", reference(rmc=printing(NOT_SUP
 scenario("--unlock: -rgc fails", reference(rgc="exit 1"), ("--unlock",), NONE_BEGIN + [info(ALL_DONE), info(texts.CLOCK_MEMORY_RESET), warn(texts.CLOCK_GRAPHICS_RESET_FAILED)], [*SYNC, RESET_MEMORY, RESET_GRAPHICS], fails=RESET_FAILED, record=lambda s: recorded(s, clocks="none", ok_=False, code=RESET_FAILED[0], text=RESET_FAILED[1]))
 
 print("== R3: Ctrl+C and termination signals held from the first change to the end")
-# Runs egpuctl with the signals R3 holds as they are by default, however the tests were started,
-# since an ignored one is inherited.
+# Runs egpuctl with SIGINT, SIGTERM, SIGHUP and SIGQUIT, which R3 holds, set to their defaults: one
+# that was ignored when the tests started would be ignored by egpuctl too.
 DEFAULT_SIGNALS = ("/usr/bin/env", "--default-signal=INT,TERM,HUP,QUIT")
 
-# Runs egpuctl with SIGHUP ignored, as nohup does it.
+# Runs egpuctl the same way, but with SIGHUP ignored, as nohup does.
 NOHUP = DEFAULT_SIGNALS + ("/usr/bin/bash", "-c", 'trap "" HUP; exec "$@"', "nohup")
 
 # The fake's answer to -lmc when it succeeds.
@@ -716,7 +720,7 @@ def sending(name, script):
 
     Args:
         name: the signal's name, such as INT.
-        script: what the answer does after.
+        script: what the answer does after that.
 
     Returns:
         The answer, as bash code.
@@ -761,8 +765,8 @@ def no_smi(system):
 def gpu_silent(system):
     """Makes the GPU's config space read as all ones, as a GPU that doesn't answer gives.
 
-    It is needed for the check that the GPU answers before nvidia-smi wakes it. It is used with
-    then().
+    It is needed for the check that the GPU answers, made before nvidia-smi could wake it. It is
+    used with then().
 
     Args:
         system: the FakeSystem.
@@ -773,8 +777,8 @@ def gpu_silent(system):
 def port_link_down(system):
     """Makes the port report its link down: Gen4 x4, slot clock, no link active.
 
-    It is needed for the check that the GPU answers before nvidia-smi wakes it. It is used with
-    then().
+    It is needed for the check that the GPU answers, made before nvidia-smi could wake it. It is
+    used with then().
 
     Args:
         system: the FakeSystem.

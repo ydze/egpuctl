@@ -46,7 +46,7 @@ Then it finds the eGPU, after the blocks (`docs/helper/egpu.md`); where it can't
 ## nvidia-smi
 
 nvidia-smi's numbers, only where the driver is loaded, nvidia-smi is installed, the GPU answers, and Link Control 2 of the port and of the GPU has autonomous speed changes off.
-Waking a GPU whose link isn't locked can change its speed, which resets the user's computer, and one that doesn't answer would keep nvidia-smi waiting.
+Waking a GPU whose link isn't locked can change the link's speed, which resets the user's computer, and one that doesn't answer would keep nvidia-smi waiting.
 Where the driver is loaded and nvidia-smi installed, but either of those fails, the warning `TXT_STATUS_SMI_SKIPPED` says why: `TXT_STATUS_SMI_NOT_LOCKED` or `TXT_STATUS_SMI_NOT_ANSWERING`.
 
 - The query: `--query-gpu=pcie.link.gen.current,pcie.link.width.current,pstate,clocks.gr,clocks.mem,power.draw --format=csv`, with a 20 s limit.

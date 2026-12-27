@@ -2,7 +2,7 @@
 
 What `/run/egpuctl/state.json` holds, how it is read and when it applies (`record.h`, `record.c`); when the lock writes it is in `docs/commands/lock-record.md`, and when the unlock does, in `docs/commands/unlock.md`.
 
-- Root's and readable by all, in `/run/egpuctl` (`docs/helper/runlock.md`); `/run` is emptied at every boot, so nothing stays behind, and a record is always of this boot.
+- A file that all can read and only root can write, in `/run/egpuctl` (`docs/helper/runlock.md`); `/run` is emptied at every boot, so nothing stays behind, and a record is always of this boot.
 - Written whole by `files_write()` (`docs/helper/files.md`), by a run that holds the run lock: no reader sees half a file, and a link in its place is replaced, never followed.
 - `status` reads it, and so does the tray.
 

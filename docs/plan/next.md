@@ -18,3 +18,7 @@ From the user's decisions of Dec 19.
 Their details were in the notes of that day's audit, which are gone, so when a step is planned the user confirms that its decision still stands, and agrees its scope.
 
 - The alternative style in the printed help.
+
+From the audit:
+
+- A test of `program_show_output()` (`program.c`): where a program's output is cut at 64 KiB, the last line shown must end with `TXT_OUTPUT_CUT`; `tests/check_programs.py` tests only the cut itself.
