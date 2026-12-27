@@ -6,7 +6,7 @@ The helper's source files are in `docs/build/sources.md`.
 - `CLAUDE.md`: what is built and why, the hard rules, where the rest of the brief is.
 - `.claude/rules/`: the brief's rules, on how to work and on each kind of file (`.claude/rules/docs.md`).
 - `.claude/skills/`: the brief's procedures, such as `.claude/skills/step/SKILL.md`.
-- `.claude/settings.json`: Claude Code's hooks for the project, which run `tools/claude_hooks.py`; JSON has no comments, so `.claude/rules/shell.md` and the tool's own docstring explain them.
+- `.claude/settings.json`: Claude Code's hooks for the project, which run `tools/claude_hooks.py` and set a zsh option at a session's start; JSON has no comments, so `.claude/rules/shell.md` and the tool's own docstring explain them.
 - `CMakeLists.txt`, `CMakePresets.json`: the top CMake file and the presets.
 - `.clangd`, `.clang-tidy`: clangd's settings and clang-tidy's checks.
 - `.gitignore`: what git leaves out, the files the builds and the tools make.

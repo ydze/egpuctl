@@ -199,7 +199,7 @@ def main():
 
     In the shell mode, refuses a Bash command that breaks the shell rules, with a sentence per
     rule; in the log mode, appends the event's line to LOG. It is needed so that one tool serves
-    both hooks of .claude/settings.json. It runs when Claude Code starts the tool.
+    both kinds of hook. It runs when Claude Code starts the tool.
 
     Returns:
         The exit code: 1 for a wrong mode, 0 otherwise.
