@@ -3,12 +3,10 @@
  * @brief Implementation of clock.h: the checks, the driver's list, the changes through nvidia-smi,
  * and the clock record.
  *
- * @details Implements clock.h, in the order the command runs: the checks, which stop it with
- * nothing changed; for low, the driver's list of clocks read for its lowest pair; then the
- * changes, each one nvidia-smi call, and the end. Once the first change is asked for, output.c's
- * hook writes the clock record whenever the command fails, and the end writes it when it
- * succeeds. A plan takes the same path, but each nvidia-smi call that would change a clock is
- * only shown. It runs for clock --lock, clock --unlock and their plans.
+ * @details Every nvidia-smi call that changes a clock goes through run_smi(), which in a plan only
+ * shows it, so a plan shows the very calls a run makes. From the first change on, output.c's hook
+ * writes the clock record when the command fails, so that the record says how the last change
+ * ended. It runs for clock --lock, clock --unlock and their plans.
  *
  * @see clock.h
  *
@@ -38,8 +36,8 @@
 /**
  * @brief Time limit of each nvidia-smi call in seconds (R1), as link --lock's.
  *
- * @details nvidia-smi's first call after a while wakes the GPU's firmware, which takes a few
- * seconds; a call that hangs in the driver is stopped at the limit.
+ * @details Far more than nvidia-smi takes: its first call after a while wakes the GPU's firmware,
+ * which takes a few seconds.
  */
 static constexpr unsigned SMI_LIMIT = 60;
 
@@ -93,10 +91,9 @@ static void copy(char *to, size_t size, const char *text)
 /**
  * @brief Writes the clock record of this command, which ends with @p code and @p text.
  *
- * @details @p code and @p text are as the command's result line gives them. A record that can't be
- * written is a warning; the command's own result stands. It is needed so that status and the tray
- * see what the command set. It is output_fail()'s hook once a change is asked for, and is called at
- * the end of a command that succeeds.
+ * @details A record that can't be written is a warning; the command's own result stands. It is
+ * needed so that status and the tray see what the command set. It is output_fail()'s hook once a
+ * change is asked for, and is called at the end of a command that succeeds.
  *
  * @param[in] code  The command's result.
  * @param[in] text  Its result line's text.
@@ -134,10 +131,8 @@ static void record_clocks(enum result_code code, const char *text)
 /**
  * @brief Checks that nvidia-smi may run: only where status would run it (status.c).
  *
- * @details The driver must be loaded, nvidia-smi installed, the eGPU found, and the GPU answering
- * on a locked link. No register is read after this, so pcie.c is closed. It is needed because
- * waking a GPU on a link that isn't locked can change the link's speed, which resets the computer.
- * It is used first in the command, after the run lock.
+ * @details It is needed because waking a GPU on a link that isn't locked can change the link's
+ * speed, which resets the computer. It is used first in the command, after the run lock.
  *
  * @param[in] args  The command line: the GPU given with --gpu, if any.
  *
@@ -168,6 +163,7 @@ static void check(const struct args *args)
     if (!link_locked(&link)) {
         output_fail(RESULT_LINK_NOT_LOCKED, TXT_CLOCK_NOT_LOCKED, task.egpu.gpu);
     }
+    // No register is read after this.
     pcie_close();
     output_info(TXT_CLOCK_GPU, task.egpu.gpu);
 }
@@ -198,13 +194,11 @@ static void show_line(char shown[static ARGS_SHOWN_SIZE], const struct program_r
 /**
  * @brief For low, reads the driver's list for its lowest pair, into task.lowest.
  *
- * @details Finds the lowest memory clock the driver lists, and the lowest graphics clock it lists
- * with that one. Where nvidia-smi fails, what it printed on stdout, such as its error, is shown
- * first. It is needed so that low locks only clocks the driver says it supports. It is used by
- * lock_low(), before the changes.
+ * @details Where nvidia-smi fails, what it printed on stdout, such as its error, is shown first. It
+ * is needed so that low locks only clocks the driver says it supports. It is used by lock_low(),
+ * before the changes.
  *
- * @warning Stops the command where the list can't be read; reading it changes nothing, so this
- * stops the command as a check does.
+ * @warning Stops the command where the list can't be read, with nothing changed.
  */
 static void read_lowest(void)
 {
@@ -264,10 +258,9 @@ static void read_lowest(void)
 /**
  * @brief Marks the start of the changes.
  *
- * @details From here on, however the command ends goes into the clock record, and the journal is
- * on the disk first (R4). Then Ctrl+C and the termination signals are held to the end (R3), so the
- * command changes both clocks or neither: one that came is a warning at the end of a command that
- * succeeds (finish()), and is dropped where it fails. It is used right before the first change.
+ * @details From here on, however the command ends goes into the clock record. The journal is synced
+ * first (R4), and Ctrl+C and termination signals are held to the end (R3), so that none stops the
+ * command between the two clocks. It is used right before the first change.
  */
 static void begin_changes(void)
 {
@@ -307,10 +300,9 @@ static void begin_changes(void)
  * @brief Undoes a low that failed: both clocks go back to the driver's defaults, then the command
  * fails.
  *
- * @details low locks both clocks or neither: where the memory clock or the graphics clock couldn't
- * be locked, both go back, the memory clock too where it was the one that failed, as nvidia-smi may
- * have changed it before it failed. The failure then says whether they got there. It is used by
- * lock_low() where -lmc or -lgc fails.
+ * @details Both go back, the memory clock too where it was the one that failed, as nvidia-smi may
+ * have changed it before it failed. The failure then says whether they got there. It is needed
+ * because low locks both clocks or neither. It is used by lock_low() where -lmc or -lgc fails.
  *
  * @param[in] memory  Whether the memory clock failed; the graphics clock if false.
  */
@@ -330,8 +322,8 @@ static void begin_changes(void)
 /**
  * @brief clock --lock low: the memory clock, then the graphics clock, each locked at its lowest.
  *
- * @details Both, or neither (undo_lock()). A plan shows the two calls, and says it would undo
- * them if either failed. It is needed for clock --lock low. It is used by clock_command() for low.
+ * @details Both, or neither (undo_lock()). A plan shows the two calls, and says it would undo them
+ * if either failed. It is needed for clock --lock low, and used by clock_command() for it.
  */
 static void lock_low(void)
 {
@@ -361,7 +353,7 @@ static void lock_low(void)
  * @brief clock --lock none and clock --unlock: both clocks back at the driver's defaults.
  *
  * @details One that didn't get there is a warning, then a failure. A plan shows the two calls. It
- * is needed for none and --unlock. It is used by clock_command() for them.
+ * is needed for none and --unlock, and used by clock_command() for them.
  *
  * @warning Stops the command if a clock didn't get back to the driver's default.
  */
@@ -384,10 +376,9 @@ static void reset(void)
  * @brief Ends the command: the last message, the clock record and the journal's sync; with
  * --json, the result line.
  *
- * @details A signal held since the first change is a warning: the command has done all it set
- * out to, so it finishes and says so, and the signal is dropped as egpuctl exits, still holding
- * it. A plan says what it would record instead, and that nothing was changed. It is used last in
- * clock_command(), once the changes succeeded.
+ * @details A signal held since the first change is only a warning, as the command has done all it
+ * set out to; it is dropped as egpuctl exits, still holding it. It is used last in clock_command(),
+ * once the changes succeeded.
  */
 static void finish(void)
 {

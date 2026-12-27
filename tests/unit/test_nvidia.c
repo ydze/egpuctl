@@ -3,16 +3,13 @@
  * @brief Unit test of nvidia.c: what status's nvidia-smi query printed, the values' names in the
  * JSON, and the driver's list of supported clocks.
  *
- * @details Gives nvidia_parse() what nvidia-smi prints for status's query, as program_run() keeps
- * it (its last line breaks removed): the reference's values, values nvidia-smi can't read, the
- * longest value kept and one a byte longer, and every way the output can fail to be one GPU's
- * values; checks the names the JSON gives the values; then gives nvidia_lowest_clocks() a list as
- * long as the reference's, lists with the lowest pair anywhere, numbers at their limits, lists cut
- * short or empty, and lines it can't read, with where the first one starts. It is needed because
- * status puts these values in its JSON, and clock --lock low locks the GPU at the pair it picks
- * from the list: a pair read wrong would lock clocks the driver doesn't offer. It runs as CTest's
- * test nvidia; on fake systems, the check status runs the query and the check clock reads the list,
- * and fuzz_nvidia fuzzes both readers.
+ * @details nvidia_parse() gets what nvidia-smi prints for status's query, the reference's values
+ * first, and every way that output can fail to be one GPU's values; nvidia_lowest_clocks() gets
+ * lists with the lowest pair anywhere, numbers at their limits, and lists and lines it must refuse
+ * (docs/testing/unit.md). It is needed because status puts these values in its JSON, and clock
+ * --lock low locks the GPU at the pair it picks from the list: a pair read wrong would lock clocks
+ * the driver doesn't offer. It runs as CTest's test nvidia; on fake systems, the check status runs
+ * the query and the check clock reads the list.
  *
  * @see nvidia.h
  *
@@ -36,14 +33,13 @@ static struct nvidia_numbers numbers;
 /**
  * @brief Checks that nvidia_parse() of @p output gives @p want.
  *
- * @details Fills the values with garbage first, so that one it doesn't clear shows, then joins
- * the values it gave with " | " between them. With @p want nullptr, the parse must fail and leave
- * every value empty. A failure prints the output, what it got and what it wanted. It is needed so
- * that each output is one line of the test. It is used through PARSE().
+ * @details The values are garbage at first, so that one nvidia_parse() doesn't clear shows. With @p
+ * want nullptr, the parse must fail and leave every value empty. It is needed so that each output
+ * is one line of the test. It is used through PARSE().
  *
  * @param[in] line    The test's line, which a failure names.
  * @param[in] output  What nvidia-smi printed, as program_run() keeps it.
- * @param[in] want    The values it must give, joined, or nullptr for none.
+ * @param[in] want    The values it must give, " | " between them, or nullptr for none.
  */
 static void check_parse(int line, const char *output, const char *want)
 {
@@ -76,11 +72,9 @@ static struct program_result result;
  * @brief Checks that nvidia_lowest_clocks() of @p output gives @p want, with the pair or the bad
  * line it must.
  *
- * @details Puts @p output into a program's result as program_run() gives it, cut or not, and
- * checks the verdict, then the pair for NVIDIA_LIST_OK, or none, and where the bad line starts
- * for NVIDIA_LIST_BAD_LINE, or 0. A failure prints the output, what it got and what it wanted. It
- * is needed so that each list is one line of the test. It is used through LOWEST() and BAD(), and
- * directly for an empty list and one cut short.
+ * @details The pair must be zero for any verdict but NVIDIA_LIST_OK, and the bad line's start 0 for
+ * any but NVIDIA_LIST_BAD_LINE. It is needed so that each list is one line of the test. It is used
+ * through LOWEST() and BAD(), and directly for an empty list and one cut short.
  *
  * @param[in] line      The test's line, which a failure names.
  * @param[in] output    The list, as program_run() keeps it.
@@ -128,9 +122,9 @@ static char long_list[PROGRAM_OUTPUT_SIZE];
 /**
  * @brief Writes the list into long_list.
  *
- * @details Writes the pairs one per line, without a line break after the last, as program_run()
- * keeps the output. It is needed to show that a list longer than 16 KB, as the reference's is, is
- * read whole. It is used once, before the checks of the list.
+ * @details No line break ends the list, as program_run() removes it. It is needed to show that a
+ * list longer than 16 KB, as the reference's is, is read whole. It is used once, before the checks
+ * of the list.
  */
 static void make_long_list(void)
 {
@@ -151,8 +145,7 @@ static void make_long_list(void)
 /**
  * @brief Runs the test: status's query, the names in the JSON, then the list of clocks.
  *
- * @details Makes every check in turn and ends with check_summary(). It is needed as the test's
- * program. It runs as CTest's test nvidia.
+ * @details It is the test's program, which CTest runs as its test nvidia.
  *
  * @retval EXIT_SUCCESS  Every check passed.
  * @retval EXIT_FAILURE  At least one failed.

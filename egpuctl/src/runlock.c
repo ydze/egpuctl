@@ -2,11 +2,10 @@
  * @file runlock.c
  * @brief Implementation of runlock.h: /run/egpuctl made safe, and the lock taken in it.
  *
- * @details Implements runlock.h. The folder is made if it isn't there and then, whoever made it,
- * given to root with permissions egpuctl sets itself; the lock file is opened so that nothing in
- * its place can hang egpuctl or be followed, and locked without waiting. This care is needed
- * because egpuctl runs as root in a folder it may not have made in this boot. It runs in every
- * command that changes the system.
+ * @details Nothing found in the place of the folder or the lock file is trusted: a link isn't
+ * followed, a FIFO can't hang egpuctl, and the permissions are always egpuctl's own (S6). This is
+ * needed because egpuctl runs as root in a folder it may not have made. It runs in every command
+ * that changes the system.
  *
  * @see runlock.h
  *
@@ -96,9 +95,8 @@ void runlock_take(void)
     if (!S_ISREG(st.st_mode)) {
         fail(RUNLOCK_FILE, EINVAL);
     }
-    // LOCK_NB: never wait for the other egpuctl. The lock goes with the file's descriptor, which
-    // nothing closes, so it stays open until egpuctl exits, and which no program egpuctl starts
-    // inherits (O_CLOEXEC, and program.c closes it there): the lock ends when egpuctl does.
+    // LOCK_NB: never wait for the other egpuctl. Nothing closes the descriptor, and no program
+    // egpuctl starts inherits it (O_CLOEXEC), so the lock ends when egpuctl does.
     if (flock(fd, LOCK_EX | LOCK_NB) != 0) {
         if (errno == EWOULDBLOCK) {
             output_fail(RESULT_BUSY, TXT_RUNLOCK_BUSY);

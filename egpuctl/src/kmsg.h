@@ -3,22 +3,10 @@
  * @brief The kernel log, read from /dev/kmsg as dmesg reads it.
  *
  * @details Finds the first record in the kernel log whose message holds a text, and tells when it
- * was logged, in whole seconds since boot: the time dmesg shows in brackets, without its decimals.
- * It is needed so that, when link --lock finds the driver already loaded, its message can say when
- * the driver loaded, from its first message in the log, without running dmesg, grep and sed. It is
- * used for that message alone.
- *
- * @par The records
- * /dev/kmsg gives the log one record per read(). A record is a line such as:
- * @verbatim
- *   6,1234,12345678,-;NVRM: loading NVIDIA UNIX Open Kernel Module for x86_64  610.57.04 ...
- * @endverbatim
- * Its priority, sequence number, time in microseconds since boot and flags, and on some kernels
- * more fields after another comma; then after the ';' the message, in which the kernel writes
- * every byte that isn't printable, and a backslash too, as a backslash, an x and two hexadecimal
- * digits. Lines that start with a space follow it, the record's dictionary (" SUBSYSTEM=pci"); they
- * aren't messages. The tests' fake /dev/kmsg is a regular file of such lines, which a read() may
- * split anywhere, so the scanner takes the log in pieces of any size.
+ * was logged, in whole seconds since boot. The search takes the log in pieces of any size, as a
+ * read() may split the tests' fake log, a regular file, anywhere; what a record looks like is in
+ * docs/requirements/inputs.md. It is needed so that link --lock can say when a driver that is
+ * already loaded did load, without running dmesg. It is used for that message alone.
  *
  * @see kmsg.c
  *
@@ -90,8 +78,8 @@ struct kmsg_scan {
 /**
  * @brief Begins a search for the first record whose message holds @p text.
  *
- * @details Resets @p scan and sets its text. It is needed because a scan keeps its state from one
- * piece of the log to the next. It is used before the first piece is fed.
+ * @details It is needed because a scan keeps its state from one piece of the log to the next. It is
+ * used before the first piece is fed.
  *
  * @param[out] scan  The search.
  * @param[in]  text  The text to look for, NUL-terminated; it must outlive the search.

@@ -3,8 +3,8 @@
  * @brief Implementation of link.h: the link's registers read once, shown in pcie.c's words, and
  * checked.
  *
- * @details Implements link.h. The registers are read through pcie.c, which also turns each into
- * words. It runs in status, clock, link --lock and link --unlock.
+ * @details The registers are read through pcie.c, which also turns each into words, so that every
+ * command shows them alike. It runs in status, clock, link --lock and link --unlock.
  *
  * @see link.h
  *
@@ -37,9 +37,8 @@ static void read_register(const char address[static PCI_ADDRESS_SIZE], enum pcie
 /**
  * @brief Reads the registers of one end of the link that link_show() shows.
  *
- * @details In this order: Link Control 2, Link Control for ASPM, L1 PM Substates Control 1, then
- * Link Capabilities for the highest speed in the first line. It is needed so that each end of the
- * link is read alike. It is used by link_read(), for the port, then the GPU.
+ * @details It is needed so that each end of the link is read alike. It is used by link_read(), for
+ * the port, then the GPU.
  *
  * @param[in]  address  The device's PCI address.
  * @param[out] device   Receives its registers.
@@ -77,9 +76,8 @@ static void max_speed_text(char text[static PCIE_TEXT_SIZE], const struct link_d
 /**
  * @brief Shows one device's line: Link Control 2, ASPM and L1 substates, in pcie.c's words.
  *
- * @details The device, then the three in that order, as TXT_LINK_DEVICE lays them out. It is needed
- * so that each end of the link is shown alike. It is used by link_show(), for the port, then
- * the GPU.
+ * @details It is needed so that each end of the link is shown alike. It is used by link_show(), for
+ * the port, then the GPU.
  *
  * @param[in] address  The device's PCI address.
  * @param[in] device   Its registers.

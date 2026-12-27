@@ -18,11 +18,11 @@ One reading takes all that the plan lists on comments, as each point judges the 
 - Left out: the docs, which the comments are compared with, `.claude/settings.json` and `tests/expected/`, which hold no comments, and `tests/fakesystem/supported-clocks.csv`, which is numbers.
 
 The batches keep their numbers from English, whose 2, 3 and 14 were the docs and what the tests print.
-Batch 4 goes first, as its comments are the longest, so the user sees early whether the cuts suit them.
+Batch 4 is the model for how deep the cuts go, as the user agreed: every block keeps the parts the rules ask for, and loses what it retells; its `lock.h` and `clock.h` show it best.
 
 | Batch | What it covers | KB | Done |
 | --- | --- | --- | --- |
-| 4 | `lock.*`, `link.*`, `clock.*`, `nvidia.*`, `kmsg.*`, `signals.*`, `runlock.*`, with their unit tests and fuzz targets | 172 | |
+| 4 | `lock.*`, `link.*`, `clock.*`, `nvidia.*`, `kmsg.*`, `signals.*`, `runlock.*`, with their unit tests and fuzz targets | 172 | Yes |
 | 1 | Printed texts: `texts.h`, `tests/texts.py` | 95 | |
 | 5 | `pcie.*`, `pcie_regs.h`, `egpu.*`, `sysfs.*`, with theirs and their drivers | 176 | |
 | 6 | `record.*`, `json.*`, `output.*`, with theirs and the output driver | 206 | |

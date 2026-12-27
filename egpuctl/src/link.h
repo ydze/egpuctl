@@ -57,11 +57,9 @@ struct link_state {
 /**
  * @brief Reads the registers of the eGPU's link that link_show() shows.
  *
- * @details Reads the GPU's Link Status, then for the port and the GPU, Link Control 2, Link
- * Control, L1 PM Substates Control 1 and Link Capabilities, in that order. A register that can't
- * be read keeps its status, and 0. It is needed so that what is shown and what is put in JSON are
- * the same values. It is used by status, by link --lock and link --unlock before they show the
- * link, and by clock to check the lock.
+ * @details A register that can't be read keeps its status, and 0. It is needed so that what is
+ * shown and what is put in JSON are the same values. It is used by status, by link --lock and link
+ * --unlock before they show the link, and by clock to check the lock.
  *
  * @param[in]  egpu   The eGPU and the port above it.
  * @param[out] state  Receives the registers.

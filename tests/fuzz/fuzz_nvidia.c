@@ -3,16 +3,12 @@
  * @brief Fuzz target of nvidia.c: its readers of what nvidia-smi printed, nvidia_parse() and
  * nvidia_lowest_clocks(), each against a naive version written another way.
  *
- * @details nvidia_parse(), which reads status's query, gets the input as its output, a header
- * line and one line of values; the values it keeps must rebuild the second line.
- * nvidia_lowest_clocks(), which reads clock's list of supported clocks, gets the input as
- * program_run() gives what nvidia-smi printed, its NUL bytes dropped and the line breaks at its
- * end removed, whole and cut. It is checked against a reader that splits the lines first, matches
- * each with ^[0-9]+, [0-9]+$ through regex.h, and then picks the lowest memory clock, and the
- * lowest graphics clock with it, in two passes over all the pairs. It is needed because status puts
- * these values in its JSON, and clock --lock low, which runs as root, locks the GPU's clocks at the
- * pair it picks: an output no test thought of must neither overrun a buffer nor give a pair the
- * driver doesn't list (C2, C5). It runs in the test fuzz and in tools/fuzz.sh, as fuzz.h says.
+ * @details nvidia_parse() gets the input as what status's query printed, and nvidia_lowest_clocks()
+ * gets it as clock's list of supported clocks, whole and cut (docs/testing/fuzz-targets.md). It is
+ * needed because status puts these values in its JSON, and clock --lock low, which runs as root,
+ * locks the GPU's clocks at the pair it picks: an output no test thought of must neither overrun a
+ * buffer nor give a pair the driver doesn't list (C2, C5). It runs in the test fuzz and in
+ * tools/fuzz.sh, as fuzz.h says.
  *
  * @see nvidia.h
  *
@@ -43,10 +39,9 @@ int LLVMFuzzerInitialize(int *, char ***)
  * @brief Splits one line of the query's output into its cells, as nvidia_parse() must, counted
  * another way.
  *
- * @details Checks that every byte is printable ASCII and every comma is followed by a space,
- * counts the commas, then takes the cells between them, none empty. It is needed as the naive
- * version nvidia_parse() is checked against. It is used by check_query() on the header line and
- * on the line of values.
+ * @details Counts the commas first, then takes the cells between them. It is needed as the naive
+ * version nvidia_parse() is checked against. It is used by check_query() on the header line and on
+ * the line of values.
  *
  * @param[in]  line    The line, without its line break.
  * @param[in]  length  Its length.
@@ -86,9 +81,9 @@ int LLVMFuzzerInitialize(int *, char ***)
 /**
  * @brief Checks nvidia_parse() on the input as the query's output, against naive_cells().
  *
- * @details The output must be two lines, each of the right cells; then the values it keeps must
- * be the second line's cells, and rebuild that line. After a failure every value must be empty.
- * It is needed because status puts these values in its JSON. It runs first for each input.
+ * @details The values it keeps must rebuild the second line, and after a failure every value must
+ * be empty. It is needed because status puts these values in its JSON. It runs first for each
+ * input.
  *
  * @param[in] output  The input as text.
  */
@@ -158,9 +153,8 @@ static void check_query(const char *output)
 /**
  * @brief nvidia_lowest_clocks() written another way.
  *
- * @details Reads every line first, into a list of pairs, then picks the lowest memory clock
- * among them, then the lowest graphics clock among the pairs with it. A cut output and an empty
- * one fail first; a line that isn't a pair fails at its start. It is needed as the naive version
+ * @details Reads every line first, into a list of pairs, then picks the lowest memory clock among
+ * them, then the lowest graphics clock among the pairs with it. It is needed as the naive version
  * nvidia_lowest_clocks() is checked against. It is used by check_list().
  *
  * @param[in]  result  The output, as program_run() keeps it.
@@ -225,10 +219,9 @@ static void check_query(const char *output)
  * @brief Checks nvidia_lowest_clocks() on the input as what nvidia-smi printed, against
  * naive_lowest().
  *
- * @details Keeps the input as program_run() keeps a program's output: its NUL bytes dropped, as
- * bash's $(...) drops them, cut at PROGRAM_OUTPUT_SIZE, and the line breaks at its end removed.
- * Then reads it whole and as cut. It is needed because clock --lock low locks the clocks at the
- * pair this picks. It runs for each input, after check_query().
+ * @details Keeps the input as program_run() keeps a program's output, then reads it whole and as
+ * cut. It is needed because clock --lock low locks the clocks at the pair this picks. It runs for
+ * each input, after check_query().
  *
  * @param[in] data  The input.
  * @param[in] size  Its size in bytes.

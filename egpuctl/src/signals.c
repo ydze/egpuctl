@@ -2,10 +2,9 @@
  * @file signals.c
  * @brief Implementation of signals.h with sigprocmask(), sigpending() and sigaction().
  *
- * @details Blocks the held signals with sigprocmask(), finds one that came with sigpending(), and
- * asks sigaction() whether egpuctl ignores it. Keeping the held signals and the mask from before
- * in one place is needed so that every command holds and releases them the same way (R3). It runs
- * whenever a command holds the signals, asks whether one came, or releases them.
+ * @details Keeping the held signals and the mask from before in one place is needed so that every
+ * command holds and releases them the same way (R3). It runs whenever a command holds the signals,
+ * asks whether one came, or releases them.
  *
  * @see signals.h
  *

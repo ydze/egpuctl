@@ -3,12 +3,9 @@
  * @brief Implementation of nvidia.h: the query run through program.c, and nvidia-smi's output
  * read strictly.
  *
- * @details Implements nvidia.h. The query runs nvidia-smi with fixed arguments and a time limit;
- * the readers split what it printed at nvidia-smi's own separators, a comma and a space, and
- * refuse anything else: a cell that is empty, too long or not printable ASCII, a number that
- * doesn't fit, a line too many or too few. Reading strictly is needed because status's values go
- * into its JSON, and clock locks the GPU's clocks at the pair read. It runs in status and in clock
- * --lock low.
+ * @details The readers split what nvidia-smi printed at its own separators, a comma and a space,
+ * and refuse anything else. Reading strictly is needed because status's values go into its JSON,
+ * and clock locks the GPU's clocks at the pair read. It runs in status and in clock --lock low.
  *
  * @see nvidia.h
  *
@@ -24,10 +21,7 @@
 /** @brief Number of elements in an array, worked out at compile time. */
 #define ARRAY_SIZE(array) (sizeof (array) / sizeof (array)[0])
 
-/**
- * @brief The values' names in status's JSON, by enum nvidia_value; nvidia-smi's own differ between
- * its versions.
- */
+/** @brief The values' names in status's JSON, by enum nvidia_value. */
 static const char *const value_names[] = {
     [NVIDIA_LINK_GEN] = "link_gen",
     [NVIDIA_LINK_WIDTH] = "link_width",
@@ -41,8 +35,7 @@ static_assert(ARRAY_SIZE(value_names) == NVIDIA_VALUES, "a name for every value"
 /**
  * @brief Time limit of the query, in seconds (R1).
  *
- * @details nvidia-smi answers within a second, or a few while the driver starts the GPU. A GPU
- * that hangs keeps it waiting in the driver, which the limit ends.
+ * @details Far more than nvidia-smi takes: a second, or a few while the driver starts the GPU.
  */
 static constexpr unsigned QUERY_LIMIT = 20;
 
@@ -126,9 +119,8 @@ const char *nvidia_value_name(enum nvidia_value value)
 /**
  * @brief Reads @p text as a clock: `^[0-9]+$` in decimal, from 1 to NVIDIA_CLOCK_MAX (C2).
  *
- * @details Takes decimal digits only, and refuses 0 and a number above NVIDIA_CLOCK_MAX. It is
- * needed so that a clock nvidia-smi didn't print as a plain number is never locked. It is used for
- * both clocks of each line of the list.
+ * @details It is needed so that a clock nvidia-smi didn't print as a plain number is never locked.
+ * It is used for both clocks of each line of the list.
  *
  * @param[in]  text    The clock's digits; not NUL-terminated.
  * @param[in]  length  How many there are.
@@ -163,9 +155,8 @@ const char *nvidia_value_name(enum nvidia_value value)
 /**
  * @brief Reads a line of the list as "MEMORY, GRAPHICS".
  *
- * @details Splits the line at its first comma, which nvidia-smi follows with a space, and reads
- * each side with parse_clock(). It is needed so that each line is a pair of clocks or an error. It
- * is used for each line of the list.
+ * @details It is needed so that each line is a pair of clocks or an error. It is used for each line
+ * of the list.
  *
  * @param[in]  line    The line; not NUL-terminated.
  * @param[in]  length  Its length in bytes.

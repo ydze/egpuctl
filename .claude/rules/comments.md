@@ -25,6 +25,8 @@ It answers three questions, in this order:
 2. Why: why it is needed: what would go wrong without it, or the requirement it meets, by its ID, such as C2 (`docs/requirements/code.md`).
 3. When: the situation it is used in, such as a command or one step of a command; not the list of its callers, which changes with the code and which a search finds.
 
+What a file under `docs/` already says, a comment doesn't retell: it gives the requirement's ID or the file's path.
+
 The model is the `@details` of `sysfs_path()` in `egpuctl/src/sysfs.h`, with one sentence for each question.
 
 ## Each kind of comment

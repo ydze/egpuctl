@@ -3,14 +3,11 @@
  * @brief What nvidia-smi prints: for status, the query read as one GPU's values; for clock, the
  * list of the clocks the driver supports, read for its lowest pair.
  *
- * @details Runs the query of the GPU's link, P-state, clocks and power, and reads what nvidia-smi
- * printed as one GPU's values, each kept as nvidia-smi wrote it, with its unit. It also reads the
- * list of memory and graphics clocks the driver supports, and finds the lowest memory clock and
- * the lowest graphics clock listed with it. Both readers take only what nvidia-smi prints when all
- * is well, so that an error message, a second GPU or a list cut short is an error, never values
- * acted on. They are needed because status puts these values in its JSON, and clock --lock low
- * locks the clocks at the lowest pair. They are used by status with the driver loaded, and by
- * clock --lock low.
+ * @details Runs the query status shows, reads its values, and finds the lowest pair in the driver's
+ * list of clocks. Both readers take only what nvidia-smi prints when all is well, so that an error
+ * message, a second GPU or a list cut short is an error, never values acted on. This is needed
+ * because status puts the values in its JSON, and clock --lock low locks the clocks at the pair. It
+ * is used by status with the driver loaded, and by clock --lock low.
  *
  * @see nvidia.c
  *
@@ -79,8 +76,7 @@ struct nvidia_numbers {
  * @details Takes the header line, then exactly one line of values, each line NVIDIA_VALUES cells
  * with ", " between them, and each value printable ASCII that fits NVIDIA_VALUE_SIZE. It is needed
  * so that status puts in its JSON only values nvidia-smi printed for one GPU; the lines status
- * shows are nvidia-smi's own, whatever they are. It is used by status after nvidia_query(), and by
- * the unit tests and the fuzzer, which give it any text.
+ * shows are nvidia-smi's own, whatever they are. It is used by status after nvidia_query().
  *
  * @param[in]  output   What the query printed, NUL-terminated.
  * @param[out] numbers  Receives the values; empty when it fails.
@@ -94,9 +90,9 @@ struct nvidia_numbers {
 /**
  * @brief Gives the name of @p value in status's JSON, such as "graphics_clock".
  *
- * @details Returns egpuctl's own name for the value, as nvidia-smi's names differ between its
- * versions. It is needed so that the JSON's names stay the same whatever nvidia-smi is installed.
- * It is used when status writes the numbers in JSON.
+ * @details The name is egpuctl's own, as nvidia-smi's differ between its versions. It is needed so
+ * that the JSON's names stay the same whatever nvidia-smi is installed. It is used when status
+ * writes the numbers in JSON.
  *
  * @param[in] value  The value.
  *
@@ -130,13 +126,10 @@ enum nvidia_list {
 /**
  * @brief Finds the lowest pair of clocks in the list of the clocks the driver supports.
  *
- * @details Reads what nvidia-smi --query-supported-clocks=memory,graphics
- * --format=csv,noheader,nounits printed on stdout: one line for each pair of clocks the driver
- * supports, "MEMORY, GRAPHICS", each clock a whole number of MHz from 1 to NVIDIA_CLOCK_MAX, in
- * decimal digits alone (`^[0-9]+$`). The lowest memory clock listed is taken, and the lowest
- * graphics clock listed with it; nothing else counts, not even the order. It is needed so that
- * clock --lock low locks only clocks the driver says it supports. It is used by clock --lock low,
- * and by the unit tests and the fuzzer, which give it any list.
+ * @details Each line is a pair, "MEMORY, GRAPHICS", in whole MHz from 1 to NVIDIA_CLOCK_MAX. The
+ * lowest memory clock listed is taken, and the lowest graphics clock listed with it, whatever the
+ * order. It is needed so that clock --lock low locks only clocks the driver says it supports. It is
+ * used by clock --lock low.
  *
  * @param[in]  result  What nvidia-smi printed, as program_run() gives it.
  * @param[out] lowest  Receives the lowest pair; zero unless the list was read.

@@ -3,15 +3,12 @@
  * @brief Unit test of kmsg.c: a record's first line taken apart, and the scanner fed the log in
  * every way a read() could split it.
  *
- * @details Gives kmsg_parse_line() records' first lines as the kernel writes them, with a caller
- * field, a continuation, an empty message, NUL bytes and the largest time, and lines it must
- * refuse; then feeds the scanner logs in pieces of every size and split at every byte, and a log
- * with a line longer than any record in pieces of a few sizes and split around its line breaks.
- * The scanner must find the first record whose message has the text, in whole seconds, and never
- * the text in a dictionary line, in a line that isn't a record or across two lines. It is needed
- * because link --lock tells the user from this time when the driver loaded, and the kernel's log
- * reaches egpuctl in reads of any size, which can split a line anywhere. It runs as CTest's
- * test kmsg; the check lock reads a fake /dev/kmsg through the real path.
+ * @details kmsg_parse_line() gets records' first lines as the kernel writes them, and lines it must
+ * refuse; the scanner gets logs in pieces of many sizes, and must find the first record whose
+ * message has the text, in whole seconds (docs/testing/unit.md). It is needed because link --lock
+ * tells the user from this time when the driver loaded, and the kernel's log reaches egpuctl in
+ * reads of any size, which can split a line anywhere. It runs as CTest's test kmsg; the check lock
+ * reads a fake /dev/kmsg through the real path.
  *
  * @see kmsg.h
  *
@@ -77,9 +74,8 @@ static bool refused(const char *line)
  * @brief Scans @p length bytes of @p log for @p text, fed in pieces of @p piece bytes, or split
  * in two after @p split bytes.
  *
- * @details Feeds the scanner the log in pieces of @p piece bytes when @p split is 0, and otherwise
- * in two pieces, then ends the scan. It is needed to feed the log as reads of every size would. It
- * is used by same_scan() for each way of feeding a log.
+ * @details It is needed to feed the log as reads of every size would. It is used by same_scan() for
+ * each way of feeding a log.
  *
  * @param[in]  log      The log.
  * @param[in]  length   Its length in bytes.
@@ -119,9 +115,9 @@ static constexpr size_t SMALL = 2048;
 /**
  * @brief Tells whether one way of feeding @p log finds @p text at @p seconds, or doesn't find it.
  *
- * @details Scans with scan_log() and compares; one that differs prints how it was fed, what it
- * found and what it should have. It is needed so that check_scan() can stop at the first way that
- * fails, printing only that one. It is used by check_scan() for each way of feeding a log.
+ * @details A way that fails prints how the log was fed, what the scan found and what it should
+ * have. It is needed so that check_scan() can stop at the first one, printing only that one. It is
+ * used by check_scan() for each way of feeding a log.
  *
  * @param[in] log      The log.
  * @param[in] length   Its length in bytes.
@@ -149,11 +145,9 @@ static bool same_scan(const char *log, size_t length, size_t piece, size_t split
  * @brief Checks that however @p log is split, the scan finds @p text at @p seconds, or doesn't
  * find it.
  *
- * @details Feeds a log of up to SMALL bytes in pieces of every size and split at every byte; a
- * longer one in pieces of a few sizes, from one byte to the whole log, and split within two bytes
- * of each line break. It counts one check, which fails at the first way that doesn't find what it
- * must. It is needed so that each log is one line of the test. It is used through SCAN(), and
- * directly for the long logs.
+ * @details The ways it is split depend on its length (SMALL). It counts as one check, which fails
+ * at the first way that doesn't find what it must. It is needed so that each log is one line of the
+ * test. It is used through SCAN(), and directly for the long logs.
  *
  * @param[in] line     The test's line, which a failure names.
  * @param[in] log      The log.
@@ -211,9 +205,8 @@ static char long_log[3 * KMSG_LINE_SIZE];
  * @brief Writes into long_log a record of @p line_length bytes with NVRM's text in it, at 5 s,
  * then a record with the text at 7 s.
  *
- * @details The first record is filled with 'x' after the driver's message, up to its length. It
- * is needed to show that a line longer than KMSG_LINE_SIZE is passed over whatever it holds, and
- * that one which just fits is read. It is used for each length of the long line.
+ * @details It is needed to show that a line longer than KMSG_LINE_SIZE is passed over whatever it
+ * holds, and that one which just fits is read. It is used for each length of the long line.
  *
  * @param[in] line_length  The first record's length, without its line break.
  *
@@ -234,8 +227,7 @@ static size_t make_long_log(size_t line_length)
 /**
  * @brief Runs the test: first lines taken apart, then logs scanned.
  *
- * @details Makes every check in turn and ends with check_summary(). It is needed as the test's
- * program. It runs as CTest's test kmsg.
+ * @details It is the test's program, which CTest runs as its test kmsg.
  *
  * @retval EXIT_SUCCESS  Every check passed.
  * @retval EXIT_FAILURE  At least one failed.

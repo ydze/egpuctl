@@ -22,6 +22,7 @@ Only root can write any of them; egpuctl reads them only for what they say about
 The lock reads `/dev/kmsg`, what the kernel reports, and only looks in it for the driver's first message and its time (`docs/commands/lock.md`).
 
 - A record is a line `PRIORITY,SEQUENCE,MICROSECONDS,FLAGS;MESSAGE`, on some kernels with more fields after the flags, followed by lines that start with a space, its dictionary.
+- In the message, the kernel writes every byte that isn't printable, and a backslash too, as a backslash, an x and two hexadecimal digits.
 - The real one gives one record per read(), with O_NONBLOCK an EAGAIN at its end, and an EPIPE when records were overwritten, after which reading goes on.
 - `kmsg.c` reads it in 16 KiB pieces, enough for any record, and takes the log as a stream of lines, so the tests' fake, a regular file that a read may split anywhere, reads the same.
 - A line longer than any record is passed over, only a character device or a regular file is read, and at most 4 million reads are made.

@@ -2,12 +2,10 @@
  * @file kmsg.c
  * @brief Implementation of kmsg.h: the kernel log read from /dev/kmsg, one record per read().
  *
- * @details Implements kmsg.h by reading /dev/kmsg from its start, without blocking at its end,
- * and feeding what it reads to a scanner that gathers lines and parses each record's first line.
- * The reads are bounded, so that a kernel that logs faster than egpuctl reads can't keep it
- * reading forever. Keeping the parser apart from the reads is needed so that the unit tests and
- * the fuzzer can give it any log, split anywhere. It runs when link --lock finds the driver
- * already loaded.
+ * @details The reads are kept apart from the scanner, which gathers lines and parses each record's
+ * first line, so that the unit tests and the fuzzer can give it any log, split anywhere. The reads
+ * are bounded, so that a kernel that logs faster than egpuctl reads can't keep it reading forever.
+ * It runs when link --lock finds the driver already loaded.
  *
  * @see kmsg.h
  *
@@ -46,9 +44,8 @@ static constexpr unsigned long long MICROSECONDS = 1000000;
 /**
  * @brief Reads the decimal number at @p p, before @p end.
  *
- * @details Reads digits as long as there are any, and refuses a number that doesn't fit. It is
- * needed to read a record's numbers without trusting the log. It is used for each number of a
- * record's first line.
+ * @details It is needed to read a record's numbers without trusting the log. It is used for each
+ * number of a record's first line.
  *
  * @param[in,out] p      Where the number starts; then just after it, on success.
  * @param[in]     end    Where the line ends.
@@ -80,9 +77,8 @@ static constexpr unsigned long long MICROSECONDS = 1000000;
 /**
  * @brief Reads the number at @p p, then a comma: one field of a record's first line.
  *
- * @details Reads the number as read_number() does and steps past the comma after it. It is needed
- * because a record's first fields are numbers that each end with a comma. It is used for the
- * priority, the sequence number and the time.
+ * @details It is needed because a record's first fields are numbers that each end with a comma. It
+ * is used for the priority, the sequence number and the time.
  *
  * @param[in,out] p      Where the field starts; then just after its comma, on success.
  * @param[in]     end    Where the line ends.
@@ -135,10 +131,9 @@ void kmsg_scan_begin(struct kmsg_scan *scan, const char *text)
 /**
  * @brief Looks at a whole line of the log, then starts the next one.
  *
- * @details Takes the line apart as a record's first line, and if its message holds the text,
- * keeps the record's time in whole seconds. A line that was too long, or comes after the record
- * was found, is passed over. It is needed so that each line is judged only once it is whole. It is
- * used at each line break, and at the end of the log.
+ * @details Keeps the time of a record whose message holds the text; a line that was too long, or
+ * comes after that record, is passed over. It is needed so that each line is judged only once it is
+ * whole. It is used at each line break, and at the end of the log.
  *
  * @param[in,out] scan  The search, with the line in it.
  */

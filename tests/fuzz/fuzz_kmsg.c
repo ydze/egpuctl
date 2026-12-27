@@ -3,17 +3,12 @@
  * @brief Fuzz target of kmsg.c: kmsg_parse_line() on each line of the input as the kernel's log,
  * and the scanner given the log whole and in pieces, each against a naive version.
  *
- * @details The input's bytes are /dev/kmsg's, with NUL bytes and lines longer than any record too.
- * kmsg_parse_line() is checked on each line against a version that finds the first three commas
- * first, PRIORITY,SEQUENCE,MICROSECONDS, and then the message after the first ';'. The scanner,
- * given the log whole and in pieces of random sizes, is checked against a search of the whole log:
- * the first record whose message holds the text, a line longer than KMSG_LINE_SIZE passed over,
- * and a last line without its line break counted too. The text is the one link --lock looks for,
- * "NVRM: loading NVIDIA" (DRIVER_LOADING in lock.c), and a short one, which more lines hold. It is
- * needed because link --lock tells the user from this log when the driver loaded; the log reaches
- * egpuctl in reads of any size and holds whatever any driver wrote, and a line no test thought of
- * must neither overrun the scanner's line nor give the wrong time (C2, C5). It runs in the test
- * fuzz and in tools/fuzz.sh, as fuzz.h says.
+ * @details The input is taken as what /dev/kmsg gives. kmsg_parse_line() is checked on each line
+ * against naive_parse(), and the scanner, fed the log whole and in pieces of random sizes, against
+ * naive_find() (docs/testing/fuzz-targets.md). It is needed because the log reaches egpuctl in
+ * reads of any size and holds whatever any driver wrote, and a line no test thought of must neither
+ * overrun the scanner's line nor give the wrong time (C2, C5). It runs in the test fuzz and in
+ * tools/fuzz.sh, as fuzz.h says.
  *
  * @see kmsg.h
  *
@@ -30,7 +25,10 @@
 /** @brief The scanner; static, as it keeps a line of KMSG_LINE_SIZE bytes. */
 static struct kmsg_scan scan;
 
-/** @brief The texts the scanner looks for: link --lock's, and a short one that more lines hold. */
+/**
+ * @brief The texts the scanner looks for: link --lock's (DRIVER_LOADING in lock.c), and a short one
+ * that more lines hold.
+ */
 static const char *const texts[] = { "NVRM: loading NVIDIA", "N" };
 
 /**
@@ -63,9 +61,8 @@ static const char *const texts[] = { "NVRM: loading NVIDIA", "N" };
 /**
  * @brief kmsg_parse_line() written another way.
  *
- * @details Finds the first three commas, reads the three numbers they end, then finds the first
- * ';' after them; the message is the rest of the line. It is needed as the naive version
- * kmsg_parse_line() is checked against. It is used by check_lines() and naive_find().
+ * @details Finds the commas first, then reads the numbers between them. It is needed as the naive
+ * version kmsg_parse_line() is checked against. It is used by check_lines() and naive_find().
  *
  * @param[in]  line    The line, without its line break.
  * @param[in]  length  Its length in bytes.
@@ -103,9 +100,9 @@ static const char *const texts[] = { "NVRM: loading NVIDIA", "N" };
 /**
  * @brief Searches the whole log for the first record whose message holds @p text.
  *
- * @details Splits the log at its line breaks, passes over a line longer than KMSG_LINE_SIZE, and
- * reads each other line with naive_parse(). It is needed as the naive version the scanner is
- * checked against. It is used by check_scan() for each text.
+ * @details Splits the log at its line breaks, and passes over a line longer than KMSG_LINE_SIZE. It
+ * is needed as the naive version the scanner is checked against. It is used by check_scan() for
+ * each text.
  *
  * @param[in]  log      The log.
  * @param[in]  size     Its size in bytes.
@@ -133,8 +130,8 @@ static const char *const texts[] = { "NVRM: loading NVIDIA", "N" };
 /**
  * @brief Checks kmsg_parse_line() on each line of the log, against naive_parse().
  *
- * @details Each line goes in a buffer of exactly its size. It is needed because the scanner reads
- * every line through kmsg_parse_line(). It runs first for each input.
+ * @details It is needed because the scanner reads every line through kmsg_parse_line(). It runs
+ * first for each input.
  *
  * @param[in] log   The log.
  * @param[in] size  Its size in bytes.
@@ -144,7 +141,7 @@ static void check_lines(const char *log, size_t size)
     for (size_t start = 0; start < size;) {
         const char *newline = memchr(&log[start], '\n', size - start);
         const size_t end = newline != nullptr ? (size_t)(newline - log) : size;
-        // So that a read past it shows
+        // In a buffer of exactly its size, so that a read past it shows
         char *line = fuzz_copy(&log[start], end - start);
         struct kmsg_record got = {};
         struct kmsg_record want = {};
@@ -159,11 +156,9 @@ static void check_lines(const char *log, size_t size)
 /**
  * @brief Checks the scanner on the log, against naive_find().
  *
- * @details For each text, feeds the scanner the log whole, in pieces of up to two lines' worth, and
- * in pieces of a few bytes, the sizes drawn from the input; each piece goes in a buffer of exactly
- * its size. It must find the same record at the same time each way. It is needed because the
- * kernel's log reaches egpuctl in reads of any size, which can split a line anywhere. It runs for
- * each input, after check_lines().
+ * @details Fed the log whole or in pieces, whose sizes are drawn from the input, the scanner must
+ * find the same record at the same time. It is needed because the kernel's log reaches egpuctl in
+ * reads of any size, which can split a line anywhere. It runs for each input, after check_lines().
  *
  * @param[in] data  The input, which seeds the sizes of the pieces.
  * @param[in] size  Its size in bytes.
