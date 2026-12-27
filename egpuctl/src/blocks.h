@@ -3,13 +3,13 @@
  * @brief The driver autoload blocks: system --prepare puts them in place, system --restore
  * removes them.
  *
- * @details prepare puts the four things below in place, in that order, and restore takes them
- * away again. Both take the run lock (runlock.h) right after the preflight check, so no other
- * egpuctl changes the system meanwhile. Their plans, system --plan prepare and --plan restore,
- * read what they read and stop where they stop, but change nothing and take no run lock. The
- * blocks are needed because the NVIDIA driver must not load before link --lock has locked the
- * link: the driver can change the link's speed, which resets the computer. prepare is run once,
- * when egpuctl is set up, and restore when it is taken away.
+ * @details prepare puts the four things below in place, in that order, and restore undoes each of
+ * them. Both take the run lock (runlock.h) right after the preflight check, so no other egpuctl
+ * changes the system meanwhile. Their plans, system --plan prepare and --plan restore, read the
+ * same files and make the same checks, but change nothing and take no run lock. The blocks are
+ * needed because the NVIDIA driver must not load before link --lock has locked the link: the driver
+ * can change the link's speed, which resets the computer. prepare is run once, when egpuctl is set
+ * up, and restore when it is taken away.
  *
  * @par What prepare puts in place
  * @verbatim
@@ -39,12 +39,11 @@
 /**
  * @brief system --prepare: puts in place what is missing, then gives the result.
  *
- * @details Writes the block file and the softdep file unless each already holds its text, adds
- * the parameters to /etc/default/grub after a backup unless they are there, and rebuilds the GRUB
- * menu unless it has them. With args->plan it says what it would change, and the lines of
- * /etc/default/grub it would change as they would read, and changes nothing. It is needed to set
- * the system up for link --lock. It is used by main() for system --prepare and system --plan
- * prepare.
+ * @details Writes the block file and the softdep file unless each already holds its text, adds the
+ * parameters to /etc/default/grub after a backup unless they are there, and rebuilds the GRUB menu
+ * unless it has them. With args->plan it changes nothing: it says what it would do, and shows each
+ * line of /etc/default/grub that would change, as it would read. It is needed to set the system up
+ * for link --lock. It is used by main() for system --prepare and system --plan prepare.
  *
  * @param[in] args  The command line: whether it is a plan.
  *

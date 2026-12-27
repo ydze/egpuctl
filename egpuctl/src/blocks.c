@@ -3,10 +3,11 @@
  * @brief Implementation of blocks.h: system --prepare and --restore.
  *
  * @details Implements blocks.h. Each change to the system has its function here, named after what
- * it does: a file put in place or removed, the parameters added or removed, the GRUB menu
- * rebuilt. Every step checks first, so that a second run changes nothing, and a plan takes the
- * same path but says what it would do. The files are read and written by files.c, the GRUB file
- * edited by grub.c. It runs for system --prepare and system --restore, and their plans.
+ * it does: a file put in place or removed, the parameters added or removed, the GRUB menu rebuilt.
+ * Every step checks first, so that a second run changes nothing, except that restore always
+ * rebuilds the GRUB menu; a plan takes the same path, but only says what it would do. The files are
+ * read and written by files.c, the GRUB file edited by grub.c. It runs for system --prepare and
+ * system --restore, and their plans.
  *
  * @see blocks.h
  *
@@ -39,8 +40,7 @@ static char edited[GRUB_EDITED_SIZE];
  * @brief Warns why a file couldn't be read, written or removed, in the C library's words.
  *
  * @details The warning comes right before the failure it explains. It is needed so that the user
- * sees the reason, not only that it failed. It is used before each failure of a file in this
- * file.
+ * sees the reason, not only that it failed. It is used before each failure here that has an errno.
  *
  * @param[in] path   The file.
  * @param[in] error  The errno of the failure.
@@ -107,7 +107,7 @@ struct modprobe_file {
     const char *text;
     /** The length of text, in bytes. */
     size_t length;
-    /** Whether a file's text is this one, as host.h tells it. */
+    /** The function of host.h that tells whether a file holds exactly text. */
     bool (*in_place)(const char *text, size_t length);
     /** Its name in what prepare says. */
     const char *name;
@@ -134,11 +134,11 @@ static const struct modprobe_file SOFTDEP_FILE = {
 /**
  * @brief Writes a file in /etc/modprobe.d unless it already holds its text.
  *
- * @details Leaves a regular file whose text file->in_place() takes for this one, and otherwise
- * writes the file whole, root's and 0644: "Created" where no regular file was there, "Replaced"
- * where one with another text was. A plan says which it would do. It is needed to put each
- * file in place once, so that a second prepare changes nothing, and to say when it overwrites a
- * file. It is used by prepare, for the block file, then the softdep file.
+ * @details Leaves a regular file alone where file->in_place() says it holds the text, and otherwise
+ * writes the file whole, owned by root and 0644: "Created" where no regular file was there,
+ * "Replaced" where one was that held anything else or couldn't be read. A plan says which it would
+ * do. It is needed to put each file in place once, so that a second prepare changes nothing, and to
+ * say when it overwrites a file. It is used by prepare, for the block file, then the softdep file.
  *
  * @param[in] file  The file.
  * @param[in] plan  Whether only to say what it would do.
@@ -152,7 +152,7 @@ static void put_file(const struct modprobe_file *file, bool plan)
         output_info(TXT_PREPARE_IN_PLACE, file->name, file->path);
         return;
     }
-    // A regular file is there, one that may not have been prepare's, so the user is told it goes.
+    // A regular file is there, which may not be prepare's, so the user is told that it is replaced.
     const bool replaces = status != FILES_MISSING;
     if (plan) {
         output_info(replaces ? TXT_PREPARE_BLOCK_WOULD_REPLACE : TXT_PREPARE_BLOCK_WOULD_CREATE, file->path);
@@ -170,12 +170,11 @@ static void put_file(const struct modprobe_file *file, bool plan)
  * @brief For a plan, shows each line of the GRUB file that the edit would change, as it would
  * read.
  *
- * @details Both edits give one line for every line of the file, so the old file and edited are
- * read side by side; a line break that restore's edit adds at the end changes no line. Any byte
- * that isn't printable ASCII shows as '?', so no control code from the file reaches the terminal,
- * and a line too long for a message is cut where its message is, which marks the cut (C2). It is
- * needed so that a plan shows exactly what the edit would do. It is used by the plans of
- * prepare and restore.
+ * @details Both edits give one line for every line of the file, so the old file and edited are read
+ * side by side; a line break that restore's edit adds at the end changes no line. Any byte that
+ * isn't printable ASCII shows as '?', so no control code from the file reaches the terminal, and a
+ * line too long for a message is cut, and its message says so (C2). It is needed so that a plan
+ * shows exactly what the edit would do. It is used by the plans of prepare and restore.
  *
  * @param[in] length  How many bytes of edited hold the file as it would be.
  */
@@ -207,11 +206,11 @@ static void show_changed_lines(size_t length)
 /**
  * @brief Adds the parameters to /etc/default/grub unless they are there, after a backup.
  *
- * @details Where the file hasn't the parameters, it makes the backup, then writes the edited
+ * @details Where the file doesn't have the parameters, it makes the backup, then writes the edited
  * file. The backup has the old file's bytes, owner, group, permissions and times, as cp -a makes
- * one. A plan says what it would add, the lines it would change and the backup it would make.
- * It is needed so that the next boot has the boot blacklist and thunderbolt.clx=0. It is used by
- * prepare, after the files in /etc/modprobe.d.
+ * one. A plan says what it would add, the lines it would change and the backup it would make. It is
+ * needed so that the next boot has the boot blacklist and thunderbolt.clx=0. It is used by prepare,
+ * after the files in /etc/modprobe.d.
  *
  * @param[in] plan  Whether only to say what it would do.
  *
@@ -364,8 +363,8 @@ void blocks_restore(const struct args *args)
 
     output_step(0, 0, plan ? TXT_RESTORE_STEP_BLOCKS_PLAN : TXT_RESTORE_STEP_BLOCKS);
     remove_file(HOST_BLOCK_FILE, plan);
-    // Prepare wrote the block file alone before the driver 620 called for the softdep file, so a
-    // computer set up then has none, and restore says so as of a missing block file.
+    // A computer that an older egpuctl set up has the block file alone: restore then says that the
+    // softdep file isn't there, and goes on.
     remove_file(HOST_SOFTDEP_FILE, plan);
     read_grub();
     remove_params(plan);

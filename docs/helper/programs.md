@@ -24,7 +24,7 @@ How `program.c` runs the programs egpuctl needs (S4, R1).
 - egpuctl keeps up to 64 KiB, as bash's `$(...)` gives it: NUL bytes dropped, trailing line breaks removed; the longest it needs, the driver's list of clocks, is 18 KB on the user's computer.
 - More is read to the end and dropped, and the result says it was cut (C2).
 - `program_show_output()` shows each line a program printed as a message, so it reaches the journal and the JSON too: status's and clock's nvidia-smi, prepare's and restore's update-grub; a last line that was cut says so (C2).
-- `program_would_run()` gives a plan's `TXT_PROGRAM_WOULD_RUN`, for the lock's plan, restore's and clock's.
+- `program_would_run()` gives a plan's `TXT_PROGRAM_WOULD_RUN`, for the lock's plan and clock's.
 
 ## Its time limit
 

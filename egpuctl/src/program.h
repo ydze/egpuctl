@@ -3,16 +3,16 @@
  * @brief Other programs, run safely: by absolute path, in a fixed environment, with a time limit
  * (S4, R1).
  *
- * @details Runs the programs of enum program, and only those, each from its path in /usr/bin,
- * keeps what each one printed, and tells how it ended. egpuctl starts them through glibc's
- * pidfd_spawn(), posix_spawn() that gives back a file descriptor for the process instead of its
- * number: egpuctl waits for it and signals it through that descriptor, which can never reach
- * another process that got the number later. Never through a shell, never by a PATH search. This
- * care is needed because egpuctl runs as root: whatever it was started with must not change which
- * program runs or how, and a program that hangs, as one stuck in a driver does, must not hang
- * egpuctl. It is used to load the driver and wait for udev, to ask nvidia-smi, systemctl and
- * modprobe, to rebuild the GRUB menu, and to flush the journal before a step that could reset the
- * computer.
+ * @details Runs the programs of enum program, and only those, each from its path in /usr/bin, keeps
+ * what each one printed, and tells how it ended. egpuctl starts them through glibc's pidfd_spawn(),
+ * posix_spawn() that gives back a file descriptor for the process instead of its number: egpuctl
+ * waits for it and signals it through that descriptor, which can never reach another process that
+ * got the number later. Never through a shell, never by a PATH search. This care is needed because
+ * egpuctl runs as root: whatever it was started with must not change which program runs or how, and
+ * a program that hangs, as one stuck in a driver does, must not hang egpuctl. It is used to load
+ * the driver and wait for udev, to ask systemctl and modprobe, to run nvidia-smi for the GPU's
+ * numbers, clocks and persistence mode, to rebuild the GRUB menu, and to flush the journal, such as
+ * before a step that could reset the computer.
  *
  * @par How every program starts
  * Whatever egpuctl itself was started with:
@@ -25,15 +25,15 @@
  *   session       a session of its own, without a terminal, so egpuctl can stop the program
  *                 together with whatever it starts
  *   signals       none blocked, none ignored
- *   files         none open besides those three
+ *   files         none open besides stdin, stdout and stderr
  * @endverbatim
  *
  * @par Time limits
- * Every run has a time limit (R1). At the limit the program, and whatever it started, gets
- * SIGTERM, and SIGCONT should it be stopped; 2 s later SIGKILL. A program still there 2 s after
- * that is waiting in the kernel, where no signal reaches it, as one stuck in a driver does:
- * egpuctl leaves it running and goes on. A program that couldn't start, or ran past its limit, is
- * reported as a warning.
+ * Every run has a time limit (R1). At the limit the program, and whatever it started that is still
+ * in its process group, gets SIGTERM, then SIGCONT, so that a stopped program can act on it; 2 s
+ * later SIGKILL. A program still there 2 s after that is waiting in the kernel, where no signal
+ * reaches it, as one stuck in a driver does: egpuctl leaves it running and goes on. A program that
+ * couldn't start, or ran past its limit, is reported as a warning.
  *
  * @see program.c
  *
@@ -51,7 +51,7 @@
 enum program {
     /** journalctl --sync, which gets the journal onto the disk. */
     PROGRAM_JOURNALCTL,
-    /** sync, the same. */
+    /** sync, run right after it, for whatever else isn't on the disk yet. */
     PROGRAM_SYNC,
     /** Loads the driver, and tells whether the driver's block works. */
     PROGRAM_MODPROBE,
@@ -59,7 +59,7 @@ enum program {
     PROGRAM_UDEVADM,
     /** The GPU's numbers and clocks, and persistence mode. */
     PROGRAM_NVIDIA_SMI,
-    /** Whether supergfxd runs; system --restore's daemon-reload. */
+    /** Tells whether supergfxd is enabled or running. */
     PROGRAM_SYSTEMCTL,
     /** Rebuilds the GRUB menu. */
     PROGRAM_UPDATE_GRUB,
@@ -88,7 +88,7 @@ enum program_end {
     PROGRAM_SIGNALED,
     /** It couldn't start; status is the error number (errno). */
     PROGRAM_NOT_STARTED,
-    /** It ran past its time limit and was stopped, however it ended. */
+    /** It ran past its time limit, then ended, by a signal or by itself. */
     PROGRAM_TIMED_OUT,
     /** It ran past its time limit and couldn't be stopped. */
     PROGRAM_ABANDONED,
@@ -164,8 +164,8 @@ void program_show_output(const struct program_result *result);
  *
  * @details Shows the program's name and @p args as program_run() would pass them, with a space
  * between. They always fit; were they longer, the line would say it was cut (C2). It is needed so
- * that a plan shows every program the command would run. It is used by the plans of link, clock
- * and system.
+ * that a plan shows the programs the command would run, with their arguments. It is used by the
+ * plans of link --lock and clock.
  *
  * @param[in] program  The program.
  * @param[in] args     Its arguments, without its name, in a list that ends with nullptr.

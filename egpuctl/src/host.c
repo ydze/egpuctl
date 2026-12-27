@@ -3,13 +3,13 @@
  * @brief Implementation of host.h: the checks of the computer, made from sysfs, /proc and what
  * systemctl and modprobe say.
  *
- * @details Implements host.h. The checks read their files with sysfs.c's safe reads into one
- * buffer, large enough for any kernel command line or block file; systemctl and modprobe run
- * through program.c, with short time limits. Judging what "modprobe --show-depends" printed is
- * kept apart from running it, so that the unit tests and the fuzzer can give it any output.
- * Keeping the checks of the computer in one file is needed so that every command judges the
- * computer alike, and a review finds each check in one place. It runs whenever a command checks the
- * computer around the eGPU.
+ * @details Implements host.h. The checks of the blocks use sysfs.c's safe reads and one buffer,
+ * large enough for any kernel command line or block file; systemctl and modprobe run through
+ * program.c, with short time limits. Judging what "modprobe --show-depends" printed is kept apart
+ * from running it, so that the unit tests and the fuzzer can give it any output. Keeping the checks
+ * of the computer in one file is needed so that every command judges the computer alike, and a
+ * review finds each check in one place. It runs whenever a command checks the computer around the
+ * eGPU.
  *
  * @see host.h
  *
@@ -53,8 +53,8 @@ static constexpr char BLOCK_LINE[] = "install nvidia /bin/false";
 /**
  * @brief Room for any /proc/cmdline, and for any block file someone would write.
  *
- * @details The kernel's command line is 2 KB at most on x86, and a bootconfig adds 32 KB at most
- * to it. A file that doesn't fit holds no block, as one that can't be read.
+ * @details The kernel's command line is 2 KB at most on x86, and a bootconfig adds 32 KB at most to
+ * it. A file that doesn't fit counts as holding no block, as does one that can't be read.
  */
 static constexpr size_t FILE_SIZE = 65536;
 
@@ -109,10 +109,10 @@ bool host_block_text_blocks(const char *text)
 /**
  * @brief Tells whether a file holds exactly @p wanted.
  *
- * @details Compares the file's bytes with @p wanted byte for byte: the same length, the same
- * bytes. It is needed so that system --prepare leaves alone a file already in place, and writes
- * a file anew when it holds anything else, even a NUL byte or a line break more. It is used for
- * the block file and the softdep file.
+ * @details Compares the file's bytes with @p wanted byte for byte: the same length, the same bytes.
+ * It is needed so that system --prepare leaves alone a file already in place, and writes a file
+ * anew when it holds anything else, even an extra NUL byte or line break. It is used for the block
+ * file and the softdep file.
  *
  * @param[in] text           The file's bytes; not NUL-terminated.
  * @param[in] length         How many there are.
@@ -223,10 +223,10 @@ bool host_warn_conflicts(void)
 /**
  * @brief Judges one line of what "modprobe --show-depends" printed.
  *
- * @details An insmod or builtin line of one of the four modules loads it; an install line blocks
- * the load only if it runs /bin/false, which fails; any other line is one egpuctl can't judge. It
- * is needed so that each kind of line kmod prints is judged by its own rule. It is used for each
- * line by host_parse_depends().
+ * @details An insmod or builtin line loads its module, which matters only if it is one of the four;
+ * an install line blocks the load only if it runs /bin/false, which fails; a line of any other kind
+ * is one egpuctl can't judge. It is needed so that each kind of line kmod prints is judged by its
+ * own rule. It is used for each line by host_parse_depends().
  *
  * @param[in]  line     The line; not NUL-terminated.
  * @param[in]  length   Its length in bytes.
@@ -318,10 +318,10 @@ struct host_depends_verdict host_parse_depends(const char *output, size_t length
 /**
  * @brief Tells whether the block file and the softdep file hold what system --prepare writes.
  *
- * @details Reads both files, following a link as modprobe does, and tests them as prepare does,
- * so that prepare would change neither. It is needed to say what would fix a block modprobe gets
- * past: prepare, or a look at what else gets past it. It is used when modprobe would load one of
- * the four modules.
+ * @details Reads both files, following a link as modprobe does, and tests them as prepare does, so
+ * true means that prepare would change neither. It is needed to say what would fix a block modprobe
+ * gets past: prepare, or a look at what else gets past it. It is used when modprobe would load one
+ * of the four modules.
  *
  * @retval true   Both hold what prepare writes.
  * @retval false  Either holds anything else, or can't be read.
@@ -337,10 +337,9 @@ struct host_depends_verdict host_parse_depends(const char *output, size_t length
  * @brief Warns about a line of what modprobe printed that egpuctl can't judge, or about no install
  * line at all.
  *
- * @details Shows the line as args_show() shows an argument, so that whatever it holds can't
- * disturb the terminal or the journal; a longer line is cut where it would be shown anyway. It is
- * needed so that the user sees what modprobe said. It is used when host_parse_depends() found
- * such a line.
+ * @details Shows the line as args_show() shows an argument, so that whatever it holds can't disturb
+ * the terminal or the journal. It is needed so that the user sees what modprobe said. It is used
+ * when host_parse_depends() found such a line.
  *
  * @param[in] module   The module asked for.
  * @param[in] verdict  The verdict, with the line that decided it.
@@ -351,7 +350,8 @@ static void warn_line(const char *module, const struct host_depends_verdict *ver
         output_warn(TXT_HOST_UNCHECKED_NO_INSTALL, module);
         return;
     }
-    // args_show() takes a C string; a longer line is cut where it would be shown anyway.
+    // args_show() takes a C string. One character more than it shows is kept, so that a longer line
+    // still gets its "...".
     char line[ARGS_SHOWN_MAX + 2];
     const size_t n = verdict->line_length < sizeof line - 1 ? verdict->line_length : sizeof line - 1;
     memcpy(line, verdict->line, n);

@@ -37,7 +37,8 @@ static_assert(PARAMS_LENGTH <= FILES_CHUNK, "files_contains() can look for the p
  * @brief Time limit of update-grub in seconds (R1).
  *
  * @details update-grub runs grub-mkconfig, which looks at every kernel, every other system on the
- * disks (os-prober) and every snapshot (grub-btrfs): well under a minute here, so 5 minutes.
+ * disks (os-prober) and every snapshot (grub-btrfs): well under a minute on the user's computer, so
+ * 5 minutes.
  */
 static constexpr unsigned UPDATE_LIMIT = 300;
 
@@ -161,7 +162,7 @@ bool grub_add_params(const char *text, size_t length, char *edited, size_t size,
             put(&edit, " ", 1);
         }
         put(&edit, &line[rest], line_length - rest);
-        // Its line break, if it has one: sed leaves a last line without one as it is.
+        // Its line break, if it has one: a last line without one stays without.
         if ((size_t)(line - text) + line_length < length) {
             put(&edit, "\n", 1);
         }
@@ -209,7 +210,8 @@ bool grub_remove_params(const char *text, size_t length, char *edited, size_t si
     const char *line = nullptr;
     size_t line_length = 0;
     while (grub_next_line(text, length, &pos, &line, &line_length)) {
-        // awk: i = index($0, p " "), and where that is 0, i = index($0, p).
+        // The first parameters that a space follows, with that space, or where there are none, the
+        // first parameters alone.
         size_t cut = PARAMS_LENGTH + 1;
         const char *found = find_params(line, line_length, true);
         if (found == nullptr) {
@@ -223,7 +225,7 @@ bool grub_remove_params(const char *text, size_t length, char *edited, size_t si
             put(&edit, line, at);
             put(&edit, &found[cut], line_length - at - cut);
         }
-        // awk's print ends every line with one.
+        // Every line ends with a line break, the last one too.
         put(&edit, "\n", 1);
     }
     return finish(&edit, edited_length);

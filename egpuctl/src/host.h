@@ -5,13 +5,13 @@
  *
  * @details Checks that egpuctl runs as root and that kernel lockdown allows PCI register writes
  * (the preflight check); whether the boot blacklist and the block file are in place, and whether
- * modprobe would get past the block; whether the NVIDIA driver is loaded; and whether supergfxd
- * is enabled or running. It also holds what system --prepare writes into the block file and the
- * softdep file. These checks are needed because the link can only be locked safely while the
- * driver has not loaded, and only these blocks keep it from loading before link --lock loads it on
- * purpose. They are used at the start of every command that looks at the system, by link and
- * clock before they change anything, by status to show the blocks, and by system --prepare to
- * judge the files it writes.
+ * modprobe would get past the block; whether the NVIDIA driver is loaded; and whether supergfxd is
+ * enabled or running. It also holds what system --prepare writes into the block file and the
+ * softdep file. These checks are needed because the link can only be locked safely while the driver
+ * has not loaded, and only these blocks keep it from loading before link --lock loads it on
+ * purpose. They are used at the start of every command that looks at the system, by link and clock
+ * before they change anything, by status to show the blocks, and by system --prepare to tell
+ * whether its files are in place already.
  *
  * @see host.c
  *
@@ -138,10 +138,10 @@ void host_preflight(void);
 /**
  * @brief Warns when supergfxd is enabled or running, with three warnings.
  *
- * @details Asks systemctl whether supergfxd.service is enabled, then whether it is active; without
- * systemctl, it finds nothing, quietly, as without systemd no service runs. It is needed because
- * supergfxd treats the eGPU as a built-in GPU: it tries to load the driver and changes its power
- * management. It is used by status.
+ * @details Asks systemctl whether supergfxd.service is enabled and, if it isn't, whether it is
+ * active; without systemctl, it finds nothing, quietly, as without systemd no service runs. It is
+ * needed because supergfxd treats the eGPU as a built-in GPU: it tries to load the driver and
+ * changes its power management. It is used by status.
  *
  * @retval true   supergfxd is enabled or running, and the warnings were shown.
  * @retval false  It is neither, or systemctl isn't installed.
@@ -179,9 +179,9 @@ void host_preflight(void);
 /**
  * @brief Tells whether the block file holds what system --prepare writes.
  *
- * @details Compares @p text with HOST_BLOCK_TEXT byte for byte. It is needed so that prepare
- * leaves alone a block file that is already in place, and writes any other text anew. It is used
- * by system --prepare, and when the block doesn't work, to say what would fix it.
+ * @details Compares @p text with HOST_BLOCK_TEXT byte for byte. It is needed so that prepare leaves
+ * alone a block file that is already in place, and replaces one that holds anything else. It is
+ * used by system --prepare, and when the block doesn't work, to say what would fix it.
  *
  * @param[in] text    The file's bytes; not NUL-terminated.
  * @param[in] length  How many there are.
@@ -217,18 +217,18 @@ extern const char *const host_modules[HOST_MODULES];
 /**
  * @brief What one module's "modprobe --show-depends MODULE" says.
  *
- * @details That is modprobe's dry run: it lists what a load of the module would do, one line each,
- * as kmod prints them: "insmod PATH OPTIONS" for a module it would load from its file, "install
- * COMMAND OPTIONS" for one whose install line it would run instead, "builtin NAME" for one built
- * into the kernel.
+ * @details It lists what a load of the module would do, without loading anything, one line per
+ * module, as kmod prints them: "insmod PATH OPTIONS" for a module it would load from its file,
+ * "install COMMAND OPTIONS" for one whose install line it would run instead, "builtin NAME" for one
+ * built into the kernel.
  */
 enum host_depends {
-    /** An install line, each of them /bin/false, and no line loads one of the four modules. */
+    /** There are install lines, all of which run /bin/false, and no line loads one of the four. */
     HOST_DEPENDS_BLOCKED,
     /** A line loads one of the four: an insmod of its file, or builtin. */
     HOST_DEPENDS_LOADS,
     /**
-     * A line kmod doesn't print, an install line that runs anything but /bin/false, or no
+     * A line in none of those three forms, an install line that runs anything but /bin/false, or no
      * install line at all.
      */
     HOST_DEPENDS_UNKNOWN,
@@ -240,7 +240,10 @@ struct host_depends_verdict {
     enum host_depends depends;
     /** For HOST_DEPENDS_LOADS: the one of host_modules it would load. */
     const char *module;
-    /** The line that decided it, in the output; nullptr for no install line. */
+    /**
+     * The line that decided it, in the output; nullptr for HOST_DEPENDS_BLOCKED, and where there is
+     * no install line.
+     */
     const char *line;
     /** The length of line. */
     size_t line_length;
@@ -258,7 +261,7 @@ struct host_depends_verdict {
  *                    NUL-terminated.
  * @param[in] length  Its length in bytes.
  *
- * @return The verdict, and the line that decided it.
+ * @return The verdict, and the line that decided it, if one did.
  */
 [[nodiscard]] struct host_depends_verdict host_parse_depends(const char *output, size_t length);
 
@@ -276,14 +279,15 @@ enum host_block {
  * @brief Asks "modprobe --show-depends" for each of the four modules whether a load would get
  * past the block.
  *
- * @details Asks for the modules in the order of host_modules, nvidia first. For the first that
- * would get past, or can't be told, a warning says so and what to do, and the rest aren't asked.
- * It is needed because modprobe skips the block for a module with a softdep, which the block file
- * alone doesn't show. It is used by status, by link --lock in its checks, and when link --lock
- * finds the driver already loaded with both blocks in place.
+ * @details Asks for the modules in the order of host_modules, nvidia first. At the first that would
+ * get past, warnings say so and what to do; at the first it can't tell, a warning says why; the
+ * modules after it aren't asked. It is needed because modprobe can skip the install line of a
+ * module with a softdep, which the block file alone doesn't show. It is used by status, by link
+ * --lock in its checks, and when link --lock finds the driver already loaded with both blocks in
+ * place.
  *
  * @retval HOST_BLOCK_WORKS    modprobe would load none of the four.
- * @retval HOST_BLOCK_SKIPPED  It would load one; a warning said which, and what would fix it.
+ * @retval HOST_BLOCK_SKIPPED  It would load one; warnings said which, and what would fix it.
  * @retval HOST_BLOCK_UNKNOWN  It couldn't be told; a warning said why.
  */
 [[nodiscard]] enum host_block host_check_block(void);

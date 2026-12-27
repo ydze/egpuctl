@@ -2,12 +2,12 @@
  * @file files.c
  * @brief Implementation of files.h: files read whole or in chunks, written whole and removed.
  *
- * @details Implements files.h. A file is read only once it was opened as a regular file, and
- * opening can't hang on a FIFO in its place. A file is written through a temporary file that
- * mkostemp() makes, filled, given its attributes and synced, then renamed over the old one, and
- * the folder synced after it. Every read and write goes on after EINTR, so a signal never cuts a
- * file short. This is needed because egpuctl changes files in /etc and /boot as root. It runs in
- * system --prepare and --restore, and in the checks of the block files and the GRUB menu.
+ * @details Implements files.h. A file is read only once it is open and known to be a regular file,
+ * and opening it can't hang on a FIFO in its place. A file is written through a temporary file that
+ * mkostemp() makes, filled, given its attributes and synced, then renamed over the old one, and the
+ * folder synced after it. Every read and write goes on after EINTR, so a signal never cuts a file
+ * short. This is needed because egpuctl writes files in /etc and /run as root. It runs in system
+ * --prepare and --restore, in the block's check, and when a record is written.
  *
  * @see files.h
  *
@@ -188,7 +188,7 @@ bool files_contains(const char *path, const char *text)
  * @param[in] data    The bytes.
  * @param[in] length  How many there are.
  *
- * @return 0, or an error number; EIO for a write that wrote nothing, which would never end.
+ * @return 0, or an error number; EIO for a write that wrote nothing, as retrying might never end.
  */
 [[nodiscard]] static int write_all(int fd, const char *data, size_t length)
 {

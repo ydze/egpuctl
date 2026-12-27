@@ -32,20 +32,21 @@
 
 /** @brief What became of the last lock or clock command: lock.state and clock.state in JSON. */
 enum lock_state {
-    /** No record: no run in this boot. */
+    /** No record: no run in this boot got far enough to write one. */
     LOCK_NONE,
     /** A record that can't be read. */
     LOCK_UNREADABLE,
     /** The last run failed. */
     LOCK_FAILED,
     /**
-     * It locked the link, and the lock still applies; it set the clocks, and they still apply to
-     * the same GPU.
+     * The last link command locked the link, and the lock still applies; or the last clock command
+     * succeeded, and the GPU is still the same one.
      */
     LOCK_APPLIES,
     /**
-     * It locked the link, but the GPU or its Link Control 2 changed since; it set the clocks, but
-     * the GPU went away or came back since.
+     * The last link command locked the link, but since then the GPU has gone away or come back, or
+     * Link Control 2 of the port or the GPU has changed; or the last clock command succeeded, but
+     * the GPU has gone away or come back since.
      */
     LOCK_LOST,
     /** The last link command unlocked the link. */
@@ -69,7 +70,7 @@ static_assert(ARRAY_SIZE(lock_names) == LOCK_UNLOCKED + 1, "a name for every sta
  * @details Static, as it is over 8 KB.
  */
 static struct {
-    /** What became of the last lock. */
+    /** What became of the last link command. */
     enum lock_state lock;
     /** The lock record, when lock is neither LOCK_NONE nor LOCK_UNREADABLE. */
     struct record record;
@@ -77,7 +78,7 @@ static struct {
     enum lock_state clock;
     /** The clock record, when clock is neither LOCK_NONE nor LOCK_UNREADABLE. */
     struct clock_record clock_record;
-    /** Whether supergfxd, which fights over the eGPU, is there. */
+    /** Whether supergfxd, which fights over the eGPU, is enabled or running. */
     bool supergfxd;
     /** Whether the boot blacklist is active. */
     bool boot_blacklist;
@@ -106,12 +107,13 @@ static struct program_result smi;
  * @brief Shows the lock record: what the last run in this boot did, and whether it still applies.
  *
  * @details Reads the lock record, says what the last run did and, for a lock, checks with
- * record_applies() that the GPU and its Link Control 2 are still as the lock left them. It is
- * needed so that the user sees whether the link is still locked. It is used first in status.
+ * record_applies() that the GPU, and Link Control 2 of the port and the GPU, are still as the lock
+ * left them. It is needed so that the user sees whether the link is still locked. It is used first
+ * in status.
  *
  * @param[out] record  Receives the record, when there is one that can be read.
  *
- * @return What became of the last lock.
+ * @return What became of the last link command.
  */
 [[nodiscard]] static enum lock_state show_lock(struct record *record)
 {
@@ -131,7 +133,7 @@ static struct program_result smi;
     }
     output_info(TXT_RECORD_DONE, record->text, record->uptime);
     if (record->unlock) {
-        // No danger in a lock that is gone, so nothing to check: the link's lines below show
+        // An unlock's record claims no lock, so there is none to check: the link's lines below show
         // what Link Control 2 holds.
         return LOCK_UNLOCKED;
     }
@@ -194,9 +196,10 @@ static struct program_result smi;
  * @brief Shows the "Driver autoload blocks", and whether the driver is loaded.
  *
  * @details Checks the boot blacklist, the block file and, where the file has its line, whether
- * modprobe runs it, as it skips the line for a module with a softdep; then whether the nvidia
- * module is loaded. What it finds goes in found. It is needed because the blocks are what keep
- * the driver from loading before the link is locked. It is used in status, after the conflicts.
+ * modprobe runs it, as without the softdep file it skips the line for a module with a softdep; then
+ * whether the nvidia module is loaded. What it finds goes in found. It is needed because the blocks
+ * are what keep the driver from loading before the link is locked. It is used in status, after the
+ * conflicts.
  */
 static void show_blocks(void)
 {
@@ -274,7 +277,7 @@ static void add_field(struct json *json, const char *name, const struct link_reg
  * @brief Adds "lock" to the JSON: the lock record and what became of it.
  *
  * @details An unlock's record has neither a generation nor clocks, so both are null. It is needed
- * so that the tray can show the last lock. It is used first in add_found().
+ * so that the tray can show the last link command. It is used first in add_found().
  *
  * @param[in,out] json  The JSON being written.
  */
@@ -367,10 +370,10 @@ static void add_port(struct json *json, const char *address, const struct link_d
 }
 
 /**
- * @brief Adds everything status found to the JSON, in the order status shows it.
+ * @brief Adds everything status found to the JSON, in the order status.h lists it.
  *
- * @details The keys are those status.h lists. It is needed for the result line of status --json.
- * It is used once, at the end of status.
+ * @details It is needed for the result line of status --json. It is used once, at the end of
+ * status.
  *
  * @param[in,out] json  The JSON of the result line.
  */

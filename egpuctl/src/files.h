@@ -1,7 +1,7 @@
 /**
  * @file files.h
- * @brief The files system --prepare and --restore change in /etc and /boot: read whole, searched,
- * written whole and removed (S6).
+ * @brief Files read whole, searched, written whole and removed (S6): those of system --prepare and
+ * --restore in /etc and /boot, and the records in /run, which are only written here.
  *
  * @details Every file read here can be written only by root, and is read for what it holds, as
  * modprobe and update-grub read it: a link at the end of a path is followed, as they follow one,
@@ -9,10 +9,10 @@
  * (NAME.egpuctl-XXXXXX), its data synced, then renamed over the old one, and the folder synced. A
  * reader sees the old file or the new one, never a part of it, and a crash leaves the old one, at
  * worst with the temporary file beside it. Its owner, group and permissions are always set, never
- * left to the umask, and a link in the way is replaced, never followed. This care is needed
- * because a block file or a GRUB file left half written would stop the next boot's blocks, or the
- * boot itself. It is used by system --prepare and --restore, and wherever egpuctl checks that the
- * block files are in place or that the GRUB menu has the parameters.
+ * left to the umask, and a link in the way is replaced, never followed. This care is needed because
+ * a block file or a GRUB file left half written could break the blocks at the next boot, or the
+ * boot itself. It is used by system --prepare and --restore, when a record is written, and when the
+ * block's check compares the block file and the softdep file with what prepare writes.
  *
  * @see files.c
  *
@@ -54,7 +54,7 @@ struct files_attributes {
     struct timespec times[2];
 };
 
-/** @brief The attributes of a file egpuctl creates: root's, and readable by all. */
+/** @brief The attributes of a file of egpuctl's own: owned by root, and readable by all. */
 constexpr struct files_attributes FILES_NEW = {
     .mode = 0644,
 };
@@ -132,9 +132,9 @@ enum files_status {
 /**
  * @brief Writes @p length bytes of @p data as the file at @p path, whole, with @p attributes.
  *
- * @details Writes a temporary file next to it, renames it over the old one and syncs the folder,
- * as files.h says. It is needed so that no reader and no crash ever sees a file half written. It
- * is used for the files in /etc/modprobe.d, /etc/default/grub and its backup.
+ * @details Writes a temporary file next to it, renames it over the old one and syncs the folder, as
+ * files.h says. It is needed so that no reader and no crash ever sees a file half written. It is
+ * used for the files in /etc/modprobe.d, for /etc/default/grub and its backup, and for the records.
  *
  * @param[in] path        The file, an absolute path.
  * @param[in] data        Its bytes.

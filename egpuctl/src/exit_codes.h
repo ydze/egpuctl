@@ -20,7 +20,7 @@
 enum exit_code {
     /** The command did its job. */
     EXIT_DONE = 0,
-    /** It stopped, at a check or a step that failed; with --json, the result line says why. */
+    /** It stopped early, such as at a check that failed; with --json, the result line says why. */
     EXIT_FAILED = 1,
 };
 

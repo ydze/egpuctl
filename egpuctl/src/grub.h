@@ -5,11 +5,12 @@
  * @details Adds the parameters to /etc/default/grub's text and removes them, checks whether the
  * file and the menu have them, and rebuilds the menu. The parameters go at the start of
  * GRUB_CMDLINE_LINUX_DEFAULT, right after its opening quote; update-grub (or grub-mkconfig) builds
- * the menu, /boot/grub/grub.cfg, from that file, so the kernel gets them from the next boot on.
- * The text functions take a file's bytes, any bytes, and read them line by line as sed and awk do:
- * a line ends at a line break, and the last one may have none. They are needed so that egpuctl
- * changes only the parameters in a file the user also edits, and leaves every other byte as it
- * was. They are used by system --prepare and --restore, and their plans.
+ * the menu, /boot/grub/grub.cfg, from that file, so the kernel gets them from the next boot on. The
+ * text functions take a file's bytes, any bytes, and read them line by line as sed and awk do: a
+ * line ends at a line break, and the last one may have none. They are needed so that egpuctl
+ * changes only the parameters in a file the user also edits, and leaves every other byte as it was,
+ * except that removing them also gives a last line without a line break one. They are used by
+ * system --prepare and --restore, and their plans.
  *
  * @par The line on the user's computer
  * After system --prepare, in one line:
@@ -44,7 +45,7 @@ constexpr char GRUB_PARAMS[] = "modprobe.blacklist=nvidia,nvidia_drm,nvidia_mode
 /** @brief The file the parameters go in. */
 constexpr char GRUB_FILE[] = "/etc/default/grub";
 
-/** @brief Its backup, made before the parameters are added, so the old file can be had back. */
+/** @brief Its backup, made before the parameters are added, so the user can put it back. */
 constexpr char GRUB_BACKUP[] = "/etc/default/grub.egpuctl-backup";
 
 /** @brief The GRUB menu, which update-grub builds from GRUB_FILE. */
@@ -101,8 +102,8 @@ constexpr size_t GRUB_EDITED_SIZE = 2 * FILES_SIZE;
  * @param[in] text    The text; any bytes.
  * @param[in] length  Its length in bytes.
  *
- * @retval true   A line is where the parameters go.
- * @retval false  None is.
+ * @retval true   There is such a line.
+ * @retval false  There is none.
  */
 [[nodiscard]] bool grub_has_cmdline(const char *text, size_t length);
 

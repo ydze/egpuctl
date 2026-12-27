@@ -121,9 +121,9 @@ enum clocks {
 /**
  * @brief Returns the name of a CLOCKS value: "low" or "none".
  *
- * @details Gives the name args_parse_clocks() takes back. It is needed so that messages, JSON
- * lines and the records spell CLOCKS alike. It is used whenever a CLOCKS value is shown,
- * written into a record, or compared with one read from a record.
+ * @details Gives the name that args_parse_clocks() reads as the same value. It is needed so that
+ * messages, JSON lines and the records spell CLOCKS alike. It is used whenever a CLOCKS value is
+ * shown, written into a record, or compared with one read from a record.
  *
  * @param[in] clocks  A CLOCKS value.
  *
@@ -136,10 +136,10 @@ enum clocks {
  *
  * @details Checks @p text position by position against
  * `^[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7]$`, the form of a device's folder name in sysfs. It
- * is needed because an address becomes part of a path under /sys, so only text in the exact form
- * of a device's folder name may get that far. It is used whenever an address comes from outside
- * the code: the ADDRESS after --gpu, a folder name in /sys/bus/pci/devices or in a device's path,
- * and the GPU named in a record.
+ * is needed because an address becomes part of a path under /sys, so only text in the exact form of
+ * a device's folder name may get that far. It is used whenever an address comes from outside the
+ * code: the ADDRESS after --gpu, a folder name in /sys/bus/pci/devices or in a device's path, and
+ * the GPU and the port in a record.
  *
  * @param[in] text  NUL-terminated text to check.
  *
@@ -152,7 +152,7 @@ enum clocks {
 struct args {
     /** What to do. */
     enum command command;
-    /** The row of the command typed first; nullptr for none, or one that isn't a command. */
+    /** The row of the command; nullptr if none was given, or the first argument isn't one. */
     const struct command_info *info;
     /** For help: the command to explain; nullptr for the overview. */
     const struct command_info *topic;
@@ -206,16 +206,17 @@ enum args_error {
 /**
  * @brief Parses the whole command line into @p args, and checks it against the grammar.
  *
- * @details The command comes first. A command that has actions takes exactly one, and then its
- * options, in any order, each at most once: link's --lock takes GEN as the next argument, clock's
- * --lock CLOCKS, --plan the action to plan and then that action's own argument, and --gpu
- * ADDRESS. help, -h or --help anywhere after a command asks for that command's help instead,
- * whatever else is there; anything else that doesn't fit is an error. Parsing the whole line
- * first is needed so that egpuctl, which runs as root, does nothing at all with a command line
+ * @details The command comes first. A command that has actions takes exactly one of them; the
+ * action and the options come in any order, each at most once: link's --lock takes GEN as the next
+ * argument, clock's --lock CLOCKS, --plan the action to plan and then that action's own argument,
+ * and --gpu ADDRESS. help, -h or --help anywhere after a command asks for that command's help
+ * instead, whatever else is there; anything else that doesn't fit is an error. Parsing the whole
+ * line first is needed so that egpuctl, which runs as root, does nothing at all with a command line
  * that doesn't fit (S3). It is used once in every call, before any command runs.
  *
  * @par Grammar
- * Every command line args_parse() accepts; anything else is an error.
+ * Every command line args_parse() accepts, the action and the options in any order; anything else
+ * is an error.
  * @verbatim
  *   egpuctl [help]                       -h and --help mean help
  *   egpuctl COMMAND help                 that command's help; -h and --help do the same

@@ -2,11 +2,11 @@
  * @file args.c
  * @brief The command table, the action table, and the parser that checks a command line (S3).
  *
- * @details Implements args.h: the table of commands with the options they take and their texts,
- * the table of the actions each command takes, and a parser that walks the command line once and
- * stops at the first argument that doesn't fit. Keeping the grammar in tables is needed so that
- * each command's actions, options and texts are listed in one place, and the parser is the same
- * for every command. It runs at the start of every call of egpuctl.
+ * @details Implements args.h: the table of commands with the options they take and their texts, the
+ * table of the actions each command takes, and a parser that takes the arguments in turn and stops
+ * at the first that doesn't fit. Keeping the grammar in tables is needed so that each command's
+ * actions, options and texts are listed in one place, and the parser is the same for every command.
+ * It runs at the start of every call of egpuctl.
  *
  * @see args.h
  *
@@ -221,8 +221,8 @@ static bool is_help(const char *arg)
  * @brief Finds the option table's row for @p name.
  *
  * @details Looks @p name up among the options of every command; whether this command takes it is
- * checked separately. It is needed to tell an option from an argument the command doesn't take.
- * It is used for each argument that is neither one of the command's actions nor --plan.
+ * checked separately. It is needed to tell an option from any other argument. It is used for each
+ * argument that gives neither an action nor a plan.
  *
  * @param[in] name  An argument.
  *
@@ -266,9 +266,9 @@ static bool is_help(const char *arg)
  * @brief Tells whether @p info's command has actions, and so needs one of them.
  *
  * @details Looks for the command in the action table. It is needed because link, clock and system
- * each need exactly one action, while for the other commands --plan is an argument they don't
- * take. It is used for each argument, to know whether --plan can be one, and once all are taken,
- * to check that an action was given.
+ * each need exactly one action, while for the other commands --plan is an argument they don't take.
+ * It is used for each argument, to know whether --plan can stand there, and at the end, to check
+ * that an action was given.
  *
  * @param[in] info  The command's row.
  *
@@ -357,12 +357,12 @@ bool args_is_pci_address(const char *text)
 /**
  * @brief Takes an action, or --plan and the action after it, and then the action's argument.
  *
- * @details Starts at the argument at @p i: @p action is the action it named, or nullptr for
- * --plan, after which the next argument must name one of the command's actions by its word. Then
- * it takes GEN or CLOCKS if the action needs one; a missing GEN gets the same error as a wrong
- * one, which says what GEN must be, and so does CLOCKS. It is needed so that an action, its plan
- * and its argument are read the same way for every command. It is used for each argument that is
- * one of the command's actions or --plan.
+ * @details Starts at the argument at @p i: @p action is the action it named, or nullptr for --plan,
+ * after which the next argument must name one of the command's actions by its word. Then it takes
+ * GEN or CLOCKS if the action needs one; a missing GEN gets the same error as a wrong one, whose
+ * message says what GEN must be, and the same goes for CLOCKS. It is needed so that an action, its
+ * plan and its argument are read the same way for every command. It is used for each argument that
+ * is one of the command's actions or --plan.
  *
  * @param[in]     action  The action the argument named, or nullptr for --plan.
  * @param[in]     argc    Number of arguments.
@@ -395,8 +395,8 @@ bool args_is_pci_address(const char *text)
     if (action->argument == TAKES_NOTHING) {
         return ARGS_OK;
     }
-    // A missing GEN gets the same message as a wrong one, which says what GEN must be; so does
-    // CLOCKS.
+    // A missing GEN gets the same message as a wrong one, which says what GEN must be; the same
+    // goes for CLOCKS.
     const enum args_error bad = action->argument == TAKES_GEN ? ARGS_BAD_GEN : ARGS_BAD_CLOCKS;
     (*i)++;
     if (*i >= argc) {

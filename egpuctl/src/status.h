@@ -23,10 +23,12 @@
  *   driver_loaded   whether the nvidia module is loaded
  *   gpu             the GPU's address, and whether it answers on the bus
  *   path            the PCI addresses from the GPU up to the root port
- *   link            speed and width now, gpu_max_speed and port_max_speed, as generations
- *   ports           for the port and the GPU: target_speed, autonomous, aspm (ASPM Control,
- *                   0-3) and l1ss (the enable bits of L1 PM Substates Control 1)
- *   nvidia          nvidia-smi's values as it printed them, or null when it didn't run
+ *   link            speed and width now, gpu_max_speed and port_max_speed; the speeds are
+ *                   generations
+ *   ports           for the port and the GPU: address, target_speed, autonomous, aspm (ASPM
+ *                   Control, 0-3) and l1ss (the enable bits of L1 PM Substates Control 1)
+ *   nvidia          nvidia-smi's values as it printed them, or null when it didn't run or
+ *                   printed anything but one GPU's line
  * @endverbatim
  *
  * @see status.c
@@ -42,7 +44,7 @@
 #include "args.h"
 
 /**
- * @brief Shows the status, then gives the result line.
+ * @brief Shows the status, then gives the result.
  *
  * @details Runs the preflight check, shows the records, the conflicts and the blocks, finds the
  * eGPU, reads and shows its link, and runs nvidia-smi only when the GPU answers and its link is

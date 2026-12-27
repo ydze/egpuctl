@@ -115,7 +115,12 @@ static constexpr int64_t TERM_GRACE = 2000;
 static constexpr int64_t KILL_GRACE = 2000;
 /** @} */
 
-/** @brief The most reads of what is left in the pipe once the program has ended: a full pipe. */
+/**
+ * @brief The most reads of what is left in the pipe once the program has ended.
+ *
+ * @details More than a full pipe needs; there is a limit because a process that left the program's
+ * group could go on writing.
+ */
 static constexpr unsigned FINAL_READS = 256;
 
 /**
@@ -536,7 +541,7 @@ bool program_run(enum program program, const char *const args[], enum program_ou
         follow(pidfd, out, limit, result);
     }
 
-    // As bash's $(...) removes them.
+    // The line breaks at its end go, as bash's $(...) removes them.
     while (result->length > 0 && result->output[result->length - 1] == '\n') {
         result->length--;
     }

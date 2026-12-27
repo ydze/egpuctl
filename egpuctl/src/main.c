@@ -4,10 +4,10 @@
  *
  * @details Holds main(), which empties the environment, parses and checks every argument, sets up
  * the output for the terminal or for JSON lines and then runs the one command asked for, and the
- * report of a command line that doesn't fit the grammar. It is needed as the one place where a
- * call of egpuctl becomes a command, so that nothing runs before the environment is empty (S2)
- * and the whole command line is known to be right (S3). It runs on every call of egpuctl, from a
- * terminal through sudo or from the tray through pkexec.
+ * report of a command line that doesn't fit the grammar. It is needed as the one place where a call
+ * of egpuctl becomes a command, so that nothing runs before the environment is empty (S2) and the
+ * whole command line is known to be right (S3). It runs on every call of egpuctl, from a terminal
+ * or the tray: as root, through sudo or pkexec, or as the user, for help and version.
  *
  * @author Claude Code (Anthropic)
  * @par Reviewer
@@ -112,7 +112,7 @@ static void print_help(FILE *out, const struct command_info *topic)
  * runs on every call of egpuctl.
  *
  * @param[in] argc  Number of arguments, the program's name included.
- * @param[in] argv  The arguments, as sudo or pkexec passed them on.
+ * @param[in] argv  The arguments, the program's name first.
  *
  * @retval EXIT_DONE    The command did its job.
  * @retval EXIT_FAILED  The environment couldn't be emptied.
@@ -164,7 +164,7 @@ int main(int argc, char *argv[])
         }
         return EXIT_DONE;
 
-    // --lock CLOCKS or --unlock, or with --plan its plan.
+    // --lock CLOCKS or --unlock, or with --plan what either would do.
     case COMMAND_CLOCK:
         clock_command(&args);
         return EXIT_DONE;
