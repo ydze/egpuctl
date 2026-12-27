@@ -6,15 +6,14 @@
  *
  * @details Gives host.c's tests the texts they read: /proc/cmdline, searched as grep -F searches
  * it; the block file, searched as grep -q '^install nvidia /bin/false' searches it, and compared
- * with what prepare writes byte for byte, as prepare compares it; the softdep file the same way,
- * with its name, which must sort before the files of the driver's own softdeps; and what
- * modprobe --show-depends printed on the user's computer on Nov 28,
- * 2026, with every kind of line it could print and some it doesn't, for the block's check. It is
- * needed because status, the lock and prepare decide from these tests whether the driver is kept
- * from loading on its own: a test that says the block holds when it doesn't would let the driver
- * load before the lock, which resets the computer. It runs as CTest's test host; the check status
- * reads these files on fake systems, and the check blocks compares the block file prepare writes
- * with fakesys.py's copy.
+ * with what prepare writes byte for byte, as prepare compares it; the softdep file, compared the
+ * same way, and its name, which must sort before the files of the driver's own softdeps; and what
+ * modprobe --show-depends printed on the user's computer on Nov 28, 2026, with every kind of line
+ * it could print and some it doesn't, for the block's check. It is needed because status, the lock
+ * and prepare decide from these tests whether the driver is kept from loading on its own: a test
+ * that says the block holds when it doesn't would let the driver load before the lock, which resets
+ * the computer. It runs as CTest's test host; the check status reads these files on fake systems,
+ * and the check blocks compares the block file prepare writes with fakesys.py's copy.
  *
  * @see host.h
  *
@@ -68,10 +67,10 @@
  * @brief Tells whether host_parse_depends() gives @p depends for @p output, with the module
  * @p module and the line @p line.
  *
- * @details Compares the verdict, the module, which nullptr stands for when there must be none,
- * and, unless the verdict is HOST_DEPENDS_BLOCKED, the line that decided it, which must be the
- * very line of @p output that @p line is, not a copy. It is needed so that each output is one
- * line of the test. It is used through VERDICT().
+ * @details Compares the verdict, the module, nullptr where there must be none, and, unless the
+ * verdict is HOST_DEPENDS_BLOCKED, the line that decided it, which must be the very line of
+ * @p output that @p line is, not a copy. It is needed so that each output is one line of the test.
+ * It is used through VERDICT().
  *
  * @param[in] output   What modprobe printed.
  * @param[in] length   Its length in bytes.
@@ -177,7 +176,7 @@ int main(void)
     CHECK(strcmp(HOST_BLOCK_TEXT, block_file) == 0);
 
     // Prepare's comparison: the file must hold the text byte for byte, its one line break at the
-    // end too; with a NUL byte or a line break more or less, it doesn't.
+    // end too; with an extra NUL byte, or one line break too many or too few, it doesn't.
     CHECK(IN_PLACE(block_file));
     CHECK(!host_block_text_in_place(block_file, sizeof block_file - 2));
     CHECK(!IN_PLACE(BLOCK_BODY "\n\n"));
@@ -199,7 +198,8 @@ int main(void)
     // The softdep file, the same way; the block file's text isn't it, nor the other way round
     CHECK(SOFTDEP_IN_PLACE(HOST_SOFTDEP_TEXT));
     CHECK(!host_softdep_text_in_place(HOST_SOFTDEP_TEXT, sizeof HOST_SOFTDEP_TEXT - 2));
-    // A NUL byte, the text, and a line break more: the text alone is in place, with either not.
+    // It holds a NUL byte, the text and an extra line break: the text alone is in place, but not
+    // with either of them.
     char padded[sizeof HOST_SOFTDEP_TEXT + 1];
     padded[0] = '\0';
     memcpy(padded + 1, HOST_SOFTDEP_TEXT, sizeof HOST_SOFTDEP_TEXT - 1);
@@ -244,7 +244,7 @@ int main(void)
     CHECK(VERDICT("insmod /x/nvidia", HOST_DEPENDS_LOADS, "nvidia", "insmod /x/nvidia"));
     CHECK(VERDICT("builtin nvidia", HOST_DEPENDS_LOADS, "nvidia", "builtin nvidia"));
     CHECK(VERDICT("builtin nvidia-uvm", HOST_DEPENDS_LOADS, "nvidia_uvm", "builtin nvidia-uvm"));
-    // Others aren't the four
+    // Other modules aren't among the four
     CHECK(VERDICT("insmod /x/nvidia-peermem.ko.zst \ninstall /bin/false ", HOST_DEPENDS_BLOCKED, nullptr, nullptr));
     CHECK(VERDICT("insmod /x/nvidiafb.ko \ninstall /bin/false ", HOST_DEPENDS_BLOCKED, nullptr, nullptr));
     CHECK(VERDICT("insmod /x/NVIDIA.ko \ninstall /bin/false ", HOST_DEPENDS_BLOCKED, nullptr, nullptr));
@@ -260,7 +260,8 @@ int main(void)
     CHECK(VERDICT("install  /bin/false ", HOST_DEPENDS_UNKNOWN, nullptr, "install  /bin/false "));
     CHECK(VERDICT("install /bin/fals", HOST_DEPENDS_UNKNOWN, nullptr, "install /bin/fals"));
 
-    // Lines kmod doesn't print, the first counts; a loaded module wins over them
+    // Unknown: output with no install line, or with a line kmod doesn't print, the first of which
+    // counts; a line that loads one of the four wins over it
     CHECK(VERDICT("", HOST_DEPENDS_UNKNOWN, nullptr, nullptr));
     CHECK(VERDICT(DRM_HELPERS "builtin ctr", HOST_DEPENDS_UNKNOWN, nullptr, nullptr));
     CHECK(VERDICT("modprobe: WARNING: x\ninstall /bin/false ", HOST_DEPENDS_UNKNOWN, nullptr, "modprobe: WARNING: x"));

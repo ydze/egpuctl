@@ -60,7 +60,7 @@ static int open_on_exec = -1;
  * @param[in] end  How the program ended.
  *
  * @return "exited", "signaled", "not-started", "timed-out" or "abandoned"; "?" for a value the
- *         enum hasn't.
+ *         enum doesn't have.
  */
 static const char *end_name(enum program_end end)
 {
@@ -128,7 +128,8 @@ static void make_awkward(void)
  * @param[in] argv  list, or run and the program, the output mode, the limit and its arguments.
  *
  * @retval 0  The list, or the run's lines, were printed.
- * @retval 2  Wrong usage, a program it doesn't know, or a limit over an hour.
+ * @retval 2  Wrong usage, a program it doesn't know, or a limit over an hour; make_awkward() exits
+ *            with it too, when it can't make the process awkward.
  */
 int main(int argc, char *argv[])
 {

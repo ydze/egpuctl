@@ -113,12 +113,12 @@ static const char *or_null(const char *s)
 /**
  * @brief Checks that args_parse() of egpuctl followed by @p words reports @p want.
  *
- * @details Copies the words into an argv of their own, so that bad_arg can be checked to point
- * into it, and fills the result with garbage first, so that a field args_parse() forgets shows.
- * Without an error every field must match; after one, the error's fields: the argument at fault,
- * the command typed first, --json and, after ARGS_TWO_ACTIONS, the action given first. A failure
- * prints the arguments, what it got and what it wanted. It is needed so that each case is one
- * line of the test. It is used through PARSE().
+ * @details Copies the words into an argv of their own, so that bad_arg can be checked to point into
+ * it, and fills the result with garbage first, so that a field args_parse() forgets shows. Without
+ * an error every field must match; after one, the error's fields: the argument at fault, the
+ * command, --json and, after ARGS_TWO_ACTIONS, the action given first. A failure prints the
+ * arguments, what it got and what it wanted. It is needed so that each case is one line of the
+ * test. It is used through PARSE().
  *
  * @param[in] line   The test's line, which a failure names.
  * @param[in] words  The arguments after egpuctl, ending with nullptr.

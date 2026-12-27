@@ -6,7 +6,7 @@ A step that changes a parser, or the register reader, also runs `./tools/fuzz.sh
 ## Two builds
 
 - In the dev, sanitize and release presets `replay.c` gives each target a `main()`, and CTest's `fuzz` (`check_fuzz.py`) runs it on its seeds and on a fixed series of inputs made from them.
-- The series: bits flipped, bytes changed, put in or taken out, a part repeated, the input cut short, another seed spliced in, each input in a buffer of its own size.
+- The series: bits flipped, bytes changed, put in or taken out, a part repeated, the input cut short, another seed spliced in, each input in a buffer of exactly its size.
 - The test runs every target on its 151 seeds and on 665,000 inputs made from them, side by side, `fuzz_pcie` on its fake system: about 5 s.
 - A target that fails shows the input it failed on, and `--save` writes it to a file; it leaves no core dump.
 - In the fuzz preset each target is a libFuzzer program: `./tools/fuzz.sh [SECONDS]` runs them all side by side for SECONDS, 60 by default, each from its seeds and the corpus earlier runs kept in `build/fuzz/corpus/NAME`.

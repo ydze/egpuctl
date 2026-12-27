@@ -160,7 +160,7 @@ def records():
 
     Lock records of a run that succeeded, of ones that failed after the lock, before it and
     before the GPU was found, of a later egpuctl, with the longest text; the unlock's record and a
-    lock's with its action; clock records of low and none, of one that failed, and with the
+    lock's with its action; clock records of low and none, of a run that failed, and with the
     highest clocks. It is needed so that fuzz_record starts from every form a record takes. It is
     used by seeds() and json_lines().
 
@@ -194,9 +194,10 @@ WRITER_NAMES = (None, "v", "event", "text", "ok", "port_lnkctl2", "a", "x_1")
 def writer_ops(*ops):
     """Returns things for the writer to add, as fuzz_json.c reads them from its input.
 
-    Each is a byte, its low 3 bits the kind and the next 3 the name, then what it adds: a string
-    of N bytes after N, in one byte or two with bit 6 set; a number of 8 bytes; a flag in bit 7.
-    It is needed to write seeds that reach the writer's every case. It is used by json_lines().
+    Each is a byte, its low 3 bits the kind and the next 3 the name, then what it adds: for a
+    string, its length, in one byte, or in two if bit 6 is set, then its bytes; for a number, 8
+    bytes; a flag is bit 7 itself. It is needed to write seeds that reach the writer's every case.
+    It is used by json_lines().
 
     Args:
         *ops: each a tuple (kind, name, value): the kind 0 a string, 1 a number, 2 a flag, 3 null,
@@ -254,12 +255,13 @@ def json_lines():
 def smi_outputs():
     """Returns fuzz_nvidia's seeds: what nvidia-smi printed for status's query and clock's list.
 
-    status's query on the reference, locked and idle, with values it doesn't support, and without a
-    GPU; then the reference's list of supported clocks as clock asks for it, as program.c keeps it,
-    its lowest pairs, one pair, with its header, with Windows line breaks, with leading zeros and
-    the highest clocks, values it doesn't support, and lists longer than the 65535 bytes egpuctl
-    keeps of a program's output and just within them. It is needed so that fuzz_nvidia starts from
-    what both readers take, and from the limit of what is kept. It is used by seeds().
+    status's query on the reference, locked and idle, with values the GPU doesn't support, and
+    without a GPU; then the reference's list of supported clocks as clock asks for it, as program.c
+    keeps it, its lowest pairs, one pair, with its header, with Windows line breaks, with leading
+    zeros and the highest clocks, with values the GPU doesn't support, and lists longer than the
+    65535 bytes egpuctl keeps of a program's output and just within them. It is needed so that
+    fuzz_nvidia starts from what both readers take, and from the limit of what is kept. It is used
+    by seeds().
 
     Returns:
         A list of (what it is, bytes).
@@ -293,10 +295,10 @@ def show_depends(scratch):
     """Returns what the fake modprobe's --show-depends prints for each of the four modules.
 
     On the reference with the NVIDIA driver 620, before the softdep file and after it, as program.c
-    keeps it: kmod.py's output, which check_fakesys.py compares with the user's computer's own. Each
-    fake system is built in a folder of its own in SCRATCH, and removed. It is needed so that
-    fuzz_host starts from what host_parse_depends() reads on the user's computer. It is used by
-    host_files().
+    keeps it: kmod.py's output, which check_fakesys.py compares with what modprobe printed on the
+    user's computer. Each fake system is built in a folder of its own in SCRATCH, and removed. It
+    is needed so that fuzz_host starts from what host_parse_depends() reads on the user's computer.
+    It is used by host_files().
 
     Args:
         scratch: a folder to build the fake systems in.
@@ -324,9 +326,9 @@ def host_files(scratch):
 
     The reference's command line; the block file as it is, without its line break, with more lines
     and with NUL bytes; another block; the softdep file with and without its line break; what
-    modprobe --show-depends prints on the user's computer; and an install line that loads nvidia and
-    a builtin one. It is needed so that fuzz_host starts from what each of host.c's tests reads. It
-    is used by seeds().
+    modprobe --show-depends prints on the user's computer; and an install line that loads nvidia,
+    and a builtin line of one of the four modules. It is needed so that fuzz_host starts from what
+    each of host.c's tests reads. It is used by seeds().
 
     Args:
         scratch: a folder to build the fake systems in.
@@ -382,10 +384,10 @@ def grub_files():
 def kernel_logs():
     """Returns fuzz_kmsg's seeds: the kernel's log as /dev/kmsg gives it.
 
-    The reference's boot with the driver loaded and without; a record with a caller field; and the
-    longest line kept, KMSG_LINE_SIZE, and one byte more, which is no record and is passed over.
-    It is needed so that fuzz_kmsg starts from the log it reads, and from its limit. It is used by
-    seeds().
+    The reference's boot with the driver loaded and without; a record with a caller field; the
+    longest line kept, of KMSG_LINE_SIZE bytes; and a line one byte longer, which is no record and
+    is passed over. It is needed so that fuzz_kmsg starts from the log it reads, and from its
+    limit. It is used by seeds().
 
     Returns:
         A list of (what it is, bytes).
@@ -396,7 +398,8 @@ def kernel_logs():
         ("the driver loaded", fakesys.kernel_log(*boot, loaded).encode()),
         ("the driver not loaded", fakesys.kernel_log(*boot).encode()),
         ("a caller field", b"6,1,9512345,-,caller=T1;" + fakesys.NVRM.encode() + b"\n"),
-        # The longest line kept, KMSG_LINE_SIZE, and one more: no record, passed over
+        # The longest line kept, of KMSG_LINE_SIZE bytes, and one a byte longer: no record, passed
+        # over
         ("the longest line", b"6,1,1,-;" + b"x" * (16384 - 8 - len(fakesys.NVRM)) + fakesys.NVRM.encode() + b"\n6,2,2000000,-;N\n"),
         ("a line too long", b"6,1,1,-;" + b"x" * (16385 - 8 - len(fakesys.NVRM)) + fakesys.NVRM.encode() + b"\n6,2,2000000,-;N\n"),
     ]

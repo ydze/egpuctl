@@ -4,17 +4,17 @@
  * version, as grep or bash would make it, and its reader of what modprobe --show-depends printed.
  *
  * @details host_cmdline_blacklists() gets the input as /proc/cmdline, against grep -F for
- * "modprobe.blacklist=nvidia" anywhere in it; host_block_text_blocks() gets it as the block
- * file, against grep for a line that starts "install nvidia /bin/false".
- * host_block_text_in_place() and host_softdep_text_in_place() get the input's bytes as the block
- * file or the softdep file, NUL bytes too, against a comparison of each byte in turn, as cmp
- * makes it. host_parse_depends() gets the input as modprobe
- * --show-depends printed it, without its NUL bytes as program.c keeps it, against a reader that
- * splits the lines first and reads each with regular expressions (regex.h): the verdict, the
- * module and the very line that decided it. It is needed because these tests decide what status
- * shows of the blocks, whether system --prepare writes its files, and whether link --lock trusts
- * the driver not to load, and a file or an output no test thought of must neither crash them nor
- * give the wrong answer (C5). It runs in the test fuzz and in tools/fuzz.sh, as fuzz.h says.
+ * "modprobe.blacklist=nvidia" anywhere in it; host_block_text_blocks() gets it as the block file,
+ * against grep for a line that starts "install nvidia /bin/false". host_block_text_in_place() and
+ * host_softdep_text_in_place() get the input's bytes as the block file or the softdep file, NUL
+ * bytes too, against a comparison of each byte in turn, as cmp makes it. host_parse_depends() gets
+ * the input as modprobe --show-depends printed it, without its NUL bytes as program.c keeps it,
+ * against a reader that splits the lines first and reads each with regular expressions (regex.h):
+ * the verdict, the module and the very line that decided it. It is needed because these tests
+ * decide what status shows of the blocks, whether system --prepare writes its files, and whether
+ * link --lock trusts the driver not to load, and a file or an output no test thought of must
+ * neither crash them nor get a wrong answer (C5). It runs in the test fuzz and in tools/fuzz.sh, as
+ * fuzz.h says.
  *
  * @see host.h
  *
@@ -70,7 +70,7 @@ int LLVMFuzzerInitialize(int *, char ***)
 [[nodiscard]] static bool holds_at(const char *text, size_t at, const char *word)
 {
     for (size_t i = 0; word[i] != '\0'; i++) {
-        // Also where TEXT ends: its NUL fits no byte of WORD
+        // Also where TEXT ends: its NUL equals no byte of WORD
         if (text[at + i] != word[i]) {
             return false;
         }
@@ -243,8 +243,7 @@ int LLVMFuzzerInitialize(int *, char ***)
  */
 static void check_depends(const char *text, size_t length)
 {
-    // The lines, each a C string: split where the line breaks are, a last one ending the text
-    // making no empty line after it
+    // The lines, split at the line breaks; one that ends the text makes no empty line after it
     size_t count = 1;
     for (size_t i = 0; i < length; i++) {
         count += text[i] == '\n';
@@ -259,9 +258,9 @@ static void check_depends(const char *text, size_t length)
     const char *want_module = nullptr;
     size_t want_at = 0;
     size_t want_length = 0;
-    // A module that loads, the first
+    // Whether a line loads one of the four modules: the first such line decides
     bool decided = false;
-    // A line egpuctl can't judge, the first
+    // Whether there was a line egpuctl can't judge: the first counts, unless a later one decides
     bool unknown = false;
     size_t installs = 0;
     size_t at = 0;
@@ -318,8 +317,8 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     FUZZ_CHECK(host_softdep_text_in_place(bytes, size) == naive_in_place(data, size, HOST_SOFTDEP_TEXT));
     free(bytes);
 
-    // What modprobe printed, as program.c keeps it: its NUL bytes dropped, in a buffer of its
-    // own size
+    // What modprobe printed, as program.c keeps it: its NUL bytes dropped, in a buffer of exactly
+    // its size
     size_t kept = 0;
     for (size_t i = 0; i < size; i++) {
         kept += data[i] != '\0';

@@ -20,7 +20,7 @@ Part 1, practices (`docs/plan/next.md`), one item at a time; the first is Englis
 | 5 | `pcie.*`, `pcie_regs.h`, `egpu.*`, `sysfs.*`, with theirs and their drivers | 174 | Yes |
 | 6 | `record.*`, `json.*`, `output.*`, with theirs and the output driver | 205 | Yes |
 | 7 | `args.*`, `main.c`, `exit_codes.h`, `status.*`, `blocks.*`, `files.*`, `grub.*`, `host.*`, `program.*` | 163 | Yes |
-| 8 | The unit tests and fuzz targets of batch 7, and the rest of `tests/unit/` and `tests/fuzz/` | 186 | |
+| 8 | The unit tests and fuzz targets of batch 7, and the rest of `tests/unit/` and `tests/fuzz/` | 186 | Yes |
 | 9 | `tests/fakesystem/`, `tests/testlib.py` | 141 | |
 | 10 | `check_lock.py`, `check_unlock.py` | 172 | |
 | 11 | `check_harness.py`, `check_status.py`, `check_clock.py` | 175 | |

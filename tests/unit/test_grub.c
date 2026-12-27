@@ -7,12 +7,12 @@
  * sed command in check_blocks.py adds them and removed as its awk program removes them, on
  * Manjaro's GRUB file and on every odd form of the line: either quote, Windows line breaks, NUL
  * bytes, no last line break, a comment, the parameters twice; then results that just fit their
- * buffer and a byte more, and a file whose every line would get the parameters. Each result here
- * is what those commands gave for the same bytes, run with LC_ALL=C. It is needed because prepare
- * and restore edit /etc/default/grub as root through this code, and a wrong edit can stop the
- * computer from booting; a result cut to fit its buffer must be an error (C2). It runs as CTest's
- * test grub; the check blocks runs the sed and the awk on the fake GRUB files of its scenarios
- * too.
+ * buffer and a byte more, and a file whose every line would get the parameters. Each result here is
+ * what those commands gave for the same bytes, run with LC_ALL=C, except for one search of a file
+ * with a NUL byte, whose comment says why. It is needed because prepare and restore edit
+ * /etc/default/grub as root through this code, and a wrong edit can stop the computer from booting;
+ * a result cut to fit its buffer must be an error (C2). It runs as CTest's test grub; the check
+ * blocks runs the sed and the awk on the fake GRUB files of its scenarios too.
  *
  * @see grub.h
  *
@@ -182,9 +182,9 @@ int main(void)
     // prepare never finds a line it then doesn't edit.
     CHECK(!HAS_CMDLINE("x\0" CMDLINE "'quiet'"));
 
-    // sed: after the opening quote of every such line; the rest as it was. No line break is
-    // added, Windows line breaks are kept, and the parameters go in even where they are already,
-    // as sed doesn't look for them: grep did.
+    // sed: after the opening quote of every such line; the rest as it was. No line break is added,
+    // Windows line breaks are kept, and the parameters go in even where they are already, as sed
+    // doesn't look for them: prepare does, with grub_has_params(), before the edit.
     ADD(MANJARO_BEFORE, MANJARO_AFTER);
     ADD(CMDLINE "'quiet'\n", CMDLINE "'" P " quiet'\n");
     ADD(CMDLINE "\"quiet\"\n", CMDLINE "\"" P " quiet\"\n");

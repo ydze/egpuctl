@@ -133,7 +133,7 @@ static const char *const texts[] = { "NVRM: loading NVIDIA", "N" };
 /**
  * @brief Checks kmsg_parse_line() on each line of the log, against naive_parse().
  *
- * @details Each line goes in a buffer of its own size. It is needed because the scanner reads
+ * @details Each line goes in a buffer of exactly its size. It is needed because the scanner reads
  * every line through kmsg_parse_line(). It runs first for each input.
  *
  * @param[in] log   The log.
@@ -159,15 +159,15 @@ static void check_lines(const char *log, size_t size)
 /**
  * @brief Checks the scanner on the log, against naive_find().
  *
- * @details For each text, feeds the scanner the log whole, in pieces of up to two lines' worth,
- * and in pieces of a few bytes, the sizes drawn from the input; each piece goes in a buffer of
- * its own size. It must find the same record at the same time each way. It is needed because the
+ * @details For each text, feeds the scanner the log whole, in pieces of up to two lines' worth, and
+ * in pieces of a few bytes, the sizes drawn from the input; each piece goes in a buffer of exactly
+ * its size. It must find the same record at the same time each way. It is needed because the
  * kernel's log reaches egpuctl in reads of any size, which can split a line anywhere. It runs for
  * each input, after check_lines().
  *
  * @param[in] data  The input, which seeds the sizes of the pieces.
  * @param[in] size  Its size in bytes.
- * @param[in] log   The input, in a buffer of its own size.
+ * @param[in] log   The input, in a buffer of exactly its size.
  */
 static void check_scan(const uint8_t *data, size_t size, const char *log)
 {

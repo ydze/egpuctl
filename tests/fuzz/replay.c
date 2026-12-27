@@ -4,24 +4,26 @@
  * and on a fixed series of inputs made from them.
  *
  * @details Each SEED is a file, or a folder of files: an input the fuzzer starts from, as seeds.py
- * writes them. It runs the target on each seed as it is, then on N inputs made from the seeds by
- * a fixed series of random changes, the same every time, so that a failure repeats: a bit
- * flipped, bytes changed, put in or taken out, a part repeated, the input cut short, or the end
- * of another seed spliced in. No input is longer than BYTES, 65536 by default. Each one reaches
- * the target in a buffer of its own size, so that AddressSanitizer catches a read past its end.
- * When the target fails, at one of its checks or at a sanitizer's finding, it first shows which
- * input it was given, as a C string; --save I FILE writes input I of the series, the seeds first
- * from 0, to FILE instead of running anything, for a closer look with libFuzzer's build. It is
- * needed so that every preset, the sanitize one included, runs the fuzz targets on many inputs in
- * a few seconds, without clang's libFuzzer (C5). It is linked into each target in the dev,
- * sanitize and release presets, whose test fuzz (check_fuzz.py) runs every target this way.
+ * writes them. It runs the target on each seed as it is, then on N inputs made from the seeds by a
+ * fixed series of random changes, the same every time, so that a failure repeats: a bit flipped,
+ * bytes changed, put in or taken out, a part repeated, the input cut short, or the end of another
+ * seed spliced in. No input is longer than BYTES, 65536 by default. Each one reaches the target in
+ * a buffer of exactly its size, so that AddressSanitizer catches a read past its end. When the
+ * target fails, at one of its checks or at a sanitizer's finding, it first shows which input it was
+ * given, as a C string; --save I FILE writes input I, counted from 0 with the seeds first, to FILE
+ * instead of running anything, for a closer look with libFuzzer's build. It is needed so that CTest
+ * runs the fuzz targets on many inputs in a few seconds, under the sanitizers too, without clang's
+ * libFuzzer (C5). It is linked into each target in the dev, sanitize and release presets, whose
+ * test fuzz (check_fuzz.py) runs every target this way.
  *
  * @par Usage
  * @verbatim
  *   fuzz_NAME [--mutations N] [--max-length BYTES] [--save I FILE] SEED...
  * @endverbatim
  * Exits with 0 once every input has run, or once --save has written its input; with 2 at a wrong
- * command line or a seed it can't read; and aborts where the target fails.
+ * command line, a seed it can't read or that is longer than BYTES, or a FILE it can't write. Where
+ * the target fails, a failed check aborts it, and a sanitizer's finding ends it with the
+ * sanitizer's exit code.
  *
  * @see fuzz.h
  *
@@ -54,7 +56,7 @@
 struct seed {
     /** Its file's path, which the report names. */
     char *name;
-    /** Its bytes, in a buffer of their own size. */
+    /** Its bytes, in a buffer of exactly their size. */
     uint8_t *data;
     /** How many. */
     size_t size;
@@ -109,9 +111,9 @@ static size_t current_size;
 /**
  * @brief Reads the seed at @p path, and exits with 2 if it can't.
  *
- * @details Reads through one buffer, then keeps the seed at its own size, as a corpus may hold
- * thousands. A seed longer than --max-length is an error. It is needed to give the target its
- * seeds. It is used by add_seeds() for each file.
+ * @details Reads through one buffer, then keeps the seed in a buffer of exactly its size, as a
+ * corpus may hold thousands. A seed longer than --max-length is an error. It is needed to give the
+ * target its seeds. It is used by add_seeds() for each file.
  *
  * @param[in] path  The seed's file.
  */
@@ -125,7 +127,7 @@ static void add_seed(const char *path)
         (void)fprintf(stderr, "replay: %s: %s\n", path, strerror(errno));
         exit(2);
     }
-    // Read through one buffer, then kept at its own size: a corpus may hold thousands
+    // Read through one buffer, then kept in one of exactly its size: a corpus may hold thousands
     static uint8_t *reading;
     if (reading == nullptr) {
         reading = malloc(max_length + 1);
@@ -136,8 +138,9 @@ static void add_seed(const char *path)
     const size_t size = fread(reading, 1, max_length + 1, file);
     const bool failed = ferror(file) != 0;
     (void)fclose(file);
-    // --max-length bounds it, and so MAX_LENGTH_LIMIT; that one is said here too for the
-    // analyzer's taint check, which doesn't follow max_length's bound from main()
+    // A size within max_length is within MAX_LENGTH_LIMIT too, as main() checks that; the limit is
+    // checked here as well for the analyzer's taint check, which doesn't follow max_length's bound
+    // from main()
     if (failed || size > max_length || size > MAX_LENGTH_LIMIT) {
         (void)fprintf(stderr, "replay: %s: %s\n", path, failed ? "can't be read" : "longer than --max-length");
         exit(2);
@@ -224,7 +227,7 @@ static uint8_t *work;
 /** @brief How many bytes of it the input has. */
 static size_t work_size;
 
-/** @brief Bytes the parsers take apart, which a change puts in more often than others. */
+/** @brief Bytes the parsers look for, which a change puts in more often than others. */
 static const uint8_t interesting[] = { 0x00, 0x01, 0x1f, 0x7f, 0x80, 0xff, '\n', '\t', ' ', ',', '.', ':', ';', '"', '\'', '\\', '/', '=', '-', '_', '0', '1', '4', '9', 'a', 'f', 'x', 'Y', 'N', '{', '}', '[', ']' };
 
 /**
@@ -355,7 +358,7 @@ static void mutate(struct fuzz_random *random)
 // ---- running the target, and the report when it fails
 
 /**
- * @brief Runs the target on one input, in a buffer of its own size.
+ * @brief Runs the target on one input, in a buffer of exactly its size.
  *
  * @details Keeps the input in current_data while it runs, for the report. It is needed so that
  * AddressSanitizer catches a read past the input's end. It is used by main() for each input.
@@ -475,9 +478,9 @@ static void show_input(void)
 /**
  * @brief Shows the input, then ends the program with the signal again.
  *
- * @details A failed check aborts; the sanitizers end the program through their death callback
- * instead. It is needed so that the test's log shows the input a check failed on. It runs on
- * SIGABRT.
+ * @details A failed check aborts; a sanitizer's finding doesn't, and shows the input through its
+ * death callback instead. It is needed so that the test's log shows the input a check failed on. It
+ * runs on SIGABRT.
  *
  * @param[in] number  The signal's number.
  */
@@ -531,10 +534,10 @@ static void save(const char *path, const uint8_t *data, size_t size)
 /**
  * @brief Runs the target on its seeds and the series made from them, or saves one input.
  *
- * @details Reads the options and the seeds, prepares the target, then runs it on each seed and
- * on each input mutate() makes, the series seeded the same every time; it prints a line when no
- * input failed. It is needed as the target's program outside the fuzz preset. It runs from the
- * test fuzz, once for each target.
+ * @details Prepares the target, reads the options and the seeds, then runs the target on each seed
+ * and on each input mutate() makes, the series seeded the same every time; it prints a line when no
+ * input failed. It is needed as the target's program outside the fuzz preset. It runs from the test
+ * fuzz, once for each target.
  *
  * @param[in] argc  How many arguments there are.
  * @param[in] argv  The arguments, as the usage gives them.

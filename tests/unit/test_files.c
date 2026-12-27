@@ -3,17 +3,16 @@
  * @brief Unit test of files.c: a file read whole, a text looked for in a file of any length, a
  * file written whole (S6), and one removed.
  *
- * @details Makes files, links, a folder and a FIFO in a scratch folder in /tmp, and runs files.c
- * on them: files_is_file(); a file read whole, every byte, its owner, group, permissions and
- * times, up to FILES_SIZE and one byte more; a text found wherever it is, across the chunks the
- * search reads too; files written whole with the permissions given whatever the umask, a link in
- * the way replaced and never followed, times kept; failures that leave nothing behind and what was
- * there as it was; and files removed, a link itself. The test runs as the user, so the files it
- * writes have the user as owner; the check blocks writes root's files, on the fake system. It is
- * needed because prepare and restore write and remove files in /etc and /boot as root through this
- * code, and a file written in part, through a link or with the wrong owner or permissions could
- * stop the computer from booting or let another user change what root runs (S6). It runs as CTest's
- * test files.
+ * @details Makes files, links, a folder and a FIFO in a scratch folder in /tmp, and runs files.c on
+ * them: files_is_file(); a file read whole, every byte, its owner, group, permissions and times, up
+ * to FILES_SIZE and one byte more; a text found wherever it is, across the chunks the search reads
+ * too; files written whole with the permissions given whatever the umask, a link in the way
+ * replaced and never followed, times kept; failures that leave nothing behind and what was there as
+ * it was; and files removed, a link itself. The test runs as the user, so the files it writes have
+ * the user as owner; in the check blocks, on the fake system, they are owned by root. It is needed
+ * because prepare and restore write and remove files in /etc as root through this code, and a file
+ * written in part, through a link or with the wrong owner or permissions could stop the computer
+ * from booting or let another user change what root runs (S6). It runs as CTest's test files.
  *
  * @see files.h
  *
@@ -351,7 +350,7 @@ int main(void)
     CHECK(files_write(at("folder"), "x", 1, &mine) == EISDIR && !files_is_file(at("folder")));
     CHECK(files_write(at("no-such-folder/file"), "x", 1, &mine) == ENOENT);
     if (geteuid() != 0) {
-        // Root's owner and group, which aren't the user's to give.
+        // Owned by root and its group, which the user can't give a file.
         const struct files_attributes roots = {
             .mode = 0644,
         };

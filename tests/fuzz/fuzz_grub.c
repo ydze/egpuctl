@@ -10,15 +10,15 @@
  * "s/^(GRUB_CMDLINE_LINUX_DEFAULT=[\"'])/\1$PARAMS /", the same expression with the parameters and
  * a space where its match ends; and grub_remove_params() against an awk program,
  * i = index($0, p " "), or where that is 0, index($0, p), the parameters cut out there, and print,
- * which ends every line with a line break. Each edit goes into buffers of their own size: one with
- * room, one just big enough, one a byte short. Restore after prepare must give the file back, with
- * a line break at its end, when the file didn't hold the parameters before. Then files_contains(),
- * as grep -qF over /boot/grub/grub.cfg, searches the input as a file in a scratch folder in /tmp:
- * it reads FILES_CHUNK bytes at a time, so the parameters must be found wherever they are, and so
- * must each piece of the input that straddles the end of a chunk. It is needed because system
- * --prepare and --restore edit GRUB's settings as root, and a file no test thought of must neither
- * overrun a buffer nor be edited other than as sed and awk would (C2, C5). It runs in the test
- * fuzz and in tools/fuzz.sh, as fuzz.h says.
+ * which ends every line with a line break. Each edit goes into three buffers, each allocated at
+ * exactly its size: one with room, one just big enough, one a byte short. Restore after prepare
+ * must give the file back, with a line break at its end, when the file didn't hold the parameters
+ * before. Then files_contains(), as grep -qF over /boot/grub/grub.cfg, searches the input as a file
+ * in a scratch folder in /tmp: it reads FILES_CHUNK bytes at a time, so the parameters must be
+ * found wherever they are, and so must the 8 bytes that straddle the end of each chunk. It is
+ * needed because system --prepare and --restore edit GRUB's settings as root, and a file no test
+ * thought of must neither overrun a buffer nor be edited other than as sed and awk would (C2, C5).
+ * It runs in the test fuzz and in tools/fuzz.sh, as fuzz.h says.
  *
  * @see grub.h
  *
@@ -145,9 +145,9 @@ int LLVMFuzzerInitialize(int *, char ***)
 /**
  * @brief Applies the expression to a line, through regex.h.
  *
- * @details A NUL byte ends the text regex.h sees, but in the bytes the expression matches there
- * is none, so the result is the same. It is needed for grep -E and sed. It is used by
- * naive_add() and for each input.
+ * @details A NUL byte ends the text regex.h sees, but the expression matches no NUL byte, so the
+ * result is the same. It is needed for grep -E and sed. It is used by naive_add() and for each
+ * input.
  *
  * @param[in] line    The line.
  * @param[in] length  Its length, without its line break.
@@ -166,7 +166,7 @@ int LLVMFuzzerInitialize(int *, char ***)
 /**
  * @brief What a naive edit makes, in a buffer with room for any result.
  *
- * @details A test that ran past the buffer would stop at append().
+ * @details Should the buffer be too small after all, append() aborts.
  */
 struct out {
     /** The buffer. */
@@ -202,7 +202,7 @@ static void append(struct out *out, const char *bytes, size_t length)
  * @brief The sed command, line by line: the parameters and a space where the expression's match
  * ends.
  *
- * @details sed leaves a last line without a line break so. It is needed as the naive version
+ * @details sed adds no line break to a last line without one. It is needed as the naive version
  * grub_add_params() is checked against. It is used for each input.
  *
  * @param[in]  text    The file.
@@ -222,7 +222,7 @@ static void naive_add(const char *text, size_t length, struct out *out)
             append(out, params_space, PARAMS_LENGTH + 1);
         }
         append(out, &line[rest], line_length - rest);
-        // sed leaves a last line without one so
+        // A last line without one stays without
         if (end < length) {
             append(out, "\n", 1);
         }
@@ -231,8 +231,8 @@ static void naive_add(const char *text, size_t length, struct out *out)
 }
 
 /**
- * @brief The awk program, line by line: the parameters and a space cut out, or else the
- * parameters.
+ * @brief The awk program, line by line: it cuts out the first parameters that a space follows, with
+ * that space, or where there are none, the first parameters alone.
  *
  * @details print ends every line with a line break. It is needed as the naive version
  * grub_remove_params() is checked against. It is used for each input.
@@ -268,9 +268,9 @@ static void naive_remove(const char *text, size_t length, struct out *out)
  * @brief Checks that @p edit of @p text gives @p want into buffers of several sizes, or fails
  * where it doesn't fit.
  *
- * @details Each buffer is of its own size: GRUB_EDITED_SIZE, just big enough, and a byte short.
- * It is needed because a truncated edit must be an error, never a shorter file (C2). It is used
- * for each input, once for each edit.
+ * @details Each buffer is allocated at exactly its size: GRUB_EDITED_SIZE, just big enough, or a
+ * byte short. It is needed because a truncated edit must be an error, never a shorter file (C2). It
+ * is used for each input, once for each edit.
  *
  * @param[in] edit         grub_add_params() or grub_remove_params().
  * @param[in] text         The file.
@@ -295,8 +295,8 @@ static void check_edit(bool (*edit)(const char *, size_t, char *, size_t, size_t
 /**
  * @brief Checks the menu's search, files_contains(), on @p text as a file.
  *
- * @details The parameters must be found exactly when the text holds them; and each 8 bytes of it
- * that straddle the end of a chunk must be found, when they hold no NUL byte, as a C string
+ * @details The parameters must be found exactly when the text holds them; and the 8 bytes that
+ * straddle the end of each chunk must be found, unless they hold a NUL byte, which a C string
  * can't. It is needed because system --prepare rebuilds the menu only when the search doesn't find
  * the parameters in it. It runs for each input, last.
  *
@@ -346,8 +346,8 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     }
     FUZZ_CHECK(grub_has_cmdline(text, size) == has_cmdline);
 
-    // Room for any edit: each line that takes the parameters is longer than their place, and awk
-    // adds one line break at most
+    // Room for any edit: a line that takes the parameters has at least the 28 bytes they go after,
+    // and awk adds one line break at most
     const size_t room = size + (size / 28 + 1) * (PARAMS_LENGTH + 1);
     struct out added = {
         .bytes = buffer(room),
@@ -367,7 +367,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
         char *undone = buffer(GRUB_EDITED_SIZE);
         size_t undone_length = 0;
         FUZZ_CHECK(grub_remove_params(added.bytes, added.used, undone, GRUB_EDITED_SIZE, &undone_length));
-        // A last line without one
+        // Whether the file's last line has no line break
         const bool broken = size > 0 && text[size - 1] != '\n';
         FUZZ_CHECK(undone_length == size + (broken ? 1 : 0) && (size == 0 || memcmp(undone, text, size) == 0) && (!broken || undone[size] == '\n'));
         free(undone);
