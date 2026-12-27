@@ -313,7 +313,7 @@ scenario("9 arguments: more than egpuctl ever passes", "udevadm", "not-started 7
 scenario("1024 bytes of arguments, with the name: just fits", "udevadm", "exited 0", ok_=True, args=["x" * (1024 - len("udevadm\0") - 1)])
 scenario("1025 bytes of arguments: too long", "udevadm", "not-started 7", calls=0, args=["x" * (1024 - len("udevadm\0"))], **dict(zip(("err", "journal"), warned(texts.PROGRAM_NOT_STARTED.format(program="udevadm", reason="Argument list too long")))))
 # The process ID of what the program left running, as its script wrote it.
-_, note = scenario("what it left running goes too, without being waited for", "modprobe", "exited 0", ok_=True, output=b"done", script="/usr/bin/sleep 30 & printf '%s' \"$!\" > \"$fake_root/note\"; printf 'done'")
+_, note = scenario("what it left running is ended too, without being waited for", "modprobe", "exited 0", ok_=True, output=b"done", script="/usr/bin/sleep 30 & printf '%s' \"$!\" > \"$fake_root/note\"; printf 'done'")
 if note and gone(int(note)):
     ok("what it left running has gone")
 else:
@@ -326,7 +326,7 @@ STOPPED = texts.PROGRAM_TIMED_OUT.format(program="modprobe", seconds=1)
 scenario("it ends at SIGTERM; its output so far is kept", "modprobe", "timed-out 0", limit=1, script="printf 'started'; /usr/bin/sleep 30", output=b"started", seconds=(1, 1 + SLACK), **dict(zip(("err", "journal"), warned(STOPPED))))
 # stdout only: bash, alive thanks to its trap, reports on stderr that sleep was terminated.
 scenario("it exits with 0 at SIGTERM: still timed out", "modprobe", "timed-out 0", limit=1, mode="stdout", script="trap 'exit 0' TERM; /usr/bin/sleep 30", seconds=(1, 1 + SLACK), **dict(zip(("err", "journal"), warned(STOPPED))))
-scenario("it ignores SIGTERM: SIGKILL", "modprobe", "timed-out 0", limit=1, script="trap '' TERM; /usr/bin/sleep 30", seconds=(1 + TERM_GRACE, 1 + TERM_GRACE + SLACK), **dict(zip(("err", "journal"), warned(STOPPED))))
+scenario("it ignores SIGTERM: SIGKILL ends it", "modprobe", "timed-out 0", limit=1, script="trap '' TERM; /usr/bin/sleep 30", seconds=(1 + TERM_GRACE, 1 + TERM_GRACE + SLACK), **dict(zip(("err", "journal"), warned(STOPPED))))
 scenario("it is stopped: SIGCONT lets it act on SIGTERM", "modprobe", "timed-out 0", limit=1, script="kill -STOP $$", seconds=(1, 1 + SLACK), **dict(zip(("err", "journal"), warned(STOPPED))))
 
 with open("/proc/filesystems", encoding="ascii") as f:

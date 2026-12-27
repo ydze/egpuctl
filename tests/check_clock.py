@@ -560,7 +560,7 @@ NONE = NONE_BEGIN + [info(ALL_DONE), info(texts.CLOCK_MEMORY_RESET), info(ALL_DO
 # The programs clock --unlock calls on the reference.
 NONE_CALLS = [*SYNC, RESET_MEMORY, RESET_GRAPHICS, *SYNC]
 
-print("== the preflight: root, then kernel lockdown, before anything")
+print("== the preflight: root, then kernel lockdown, before anything else")
 scenario("not root", reference(), ("--lock", "low"), [], fails=("not-root", texts.PREFLIGHT_NOT_ROOT), locks=False, prefix=("/usr/bin/unshare", "--map-user=1000", "--map-group=1000"))
 scenario("lockdown", then(reference(), lambda s: s.set_lockdown("integrity")), ("--unlock",), [], fails=("lockdown", texts.PREFLIGHT_LOCKDOWN), locks=False)
 
@@ -574,12 +574,12 @@ for name, clocks in (
     ("a lower graphics clock with a higher memory clock", "810, 100\n405, 180\n405, 187"),
     ("a lower graphics clock with a higher memory clock after", "405, 187\n405, 180\n810, 100"),
     ("leading zeros", "0405, 0180\n"),
-    ("its stderr isn't read", "echo 'a warning' >&2; " + printing("405, 180\n")),
+    ("nvidia-smi's stderr isn't read", "echo 'a warning' >&2; " + printing("405, 180\n")),
 ):
     script = clocks if "echo" in clocks else printing(clocks)
     scenario(f"--lock low: {name}", reference(clocks=script), ("--lock", "low"), LOW, LOW_CALLS, done=LOW_DONE, record=recorded)
 
-print("== the driver's list, read before anything changes: one egpuctl can't read changes nothing")
+print("== the driver's list, read before anything changes: if egpuctl can't read it, nothing does")
 
 
 def args_show(text):
@@ -729,7 +729,7 @@ def sending(name, script):
 
 
 scenario("--lock low: Ctrl+C during -lmc, held: -lgc runs, then a warning", reference(lmc=sending("INT", MEMORY_SET)), ("--lock", "low"), LOW_BEGIN + low_lines() + [warn(texts.CLOCK_HELD_LOW.format(signal="SIGINT")), info(LOW_DONE)], LOW_CALLS, done=LOW_DONE, record=recorded, prefix=DEFAULT_SIGNALS)
-scenario("--lock low: SIGTERM during -lgc, held: the same", reference(lgc=sending("TERM", printing(f"{SET_GRAPHICS}\n{ALL_DONE}\n"))), ("--lock", "low"), LOW_BEGIN + low_lines() + [warn(texts.CLOCK_HELD_LOW.format(signal="SIGTERM")), info(LOW_DONE)], LOW_CALLS, done=LOW_DONE, record=recorded, prefix=DEFAULT_SIGNALS)
+scenario("--lock low: SIGTERM during -lgc, held: a warning at the end", reference(lgc=sending("TERM", printing(f"{SET_GRAPHICS}\n{ALL_DONE}\n"))), ("--lock", "low"), LOW_BEGIN + low_lines() + [warn(texts.CLOCK_HELD_LOW.format(signal="SIGTERM")), info(LOW_DONE)], LOW_CALLS, done=LOW_DONE, record=recorded, prefix=DEFAULT_SIGNALS)
 scenario("--lock low: SIGHUP during -lmc, ignored as under nohup: nothing said", reference(lmc=sending("HUP", MEMORY_SET)), ("--lock", "low"), LOW, LOW_CALLS, done=LOW_DONE, record=recorded, prefix=NOHUP)
 scenario("--lock low: Ctrl+C during -lmc, then -lgc fails: both go back, the signal dropped", reference(lmc=sending("INT", MEMORY_SET), lgc="exit 2"), ("--lock", "low"), LOW_BEGIN + [*MEMORY_LOCKED, GRAPHICS_FAILED, *MEMORY_BACK, *GRAPHICS_BACK], [QUERY, *SYNC, LOCK_MEMORY, LOCK_GRAPHICS, RESET_MEMORY, RESET_GRAPHICS], fails=UNDONE, record=failed_low(UNDONE), prefix=DEFAULT_SIGNALS)
 scenario("--unlock: Ctrl+C during -rmc, held: -rgc runs, then a warning", reference(rmc=sending("INT", printing(f"{ALL_DONE}\n"))), ("--unlock",), NONE[:-1] + [warn(texts.CLOCK_HELD_NONE.format(signal="SIGINT")), info(NONE_DONE)], NONE_CALLS, done=NONE_DONE, record=none_record, prefix=DEFAULT_SIGNALS)
@@ -828,7 +828,7 @@ scenario("--plan unlock", reference(), ("--plan", "unlock"), PLAN_NONE)
 scenario("--plan lock none", reference(), ("--plan", "lock", "none"), PLAN_NONE)
 scenario("--plan lock low: a list egpuctl can't read", reference(clocks=""), ("--plan", "lock", "low"), [step(CHECKS + texts.PLAN_STEP), info(GPU_OK), step(LOW_STEP + texts.PLAN_STEP)], [QUERY], fails=("clocks-unreadable", texts.CLOCK_LIST_EMPTY))
 
-print("== the run lock (H7): taken before anything; a plan takes none")
+print("== the run lock (H7): taken right after the preflight; a plan takes none")
 # The run locks taken, as another egpuctl would hold them, until the checks of the run lock end.
 held = []
 
@@ -846,7 +846,7 @@ def holding(system):
 
 for action in (("--lock", "low"), ("--unlock",)):
     scenario(f"{' '.join(action)} while another egpuctl holds the run lock: busy", then(reference(), holding), action, [], fails=BUSY, locks=True)
-scenario("--plan lock low while another egpuctl holds it: as ever", then(reference(), holding), ("--plan", "lock", "low"), PLAN_LOW, [QUERY], locks=True)
+scenario("--plan lock low while another egpuctl holds the run lock: the same output", then(reference(), holding), ("--plan", "lock", "low"), PLAN_LOW, [QUERY], locks=True)
 for holder in held:
     holder.close()
 
@@ -865,7 +865,7 @@ def record_folder(system):
     os.makedirs(system.path(RECORD_FILE))
 
 
-scenario("--unlock, the record's path a folder", then(reference(), record_folder), ("--unlock",), NONE[:-1] + [info(NONE_DONE), warn(texts.CLOCK_RECORD_WRITE_FAILED.format(file=RECORD_FILE, reason="Is a directory"))], NONE_CALLS, done=NONE_DONE)
+scenario("--unlock, a folder in the record's place", then(reference(), record_folder), ("--unlock",), NONE[:-1] + [info(NONE_DONE), warn(texts.CLOCK_RECORD_WRITE_FAILED.format(file=RECORD_FILE, reason="Is a directory"))], NONE_CALLS, done=NONE_DONE)
 
 print(f"  ({scenarios} runs)")
 finish()

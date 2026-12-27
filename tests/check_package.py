@@ -161,7 +161,7 @@ pkgver = info.get("pkgver", [""])
 # The version's parts, as PKGVER matches them, or None if it doesn't.
 version = PKGVER.fullmatch(pkgver[0]) if len(pkgver) == 1 else None
 if version:
-    ok(f".PKGINFO pkgver: {pkgver[0]}, the program's version, the commit and the release")
+    ok(f".PKGINFO pkgver: {pkgver[0]}, the program's version, the number of commits, the last one's hash and the package's release")
 else:
     fail(".PKGINFO pkgver", f"got {pkgver}, want one such as 1.0.0dev.r21.g1a2b3c4-1")
 
@@ -186,7 +186,7 @@ with tempfile.TemporaryDirectory(prefix="egpuctl-") as tmp:
             base, suffix = version.group(1), version.group(2)
             want_version = base + (f"-{suffix}" if suffix else "")
         if got is not None and got == want_version and not err and not journal and not calls:
-            ok(f"the program gives its version as {got} (interface {result.get('interface')}), which the package's version starts with")
+            ok(f"the program gives its version as {got} (interface {result.get('interface')}), which the package's version starts with, without the dash")
         else:
             fail("the program's version", f"egpuctl version --json: exit {rc}, stdout {out!r}, stderr {err!r}, journal {journal}, calls {calls}\nwant version {want_version}")
 

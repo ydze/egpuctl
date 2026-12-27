@@ -7,10 +7,10 @@ because every decision egpuctl makes about the link rests on these registers, an
 makes is one of these writes, made as root on the user's hardware (H2, H3). It runs as CTest's test
 registers, in every build.
 
-On the reference the words, put into egpuctl's lines, must give what the user's machine logged on
-Nov 22, in texts.py's words. Then come every word pcie.c has, and configuration spaces that are
-short, missing or all ones, or whose capabilities loop or point where no capability can be. libpci
-must print nothing, log nothing, run no program and keep no file open.
+On the reference the words, put into egpuctl's lines, must give what the user's computer logged on
+Nov 22, in texts.py's words. Then come the words the reference doesn't give, and configuration
+spaces that are short, missing or all ones, or whose capabilities loop or point where no capability
+can be. libpci must print nothing, log nothing, run no program and keep no file open.
 
 Then writes, as setpci's masked writes: each config file afterwards is compared byte for byte
 with what the writes must leave in it. Only the bits in a write's mask change, at its register's
@@ -219,7 +219,7 @@ def scenario(name, build, devices, prefix=()):
 
 # ---- the reference
 
-# The words the user's machine logged on Nov 22 for the port above the reference's eGPU
+# The words the user's computer logged on Nov 22 for the port above the reference's eGPU
 # (fakesys.reference).
 PORT_WORDS = dict(type=texts.PCIE_TYPE_DOWNSTREAM, max=speed(4), current=speed(4), link=link(4, 4), lnkctl2=lnkctl2(4), aspm=texts.PCIE_ASPM_OFF, l1ss=texts.PCIE_L1SS_NONE)
 
@@ -227,13 +227,13 @@ PORT_WORDS = dict(type=texts.PCIE_TYPE_DOWNSTREAM, max=speed(4), current=speed(4
 GPU_WORDS = dict(type=texts.PCIE_TYPE_ENDPOINT, max=speed(5), current=speed(4), link=link(4, 4), lnkctl2=lnkctl2(5), aspm=texts.PCIE_ASPM_OFF, l1ss=texts.PCIE_L1SS_NONE)
 
 # The words for the link to the box, a USB4 tunnel. Its speeds and widths are assumed; ASPM and L1
-# substates are what the user's machine logged.
+# substates are what the user's computer logged.
 TUNNEL_WORDS = dict(max=speed(1), current=speed(1), link=link(1, 1), lnkctl2=lnkctl2(1), aspm=texts.PCIE_ASPM_OFF, l1ss=texts.PCIE_L1SS_NONE)
 
 # The words for Link Control 2 once the link is locked at Gen4.
 LOCKED = lnkctl2(4, autonomous=False)
 
-# What the user's machine logged on Nov 22 before the lock (docs/hardware/egpu-readings.md), in
+# What the user's computer logged on Nov 22 before the lock (docs/hardware/egpu-readings.md), in
 # texts.py's words: the link at Gen4 x4, the GPU's top speed Gen5 and the port's Gen4, each target
 # at its top speed with autonomous speed changes on, and ASPM off and no L1 substates on both
 # links.
@@ -257,12 +257,12 @@ def check_lines(name, words, want):
     """Puts pcie_driver's words into the lines of link_show() and report_link(), and checks them.
 
     It is needed to show that the words, put together as link.c and lock.c put them, give what the
-    user's machine logged on Nov 22. It is used before and after the lock.
+    user's computer logged on Nov 22. It is used before and after the lock.
 
     Args:
         name: the check, as one line.
         words: the words pcie_driver printed, as scenario() gives them.
-        want: the lines the user's machine logged.
+        want: the lines the user's computer logged.
     """
     def w(address, what):
         """Gives a word pcie_driver printed for a device, or "(none)" if it printed none.
@@ -284,12 +284,12 @@ def check_lines(name, words, want):
         *(texts.LOCK_LINK.format(port=p, device=c, port_aspm=w(p, "aspm"), device_aspm=w(c, "aspm"), device_l1ss=w(c, "l1ss")) for p, c in ((PORT, GPU), (ROOT_PORT, SWITCH))),
     ][:len(want)]
     if got == want:
-        ok(f"{name}: in egpuctl's lines, what the user's machine logged")
+        ok(f"{name}: egpuctl's lines are those the user's computer logged")
     else:
         fail(f"{name}: egpuctl's lines", "\n".join(f"got  {g}\nwant {w_}" for g, w_ in zip(got, want) if g != w_))
 
 
-print("== the reference: the eGPU path, as the user's machine logged it on Nov 22")
+print("== the reference: the eGPU path, as the user's computer logged it on Nov 22")
 # The link of the computer's built-in AMD GPU, which isn't on the eGPU's path.
 INSIDE = dict(max_speed=4, max_width=16, speed=4, width=16, target=4)
 
@@ -327,7 +327,7 @@ NO_BOX = [
 scenario("no box", lambda s: fakesys.reference(s, box=False), NO_BOX)
 
 
-# ---- every word pcie.c has
+# ---- the words the reference doesn't give
 
 # An endpoint with everything on: ASPM L0s and L1, every L1 substate, autonomous changes off.
 ALL_ON = Pcie(TYPE_ENDPOINT, max_speed=5, max_width=16, speed=3, width=16, target=3, autonomous=False, aspm=3, l1ss=0xf)
@@ -355,7 +355,7 @@ def every_word(system):
     system.add_device("0000:12:00.0", None, INTEL, 0x5678, BRIDGE, pcie=ODD)
 
 
-print("== every word pcie.c has")
+print("== the words the reference doesn't give")
 # The three devices' registers and pcie.c's words for them.
 EVERY_WORD = [
     ("0000:10:00.0", values(NVIDIA, ALL_ON), dict(type=texts.PCIE_TYPE_ENDPOINT, max=speed(5), current=speed(3), link=link(3, 16), lnkctl2=lnkctl2(3, autonomous=False), aspm=texts.PCIE_ASPM_L0S_L1, l1ss=texts.PCIE_L1SS_ON.format(bits=0xf))),

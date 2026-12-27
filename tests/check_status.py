@@ -553,12 +553,12 @@ def no_lockdown_file(system):
 
 scenario("no lockdown file: nothing stops it", no_lockdown_file, READY, data())
 
-print("== the reference: ready to lock, locked without a record or by egpuctl, and the driver loaded without it")
+print("== the reference: ready to lock, locked without a record or by egpuctl, and the driver loaded without the lock")
 scenario("ready to lock", fakesys.reference, READY, data())
 scenario("--gpu the eGPU", fakesys.reference, READY, data(), args=("--gpu", GPU))
 # The run locks taken, as another egpuctl would hold them, until the scenario has run.
 held = []
-scenario("while another egpuctl holds the run lock (H7): as ever, as status takes none", lambda system: (fakesys.reference(system), held.append(system.hold_run_lock())), READY, data())
+scenario("while another egpuctl holds the run lock (H7): the same output, as status takes none", lambda system: (fakesys.reference(system), held.append(system.hold_run_lock())), READY, data())
 for holder in held:
     holder.close()
 scenario("locked without a record, the driver loaded: nvidia-smi's numbers", locked_reference, lock(info(NO_RECORD)) + blocks(driver=True) + link_state(LOCKED_LINES) + smi_lines(f"{SMI_HEADER}\n{SMI_VALUES}"), data(driver=True, ports=LOCKED_PORTS, nvidia=NUMBERS), calls=(*CHECKED, SMI))
@@ -612,7 +612,7 @@ print("== a GPU that doesn't answer: no nvidia-smi")
 scenario("the GPU reads as all ones", gpu_gone_silent, lock(info(NO_RECORD)) + blocks(driver=True) + link_state(link_lines(port=LOCKED, gpu=texts.PCIE_LNKCTL2_UNREADABLE, now=texts.PCIE_LINK_UNREADABLE, gpu_max=texts.PCIE_SPEED_UNKNOWN.format(value=0), gpu_aspm=texts.PCIE_ASPM_UNREADABLE), answers=False) + [warn(NOT_ANSWERING)], data(driver=True, answers=False, link=dict(speed=None, width=None, gpu_max_speed=None, port_max_speed=4), ports=(PORT_LOCKED, dict(address=GPU, target_speed=None, autonomous=None, aspm=None, l1ss=None))))
 scenario("the port reports its link down", port_link_down, lock(info(NO_RECORD)) + blocks(driver=True) + link_state(LOCKED_LINES, answers=False) + [warn(NOT_ANSWERING)], data(driver=True, answers=False, ports=LOCKED_PORTS))
 
-print("== no box: the failure, after the blocks")
+print("== no box: the failure, after the lines of the driver autoload blocks")
 scenario("no box", lambda s: fakesys.reference(s, box=False), lock(info(NO_RECORD)) + blocks(), fails=NO_GPU)
 scenario("no box, --gpu", lambda s: fakesys.reference(s, box=False), lock(info(NO_RECORD)) + blocks(), fails=("gpu-not-found", texts.EGPU_NOT_FOUND.format(address=GPU)), args=("--gpu", GPU))
 scenario("no box, the driver loaded", lambda s: fakesys.reference(s, box=False, driver=True), lock(info(NO_RECORD)) + blocks(driver=True), fails=NO_GPU)
@@ -637,7 +637,7 @@ def failed_early(system):
 
 
 scenario("the run failed before it found the GPU", failed_early, lock(warn(texts.RECORD_FAILED.format(uptime=754, text=NO_GPU[1]))) + blocks() + link_state(), data(lock=lock_data("failed", ok=False, code="no-gpu", text=NO_GPU[1], gpu=None)))
-scenario("control codes in its text reach nobody", with_record(locked=False, ok=False, code="lock-not-taken", text="a\x1b[31mb\tc\x7f\nd"), lock(warn(texts.RECORD_FAILED.format(uptime=754, text="a?[31mb?c?\nd"))) + blocks() + link_state(), data(lock=lock_data("failed", ok=False, code="lock-not-taken", text="a?[31mb?c?\nd")))
+scenario("control codes in its text are shown as '?'", with_record(locked=False, ok=False, code="lock-not-taken", text="a\x1b[31mb\tc\x7f\nd"), lock(warn(texts.RECORD_FAILED.format(uptime=754, text="a?[31mb?c?\nd"))) + blocks() + link_state(), data(lock=lock_data("failed", ok=False, code="lock-not-taken", text="a?[31mb?c?\nd")))
 scenario("the GPU came back since: a new sysfs inode", with_record(inode=1), lock(info(RECORDED), warn(GPU_CHANGED)) + blocks() + link_state(LOCKED_LINES), data(lock=lock_data("lost"), ports=LOCKED_PORTS))
 
 
@@ -733,18 +733,18 @@ print("== lock records egpuctl can't read")
 GOOD = fakesys.record()
 # Each record status can't read, with what is wrong with it.
 for name, text in (
-    ("not JSON", "not a record\n"),
-    ("empty", ""),
+    ("that isn't JSON", "not a record\n"),
+    ("that is empty", ""),
     ("of interface 2", fakesys.record(v=2)),
     ("without its text", fakesys.record(text=None)),
-    ("a success that wrote no lock", fakesys.record(port_lnkctl2=None, gpu_lnkctl2=None)),
-    ("a member twice", '{"gen":4,' + GOOD[1:]),
-    ("ok, but its code isn't done", fakesys.record(code="busy")),
-    ("GEN 5", fakesys.record(gen=5)),
-    ("CLOCKS low, which only clock sets", fakesys.record(clocks="low")),
-    ("two lines", GOOD + GOOD),
-    ("white space", json.dumps(json.loads(GOOD)) + "\n"),
-    ("longer than any record", GOOD[:-2] + "," + '"x":' + '"' + "x" * 17000 + '"}\n'),
+    ("of a success that wrote no lock", fakesys.record(port_lnkctl2=None, gpu_lnkctl2=None)),
+    ("with a member twice", '{"gen":4,' + GOOD[1:]),
+    ("with ok true, but a code that isn't done", fakesys.record(code="busy")),
+    ("with GEN 5", fakesys.record(gen=5)),
+    ("with CLOCKS low, which only clock sets", fakesys.record(clocks="low")),
+    ("of two lines", GOOD + GOOD),
+    ("with white space between its members", json.dumps(json.loads(GOOD)) + "\n"),
+    ("longer than any egpuctl writes", GOOD[:-2] + "," + '"x":' + '"' + "x" * 17000 + '"}\n'),
     # An unlock writes its record only where it succeeds, and without GEN or CLOCKS.
     ("of an unlock that failed", fakesys.unlock_record(ok=False, code="write-failed")),
     ("of an unlock with GEN", fakesys.unlock_record(gen=4)),
@@ -872,27 +872,27 @@ for name, build, lines, clock in (
     ("the last clock command failed", with_clock_record(ok=False, code="clocks-not-set", text=CLOCK_FAILED), [warn(texts.CLOCK_RECORD_FAILED.format(uptime=1618, text=CLOCK_FAILED))], clock_data("failed", ok=False, code="clocks-not-set", text=CLOCK_FAILED)),
     ("the GPU came back since: a new sysfs inode", with_clock_record(inode=1), [info(texts.RECORD_DONE.format(text=LOW_TEXT, uptime=1618)), warn(CLOCK_GPU_CHANGED)], clock_data("lost")),
     ("a member it doesn't know is passed over", with_clock_record(later=1), [info(texts.RECORD_DONE.format(text=LOW_TEXT, uptime=1618))], clock_data("applies")),
-    ("control codes in its text reach nobody", with_clock_record(ok=False, code="clocks-not-set", text="a\x1b[31mb\x7f\nc"), [warn(texts.CLOCK_RECORD_FAILED.format(uptime=1618, text="a?[31mb?\nc"))], clock_data("failed", ok=False, code="clocks-not-set", text="a?[31mb?\nc")),
+    ("control codes in its text are shown as '?'", with_clock_record(ok=False, code="clocks-not-set", text="a\x1b[31mb\x7f\nc"), [warn(texts.CLOCK_RECORD_FAILED.format(uptime=1618, text="a?[31mb?\nc"))], clock_data("failed", ok=False, code="clocks-not-set", text="a?[31mb?\nc")),
 ):
     scenario(f"clock record: {name}", build, lock(info(RECORDED), info(APPLIES), *lines) + LOCKED_STATUS, data(**LOCKED_DATA, clock=clock), calls=(*CHECKED, SMI))
 # A good clock record, which the records below change.
 CLOCK_GOOD = fakesys.clock_record()
 # Each clock record status can't read, with what is wrong with it.
 for name, text in (
-    ("not JSON", "not a record\n"),
-    ("empty", ""),
+    ("that isn't JSON", "not a record\n"),
+    ("that is empty", ""),
     ("of interface 2", fakesys.clock_record(v=2)),
     ("without its GPU", fakesys.clock_record(gpu=None)),
-    ("low without its clocks", fakesys.clock_record(memory=None, graphics=None)),
-    ("low with one clock", fakesys.clock_record(graphics=None)),
-    ("none with clocks", fakesys.clock_record(clocks="none")),
-    ("CLOCKS it doesn't know", fakesys.clock_record(clocks="fast", memory=None, graphics=None)),
-    ("a clock of 0 MHz", fakesys.clock_record(memory=0)),
-    ("a clock of a string", fakesys.clock_record(graphics="180")),
-    ("ok, but its code isn't done", fakesys.clock_record(code="busy")),
-    ("failed, but its code is done", fakesys.clock_record(ok=False)),
-    ("a member twice", '{"memory":405,' + CLOCK_GOOD[1:]),
-    ("two lines", CLOCK_GOOD + CLOCK_GOOD),
+    ("of low without its clocks", fakesys.clock_record(memory=None, graphics=None)),
+    ("of low with one clock", fakesys.clock_record(graphics=None)),
+    ("of none with clocks", fakesys.clock_record(clocks="none")),
+    ("with CLOCKS it doesn't know", fakesys.clock_record(clocks="fast", memory=None, graphics=None)),
+    ("with a clock of 0 MHz", fakesys.clock_record(memory=0)),
+    ("with a clock that is a string", fakesys.clock_record(graphics="180")),
+    ("with ok true, but a code that isn't done", fakesys.clock_record(code="busy")),
+    ("with ok false, but the code done", fakesys.clock_record(ok=False)),
+    ("with a member twice", '{"memory":405,' + CLOCK_GOOD[1:]),
+    ("of two lines", CLOCK_GOOD + CLOCK_GOOD),
 ):
     def unreadable_clock(system, text=text):
         """Builds the reference, locked by egpuctl, with a clock record status can't read.
@@ -926,7 +926,7 @@ def clock_record_link(system):
 
 scenario("a clock record that is a link to a good one", clock_record_link, lock(info(RECORDED), info(APPLIES), warn(CLOCK_UNREADABLE)) + LOCKED_STATUS, data(**LOCKED_DATA, clock=dict(state="unreadable")), calls=(*CHECKED, SMI))
 
-print("== supergfxd, as systemctl tells: enabled, or running")
+print("== supergfxd, as systemctl reports it: enabled, or running")
 
 
 def services(enabled=(), active=(), installed=True):
@@ -1065,14 +1065,14 @@ for name, build, active, checked, works, calls in (
     ("the line indented", block_file(" install nvidia /bin/false\n"), False, (), None, NOT_CHECKED),
     ("the line alone, without a line break: modprobe gets past it for nvidia_modeset", block_file("install nvidia /bin/false"), True, MODESET, False, CHECKED[:4]),
     ("the line with more after it: the same", block_file("install nvidia /bin/false # mine\n"), True, MODESET, False, CHECKED[:4]),
-    ("the line last, after Windows line breaks: install's line can't be judged", block_file("# mine\r\ninstall nvidia /bin/false\r\n"), True, WINDOWS, None, CHECKED[:3]),
+    ("a file with Windows line breaks: modprobe's install line can't be judged", block_file("# mine\r\ninstall nvidia /bin/false\r\n"), True, WINDOWS, None, CHECKED[:3]),
     ("over 64 KiB: too long to read", block_file("#" * 70000 + "\n" + fakesys.BLOCK_TEXT), False, (), None, NOT_CHECKED),
-    ("a link to the block", block_link, True, (info(WORKS),), True, CHECKED),
-    ("a folder", block_folder, False, (), None, NOT_CHECKED),
+    ("a link to the block's text", block_link, True, (info(WORKS),), True, CHECKED),
+    ("a folder in the file's place", block_folder, False, (), None, NOT_CHECKED),
 ):
     scenario(name, build, lock(info(NO_RECORD)) + blocks(block=active, checked=checked) + link_state(), data(block=active, works=works), calls=calls)
 
-print("== whether the block works, as modprobe --show-depends tells it")
+print("== whether the block works, as modprobe --show-depends shows it")
 
 
 def changed(*changes, driver=False):
@@ -1149,8 +1149,8 @@ NVIDIA_SKIPPED = (warn(skipped("nvidia", "nvidia")), warn(FIX))
 # programs status runs.
 for name, build, checked, works, calls in (
     ("the driver 620: nvidia-utils.conf's softdep and nvidia.ko's own make modprobe skip it", changed(driver_620()), NVIDIA_SKIPPED, False, CHECKED[:3]),
-    ("nvidia-utils.conf's post softdep alone does it", changed(driver_620(module=False)), NVIDIA_SKIPPED, False, CHECKED[:3]),
-    ("nvidia.ko's own alone does it", changed(driver_620(utils=False)), NVIDIA_SKIPPED, False, CHECKED[:3]),
+    ("nvidia-utils.conf's post softdep alone makes modprobe skip it", changed(driver_620(module=False)), NVIDIA_SKIPPED, False, CHECKED[:3]),
+    ("nvidia.ko's own softdep alone makes modprobe skip it", changed(driver_620(utils=False)), NVIDIA_SKIPPED, False, CHECKED[:3]),
     ("the driver 620 and the softdep file: it works", changed(driver_620(), softdep_file), (info(WORKS),), True, CHECKED),
     ("both of system --prepare's files, but a softdep in a file read first", changed(driver_620(), softdep_file, lambda s: s.set_file("/etc/modprobe.d/00-mine.conf", "softdep nvidia pre: ctr\n")), (warn(skipped("nvidia", "nvidia")), warn(texts.HOST_BLOCK_FIX_OTHER.format(module="nvidia"))), False, CHECKED[:3]),
     ("an install line for nvidia read first, which loads it: can't be judged", changed(lambda s: s.set_file("/etc/modprobe.d/00-load.conf", "install nvidia /sbin/modprobe --ignore-install nvidia\n")), (warn(texts.HOST_UNCHECKED_LINE.format(module="nvidia", line="install /sbin/modprobe --ignore-install ...")),), None, CHECKED[:3]),
@@ -1215,7 +1215,7 @@ with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
     finally:
         os.close(write_end)
     if (rc, err, journal, calls) == (0, b"", want_journal, list(CHECKED)):
-        ok("status --json into a closed pipe: exit 0, the whole journal, systemctl called")
+        ok("status --json into a closed pipe: exit 0, the whole journal, systemctl and modprobe called")
     else:
         fail("status --json into a closed pipe", f"exit {rc}, stderr {err!r:.200}, journal {journal}, calls {calls}")
 

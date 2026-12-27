@@ -1454,7 +1454,7 @@ def odd_power(system):
     system.set_power_state(SWITCH, None)
 
 
-@scenario("power-odd", "power/control on, missing, odd and a folder, power states but D0: warnings")
+@scenario("power-odd", "power/control on, missing, odd or a folder, and power states other than D0: warnings")
 def _(s):
     """Checks a lock with odd power/control files and power states, and its plan.
 
@@ -1532,7 +1532,7 @@ def _(s):
     run_modes(s, reference(hardware=dict(retrain="ignores")), LOCK_3, ("terminal", "json"))
 
 
-@scenario("below-gen", "the link trains below GEN: a warning, and on")
+@scenario("below-gen", "the link trains below GEN: a warning, and the run goes on")
 def _(s):
     """Checks a lock whose link trains at Gen3, below the Gen4 locked.
 
@@ -1588,7 +1588,7 @@ def _(s):
 
 # -- the driver's part
 
-@scenario("driver-undoes", "the driver undoes the lock and turns ASPM on: warnings, both restored")
+@scenario("driver-undoes", "the driver undoes the lock and turns ASPM on: warnings, the lock written again and ASPM off again")
 def _(s):
     """Checks a lock whose driver undoes the lock and turns ASPM on.
 
@@ -1602,7 +1602,7 @@ def _(s):
     run_modes(s, reference(hardware=dict(driver=driver)), LOCK_4)
 
 
-@scenario("driver-gen5", "the driver retrains the link at Gen5: a warning, and on")
+@scenario("driver-gen5", "the driver retrains the link at Gen5: a warning, and the run goes on")
 def _(s):
     """Checks a lock whose driver retrains the link at Gen5: a warning, and on.
 
@@ -1641,7 +1641,7 @@ def _(s):
     run_modes(s, reference(modprobe=Modprobe(("nvidia",), output, 1)), LOCK_4, ("terminal", "json"))
 
 
-@scenario("uvm-fails", "nvidia_uvm doesn't load: modprobe's lines as one warning, another after it, and on")
+@scenario("uvm-fails", "nvidia_uvm doesn't load: modprobe's lines as one warning, another after it, and the run goes on")
 def _(s):
     """Checks a lock whose nvidia_uvm doesn't load: warnings, and on.
 
@@ -1657,7 +1657,7 @@ def _(s):
     run_modes(s, reference(modprobe=Modprobe(("nvidia_uvm",), output, 1)), LOCK_4)
 
 
-@scenario("modprobe-fails", "modprobe fails, but the modules are there: loaded, by /sys/module")
+@scenario("modprobe-fails", "modprobe fails, but the modules are there: the driver counts as loaded, as /sys/module shows it")
 def _(s):
     """Checks a lock whose modprobe fails though the modules load: loaded.
 
@@ -1672,7 +1672,7 @@ def _(s):
 
 # -- the checks before anything is written
 
-@scenario("driver-loaded", "the driver loaded already: the three explanations, and when it loaded")
+@scenario("driver-loaded", "the driver loaded already: three of the lock's four explanations, and when it loaded")
 def _(s):
     """Checks a lock with the driver loaded already, which stops it.
 
@@ -1693,7 +1693,7 @@ def _(s):
         run_modes(s, reference(change, driver=True), LOCK_4, modes, label=label)
 
 
-@scenario("checks-stop", "no box, a GPU bound to vfio-pci, the port all ones, GEN above the port: failures")
+@scenario("checks-stop", "no box, a GPU bound to vfio-pci, a port that reads as all ones, GEN above what the port supports: failures")
 def _(s):
     """Checks a lock where its checks stop it, with --json and the plan.
 
@@ -1725,7 +1725,7 @@ def _(s):
     run_modes(s, reference(lambda system: system.set_block_file(None), clx=True), LOCK_4, ("terminal", "plan"))
 
 
-@scenario("preflight", "not root, and kernel lockdown: stopped before anything")
+@scenario("preflight", "not root, and kernel lockdown: the preflight stops the lock")
 def _(s):
     """Checks a lock not as root, and under kernel lockdown.
 
@@ -1886,7 +1886,7 @@ def _(s):
     run_modes(s, reference(hardware=dict(refuse=[PORT])), LOCK_4, ("terminal", "json"))
 
 
-@scenario("settle-hangs", "udevadm settle hangs: stopped at its time limit, and on (R1)", slow=True)
+@scenario("settle-hangs", "udevadm settle hangs: stopped at its time limit, and the run goes on (R1)", slow=True)
 def _(s):
     """Checks a udevadm settle that hangs: egpuctl stops it after 15 s and goes on (R1).
 
@@ -1902,7 +1902,7 @@ def _(s):
     s.expect(f"R1: egpuctl stops it after 15 s, {took or 0:.1f} s", took is not None and 15 <= took < 17)
 
 
-@scenario("busy", "another egpuctl holds the run lock: the lock stops before anything (H7)")
+@scenario("busy", "another egpuctl holds the run lock: link --lock stops right after the preflight (H7)")
 def _(s):
     """Checks link --lock while another egpuctl holds the run lock: it stops before anything (H7).
 
@@ -1994,7 +1994,7 @@ PREPARE = ("system", "--prepare")
 RESTORE = ("system", "--restore")
 
 
-@scenario("prepare", "system --prepare: on the reference, on a fresh one, and with grub-mkconfig")
+@scenario("prepare", "system --prepare: on the reference, on a fresh computer, and with grub-mkconfig")
 def _(s):
     """Checks system --prepare, on the terminal and with --json.
 

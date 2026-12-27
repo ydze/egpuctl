@@ -1904,7 +1904,7 @@ for args, message in (
 ):
     check(" ".join(args), [egpuctl] + args, 1, result(False, "bad-arguments", message), journal=[f"egpuctl user.err FAIL: {message}"], calls=SYNC)
 
-print("== the preflight: root, then kernel lockdown; nothing runs before them, nor the lock")
+print("== the preflight: root, then kernel lockdown; no program runs before it, and the run lock isn't taken")
 scenario("not root", fakesys.reference, nothing, fails=NOT_ROOT, calls=(), prefix=AS_USER, locks=False)
 for mode in ("integrity", "confidentiality"):
     def locked_down(system, mode=mode):
@@ -1920,11 +1920,11 @@ for mode in ("integrity", "confidentiality"):
         system.set_lockdown(mode)
     scenario(f"lockdown {mode}", locked_down, nothing, fails=LOCKDOWN, calls=(), locks=False)
 
-print("== udevadm settle before the checks, only a wait")
-scenario("udevadm missing: nothing to wait with, nothing runs", lambda s: (fakesys.reference(s), s.add_program("udevadm", installed=False)), planned_run(udevadm=False), modes=(True,))
+print("== udevadm settle before the checks: it only waits, so the run goes on without it")
+scenario("udevadm not installed: no settle, and the run goes on", lambda s: (fakesys.reference(s), s.add_program("udevadm", installed=False)), planned_run(udevadm=False), modes=(True,))
 scenario("udevadm settle fails: the run goes on, as the checks look at every device", lambda s: (fakesys.reference(s), s.add_program("udevadm", "exit 1")), planned_run(), modes=(True,))
 
-print("== the driver loaded already: the three explanations, and when it loaded; the lock record stays as it was")
+print("== the driver loaded already: three of the lock's four explanations, and when it loaded; the lock record stays as it was")
 
 
 def loaded(text, seconds=fakesys.DRIVER_LOADED_AT):
@@ -1985,8 +1985,8 @@ EARLY = (SETTLE,)
 scenario("both blocks in place", driver_loaded(), first_step, fails=loaded(texts.LOCK_LOADED))
 scenario("no block file", driver_loaded(block=False), first_step, fails=loaded(texts.LOCK_LOADED_NO_BLOCK))
 scenario("no boot blacklist", driver_loaded(blacklist=False), first_step, fails=loaded(texts.LOCK_LOADED_NO_BLACKLIST), calls=EARLY)
-scenario("neither", driver_loaded(block=False, blacklist=False), first_step, fails=loaded(texts.LOCK_LOADED_NO_BLOCK))
-scenario("no box: the driver's check comes first, in the checks' order", driver_loaded(box=False), first_step, fails=loaded(texts.LOCK_LOADED))
+scenario("neither the block file nor the boot blacklist", driver_loaded(block=False, blacklist=False), first_step, fails=loaded(texts.LOCK_LOADED_NO_BLOCK))
+scenario("no box: the failure is the loaded driver's, as its check comes first", driver_loaded(box=False), first_step, fails=loaded(texts.LOCK_LOADED))
 scenario("a lock recorded already: the record stays as it was", then(driver_loaded(), lambda s: s.set_record(fakesys.record(inode=s.inode(GPU)))), first_step, fails=loaded(texts.LOCK_LOADED), modes=(False,))
 for name, log, seconds in (
     ("the kernel log doesn't say", BOOT, None),
@@ -2016,7 +2016,7 @@ def kernel_log_fifo(system):
 
 scenario("the driver's time: the kernel log is a FIFO", kernel_log_fifo, first_step, fails=loaded(texts.LOCK_LOADED, None), modes=(True,))
 
-print("== no eGPU, as egpu_find() finds none")
+print("== egpu_find() finds no eGPU, or several GPUs to choose from")
 
 
 def second_gpu(system):
@@ -2034,9 +2034,9 @@ def second_gpu(system):
 scenario("no box", lambda s: fakesys.reference(s, box=False), first_step, fails=NO_GPU, calls=EARLY)
 scenario("several GPUs", second_gpu, first_step, fails=SEVERAL, calls=EARLY)
 scenario("several GPUs, --gpu picks one", second_gpu, planned_run(), args=("4", "--gpu", GPU), modes=(True,))
-scenario("--gpu not on the bus", fakesys.reference, first_step, fails=("gpu-not-found", texts.EGPU_NOT_FOUND.format(address="0000:05:00.0")), args=("4", "--gpu", "0000:05:00.0"), calls=EARLY)
+scenario("--gpu an address not on the bus", fakesys.reference, first_step, fails=("gpu-not-found", texts.EGPU_NOT_FOUND.format(address="0000:05:00.0")), args=("4", "--gpu", "0000:05:00.0"), calls=EARLY)
 
-print("== the GPU bound to a driver, and the port above it")
+print("== the GPU bound to a driver, or the port above it unreadable or not a switch's")
 
 
 def bound(driver):
@@ -2112,7 +2112,7 @@ scenario("CLx on", lambda s: fakesys.reference(s, clx=True), planned_run(warning
 scenario("no block file", lambda s: (fakesys.reference(s), s.set_block_file(None)), planned_run(warnings=(texts.LOCK_NOT_BLOCKED,)), modes=(True,))
 scenario("CLx on and no block file", lambda s: (fakesys.reference(s, clx=True), s.set_block_file(None)), planned_run(warnings=(texts.LOCK_CLX_ON, texts.LOCK_NOT_BLOCKED)), modes=(True,))
 
-print("== whether the block works, as modprobe --show-depends tells it: a warning in the checks, and a fourth explanation when the driver is loaded")
+print("== whether the block works, as modprobe --show-depends shows it: a warning in the checks, and the lock's fourth explanation where the driver is loaded")
 # The warning when the block doesn't work.
 SKIPPED = texts.HOST_BLOCK_SKIPPED.format(module="nvidia", loaded="nvidia")
 
@@ -2167,8 +2167,8 @@ def failing_check(system):
 scenario("the driver 620's softdeps: the block doesn't work, a warning", then(fakesys.reference, driver_620()), planned_run(warnings=(SKIPPED, FIX)), modes=(True,), calls=FIRST_CHECK)
 scenario("the driver 620's softdeps and the softdep file: it works, nothing said", then(fakesys.reference, driver_620(softdep=True)), planned_run(), modes=(True,))
 scenario("CLx on, and the check fails: both warnings, in the checks' order", then(lambda s: fakesys.reference(s, clx=True), failing_check), planned_run(warnings=(texts.LOCK_CLX_ON, UNCHECKED)), modes=(True,), calls=FIRST_CHECK)
-scenario("the driver loaded, both blocks in place, but the driver 620's softdeps: the fourth explanation", then(driver_loaded(), driver_620()), lambda s, is_plan: first_step(s, is_plan) + [warn(SKIPPED), warn(FIX)], fails=loaded(texts.LOCK_LOADED_SKIPPED), calls=FIRST_CHECK)
-scenario("the driver loaded, and the check fails: its warning, then the third explanation", then(driver_loaded(), failing_check), lambda s, is_plan: first_step(s, is_plan) + [warn(UNCHECKED)], fails=loaded(texts.LOCK_LOADED), calls=FIRST_CHECK, modes=(True,))
+scenario("the driver loaded, both blocks in place, but the driver 620's softdeps: the explanation that modprobe gets past the block", then(driver_loaded(), driver_620()), lambda s, is_plan: first_step(s, is_plan) + [warn(SKIPPED), warn(FIX)], fails=loaded(texts.LOCK_LOADED_SKIPPED), calls=FIRST_CHECK)
+scenario("the driver loaded, and the check fails: its warning, then the explanation for both blocks in place", then(driver_loaded(), failing_check), lambda s, is_plan: first_step(s, is_plan) + [warn(UNCHECKED)], fails=loaded(texts.LOCK_LOADED), calls=FIRST_CHECK, modes=(True,))
 
 print("== GEN above what the link supports")
 scenario("GEN 4 on a port of Gen3", reference_with(**{PORT: dict(max_speed=3, speed=3)}), lambda s, is_plan: checks(is_plan=is_plan), fails=("gen-too-high", texts.LOCK_GEN_TOO_HIGH.format(gen=4)))
@@ -2188,7 +2188,7 @@ def gpu_silent(system):
     system.set_config(GPU, b"\xff" * fakesys.CONFIG_SIZE)
 
 
-scenario("the GPU reads as all ones: its speed is 0, as one that can't be read", gpu_silent, lambda s, is_plan: checks(is_plan=is_plan), fails=("gen-too-high", texts.LOCK_GEN_TOO_HIGH.format(gen=1)), args=("1",))
+scenario("the GPU reads as all ones: its highest speed counts as 0, so any GEN is above it", gpu_silent, lambda s, is_plan: checks(is_plan=is_plan), fails=("gen-too-high", texts.LOCK_GEN_TOO_HIGH.format(gen=1)), args=("1",))
 
 print("== H1: the target checked again before the first write")
 
@@ -2205,7 +2205,7 @@ def gpu_not_nvidia(system):
     system.patch_config(GPU, fakesys.VENDOR_ID, 2, 0x1234)
 
 
-scenario("the GPU doesn't answer as NVIDIA's: nothing is written, and the run is recorded", gpu_not_nvidia, lambda s, is_plan: (checks(is_plan=is_plan) + before(s, is_plan=is_plan) + [step(1, texts.LOCK_STEP_AWAKE + (texts.PLAN_STEP if is_plan else ""))]), fails=GPU_SILENT, record=lambda s: record_of(s, 4, GPU_SILENT, None))
+scenario("the GPU doesn't answer as NVIDIA's: no register is written, and link --lock records its failure, which a plan doesn't", gpu_not_nvidia, lambda s, is_plan: (checks(is_plan=is_plan) + before(s, is_plan=is_plan) + [step(1, texts.LOCK_STEP_AWAKE + (texts.PLAN_STEP if is_plan else ""))]), fails=GPU_SILENT, record=lambda s: record_of(s, 4, GPU_SILENT, None))
 
 # ---- systems for the plan and the run
 
@@ -2311,7 +2311,7 @@ L1SS_ON = {
 # Link Control 2 of the port and the GPU as a lock leaves it.
 LOCKED = {PORT: dict(target=4, autonomous=False), GPU: dict(target=4, autonomous=False)}
 
-print("== link --plan lock: each write of the five steps, from the registers by the lock's rules")
+print("== link --plan lock: each write of the five steps, worked out from the registers by the lock's rules")
 # The model above, against the plan for the reference written out by hand, in texts.py's words.
 REFERENCE_PLAN = [
     would_write("0000:03:00.0", "power/control=on", "auto", "on"),
@@ -2343,7 +2343,7 @@ with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
     reference_system = fakesys.reference(fakesys.FakeSystem(os.path.join(folder, "root")))
     modelled = [what[0] for kind, *what in plan(reference_system)[0] if kind == "info"]
 if modelled == REFERENCE_PLAN:
-    ok(f"the model of the lock's rules gives the reference's plan, as written out: {len(modelled)} lines")
+    ok(f"the model of the lock's rules gives the reference's plan, as written out by hand: {len(modelled)} lines")
 else:
     fail("the model of the lock's rules for the reference", "\n".join(f"got  {g!r}\nwant {w!r}" for g, w in zip(modelled, REFERENCE_PLAN) if g != w))
 
@@ -2354,7 +2354,7 @@ scenario("L1 PM Substates, enabled and not", reference_with(**L1SS_ON), planned_
 scenario("Link Control 2 locked already, as the lock leaves it", reference_with(**LOCKED), planned_run(), modes=(True,))
 scenario("power/control on already, missing, and odd", power_controls, planned_run(), modes=(True,))
 scenario("nvidia-smi not installed", lambda s: (fakesys.reference(s), s.add_program("nvidia-smi", installed=False)), planned_run(smi=False), modes=(True,))
-scenario("a GPU function that doesn't answer: a warning, and on, as the lock needs only the GPU and the port", audio_silent, planned_run(unreadable=AUDIO_SILENT), modes=(True,))
+scenario("a GPU function that doesn't answer: a warning, and the run goes on, as the lock needs only the GPU and the port", audio_silent, planned_run(unreadable=AUDIO_SILENT), modes=(True,))
 scenario("a GPU function without a PCI Express capability", audio_without_pcie, planned_run(absent={GPU_AUDIO}), modes=(True,))
 scenario("the port's Link Control 2 can't be read: the failure, after a warning", port_capability_at_end, planned_run(unreadable=PORT_CUT), fails=lambda s: plan(s, unreadable=PORT_CUT)[1], modes=(True,))
 scenario("the GPU's Link Control 2 can't be read: the failure, after a warning", gpu_lnkctl2_absent_after_checks, planned_run(unreadable=GPU_CUT), fails=lambda s: plan(s, unreadable=GPU_CUT)[1], modes=(True,))
@@ -2432,14 +2432,14 @@ else:
 # The modelled run's last events, those of steps 4 and 5.
 tail = whole.events[-len(REFERENCE_END):]
 if (modelled, whole.awake, whole.calls, whole.failure, whole.modules, tail, record, inode_right) == (REFERENCE_BYTES, REFERENCE_AWAKE * 2, REFERENCE_CALLS, None, MODULES, REFERENCE_END, REFERENCE_RECORD, True):
-    ok(f"the model of the lock's rules gives the reference's whole run, as written out: 3 bytes, {len(REFERENCE_AWAKE) * 2} power/control writes, {len(REFERENCE_CALLS)} programs, the lines of steps 4 and 5, and the lock record")
+    ok(f"the model of the lock's rules gives the reference's whole run, as written out by hand: 3 bytes, {len(REFERENCE_AWAKE) * 2} power/control writes, {len(REFERENCE_CALLS)} programs, the lines of steps 4 and 5, and the lock record")
 else:
     fail("the model of the lock's rules for the reference's whole run", f"bytes {modelled}, power/control {whole.awake}, calls {whole.calls}, end {whole.failure}, modules {whole.modules}, last lines {tail}, record {record}, inode right {inode_right}")
 
 scenario("the reference", fakesys.reference, **real_run())
-scenario("GEN 3: the link stays at Gen4, so the lock didn't take", fakesys.reference, **real_run(gen=3), args=("3",))
+scenario("GEN 3: the link stays at Gen4, so the lock didn't take effect", fakesys.reference, **real_run(gen=3), args=("3",))
 scenario("the link trained below GEN: a warning", reference_with(**{GPU: dict(speed=3)}), **real_run())
-scenario("ASPM on everywhere: off, then the links say so", reference_with(**ASPM_ON), **real_run())
+scenario("ASPM on everywhere: turned off, and the links' lines say so", reference_with(**ASPM_ON), **real_run())
 scenario("L1 PM Substates, enabled and not: the enable bits off", reference_with(**L1SS_ON), **real_run())
 scenario("Link Control 2 locked already, as the lock leaves it", reference_with(**LOCKED), **real_run())
 
@@ -2474,17 +2474,17 @@ def power_states(system):
 
 scenario("power/control on already, missing, and odd", power_controls, **real_run())
 scenario("power/control a folder: a warning", power_control_folder, **real_run())
-scenario("power states but D0: their warnings", power_states, **real_run())
+scenario("power states other than D0: their warnings", power_states, **real_run())
 scenario("a root port above the GPU, --force", desktop, **real_run(path=DESKTOP, functions=[DESKTOP_GPU, DESKTOP_AUDIO]), args=("4", "--force"))
 scenario("the link keeps training: its two warnings, after the waits (R1)", reference_with(**{PORT: dict(training=True)}), **real_run(), outputs=(False,), seconds=(WAITS, WAITS + 3))
 
-print("== registers that can't be read: a warning, then on, or a failure in the lock")
-scenario("a GPU function that doesn't answer: a warning, and on, as the lock needs only the GPU and the port", audio_silent, **real_run(unreadable=AUDIO_SILENT))
+print("== registers that can't be read: a warning, and the run goes on, or a failure in the lock")
+scenario("a GPU function that doesn't answer: a warning, and the run goes on, as the lock needs only the GPU and the port", audio_silent, **real_run(unreadable=AUDIO_SILENT))
 scenario("a GPU function without a PCI Express capability", audio_without_pcie, **real_run(absent={GPU_AUDIO}))
 scenario("the port's Link Control 2 can't be read: the failure, after a warning", port_capability_at_end, **real_run(unreadable=PORT_CUT))
 scenario("the GPU's Link Control 2 can't be read: the failure, after a warning", gpu_lnkctl2_absent_after_checks, **real_run(unreadable=GPU_CUT))
 
-print("== writes that fail, as the kernel refuses them: a warning, then on, or a failure")
+print("== writes the kernel refuses: a warning, and the run goes on, or a failure")
 
 
 def port_read_only_at_sync(system):
@@ -2500,7 +2500,7 @@ def port_read_only_at_sync(system):
     system.add_program("journalctl", at_sync(f'[[ -w {config} ]] && mount --bind -o ro {config} {config}\n'))
 
 
-scenario("a GPU function's writes fail: a warning, and on", fakesys.reference, **real_run(read_only={GPU_AUDIO}), prefix=read_only(GPU_AUDIO))
+scenario("a GPU function's writes fail: a warning, and the run goes on", fakesys.reference, **real_run(read_only={GPU_AUDIO}), prefix=read_only(GPU_AUDIO))
 scenario("the GPU's writes fail: the failure at its Link Control 2", fakesys.reference, **real_run(read_only={GPU}), prefix=read_only(GPU))
 scenario("the port's writes fail from the sync on: the failure at the retrain", port_read_only_at_sync, **real_run(read_only_at_sync={PORT}))
 
@@ -2742,12 +2742,12 @@ def gpu_link_at_gen5(system):
 
 scenario("the reference: the driver loads", fakesys.reference, **real_run(load=Load()))
 scenario("nvidia doesn't load: modprobe's message, then the failure", fakesys.reference, **real_run(load=Load(fails=("nvidia",), output=NOT_INSERTED, exits=1)))
-scenario("nvidia_uvm doesn't load: modprobe's lines as one warning, then egpuctl's, and on", fakesys.reference, **real_run(load=Load(fails=("nvidia_uvm",), output=UVM_MISSING, exits=1)), outputs=(False,))
-scenario("modprobe fails, but the modules are there: loaded, as /sys/module tells", fakesys.reference, **real_run(load=Load(exits=1)), outputs=(False,))
-scenario("the driver changes Link Control 2, and power states but D0: the warnings, the lock written again", power_states, **real_run(load=Load(at_load=driver_changes_lnkctl2)), outputs=(False,))
-scenario("the driver turns ASPM on again: off again on every link, L1 substates too", reference_with(**L1SS_ON), **real_run(load=Load(at_load=driver_turns_aspm_on)), outputs=(False,))
-scenario("the GPU's Link Control 2 can't be read after the load: a warning, and on", fakesys.reference, **real_run(load=Load(replace=gpu_lnkctl2_cut)), outputs=(False,))
-scenario("the link above GEN after the load: a warning, and on", fakesys.reference, **real_run(load=Load(at_load=gpu_link_at_gen5)), outputs=(False,))
+scenario("nvidia_uvm doesn't load: modprobe's lines as one warning, then egpuctl's, and the run goes on", fakesys.reference, **real_run(load=Load(fails=("nvidia_uvm",), output=UVM_MISSING, exits=1)), outputs=(False,))
+scenario("modprobe fails, but the modules are there: the driver counts as loaded, as /sys/module shows it", fakesys.reference, **real_run(load=Load(exits=1)), outputs=(False,))
+scenario("the driver changes Link Control 2, and power states other than D0: the warnings, the lock written again", power_states, **real_run(load=Load(at_load=driver_changes_lnkctl2)), outputs=(False,))
+scenario("the driver turns ASPM on again: turned off again on every link, L1 substates too", reference_with(**L1SS_ON), **real_run(load=Load(at_load=driver_turns_aspm_on)), outputs=(False,))
+scenario("the GPU's Link Control 2 can't be read after the load: a warning, and the run goes on", fakesys.reference, **real_run(load=Load(replace=gpu_lnkctl2_cut)), outputs=(False,))
+scenario("the link above GEN after the load: a warning, and the run goes on", fakesys.reference, **real_run(load=Load(at_load=gpu_link_at_gen5)), outputs=(False,))
 scenario("the port's link goes down as the driver loads: the failure", fakesys.reference, **real_run(load=Load(at_load=port_link_down)), outputs=(False,))
 
 print("== H1 once the driver is loaded, before step 4's writes: the lock is lost")
@@ -2755,7 +2755,7 @@ scenario("the GPU doesn't answer once the driver is loaded: the failure, nothing
 scenario("the GPU comes back as the driver loads", fakesys.reference, **real_run(load=Load(script=gpu_comes_back, changed=GPU_GONE_LOADED)), outputs=(False,))
 scenario("the port turns into an upstream port as the driver loads", fakesys.reference, **real_run(load=Load(at_load=port_upstream, changed=PORT_CHANGED_LOADED)), outputs=(False,))
 
-print("== R3 while the driver loads: held until it is checked, then the run stops")
+print("== R3 while the driver loads: signals held until it is checked, then the run stops")
 scenario("Ctrl+C as the driver loads: step 4 goes on, then the run stops before the clocks", fakesys.reference, **real_run(load=Load(script="kill -INT $PPID\n", interrupted="SIGINT")), prefix=DEFAULT_SIGNALS, outputs=(False,))
 with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
     system = fakesys.reference(fakesys.FakeSystem(os.path.join(folder, "root")))
@@ -2770,7 +2770,7 @@ else:
     fail("Ctrl+C in step 5", f"exit {rc}, last call {calls[-1:]}, recorded {recorded}, modules {loaded_all}, stdout ends {out[-60:]!r}")
 
 print("== step 5: persistence mode, as set_clocks() turns it on; the clocks stay at driver defaults")
-scenario("persistence mode fails: a warning, and on", fakesys.reference, **real_run(load=Load(), smi=Smi(pm=1)), outputs=(False,))
+scenario("persistence mode fails: a warning, and the run goes on", fakesys.reference, **real_run(load=Load(), smi=Smi(pm=1)), outputs=(False,))
 scenario("neither udevadm nor nvidia-smi installed: no settle, and a warning", fakesys.reference, **real_run(load=Load(), smi=None, udevadm=False), outputs=(False,))
 
 print("== H7: one egpuctl at a time changes the system, through the run lock in /run/egpuctl")
@@ -2780,12 +2780,12 @@ for json_mode in (False, True):
         with system.hold_run_lock():
             snapshot = everything(system)
             out, err, journal = expected([], json_mode, BUSY)
-            check(f"link --lock while another egpuctl holds the lock: busy, before anything{', --json' if json_mode else ''}", [egpuctl, "link", "--lock", "4"] + (["--json"] if json_mode else []), 1, out, err, journal, root=system.root, calls=SYNC)
+            check(f"link --lock while another egpuctl holds the run lock: busy, right after the preflight{', --json' if json_mode else ''}", [egpuctl, "link", "--lock", "4"] + (["--json"] if json_mode else []), 1, out, err, journal, root=system.root, calls=SYNC)
             if everything(system) != snapshot:
                 changed.append(f"busy{', --json' if json_mode else ''}")
 # The run locks taken, as another egpuctl would hold them, until the scenario has run.
 held = []
-scenario("link --plan lock while another egpuctl holds the lock: as ever, as it takes none", fakesys.reference, planned_run(), modes=(True,), setup=lambda s: held.append(s.hold_run_lock()))
+scenario("link --plan lock while another egpuctl holds the run lock: the same output, as a plan takes none", fakesys.reference, planned_run(), modes=(True,), setup=lambda s: held.append(s.hold_run_lock()))
 for holder in held:
     holder.close()
 
@@ -2828,7 +2828,7 @@ if (rc, inner) == (1, {"lock": json_busy, "prepare": json_busy, "restore": f"\n[
 else:
     fail("link --lock, system --prepare and --restore during a lock", f"exit {rc}, they printed {inner}, the lock ended {out[-200:]!r}")
 
-print("== the lock record: from step 1 on, root's and readable by all, written whole (S6)")
+print("== the lock record: written from step 1 on, and whole, as a file all can read and only root can write (S6)")
 # Runs egpuctl with the umask 077.
 UMASK = ("/usr/bin/bash", "-c", 'umask 077; exec "$@"', "umask")
 
@@ -2847,7 +2847,7 @@ def run_folder_closed(system):
 
 
 scenario("umask 077, and /run/egpuctl closed to others: the folder and the record readable by all, whatever the umask", run_folder_closed, **real_run(), prefix=UMASK)
-scenario("the record a link to a file of its own: the link replaced, never followed", lambda s: (fakesys.reference(s), fakesys.write(os.path.join(run_folder(s), "mine"), "mine\n"), os.symlink("mine", record_path(s))), **real_run())
+scenario("the record a link to another file: the link replaced, never followed", lambda s: (fakesys.reference(s), fakesys.write(os.path.join(run_folder(s), "mine"), "mine\n"), os.symlink("mine", record_path(s))), **real_run())
 
 
 def record_folder(system):
@@ -2876,8 +2876,8 @@ for json_mode in (False, True):
             changed.append(f"a folder where the record goes: {leftovers}")
 for name, bad, reason in (
     ("/run/egpuctl a link", "folder", "Not a directory"),
-    ("the lock a link", "lock", "Too many levels of symbolic links"),
-    ("the lock a folder", "lock folder", "Is a directory"),
+    ("the run lock's file a link", "lock", "Too many levels of symbolic links"),
+    ("the run lock's file a folder", "lock folder", "Is a directory"),
 ):
     with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
         system = fakesys.reference(fakesys.FakeSystem(os.path.join(folder, "root")))
@@ -2896,11 +2896,11 @@ for name, bad, reason in (
         snapshot = everything(system)
         failure = ("file-write-failed", texts.RUNLOCK_FAILED.format(file="/run/egpuctl/lock"))
         out, err, journal = expected([warn(texts.FILES_ERROR.format(file=path, reason=reason))], False, failure)
-        check(f"{name}: the run stops before anything, as it can't take the lock", [egpuctl, "link", "--lock", "4"], 1, out, err, journal, root=system.root, calls=SYNC)
+        check(f"{name}: the run stops right after the preflight, as it can't take the run lock", [egpuctl, "link", "--lock", "4"], 1, out, err, journal, root=system.root, calls=SYNC)
         if everything(system) != snapshot:
             changed.append(name)
 
-print("== the lock record, as status reads it back, and a second run leaves it")
+print("== the lock record: status reads it back, and a second run leaves it as it was")
 with tempfile.TemporaryDirectory(prefix="egpuctl-") as folder:
     system = fakesys.reference(fakesys.FakeSystem(os.path.join(folder, "root")))
     real_run(load=Load())["setup"](system)
@@ -3014,7 +3014,7 @@ else:
 if changed:
     fail("every run changes what it must, and a plan nothing", "not as expected after: " + ", ".join(changed))
 else:
-    ok(f"every run changed exactly what it wrote, and a plan or a failed check nothing but the run lock: {scenarios} runs, every file of sys, run, etc and boot")
+    ok(f"every run changed only what it must, a plan nothing, and a run its checks stopped only the run lock: {scenarios} runs, every file of sys, run, etc and boot")
 
 print("== JSON lines, and R2: nobody reads stdout; a run still finishes and logs it all")
 for args in (

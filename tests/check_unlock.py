@@ -843,7 +843,7 @@ def unlock(system, path=REFERENCE, functions=(GPU, GPU_AUDIO), end=()):
 # The programs an unlock calls: the journal's sync before the writes, and at the end (R4).
 UNLOCK_CALLS = [*SYNC, *SYNC]
 
-print("== the preflight: root, then kernel lockdown, before anything")
+print("== the preflight: root, then kernel lockdown, before anything else")
 scenario("not root", reference(), [], fails=("not-root", texts.PREFLIGHT_NOT_ROOT), locks=False, prefix=AS_USER)
 scenario("lockdown", then(reference(), lambda s: s.set_lockdown("integrity")), [], fails=("lockdown", texts.PREFLIGHT_LOCKDOWN), locks=False)
 
@@ -889,9 +889,9 @@ def link_at_gen3(system):
 
 scenario("the link below what both ends can do: it stays there, as nothing retrains it", then(reference(), link_at_gen3), lambda s: unlock(s, end=[info(speed_stays(speed(3), speed(4)))]), UNLOCK_CALLS, done=UNLOCKED, record=recorded, changes=unlocked_files)
 
-print("== its plan: every check, and the two writes; no change, no run lock, no record")
+print("== its plan: every check, and the two writes; no change, no run lock, no record; and a root port above the GPU, which only --force allows")
 scenario("--plan unlock", reference(), lambda s: checks(plan=True) + before(s, plan=True) + unlock_plan(s), plan=True)
-scenario("--plan unlock, not locked: no change", reference(locked=False), lambda s: checks(plan=True) + before(s, plan=True) + unlock_plan(s), plan=True)
+scenario("--plan unlock, not locked: the two writes would change nothing", reference(locked=False), lambda s: checks(plan=True) + before(s, plan=True) + unlock_plan(s), plan=True)
 # A desktop's PCI path: a GPU right below a root port.
 DESKTOP = ["0000:01:00.0", ROOT_PORT]
 
@@ -921,7 +921,7 @@ scenario("--plan unlock, a root port above the GPU", desktop, [step(texts.LOCK_S
 scenario("--plan unlock --force, a root port above the GPU", desktop, lambda s: (checks(DESKTOP, DESKTOP_FUNCTIONS, plan=True) + before(s, DESKTOP, plan=True) + unlock_plan(s, DESKTOP)), plan=True, args=("--force",))
 scenario("--unlock --force, a root port above the GPU", desktop, lambda s: unlock(s, DESKTOP, DESKTOP_FUNCTIONS), UNLOCK_CALLS, done=unlocked(DESKTOP), record=lambda s: recorded(s, DESKTOP), changes=lambda s: unlocked_files(s, DESKTOP), args=("--force",))
 
-print("== the checks: a driver at work on the GPU, the eGPU, the Max Link Speeds; no change")
+print("== the checks: the driver loaded or another one bound, no eGPU, a Max Link Speed that can't be read; no change")
 
 
 def bound(driver):
@@ -986,10 +986,10 @@ for plan in (False, True):
     for device in (PORT, GPU):
         scenario(f"{word}: the Max Link Speed of {device} unreadable", then(reference(), max_speed_unreadable(device)), checks(plan=plan), fails=no_max(device), plan=plan)
 
-print("== writes that fail: both ends or neither")
+print("== writes that fail: both ends are written, or neither")
 scenario("the port's write fails: nothing changed, the record as it was", then(reference(), lambda s: s.set_record(fakesys.record(inode=s.inode(GPU)))), lambda s: (checks() + before(s) + [step(texts.UNLOCK_STEP), warn(cannot_write(PORT, unlock_write(4)))]), SYNC, fails=unlock_failed(PORT), prefix=read_only(PORT))
 scenario("the GPU's write fails: the port back as it was, the record as it was", then(reference(), lambda s: s.set_record(fakesys.record(inode=s.inode(GPU)))), lambda s: (checks() + before(s) + [step(texts.UNLOCK_STEP), warn(cannot_write(GPU, unlock_write(5))), warn(texts.UNLOCK_GPU_FAILED.format(gpu=GPU, port=PORT))]), SYNC, fails=UNDONE, prefix=read_only(GPU))
-scenario("both writes fail", reference(), lambda s: (checks() + before(s) + [step(texts.UNLOCK_STEP), warn(cannot_write(PORT, unlock_write(4)))]), SYNC, fails=unlock_failed(PORT), prefix=read_only(PORT, GPU))
+scenario("both ends refuse writes: the port's fails, so the GPU's isn't tried", reference(), lambda s: (checks() + before(s) + [step(texts.UNLOCK_STEP), warn(cannot_write(PORT, unlock_write(4)))]), SYNC, fails=unlock_failed(PORT), prefix=read_only(PORT, GPU))
 
 print("== H1: the target checked again after the sync, right before the writes")
 
@@ -1011,7 +1011,7 @@ def gpu_back_at_sync(system):
 
 scenario("the GPU comes back at the sync: nothing written", gpu_back_at_sync, lambda s: checks() + before(s) + [step(texts.UNLOCK_STEP)], SYNC, fails=GPU_GONE)
 
-print("== R3: Ctrl+C and termination signals held from the first change to the end")
+print("== R3: Ctrl+C and termination signals held from before the sync and the writes to the end")
 # Runs egpuctl with SIGINT, SIGTERM, SIGHUP and SIGQUIT, which R3 holds, set to their defaults: one
 # that was ignored when the tests started would be ignored by egpuctl too.
 DEFAULT_SIGNALS = ("/usr/bin/env", "--default-signal=INT,TERM,HUP,QUIT")
@@ -1049,7 +1049,7 @@ for name in ("INT", "TERM"):
     scenario(f"SIG{name} at the sync: held, both written, then a warning", signal_at_sync(name), lambda s, name=name: unlock(s, end=[warn(held(f"SIG{name}"))]), UNLOCK_CALLS, done=UNLOCKED, record=recorded, changes=unlocked_files, prefix=DEFAULT_SIGNALS)
 scenario("SIGHUP at the sync, ignored as under nohup: nothing said", signal_at_sync("HUP"), unlock, UNLOCK_CALLS, done=UNLOCKED, record=recorded, changes=unlocked_files, prefix=NOHUP)
 
-print("== the run lock (H7): taken before anything; a plan takes none")
+print("== the run lock (H7): taken right after the preflight; a plan takes none")
 # The run locks taken, as another egpuctl would hold them, until the checks of the run lock end.
 holders = []
 
@@ -1066,12 +1066,12 @@ def holding(system):
 
 
 scenario("--unlock while another egpuctl holds the run lock: busy", then(reference(), holding), [], fails=BUSY, locks=True)
-scenario("--plan unlock while another egpuctl holds it: as ever", then(reference(), holding), lambda s: checks(plan=True) + before(s, plan=True) + unlock_plan(s), plan=True)
+scenario("--plan unlock while another egpuctl holds the run lock: the same output", then(reference(), holding), lambda s: checks(plan=True) + before(s, plan=True) + unlock_plan(s), plan=True)
 for holder in holders:
     holder.close()
 
 print("== a lock record that can't be written: a warning; the result stands")
-scenario("the record's path a folder", then(reference(), lambda s: os.makedirs(s.path(RECORD_FILE))), lambda s: unlock(s)[:-1] + [info(UNLOCKED), warn(texts.RECORD_WRITE_FAILED.format(file=RECORD_FILE, reason="Is a directory"))], UNLOCK_CALLS, done=UNLOCKED, changes=unlocked_files)
+scenario("a folder in the record's place", then(reference(), lambda s: os.makedirs(s.path(RECORD_FILE))), lambda s: unlock(s)[:-1] + [info(UNLOCKED), warn(texts.RECORD_WRITE_FAILED.format(file=RECORD_FILE, reason="Is a directory"))], UNLOCK_CALLS, done=UNLOCKED, changes=unlocked_files)
 
 print(f"  ({scenarios} runs)")
 finish()

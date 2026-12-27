@@ -102,7 +102,7 @@ LOCKED = [
     ("kind", f"{devices}/{GPU}/driver", "link"),
     ("link-name", f"{devices}/{GPU}/driver", "ok nvidia"),
 ]
-scenario("locked", lambda s: fakesys.reference(s, driver=True), LOCKED)
+scenario("the driver loaded", lambda s: fakesys.reference(s, driver=True), LOCKED)
 
 print("== no box")
 # What it reads without the box.
@@ -221,7 +221,7 @@ def show_depends(name, build, module, want):
     if problems:
         fail(name, "\n".join(problems))
     else:
-        ok(f"{name}: {len(want)} lines, as the user's computer's modprobe printed them")
+        ok(f"{name}: {len(want)} line(s), as modprobe printed them on the user's computer")
 
 
 def driver_620(system):
@@ -248,7 +248,7 @@ def fixed(system):
     system.set_softdep_file(fakesys.SOFTDEP)
 
 
-print("== the fake modprobe --show-depends, against the user's computer's (Nov 28, 2026)")
+print("== the fake modprobe --show-depends, compared with what modprobe printed on the user's computer on Nov 28, 2026")
 show_depends("nvidia, the driver 620: its own softdep comes first, and loads it", driver_620, "nvidia", CRYPTO + [NVIDIA_LOADED])
 show_depends("nvidia_drm, the driver 620: nvidia loads as its dependency", driver_620, "nvidia_drm", DRM_HELPERS + CRYPTO + [NVIDIA_LOADED, "install /bin/false", "install /bin/false"])
 show_depends("nvidia, with the softdep file: blocked", fixed, "nvidia", [NVIDIA_BLOCKED])
