@@ -60,8 +60,8 @@ add_test(NAME programs COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE
 # its JSON.
 add_test(NAME status COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_status.py $<TARGET_FILE:egpuctl>)
 # The cores it keeps busy, as its runs go on side by side (testlib.py), so that CTest starts no more
-# beside it than the computer can run; and only once the harness is done, whose time limits would
-# fail a good build on a busy computer. The same holds for lock and fuzz.
+# beside it than the computer can run. It starts only once the harness is done, whose time limits
+# would fail a good build on a busy computer. The same holds for lock and fuzz.
 set_tests_properties(status PROPERTIES PROCESSORS 8 DEPENDS harness)
 
 # egpuctl clock --lock and --unlock on fake systems: the checks before nvidia-smi, the driver's

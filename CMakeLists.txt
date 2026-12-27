@@ -47,8 +47,8 @@ option(EGPUCTL_ANALYZE "Run GCC's analyzer and clang-tidy while building" OFF)
 # function, so that it gives up early in half as many of egpuctl's sources (docs/build/cmake.md).
 set(EGPUCTL_ANALYZER_FLAGS -fanalyzer --param=analyzer-bb-explosion-factor=50 --param=analyzer-max-enodes-per-program-point=32)
 
-# Half that room at each point of a function, for a source the analyzer would take far longer over
-# than over any other, and still not follow to the end (docs/build/cmake.md).
+# Half that room at each point of a function, for a source that would take the analyzer far longer
+# than any other, and that it gives up on early either way (docs/build/cmake.md).
 set(EGPUCTL_ANALYZER_LESS_ROOM --param=analyzer-max-enodes-per-program-point=16)
 
 # With EGPUCTL_ANALYZE, clang-tidy runs on every C source before it is compiled, and a finding

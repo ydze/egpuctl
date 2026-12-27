@@ -1,6 +1,6 @@
 # Tests side by side
 
-How the tests run at the same time, and why each still sees the times it measures.
+How the tests run at the same time, and why the times they measure still hold.
 
 ## Why they can
 
@@ -11,14 +11,14 @@ How the tests run at the same time, and why each still sees the times it measure
 
 - Runs in a script: `side_by_side()` in `tests/testlib.py` runs up to 10 at once, for `lock` and `status`; the harness does the same with its scenarios (`docs/testing/harness.md`).
 - Tests on a build: CTest starts them on 8 cores in all (`jobs` in `CMakePresets.json`).
-- Builds: `./tools/check.sh` tests dev, sanitize and release at the same time, so on the 24 cores of the user's computer.
+- Builds: `./tools/check.sh` tests dev, sanitize and release at the same time, so on 3 times 8 cores, all 24 of the user's computer.
 
 ## No more than the computer can run
 
-- The harness, `lock` and `programs` fail a run that ends too late, the harness after 0.5 s, so a busy computer could fail a good build.
+- The harness, `lock` and `programs` fail a run that takes too long, in the harness by more than 0.5 s, so a busy computer could fail a good build.
 - So a test that keeps several cores busy says how many (`PROCESSORS` in `tests/CMakeLists.txt`), measured as its CPU time over its time: `status` 8, `lock` 3, `fuzz` 3; CTest counts them against its 8.
 - The harness counts as 6, though it keeps only 2 busy: with six light tests beside it on each build, its whole lock took 3.8 s of the 4 s it may take, and with two it takes 3.3 s.
-- Theirs are averages, and `lock` and `fuzz` take far more as they start: beside the harness on three builds, they took its whole lock from 2.9 s to 4.2 s.
+- The counts of `status`, `lock` and `fuzz` are averages, and `lock` and `fuzz` take far more as they start: beside the harness on three builds, they took its whole lock from 2.9 s to 4.2 s.
 - So `status`, `lock` and `fuzz` start once their build's harness is done (`DEPENDS`), whether it passed or not.
 - No build goes on while tests run, in `./tools/check.sh`.
 - Where a time check fails only under load, `jobs` goes down; the time it allows stays, as it is what the lock needs (H4).

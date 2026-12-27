@@ -195,8 +195,9 @@ static struct planned planned_gpu;
 /**
  * @brief Gives what the run would have written so far to the device at @p address, for a plan.
  *
- * @details It is needed so that only the port and the GPU are planned. It is used by every write
- * a plan shows, and every read of a register the run would have written.
+ * @details It is needed because a plan keeps this for the port and the GPU alone, the two devices
+ * the run writes more than once. It is used by every write a plan shows, and every read of a
+ * register the run would have written.
  *
  * @param[in] address  The device's PCI address.
  *
@@ -1173,8 +1174,8 @@ static void load_driver(void)
  * @brief Step 5: persistence mode on, the clocks and the power left at the driver's defaults.
  *
  * @details The command clock sets the clocks, once the link is locked. Without nvidia-smi, or where
- * it fails, it only warns. A plan shows the program it would run. It is used by lock_command(),
- * after step 4.
+ * nvidia-smi fails, this step only warns. A plan shows the program it would run. It is used by
+ * lock_command(), after step 4.
  */
 static void set_clocks(void)
 {
@@ -1263,11 +1264,11 @@ void lock_command(const struct args *args)
 /**
  * @brief The checks of link --unlock: everything before the first write.
  *
- * @details A driver at work on the GPU could change the link's speed once it is unlocked, which
- * resets the computer, so then a reboot is the way back. Then the eGPU, as the lock finds it, with
- * the lock's checks of the GPU and the port. The Max Link Speed of both is read here, so one that
- * can't be read stops it before the first write. It is used by unlock_command(), after the run
- * lock.
+ * @details The driver must not be loaded: at work on the GPU, it could change the speed of an
+ * unlocked link, which resets the computer, so only a reboot takes the lock away then. Next it
+ * finds the eGPU as the lock does, with the lock's checks of the GPU and the port. The Max Link
+ * Speed of both is read here, so one that can't be read stops it before the first write. It is used
+ * by unlock_command(), after the run lock is taken.
  *
  * @param[in] args  The command line: the GPU given with --gpu, if any.
  *

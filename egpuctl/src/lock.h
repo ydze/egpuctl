@@ -2,23 +2,23 @@
  * @file lock.h
  * @brief link --lock GEN, which locks the eGPU's link and loads the driver, and link --unlock.
  *
- * @details link --lock runs its checks, shows the link before, then the five steps below. It takes
- * no CLOCKS: clock sets them, once the link is locked. Before its checks it takes the run lock
- * (H7), so no other egpuctl changes the system meanwhile. Before the writes of steps 1 to 4 and
- * before the retrain, it checks that the GPU and the port above it are still what the checks found
- * (H1). From the first Link Control 2 write until the driver is checked, Ctrl+C and termination
- * signals are held (R3): one that came during the lock stops the run at the end of step 3, before
- * loading the driver; one that came while the driver loaded stops it at the end of step 4, before
- * step 5. The journal is synced before the retrain, before loading the driver and at the end
- * (R4). From step 1 on, how the run ended goes into the lock record (record.h), on success or
- * failure; a run that stops in its checks changed nothing and leaves the record as it
- * was. A plan (link --plan lock GEN) does every check, then shows each write the five steps
- * would make, with its device, register, what is there now and what the write would leave there
- * (H6), and the programs they would run; it changes nothing, takes no run lock and writes no
- * record. The lock is needed because the eGPU's link must hold one speed before the NVIDIA driver
- * loads: a link that changes its speed resets the computer. link --lock is run once per boot, from
- * a terminal or the tray, after system --prepare has blocked the driver's autoload; link --unlock
- * when the lock is to be taken away without a reboot.
+ * @details link --lock runs its checks, shows the link as it is, then runs the five steps below. It
+ * takes no CLOCKS: clock sets them, once the link is locked. Before its checks it takes the run
+ * lock (H7), so no other egpuctl changes the system meanwhile. Before the writes of steps 1 to 4
+ * and before the retrain, it checks that the GPU and the port above it are still what the checks
+ * found (H1). From the first Link Control 2 write until the driver is checked, Ctrl+C and
+ * termination signals are held (R3): one that came during the lock stops the run at the end of
+ * step 3, before loading the driver; one that came while the driver loaded stops it at the end of
+ * step 4, before step 5. The journal is synced before the retrain, before loading the driver and at
+ * the end (R4). From step 1 on, how the run ended goes into the lock record (record.h), on success
+ * or failure; a run that stops in its checks changed nothing and leaves the record as it was. A
+ * plan (link --plan lock GEN) does every check, then shows each write the five steps would make,
+ * with its device, register, what is there now and what the write would leave there (H6), and the
+ * programs they would run; it changes nothing, takes no run lock and writes no record. The lock is
+ * needed because the eGPU's link must hold one speed before the NVIDIA driver loads: a link that
+ * changes its speed resets the computer. link --lock is run once per boot, from a terminal or the
+ * tray, after system --prepare has blocked the driver's autoload; link --unlock when the lock is
+ * to be taken away without a reboot.
  *
  * @par The five steps of link --lock
  * @verbatim
@@ -45,9 +45,9 @@
  * @brief Runs link --lock, or with args->plan its plan, then gives the result line.
  *
  * @details Runs the preflight check, takes the run lock unless it is a plan, lets udev settle,
- * does the checks, shows the link before, then the five steps, as lock.h says. It is needed for
- * egpuctl link --lock. It is used by main() for link --lock and link --plan lock, as args_parse()
- * found them.
+ * does the checks, shows the link as it is, then runs the five steps, as lock.h says. It is needed
+ * for egpuctl link --lock. It is used by main() for link --lock and link --plan lock, as
+ * args_parse() found them.
  *
  * @param[in] args  The command line: GEN, --gpu, --force and whether it is a plan.
  *
