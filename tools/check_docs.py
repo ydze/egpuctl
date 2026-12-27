@@ -2,14 +2,14 @@
 """Checks egpuctl's sources against the rules for comments and the layout of lines.
 
 It reads C sources and headers, Python scripts and bash scripts, and reports every place that
-breaks the rules of .claude/rules/: a file, function, class, type, constant, macro, field,
+breaks a rule of .claude/rules/ it can check: a file, function, class, type, constant, macro, field,
 enumerator or setting without its comment, a comment without the parts the rules ask for, a comment
 at the end of a line of code or over 100 columns, a character outside ASCII, a name of the script
-egpuctl replaced, a word the docs replaced with another, and a line of code wrapped. It is needed
-because the rules cover hundreds of items across every source, and a rule kept only by care is soon
-broken: a finding here is one a review would otherwise have to catch by eye. It runs as the first of
-the checks of ./tools/check.sh, so a step is done only when the rules hold; it can also be run on
-its own, on the folders or files given.
+egpuctl replaced, a word the docs replaced with another, a line of code wrapped, and a struct
+initialized on one line. It is needed because the rules cover hundreds of items across every source,
+and a rule kept only by care is soon broken: a finding here is one a review would otherwise have to
+catch by eye. It runs as the first of the checks of ./tools/check.sh, so a step is done only when
+the rules hold; it can also be run on its own, on the folders or files given.
 
 What the rules ask of each language is in .claude/rules/doxygen.md for C and in
 .claude/rules/scripts.md for Python and bash: Doxygen blocks in C, Google-style docstrings in
@@ -57,10 +57,12 @@ C_WRAPPED_ENDINGS = ("&&", "||", "?", "=", "+", "|", "<<", ">>", "->")
 C_WRAPPED_BEGINNINGS = ("&&", "||", "?", ":", "=", "|")
 
 # The sections a docstring or a comment has after its paragraph, each starting with its name and
-# a colon: Google style's, bash's Usage, and a file's Author and Reviewer.
+# a colon: Google style's, the Usage of a script or a bash function, and a file's Author and
+# Reviewer.
 SECTIONS = ("Args", "Attributes", "Returns", "Yields", "Raises", "Usage", "Author", "Reviewer")
 
-# Python's tokens that aren't code: line breaks, comments and indentation.
+# Python's tokens that aren't code: line breaks, comments, indentation, and the encoding, the first
+# token of a file read as bytes.
 PYTHON_NOT_CODE = (tokenize.NL, tokenize.NEWLINE, tokenize.COMMENT, tokenize.INDENT, tokenize.DEDENT, tokenize.ENCODING)
 
 # Python's tokens that end a string literal: a plain one, and since Python 3.12 an f-string, whose
@@ -109,10 +111,11 @@ def blank(out, start, end, filler):
 def mask(text):
     """Blanks the comments and literals of a C source, and returns its comments too.
 
-    Every character of a comment, a string literal or a character literal becomes a space, apart
-    from line breaks, so positions and line numbers stay as they were. It is needed so that the
-    checks can search the code without being misled by what a comment or a text says. It is used
-    on every C file before it is checked, and on every header whose public names are collected.
+    Every character of a comment, and every one between the quotes of a string or character
+    literal, becomes a space, apart from line breaks, so positions and line numbers stay as they
+    were. It is needed so that the checks can search the code without being misled by what a
+    comment or a text says. It is used on every C file before it is checked, and on every header
+    whose public names are collected.
 
     Args:
         text: the whole file, as read.
@@ -153,8 +156,8 @@ def block_lines(comment):
     """Returns the lines of a C /** */ block's text, without its delimiters and leading " * ".
 
     Each line is stripped, so a block's tags and paragraphs can be read without the decoration
-    around them. It is needed by every check of a block's parts. It is used by paragraphs() on
-    every block with a @brief.
+    around them. It is needed to take a block apart into its paragraphs. It is used by paragraphs()
+    on every block with a @brief.
 
     Args:
         comment: the block, from its "/**" to its "*/".
@@ -258,8 +261,8 @@ def starts_section(line):
 
     A section starts with its name and a colon at the start of the line, as "Args:" or
     "Usage: report NAME". It is needed to tell the paragraph after a summary from the sections
-    that follow it. It is used on the third line of every docstring and every bash function's
-    comment, and on each line while a docstring's sections are read.
+    that follow it. It is used by check_summary() on the third line of each docstring and bash
+    comment that needs that paragraph.
 
     Args:
         line: the line, without its comment mark and its indentation.
@@ -306,9 +309,9 @@ def returned(function):
     """Tells whether a Python function returns a value, and whether it yields.
 
     Only the function's own body counts: a function, a class or a lambda defined inside it
-    returns for itself. A bare "return" and "return None" return nothing. It is needed so that a
-    docstring has Returns: or Yields: exactly when the function gives something back. It is used
-    on every function that has a docstring.
+    returns for itself. A bare "return" and "return None" return nothing. It is needed to check
+    that a docstring says what the function gives back, and has no Returns: where it returns
+    nothing. It is used on every function that has a docstring.
 
     Args:
         function: the function's node in the syntax tree.
@@ -335,9 +338,9 @@ def assigned_names(target):
     """Returns the names and attributes an assignment's target assigns to.
 
     A tuple or a list of targets, and a starred one, are taken apart; a subscript assigns to an
-    item, not a name, and gives nothing. It is needed to find the names a module or a class
-    defines, and the attributes a method sets on its object. It is used on every assignment at a
-    module's or a class's top level, and on every assignment in a method.
+    item, not a name, and gives nothing. It is needed to find the names a class's body defines,
+    and the attributes its methods set on their object. It is used by class_attributes() on every
+    assignment in a class's body and in its methods.
 
     Args:
         target: the target's node in the syntax tree.
@@ -545,9 +548,9 @@ class Source:
     """One source file, and the findings in it.
 
     It holds what every language's checks share: the file's text and lines, the findings, and
-    the checks of characters, comment widths, summaries and authors. CSource, PythonSource and
-    BashSource add the rules of their languages. One is made for each file given, then checked
-    once.
+    the checks of characters, the replaced script's names, the replaced words, comment widths,
+    summaries and authors. CSource, PythonSource and BashSource add the rules of their languages.
+    One is made for each file given, then checked once.
 
     Attributes:
         path: the file's path, as given or as found in a folder given.
@@ -1055,7 +1058,8 @@ class CSource(Source):
 
         A comment counts only when it is a /** */ block, and nothing but white space, with at
         most one line break, lies between it and the item. It is needed to find each item's
-        Doxygen comment. It is used on every file-scope item, field and enumerator.
+        Doxygen comment. It is used on every item, field and enumerator that needs a comment of its
+        own.
 
         Args:
             position: the position where the item starts.
@@ -1083,8 +1087,9 @@ class CSource(Source):
 
         Yields:
             A tuple (position, kind, text, body_start, body_end): where the item starts;
-            "directive", "declaration", "function", "type" or "initialized"; its text up to its
-            body; and the positions of a type's braces, None for the other kinds.
+            "directive", "declaration", "function", "type" or "initialized"; its text without its
+            braces and what they hold; and the positions of a type's braces, None for the other
+            kinds.
         """
         code = self.code
         n = len(code)
@@ -1388,10 +1393,10 @@ class PythonSource(Source):
         """Checks that a function has its docstring, with its Args: and its result.
 
         The docstring has a summary and a paragraph that says what, why and when; under Args:
-        an entry for each parameter except a method's self or cls, and no other; Returns: when
-        the function returns a value, Yields: when it yields one, and neither otherwise. It is
-        needed so that a caller knows from the docstring alone what the function takes and
-        gives, as a C function's block says it. It is used by check_definitions() on every
+        an entry for each parameter except a method's self or cls, and no other; Yields: when the
+        function yields, or else Returns: when it returns a value; and no Returns: when it returns
+        none. It is needed so that a caller knows from the docstring alone what the function takes
+        and gives, as a C function's block says it. It is used by check_definitions() on every
         function and method.
 
         Args:
@@ -1708,8 +1713,8 @@ class BashSource(Source):
         """Returns the comment on the lines right above a line.
 
         The comment is the run of lines that hold a comment and nothing else, ending on the line
-        right above. It is needed to find the comment of each function and setting. It is used
-        on every function, and on every setting of a PKGBUILD.
+        right above. It is needed to check what a function's comment holds. It is used by
+        check_functions() on every function.
 
         Args:
             number: the line's number, counted from 1.

@@ -4,8 +4,8 @@
 Claude Code runs it, as .claude/settings.json sets up, with the event as JSON on stdin. In the
 shell mode, before every Bash command, it refuses a command that breaks the rules of
 .claude/rules/shell.md: several commands in one call, a variable or a substitution, a loop, a
-here-document, a redirect other than to /dev/null, or a cd away from the project folder. In the
-log mode, it appends a line to build/logs/context.log for every instruction file Claude Code
+here-document, a redirect into a file other than /dev/null, or a cd away from the project folder.
+In the log mode, it appends a line to build/logs/context.log for every instruction file Claude Code
 loads and every file the Read tool reads. It is needed because the user's permission rules match
 a command by its text, and a rule read at a session's start slips when the session moves fast,
 while a hook sees every command; and because what a session loaded and read shows whether the
@@ -14,12 +14,12 @@ instruction file loaded and every Read.
 
 Usage: python3 -I tools/claude_hooks.py shell|log
 
-In the shell mode, a command that breaks a rule gets Claude Code's answer that refuses it on
-stdout, as JSON whose reason has a sentence per rule, which Claude Code shows Claude; any other
-gets nothing. The log mode prints nothing. Both exit with 0, and a wrong mode with 1. The tool
-never refuses by its exit code, as 2 would, because Python also exits with 2 when it can't open
-the script, which would refuse every command; .claude/settings.json turns any failure into 1,
-which Claude Code shows without refusing anything.
+In the shell mode, it answers a command that breaks a rule with JSON on stdout that makes Claude
+Code refuse it, and whose reason, a sentence per rule broken, Claude Code shows Claude; for any
+other command it prints nothing. The log mode prints nothing. Both exit with 0, and a wrong mode
+with 1. The tool never refuses by its exit code, as 2 would, because Python also exits with 2 when
+it can't open the script, which would refuse every command; .claude/settings.json turns any failure
+into 1, which Claude Code shows without refusing anything.
 
 Author: Claude Code (Anthropic)
 Reviewer: Yuriy Dzera
@@ -43,7 +43,7 @@ RULES = {
     "variable": "a variable, an assignment or a substitution ($, backquotes): none; logic that needs one goes in a script in the repository",
     "loop": "a loop: logic that needs one goes in a script in the repository, run as one command",
     "heredoc": "a here-document: the Write tool for a file, and one -m per paragraph for a commit",
-    "redirect": "a redirect into a file: the Write tool for a scratch file; only 2>&1, >&2 and /dev/null are left",
+    "redirect": "a redirect into a file: the Write tool for a scratch file; only 2>&1, >&2 and /dev/null are let through",
     "cd": "a cd: commands run from the project folder and name their files by path, such as git -C",
 }
 
@@ -67,9 +67,9 @@ SEPARATORS = {"|", "||", "&&", ";", "&", "|&", ";;"}
 def broken_rules(command):
     """Returns the rules of .claude/rules/shell.md that a Bash command breaks, by name.
 
-    Reads the command as bash does, its quotes and backslashes included, so that a sign inside a
-    quoted string, such as a pipe in a grep pattern, breaks no rule; then looks at the word that
-    starts each command of a pipe. It is needed so that the shell mode refuses the commands the
+    Reads the command as bash does, its quotes and backslashes included, so that a sign the quotes
+    make plain text, such as a semicolon in a grep pattern, breaks no rule; then looks at the word
+    that starts each command of a pipe. It is needed so that the shell mode refuses the commands the
     rules forbid, and no other. It is used by main() on every Bash command.
 
     Args:
@@ -152,10 +152,11 @@ def log_line(event):
     """Returns the line the log mode writes for one event, or None for an event it doesn't log.
 
     An instruction file loaded gives its path, why it loaded and, for a file loaded on demand,
-    the file whose opening loaded it; a Read gives the file's path, with "part" where only some
-    of its lines were read. Paths in the project folder are written relative to it. It is needed
-    so that a session's log shows everything that entered its context through the brief and the
-    Read tool. It is used by main() in the log mode.
+    the file whose opening loaded it; a Read gives the file's path, with "part" where it asked for
+    only some of its lines. Paths in the project folder are written relative to it. It is needed so
+    that a session's log shows what entered its context through the brief and the Read tool, apart
+    from the skills, which Claude Code loads without either event. It is used by main() in the log
+    mode.
 
     Args:
         event: the event's JSON, as Claude Code sent it, decoded.

@@ -71,9 +71,9 @@ def check_map(files):
     """Returns the findings on the map: files it misses, files it lists that don't exist.
 
     Compares the paths in the first column of the map's table with the files under docs/, except
-    the map itself. It is needed because a session finds a file through the map alone, so a file
-    the map misses is never read, and a file it lists that is gone sends a session to nothing. It
-    is used once per run.
+    the map itself. It is needed because a session looks for a file in the map, so a file the map
+    misses may never be read, and a file it lists that is gone sends a session to nothing. It is
+    used once per run.
 
     Args:
         files: the brief's files, as brief_files() gives them.

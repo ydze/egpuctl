@@ -40,5 +40,5 @@ The top `CMakeLists.txt`, what the whole build shares, and `egpuctl/CMakeLists.t
 - Everything but `main.c` is a static library, `egpuctl_core`, so the tests link the same code the program runs.
 - It holds the sources and headers, `src/texts.h` included, links `egpuctl_build_flags` PRIVATE, and has the PUBLIC compile definitions `_GNU_SOURCE`, `EGPUCTL_VERSION="${PROJECT_VERSION}${EGPUCTL_VERSION_SUFFIX}"` and `EGPUCTL_INTERFACE_VERSION=${EGPUCTL_INTERFACE_VERSION}`.
 - Then `add_executable(egpuctl src/main.c)`, linked with `egpuctl_core` and `egpuctl_build_flags`.
-- libpci comes through pkg-config (`pkg_check_modules(LIBPCI REQUIRED IMPORTED_TARGET libpci)`), linked PRIVATE to `egpuctl_core`, as only `pcie.c` includes its header; CMake still passes it on to the programs, as it does a static library's libraries.
+- libpci comes through pkg-config (`pkg_check_modules(LIBPCI REQUIRED IMPORTED_TARGET libpci)`), linked PRIVATE to `egpuctl_core`, as `pcie.c` is the library's only source that includes its header; CMake still passes it on to the programs, as it does a static library's libraries.
 - `install(TARGETS egpuctl ...)` puts the program in `bin`, its mode spelled out as 0755, which is CMake's default too (S1).

@@ -3,11 +3,11 @@
 #
 # It sets what the whole build shares: exactly C23; the options the presets turn on, for warnings
 # as errors, the analyzers and libFuzzer; the program's version and the interface's; and the
-# warning and hardening flags (S7), which every program links through egpuctl_build_flags. Then
-# it adds the helper, in egpuctl/, and the tests, in tests/. It is needed so that the program, its
-# tests and the package are all built the same way. It is read by every configure: through a
-# preset in CMakePresets.json during development, and without one by makepkg, when
-# packaging/PKGBUILD builds the package.
+# warning and hardening flags (S7), PIE for every target and the rest in egpuctl_build_flags,
+# which every program links. Then it adds the helper, in egpuctl/, and the tests, in tests/. It is
+# needed so that the program, its tests and the package are all built the same way. It is read by
+# every configure: through a preset in CMakePresets.json during development, and without one by
+# makepkg, when packaging/PKGBUILD builds the package.
 #
 # Author: Claude Code (Anthropic)
 # Reviewer: Yuriy Dzera
@@ -28,7 +28,7 @@ set(CMAKE_C_STANDARD_REQUIRED ON)
 # older name for -std=c23.
 set(CMAKE_C_EXTENSIONS OFF)
 
-# compile_commands.json, for clangd (see .clangd) and the analyzers.
+# compile_commands.json, for clangd (see .clangd) and the test hardening (tests/CMakeLists.txt).
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # The names of the folders "cmake --install" puts things in, bin and share/doc/egpuctl, below
@@ -74,8 +74,8 @@ option(EGPUCTL_FUZZ "Build the fuzz targets with libFuzzer (clang only)" OFF)
 # packaging/PKGBUILD reads it from this line.
 set(EGPUCTL_VERSION_SUFFIX "-dev")
 
-# The version of the interface between egpuctl and the tray: command line, JSON lines and state
-# file. The tray refuses to run a helper with another number.
+# The version of the interface between egpuctl and the tray: the command line, the exit codes, the
+# JSON lines and the records. The tray refuses to run a helper with another number.
 set(EGPUCTL_INTERFACE_VERSION 1)
 
 # CMake's check of whether the compiler and the linker can make PIE executables (S7).
@@ -89,7 +89,7 @@ endif()
 # PIE for every executable. Set before any target is created, so each one is linked with -pie.
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
-# Warnings and hardening for every program; each one links this target PRIVATE.
+# Warnings, and all the hardening but PIE, for every program; each one links this target PRIVATE.
 add_library(egpuctl_build_flags INTERFACE)
 # The warnings.
 target_compile_options(egpuctl_build_flags INTERFACE -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wsign-conversion -Wformat=2 -Wvla -Wmissing-prototypes -Wimplicit-fallthrough -Wundef -Wcast-qual -Wwrite-strings)

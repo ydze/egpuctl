@@ -1,10 +1,10 @@
 # clang-tidy's checks for egpuctl: the ones that find bugs, not the ones about style.
 #
 # clang-tidy reads each C source as clang compiles it and reports code that is likely wrong; this
-# file chooses which checks it runs, one per line below, and makes every finding an error. It is
-# needed so that the analyze build and the editor flag the same code. It is read by the analyze
-# preset, which runs clang-tidy on every source as it is built (EGPUCTL_ANALYZE in
-# CMakeLists.txt) and stops at a finding, and by clangd, which shows the findings in the editor.
+# file chooses which checks it runs, a group or a single one per line below, and makes every
+# finding an error. It is needed so that the analyze build and the editor flag the same code. It is
+# read by the analyze preset, which runs clang-tidy on every source as it is built (EGPUCTL_ANALYZE
+# in CMakeLists.txt) and stops at a finding, and by clangd, which shows the findings in the editor.
 # tests/.clang-tidy takes these checks over for the tests, minus three.
 #
 # Author: Claude Code (Anthropic)

@@ -2,7 +2,7 @@
 #
 # It tells makepkg how to make the package: its name, version and dependencies, how to build the
 # helper, test that build and install it into the package. Only what is committed on master goes
-# into it. It is needed so that pacman tracks every file the programs install, and
+# into it. It is needed so that pacman tracks every file the package installs, and
 # "pacman -R egpuctl" removes them all (docs/build/pkgbuild.md). makepkg reads it when
 # ./tools/package.sh runs makepkg on a copy of it in build/package, which installs nothing and
 # checks the package it made; the user then installs that file with the "sudo pacman -U ..." the

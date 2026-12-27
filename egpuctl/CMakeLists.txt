@@ -3,8 +3,8 @@
 #
 # It builds everything but main() into a static library, egpuctl_core, and the program from
 # main.c and that library, so that the tests link the very code the program runs. It needs
-# libpci, found through pkg-config, and takes the warning and hardening flags from
-# egpuctl_build_flags, in the top CMakeLists.txt. It is read by every configure, which the top
+# libpci, found through pkg-config, and takes the warning flags, and the hardening flags but PIE's,
+# from egpuctl_build_flags, in the top CMakeLists.txt. It is read by every configure, which the top
 # CMakeLists.txt passes on to this folder.
 #
 # Author: Claude Code (Anthropic)
@@ -65,8 +65,8 @@ add_library(egpuctl_core STATIC
 )
 # Its headers' folder, for the library and for whatever links it: the program and the tests.
 target_include_directories(egpuctl_core PUBLIC src)
-# libpci and the build flags. PRIVATE: only pcie.c includes libpci's header. The programs still
-# link libpci, as CMake passes a static library's own libraries on.
+# libpci and the build flags. PRIVATE: pcie.c is the library's only source that includes libpci's
+# header. The programs still link libpci, as CMake passes a static library's own libraries on.
 target_link_libraries(egpuctl_core PRIVATE PkgConfig::LIBPCI egpuctl_build_flags)
 
 # The program's version as a C string literal, quotes included, such as "1.0.0-dev".

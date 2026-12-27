@@ -43,7 +43,8 @@ add_test(NAME output COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_D
 # egpuctl as the user and the tray see it: help, version, errors, JSON.
 add_test(NAME cli COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_cli.py $<TARGET_FILE:egpuctl>)
 
-# sysfs.c reading the reference's fake system through the real paths.
+# sysfs.c reading the reference's fake system through the real paths, and the fake modprobe's
+# --show-depends, compared with what the user's computer's modprobe printed.
 add_test(NAME fakesys COMMAND Python3::Interpreter -I -B ${CMAKE_CURRENT_SOURCE_DIR}/check_fakesys.py $<TARGET_FILE:sysfs_driver>)
 
 # Finding the eGPU (egpu.c) on fake systems: the GPU, its functions and the PCI path above it.

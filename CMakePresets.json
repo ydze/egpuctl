@@ -5,11 +5,12 @@
         "A configure preset names a build folder, build/NAME, and the settings it is built with:",
         "dev for development, with warnings as errors; sanitize, dev with AddressSanitizer and",
         "UBSan; analyze, dev with GCC's analyzer and clang-tidy; release, an optimized build; and",
-        "fuzz, the fuzz targets with clang and libFuzzer. The build, test and workflow presets of",
-        "the same name build it, test it, or do all three in one command, as in",
-        "'cmake --workflow --preset dev'. It is needed so that each build is made the same way",
-        "every time. CMake and CTest read it when a command names a preset, as those of",
-        "tools/check.sh, tools/fuzz.sh and the user do; makepkg builds the package without it.",
+        "fuzz, the fuzz targets with clang and libFuzzer. The build presets of the same names",
+        "build them, the test presets test all but analyze and fuzz, and the workflow presets do",
+        "it all in one command, as in 'cmake --workflow --preset dev'. It is needed so that each",
+        "build is made the same way every time. CMake and CTest read it when a command names a",
+        "preset, as those of tools/check.sh, tools/fuzz.sh and the user do; makepkg builds the",
+        "package without it.",
         "A $comment field needs presets version 10, so CMake 3.31 or newer, and can't go among",
         "the cache variables or the environment.",
         "",
@@ -74,7 +75,8 @@
             "$comment": [
                 "The fuzz targets as libFuzzer programs (EGPUCTL_FUZZ), built with clang,",
                 "AddressSanitizer and UBSan, for tools/fuzz.sh. It builds everything, so every",
-                "source is compiled by clang too, with its warnings as errors."
+                "source is compiled by clang too, with its warnings as errors, apart from",
+                "tests/fuzz/replay.c, whose place libFuzzer takes."
             ],
             "name": "fuzz",
             "displayName": "Fuzz targets with clang, libFuzzer, AddressSanitizer and UBSan",

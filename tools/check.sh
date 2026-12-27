@@ -11,8 +11,8 @@
 # The checks, in the order they run:
 #
 #   docs       the documentation comments and the layout of egpuctl/src, tools,
-#              packaging/PKGBUILD, tests (testlib.py and the checks), tests/unit,
-#              tests/fuzz and tests/fakesystem, against .claude/rules/
+#              packaging/PKGBUILD, tests (testlib.py, texts.py and the checks),
+#              tests/unit, tests/fuzz and tests/fakesystem, against .claude/rules/
 #              (tools/check_docs.py)
 #   brief      CLAUDE.md, docs/, .claude/rules and .claude/skills, against the rules of
 #              .claude/rules/docs.md that a program can check (tools/check_brief.py)
@@ -26,8 +26,8 @@
 # Usage: tools/check.sh
 #
 # Each check's whole output goes to build/logs/NAME.log. One line per check appears as it
-# finishes, with the first problems below a failed one, and a last line sums up. Exits with 0
-# when every check passed, 1 otherwise.
+# finishes, those of the three presets in the order above, with the first problems below a failed
+# one, and a last line sums up. Exits with 0 when every check passed, 1 otherwise.
 #
 # Author: Claude Code (Anthropic)
 # Reviewer: Yuriy Dzera
