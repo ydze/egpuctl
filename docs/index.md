@@ -23,7 +23,7 @@ The brief replaces the planning conversations of Oct–Nov 2026 and the original
 | `docs/hardware/egpu-readings.md` | The eGPU path read from the user's computer, with dates: its devices, the iGPU, the driver link, the registers before and after the lock, the unlock's defaults | When a test or a fake models the eGPU, or the user reads its registers |
 | `docs/hardware/program-readings.md` | What nvidia-smi, modprobe and the kernel printed on the user's computer, with dates: status's query, the list of clocks, clock's calls, the driver's softdeps and the block's check | When a fake program or a test's data models one, or the user runs one |
 | `docs/hardware/boot-setup.md` | What the user's computer boots with: egpuctl's files, the GRUB file and menu, why nothing loads the driver at boot, the boot image, what else acts on the eGPU | When a step touches the blocks, the GRUB file or the boot, or something acts on the eGPU besides egpuctl |
-| `docs/state.md` | What exists now: the repository, the helper, its checks and package, the user's computer, the tray, the work in progress | At the start of every step |
+| `docs/state.md` | What exists now: the repository, the helper, its checks and package, the user's computer, the tray | At the start of every step |
 | `docs/plan/next.md` | The work to come, in order; the development steps to come | At the start of every step |
 | `docs/plan/audit.md` | The audit's item in progress: what it looks for, its batches and which are done | When a batch of the audit starts or ends |
 | `docs/plan/tray-steps.md` | The tray's draft step list | At the tray's go-ahead |

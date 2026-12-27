@@ -10,7 +10,7 @@ The package holds the helper alone; the tray's files, and its dependencies, join
 - `build()`: CMake with makepkg's flags alone, which carry Manjaro's own hardening, `CMAKE_BUILD_TYPE=None` as Arch builds CMake packages; egpuctl has no `assert()`, so None and Release differ only in Release's `-O3`.
 - `EGPUCTL_WERROR` is off (C1).
 - On the user's computer makepkg's flags are `-O2 -pipe -fno-plt -fexceptions -Wp,-D_FORTIFY_SOURCE=3 -Wformat -Werror=format-security -fstack-clash-protection -fcf-protection` with frame pointers, LTO (`-flto=auto`), and `-z relro -z now -z pack-relative-relocs` when linking; then makepkg strips the program.
-- `check()`: every test, the harness included, on that build, one at a time as the test presets run them (`ctest --no-tests=error --timeout 300`); a package that fails them isn't built.
+- `check()`: every test, the harness included, on that build, one at a time (`ctest --no-tests=error --timeout 300`); a package that fails them isn't built.
 - `package()`: `cmake --install` into the package, then the license to `/usr/share/licenses/egpuctl`, where Arch keeps a package's MIT license.
 - Its dependencies, the helper's alone: in `docs/build/dependencies.md`.
 - No install script, and no file in `/etc`: the block file stays prepare's (`docs/build/installed.md`).

@@ -11,14 +11,14 @@ Proposed for it, not agreed: what the comments say, and which only repeat the do
 - Not a finding: a sentence that is only plain, or that could be put another way.
 - Fixed in its batch: the user asked for the fixes with the item, so a batch is read, fixed, checked and shown as one change, with no list of findings first.
 - Check names: batch 14 alone took what the tests print, at the user's request; the labels of the harness's runs stayed, as each names its expected file.
-- Left out: `tests/expected/`, as its files hold only what `egpuctl/src/texts.h` prints, and `tests/fakesystem/supported-clocks.csv`, which is numbers.
+- Left out: `tests/expected/`, as its words are those of `egpuctl/src/texts.h`, the simulator, the fake programs and the harness, which batches 1, 9 and 11 cover, and `tests/fakesystem/supported-clocks.csv`, which is numbers.
 - The second reading: each sentence is checked against the code it describes, as about half of what the first missed in batch 1 were wrong facts in clear sentences.
 - Under "Second", a file's name says that it alone is read again so far.
 
 | Batch | What it covers | KB | First | Second |
 | --- | --- | --- | --- | --- |
 | 1 | Printed texts: `texts.h`, `tests/texts.py` | 94 | Yes | Yes |
-| 2 | CLAUDE.md, README.md, `.claude/`; in `docs/`: its own files, `plan/`, `requirements/`, `hardware/`, `interface/` | 111 | Yes | |
+| 2 | CLAUDE.md, README.md, `.claude/`; in `docs/`: its own files, `plan/`, `requirements/`, `hardware/`, `interface/` | 111 | Yes | Yes |
 | 3 | In `docs/`: `helper/`, `commands/`, `build/`, `testing/`, `tray/` | 137 | Yes | |
 | 4 | `lock.*`, `link.*`, `clock.*`, `nvidia.*`, `kmsg.*`, `signals.*`, `runlock.*`, with their unit tests and fuzz targets | 170 | Yes | `lock.c`, `lock.h` |
 | 5 | `pcie.*`, `pcie_regs.h`, `egpu.*`, `sysfs.*`, with theirs and their drivers | 174 | Yes | |

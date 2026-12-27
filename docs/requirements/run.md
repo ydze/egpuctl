@@ -8,7 +8,7 @@ R1 to R5: what every run of egpuctl does, whatever happens around it, and what c
 | R2 | It ignores SIGPIPE: if the tray disappears mid-run, the run finishes and still logs to the journal | Tests |
 | R3 | Ctrl+C and termination signals are held from the first Link Control 2 write until the GPU is checked after the retrain, and while the driver loads until it is checked; and from right before the first change to the end of `clock` and `link --unlock` | Tests |
 | R4 | The journal is synced before the retrain, before loading the driver and at the end, so a reset still leaves a trace | Harness |
-| R5 | Each message goes, in the same words, to the terminal, the journal and, with `--json`, the JSON output | Harness |
+| R5 | Each message goes, in the same words, to the journal and to the terminal, or with `--json` to the JSON output in place of the terminal | Harness |
 
 ## How they are met
 

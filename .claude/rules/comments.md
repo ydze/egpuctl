@@ -36,7 +36,7 @@ The model is the `@details` of `sysfs_path()` in `egpuctl/src/sysfs.h`, with one
 - Place: a comment goes on its own line, above what it explains, never at the end of a line of code.
 - History: a comment holds none; it stays in git.
 - Words: those of the table in `.claude/rules/docs.md`, in names too, such as "plan" and "the reference"; check_docs.py refuses the words they replace.
-- Checks: `tools/check_docs.py` checks only that each block is there; review checks that the answers are in it.
+- Checks: `tools/check_docs.py` checks only that each block is there with its parts; review checks that the answers are in it.
 
 ## The script it replaced
 

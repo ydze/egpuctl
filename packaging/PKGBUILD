@@ -76,10 +76,9 @@ build() {
 
 # Runs every test on the build the package ships.
 #
-# Every test, the comparison harness included, one at a time as the test presets run them; they
-# run egpuctl only on the fake system, inside a namespace of its own. It is needed so that a build
-# that fails a test never becomes a package. makepkg runs it after build(), as tools/package.sh
-# asks for it with --check.
+# Every test, the comparison harness included, one at a time; they run egpuctl only on the fake
+# system, inside a namespace of its own. It is needed so that a build that fails a test never
+# becomes a package. makepkg runs it after build(), as tools/package.sh asks for it with --check.
 check() {
     ctest --test-dir build --output-on-failure --no-tests=error --timeout 300
 }

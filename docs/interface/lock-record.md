@@ -41,7 +41,7 @@ One JSON object on one line, as `json.c` writes it, members in this order, `text
  "port_lnkctl2":4,"gpu_lnkctl2":5}
 ```
 
-- Only an unlock that succeeded writes one, so it has every member but `gen` and `clocks`, and `ok` true; a record with `action` and either of those, or `ok` false, can't be read.
+- Only an unlock that succeeded writes one, so it has every member but `gen` and `clocks`, and `ok` true; a record with `"action":"unlock"` and either of those, or `ok` false, can't be read.
 - `action` may also be `"lock"`, which the lock doesn't write: a record without it is the lock's, so the interface stays 1.
 
 ## Reading it
