@@ -44,8 +44,8 @@ void signals_hold(void);
  * SIGQUIT, in that order, that came and would have stopped egpuctl. A signal egpuctl ignores, as
  * under nohup, or one that was blocked before signals_hold(), wouldn't have stopped it, so it
  * doesn't count. It is needed so that the command decides what becomes of a signal that came:
- * stop with a message before the next part, or finish and drop it. It is used at the points where
- * a command that holds the signals may stop, once a change is complete and checked.
+ * stop with a message before the next part, or finish and drop it. It is used once a change that
+ * must not stop halfway is complete.
  *
  * @return The signal's name, such as "SIGINT"; nullptr if none came, or none is held.
  */

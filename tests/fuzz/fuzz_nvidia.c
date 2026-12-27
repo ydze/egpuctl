@@ -9,10 +9,10 @@
  * program_run() gives what nvidia-smi printed, its NUL bytes dropped and the line breaks at its
  * end removed, whole and cut. It is checked against a reader that splits the lines first, matches
  * each with ^[0-9]+, [0-9]+$ through regex.h, and then picks the lowest memory clock, and the
- * lowest graphics clock with it, in two passes over all the pairs. It is needed because status
- * shows these values, and clock --lock low, which runs as root, locks the GPU's clocks at the pair
- * it picks: an output no test thought of must neither overrun a buffer nor give a pair the GPU
- * doesn't list (C2, C5). It runs in the test fuzz and in tools/fuzz.sh, as fuzz.h says.
+ * lowest graphics clock with it, in two passes over all the pairs. It is needed because status puts
+ * these values in its JSON, and clock --lock low, which runs as root, locks the GPU's clocks at the
+ * pair it picks: an output no test thought of must neither overrun a buffer nor give a pair the
+ * driver doesn't list (C2, C5). It runs in the test fuzz and in tools/fuzz.sh, as fuzz.h says.
  *
  * @see nvidia.h
  *
@@ -88,7 +88,7 @@ int LLVMFuzzerInitialize(int *, char ***)
  *
  * @details The output must be two lines, each of the right cells; then the values it keeps must
  * be the second line's cells, and rebuild that line. After a failure every value must be empty.
- * It is needed because status shows these values. It runs first for each input.
+ * It is needed because status puts these values in its JSON. It runs first for each input.
  *
  * @param[in] output  The input as text.
  */

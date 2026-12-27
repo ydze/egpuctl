@@ -5,12 +5,12 @@
  * @details Takes an exclusive flock() on /run/egpuctl/lock, held until egpuctl exits, however it
  * exits, so it is never left behind; /run is emptied at every boot anyway. A second egpuctl that
  * would change the system stops with busy instead, whether it comes from a terminal or the tray.
- * /run/egpuctl also holds the lock record and the clock record (record.h): the first egpuctl of a
- * boot makes it, and each one makes sure it is a folder of root's that anyone can read, whatever
- * the umask, so the tray can read the records. It is needed so that two runs never write the same
- * registers and files at once. link --lock, link --unlock, clock --lock, clock --unlock, system
- * --prepare and system --restore take it right after the preflight check, before anything else;
- * status and the plans (--plan), which change nothing, don't.
+ * /run/egpuctl also holds the lock record and the clock record (record.h): the first run of a boot
+ * that takes the lock makes it, and each one makes sure it is a folder of root's that anyone can
+ * read, whatever the umask, so the tray can read the records. It is needed so that two runs never
+ * write the same registers and files at once. link --lock, link --unlock, clock --lock, clock
+ * --unlock, system --prepare and system --restore take it right after the preflight check, before
+ * anything else; status and the plans (--plan), which change nothing, don't.
  *
  * @see runlock.c
  *
@@ -38,7 +38,8 @@ constexpr char RUNLOCK_FILE[] = "/run/egpuctl/lock";
  * preflight check.
  *
  * @warning Stops egpuctl with busy if another egpuctl holds the lock, or, after the reason, with
- * "Could not take the run lock" if the folder or the file can't be made.
+ * "Could not take the run lock" if the folder or the file can't be made, opened or given its
+ * permissions, or something else is in the place of either.
  */
 void runlock_take(void);
 

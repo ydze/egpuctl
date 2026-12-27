@@ -64,14 +64,14 @@ void lock_command(const struct args *args);
  * as the device starts out. Its checks are the lock's where they apply: root and lockdown, the
  * run lock (H7), the eGPU, the GPU unbound, the port a switch downstream port unless --force; then
  * it shows the link as it is. From the first change to the end, Ctrl+C and termination signals are
- * held (R3): one that came is a warning, and the unlock finishes. The journal is synced, the target
- * checked again (H1), then the port's Link Control 2 written, then the GPU's: both or neither, as
- * the port gets its old value back where the GPU's can't be written. It doesn't retrain the link,
- * which keeps its speed until it next trains. Once both are written it records the unlock in the
- * lock record, and syncs the journal (R4); an unlock that fails leaves the record as it was. Its
- * plan, link --plan unlock, does every check and shows the two writes, changing nothing. It is
- * needed to take the lock away without a reboot. It is used by main() for link --unlock and link
- * --plan unlock.
+ * held (R3): the unlock finishes, and one that came is a warning, or is dropped without a word
+ * where the unlock fails. The journal is synced, the target checked again (H1), then the port's
+ * Link Control 2 written, then the GPU's: both or neither, as the port gets its old value back
+ * where the GPU's can't be written. It doesn't retrain the link, which keeps its speed until it
+ * next trains. Once both are written it records the unlock in the lock record, and syncs the
+ * journal (R4); an unlock that fails leaves the record as it was. Its plan, link --plan unlock,
+ * does every check and shows the two writes, changing nothing. It is needed to take the lock away
+ * without a reboot. It is used by main() for link --unlock and link --plan unlock.
  *
  * @param[in] args  The command line: --gpu, --force and whether it is a plan.
  *

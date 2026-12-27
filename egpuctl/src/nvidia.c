@@ -6,9 +6,9 @@
  * @details Implements nvidia.h. The query runs nvidia-smi with fixed arguments and a time limit;
  * the readers split what it printed at nvidia-smi's own separators, a comma and a space, and
  * refuse anything else: a cell that is empty, too long or not printable ASCII, a number that
- * doesn't fit, a line too many or too few. Reading strictly is needed because these values are
- * shown, put in JSON and, for clock, written to the GPU through nvidia-smi. It runs in status and
- * in clock --lock low.
+ * doesn't fit, a line too many or too few. Reading strictly is needed because status's values go
+ * into its JSON, and clock locks the GPU's clocks at the pair read. It runs in status and in clock
+ * --lock low.
  *
  * @see nvidia.h
  *

@@ -150,10 +150,10 @@ static bool same_scan(const char *log, size_t length, size_t piece, size_t split
  * find it.
  *
  * @details Feeds a log of up to SMALL bytes in pieces of every size and split at every byte; a
- * longer one in pieces of a few sizes around KMSG_LINE_SIZE, and split within two bytes of each
- * line break. It counts one check, which fails at the first way that doesn't find what it must.
- * It is needed so that each log is one line of the test. It is used through SCAN(), and directly
- * for the long logs.
+ * longer one in pieces of a few sizes, from one byte to the whole log, and split within two bytes
+ * of each line break. It counts one check, which fails at the first way that doesn't find what it
+ * must. It is needed so that each log is one line of the test. It is used through SCAN(), and
+ * directly for the long logs.
  *
  * @param[in] line     The test's line, which a failure names.
  * @param[in] log      The log.
@@ -204,7 +204,7 @@ static constexpr char NVRM[] = "NVRM: loading NVIDIA";
 /** @brief The driver's first message, as it loads. */
 #define LOADING "NVRM: loading NVIDIA UNIX Open Kernel Module for x86_64  610.57.04"
 
-/** @brief A log with lines longer than any record, as make_long_log() writes it. */
+/** @brief A log of two records, the first as long as a check needs; make_long_log() writes it. */
 static char long_log[3 * KMSG_LINE_SIZE];
 
 /**
@@ -274,8 +274,8 @@ int main(void)
     REFUSED("0,0,18446744073709551616,-;x");
     REFUSED("[    5.123456] " LOADING);
 
-    // The first record with the text, in whole seconds as dmesg shows them: without a line break
-    // at the end, anywhere in the message, after a NUL.
+    // The first record with the text, its time in whole seconds, never rounded up: also without a
+    // line break at the end, anywhere in the message, after a NUL.
     SCAN(BOOT "6,2,9512345,-;" LOADING "\n", NVRM, true, 9);
     SCAN(BOOT "6,2,12999999,-;" LOADING "\n", NVRM, true, 12);
     SCAN(BOOT "6,2,999999,-;" LOADING "\n", NVRM, true, 0);

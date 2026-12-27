@@ -38,7 +38,8 @@ static constexpr mode_t LOCK_MODE = 0600;
  *
  * @details Warns first with the reason, in the C library's words, as for any file egpuctl can't
  * write, then stops with "Could not take the run lock". It is needed so that every way taking the
- * lock fails ends the same. It is used for each call in this file that fails.
+ * lock fails ends the same, but for a lock another egpuctl holds, which is busy. It is used for
+ * each call in this file that fails, and where the lock file isn't a regular file.
  *
  * @param[in] path   The folder or file that failed.
  * @param[in] error  The errno of the failure.

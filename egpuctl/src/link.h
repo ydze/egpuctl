@@ -73,7 +73,7 @@ void link_read(const struct egpu *egpu, struct link_state *state);
  *
  * @details First the link's speed and width, with the highest speed of the GPU and of the port;
  * then for the port and the GPU, Link Control 2, ASPM and L1 substates, in pcie.c's words. It is
- * needed so that the user sees every setting the lock changes, before and after. It is used by
+ * needed so that the user sees what the lock changes on this link, before and after. It is used by
  * status, and by link --lock and link --unlock.
  *
  * @param[in] egpu   The eGPU and the port above it.
@@ -92,7 +92,7 @@ void link_show(const struct egpu *egpu, const struct link_state *state);
  * @param[in] egpu  The eGPU and the port above it.
  *
  * @retval true   The GPU answers.
- * @retval false  It doesn't, or the port reports no link.
+ * @retval false  It doesn't, the port reports no link, or the port can't be read.
  */
 [[nodiscard]] bool link_alive(const struct egpu *egpu);
 

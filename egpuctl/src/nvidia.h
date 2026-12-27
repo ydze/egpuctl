@@ -8,7 +8,7 @@
  * list of memory and graphics clocks the driver supports, and finds the lowest memory clock and
  * the lowest graphics clock listed with it. Both readers take only what nvidia-smi prints when all
  * is well, so that an error message, a second GPU or a list cut short is an error, never values
- * acted on. They are needed because status shows these numbers, and clock --lock low
+ * acted on. They are needed because status puts these values in its JSON, and clock --lock low
  * locks the clocks at the lowest pair. They are used by status with the driver loaded, and by
  * clock --lock low.
  *
@@ -46,8 +46,8 @@ enum nvidia_value {
 constexpr size_t NVIDIA_VALUES = NVIDIA_POWER_DRAW + 1;
 
 /**
- * @brief Size of the longest value kept, its NUL included, such as "210 MHz", "9.87 W" or
- * "[Not Supported]".
+ * @brief Room for one value, its NUL included; nvidia-smi's are shorter, such as "210 MHz",
+ * "9.87 W" or "[Not Supported]".
  */
 constexpr size_t NVIDIA_VALUE_SIZE = 32;
 
@@ -78,9 +78,9 @@ struct nvidia_numbers {
  *
  * @details Takes the header line, then exactly one line of values, each line NVIDIA_VALUES cells
  * with ", " between them, and each value printable ASCII that fits NVIDIA_VALUE_SIZE. It is needed
- * so that status shows, and puts in its JSON, only values nvidia-smi printed for one GPU. It is
- * used by status after nvidia_query(), and by the unit tests and the fuzzer, which give it any
- * text.
+ * so that status puts in its JSON only values nvidia-smi printed for one GPU; the lines status
+ * shows are nvidia-smi's own, whatever they are. It is used by status after nvidia_query(), and by
+ * the unit tests and the fuzzer, which give it any text.
  *
  * @param[in]  output   What the query printed, NUL-terminated.
  * @param[out] numbers  Receives the values; empty when it fails.

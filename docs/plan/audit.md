@@ -20,7 +20,7 @@ Proposed for it, not agreed: what the comments say, and which only repeat the do
 | 1 | Printed texts: `texts.h`, `tests/texts.py` | 94 | Yes | Yes |
 | 2 | CLAUDE.md, README.md, `.claude/`; in `docs/`: its own files, `plan/`, `requirements/`, `hardware/`, `interface/` | 111 | Yes | Yes |
 | 3 | In `docs/`: `helper/`, `commands/`, `build/`, `testing/`, `tray/` | 137 | Yes | Yes |
-| 4 | `lock.*`, `link.*`, `clock.*`, `nvidia.*`, `kmsg.*`, `signals.*`, `runlock.*`, with their unit tests and fuzz targets | 170 | Yes | `lock.c`, `lock.h` |
+| 4 | `lock.*`, `link.*`, `clock.*`, `nvidia.*`, `kmsg.*`, `signals.*`, `runlock.*`, with their unit tests and fuzz targets | 170 | Yes | Yes |
 | 5 | `pcie.*`, `pcie_regs.h`, `egpu.*`, `sysfs.*`, with theirs and their drivers | 174 | Yes | |
 | 6 | `record.*`, `json.*`, `output.*`, with theirs and the output driver | 205 | Yes | `record.h` |
 | 7 | `args.*`, `main.c`, `exit_codes.h`, `status.*`, `blocks.*`, `files.*`, `grub.*`, `host.*`, `program.*` | 163 | Yes | |

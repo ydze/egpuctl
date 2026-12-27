@@ -3,10 +3,10 @@
  * @brief The kernel log, read from /dev/kmsg as dmesg reads it.
  *
  * @details Finds the first record in the kernel log whose message holds a text, and tells when it
- * was logged, in whole seconds since boot, as dmesg shows the time in brackets. It is needed so
- * that, when link --lock finds the driver already loaded, its message can say when the driver
- * loaded, from its first message in the log, without running dmesg, grep and sed. It is used for
- * that message alone.
+ * was logged, in whole seconds since boot: the time dmesg shows in brackets, without its decimals.
+ * It is needed so that, when link --lock finds the driver already loaded, its message can say when
+ * the driver loaded, from its first message in the log, without running dmesg, grep and sed. It is
+ * used for that message alone.
  *
  * @par The records
  * /dev/kmsg gives the log one record per read(). A record is a line such as:
@@ -15,10 +15,10 @@
  * @endverbatim
  * Its priority, sequence number, time in microseconds since boot and flags, and on some kernels
  * more fields after another comma; then after the ';' the message, in which the kernel writes
- * every byte that isn't printable as a backslash, an x and two hexadecimal digits. Lines that start
- * with a space follow it, the record's dictionary (" SUBSYSTEM=pci"); they aren't messages. The
- * tests' fake /dev/kmsg is a regular file of such lines, which a read() may split anywhere, so the
- * scanner takes the log in pieces of any size.
+ * every byte that isn't printable, and a backslash too, as a backslash, an x and two hexadecimal
+ * digits. Lines that start with a space follow it, the record's dictionary (" SUBSYSTEM=pci"); they
+ * aren't messages. The tests' fake /dev/kmsg is a regular file of such lines, which a read() may
+ * split anywhere, so the scanner takes the log in pieces of any size.
  *
  * @see kmsg.c
  *
@@ -35,8 +35,9 @@
 /**
  * @brief The longest line kept, with room to spare.
  *
- * @details The kernel's longest record, dictionary included, is 8 KiB (CONSOLE_EXT_LOG_MAX). A
- * longer line is no record, and is passed over.
+ * @details The kernel's longest record, dictionary included, is 2 KiB (PRINTK_MESSAGE_MAX), and was
+ * 8 KiB in older kernels (CONSOLE_EXT_LOG_MAX). A line longer than this is no record, and is passed
+ * over.
  */
 constexpr size_t KMSG_LINE_SIZE = 16384;
 
@@ -128,8 +129,8 @@ void kmsg_scan_end(struct kmsg_scan *scan);
  * boot or later. It is used when link --lock finds the driver already loaded.
  *
  * @param[in]  text     The text to look for, NUL-terminated.
- * @param[out] seconds  Receives when the record was logged, in whole seconds since boot, as dmesg
- *                      shows it; 0 if none was found.
+ * @param[out] seconds  Receives when the record was logged, in whole seconds since boot; 0 if none
+ *                      was found.
  *
  * @retval true   A record holds @p text.
  * @retval false  None does, or the log can't be read.

@@ -199,9 +199,9 @@ static void show_line(char shown[static ARGS_SHOWN_SIZE], const struct program_r
  * @brief For low, reads the driver's list for its lowest pair, into task.lowest.
  *
  * @details Finds the lowest memory clock the driver lists, and the lowest graphics clock it lists
- * with that one. Where nvidia-smi fails, its own words come first, such as its error. It is
- * needed so that low locks only clocks the driver says it supports. It is used by lock_low(),
- * before the changes.
+ * with that one. Where nvidia-smi fails, what it printed on stdout, such as its error, is shown
+ * first. It is needed so that low locks only clocks the driver says it supports. It is used by
+ * lock_low(), before the changes.
  *
  * @warning Stops the command where the list can't be read; reading it changes nothing, so this
  * stops the command as a check does.
@@ -267,7 +267,7 @@ static void read_lowest(void)
  * @details From here on, however the command ends goes into the clock record, and the journal is
  * on the disk first (R4). Then Ctrl+C and the termination signals are held to the end (R3), so the
  * command changes both clocks or neither: one that came is a warning at the end of a command that
- * succeeded, and is dropped where it fails (finish()). It is used right before the first change.
+ * succeeds (finish()), and is dropped where it fails. It is used right before the first change.
  */
 static void begin_changes(void)
 {

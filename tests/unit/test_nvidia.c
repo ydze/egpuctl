@@ -9,10 +9,10 @@
  * values; checks the names the JSON gives the values; then gives nvidia_lowest_clocks() a list as
  * long as the reference's, lists with the lowest pair anywhere, numbers at their limits, lists cut
  * short or empty, and lines it can't read, with where the first one starts. It is needed because
- * status shows these values, and clock --lock low locks the GPU at the pair it picks from the list:
- * a pair read wrong would lock clocks the driver doesn't offer. It runs as CTest's test nvidia; on
- * fake systems, the check status runs the query and the check clock reads the list, and fuzz_nvidia
- * fuzzes both readers.
+ * status puts these values in its JSON, and clock --lock low locks the GPU at the pair it picks
+ * from the list: a pair read wrong would lock clocks the driver doesn't offer. It runs as CTest's
+ * test nvidia; on fake systems, the check status runs the query and the check clock reads the list,
+ * and fuzz_nvidia fuzzes both readers.
  *
  * @see nvidia.h
  *
