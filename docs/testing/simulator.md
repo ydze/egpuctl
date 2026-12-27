@@ -11,7 +11,7 @@ Not chosen: a register layer in egpuctl for the tests to replace, which would be
 ## What it serves
 
 - The fake /sys/devices/pci0000:00, through FUSE, mounted over that path inside the namespace, so egpuctl's reads and writes of the registers, through libpci, and of power/control go through it; every other file there is served as the fake system has it.
-- A register keeps only the bits software may change: Retrain Link reads 0, Link Status and the L1 PM Substates Capabilities register can't be written.
+- A register keeps only the bits software may change: Retrain Link reads 0, the L1 PM Substates Capabilities register can't be written, nor Link Status, but for its two bandwidth bits, which writing a 1 clears.
 
 ## What the hardware does
 

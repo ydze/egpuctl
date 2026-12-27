@@ -38,7 +38,7 @@ model with what modprobe printed there.
 Usage: kmod.py ROOT [MODULE]
 
 Prints what modprobe prints, on stdout and stderr, and exits with its exit code: 0, or 1 for a
-module the user's computer doesn't have.
+module that isn't in MODULES, which it reports as modprobe does one it can't find.
 
 Author: Claude Code (Anthropic)
 Reviewer: Yuriy Dzera
@@ -56,7 +56,7 @@ FOLDERS = ("etc/modprobe.d", "run/modprobe.d", "usr/local/lib/modprobe.d", "usr/
 # The module folder, from the fake system's root: modules.softdep is there.
 MODULE_FOLDER = f"usr/lib/modules/{KERNEL}"
 
-# The modules nvidia_drm needs besides nvidia's own, in the order they load.
+# The modules nvidia_drm needs besides the NVIDIA driver's own, in the order they load.
 DRM_HELPERS = ("wmi", "video", "cec", "drm_display_helper", "ttm", "drm_ttm_helper")
 
 # Each module the user's computer has that the lock's modules lead to: name -> (its file in the
@@ -72,7 +72,8 @@ MODULES = {
     "drm_display_helper": ("kernel/drivers/gpu/drm/display/drm_display_helper.ko.zst", ()),
     "ttm": ("kernel/drivers/gpu/drm/ttm/ttm.ko.zst", ()),
     "drm_ttm_helper": ("kernel/drivers/gpu/drm/drm_ttm_helper.ko.zst", ()),
-    # nvidia.ko's softdeps (modules.softdep on the user's computer)
+    # What nvidia.ko's softdeps lead to (modules.softdep on the user's computer), and gf128mul,
+    # which aesni_intel needs
     "ecdh_generic": (None, ()),
     "ecdsa_generic": (None, ()),
     "hmac": (None, ()),
@@ -280,11 +281,12 @@ class Probe:
     """The list of modules --show-depends prints for one module, as kmod builds it.
 
     It follows kmod_module_probe_insert_module(): the module's dependencies, each with its
-    softdeps, then the module with its own, each module visited once.
+    softdeps, then the module with its own. The module asked for and each softdep are visited
+    once; a dependency is listed again for each module that needs it.
 
     Attributes:
         config: the configuration, a Config.
-        visited: the modules visited so far.
+        visited: the modules probe_list() has visited so far.
         ignorecmd: whether each module in the list has softdeps, so that its install line is
             skipped: module -> bool.
         list: the modules, in the order they load.
@@ -301,7 +303,7 @@ class Probe:
         self.config, self.visited, self.ignorecmd, self.list = config, set(), {}, []
 
     def probe_list(self, module):
-        """Adds a module and what it needs to the list, unless it is there already.
+        """Adds a module and what it needs to the list, unless it was visited already.
 
         __kmod_module_get_probe_list(): each dependency with its softdeps, then the module with
         its own. It is needed to list the modules in the order modprobe loads them. It runs for
@@ -321,8 +323,8 @@ class Probe:
         """Adds a module to the list, with its pre softdeps before it and its post ones after.
 
         __kmod_module_fill_softdep(); a module with softdeps has its install line skipped. It
-        is needed because modprobe loads a module's softdeps around it. It runs for the module
-        asked for and each of its dependencies.
+        is needed because modprobe loads a module's softdeps around it. It runs for each module
+        probe_list() visits and each of its dependencies.
 
         Args:
             module: the module's name.
@@ -339,10 +341,10 @@ class Probe:
 def show_depends(root, module):
     """Works out what modprobe --show-depends prints for a module on the fake system.
 
-    Each module in the list as print_action() prints it, or modprobe's error for a module the user's
-    computer doesn't have. It is needed as the fake modprobe's answer, and the test fakesys
-    compares it with what the user's computer's modprobe printed. It runs once for each
-    --show-depends.
+    Each module in the list as print_action() prints it, or, for a module that isn't in MODULES,
+    modprobe's error for one it can't find. It is needed as the fake modprobe's answer, and the
+    test fakesys compares it with what the user's computer's modprobe printed. It runs once for
+    each --show-depends.
 
     Args:
         root: the fake system's root.

@@ -24,7 +24,7 @@ Proposed for it, not agreed: what the comments say, and which only repeat the do
 | 6 | `record.*`, `json.*`, `output.*`, with theirs and the output driver | 205 | Yes | Yes |
 | 7 | `args.*`, `main.c`, `exit_codes.h`, `status.*`, `blocks.*`, `files.*`, `grub.*`, `host.*`, `program.*` | 163 | Yes | Yes |
 | 8 | The unit tests and fuzz targets of batch 7, and the rest of `tests/unit/` and `tests/fuzz/` | 186 | Yes | Yes |
-| 9 | `tests/fakesystem/`, `tests/testlib.py` | 141 | Yes | |
+| 9 | `tests/fakesystem/`, `tests/testlib.py` | 141 | Yes | Yes |
 | 10 | `check_lock.py`, `check_unlock.py` | 172 | Yes | |
 | 11 | `check_harness.py`, `check_status.py`, `check_clock.py` | 175 | Yes | |
 | 12 | The other checks in `tests/` | 178 | Yes | |

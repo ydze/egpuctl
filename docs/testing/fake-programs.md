@@ -23,7 +23,7 @@ The fakes of the programs egpuctl runs, on every fake system (`docs/testing/fake
 
 ## The tests' own programs
 
-- `stuck.py` is a program stuck in the kernel: it waits on a FUSE file system whose server, in a session of its own, never answers, so no signal ends it until the server lets go, once egpuctl has gone.
+- `stuck.py` is a program stuck in the kernel: it waits on a FUSE file system whose server, in a session of its own, never answers, so no signal ends it until the server lets go, once the program's parent, `program_driver` in egpuctl's place, has gone.
 - It mounts FUSE only inside the test's namespace, and only if the kernel already has it, as the user's computer's does; it never loads a module.
 - `group.py` starts a program in a process group of its own.
 

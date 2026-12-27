@@ -4,19 +4,20 @@ It mounts a FUSE file system on FOLDER and serves it from a process of its own, 
 its own, so the signals egpuctl sends to the program's process group don't reach the server.
 The server answers the kernel's first request, INIT, then takes the next one, this program's
 look-up of a file, and never answers it. The kernel waits for that answer: at first in a way
-any signal ends, but once a signal has come, in a way none ends, so SIGKILL waits too. When
-egpuctl, the program's parent, has gone (or after 60 s, before the kernel would report a hung
-task at 120 s), the server exits. That aborts the file system, and the program dies of the
-SIGKILL that waited. It is needed to check that egpuctl abandons a program it can't end, and
-goes on (R1). A fake program execs it in the test programs (check_programs.py), on the fake
-system only, as root of the test's user namespace.
+any signal ends, but once a signal has come, in a way none ends, so SIGKILL waits too. When the
+program's parent, program_driver in egpuctl's place, has gone (or after 60 s, before the kernel
+would report a hung task at 120 s), the server exits. That aborts the file system, and the program
+dies of the SIGKILL that waited. It is needed to check that egpuctl abandons a program it can't
+end, and goes on (R1). A fake program execs it in the test programs (check_programs.py), on the
+fake system only, as root of the test's user namespace.
 
 It never loads the fuse module: without FUSE in /proc/filesystems it exits at once.
 
 Usage: stuck.py FOLDER
 
-Exits with 3 without FUSE, 4 if the mount fails, and 5 if the look-up comes back, which it
-doesn't while the server runs. Otherwise the SIGKILL ends it.
+Exits with 3 without FUSE, and with 4 if the mount fails. Otherwise the SIGKILL ends it; if none
+came before the server went, the look-up fails, and Python exits with 1. It would exit with 5 only
+if the look-up found the file, which the server never says.
 
 Author: Claude Code (Anthropic)
 Reviewer: Yuriy Dzera
@@ -49,21 +50,21 @@ BUFFER = 1 << 17
 # The mount's flags: no set-user-ID programs, no device files.
 MS_NOSUID, MS_NODEV = 0x2, 0x4
 
-# How long the server waits for egpuctl to go, in seconds: well before the kernel would report
-# a hung task, at 120 s.
+# How long the server waits for the program's parent to go, in seconds: well before the kernel
+# would report a hung task, at 120 s.
 SERVER_LIFETIME = 60
 
 
 def serve(device, parent):
     """Answers INIT, then takes the program's look-up and never answers it.
 
-    It waits until the parent, egpuctl, has gone, or SERVER_LIFETIME has passed, then returns,
-    and its process exits. It is needed so that the program stays stuck in the kernel for as
-    long as egpuctl waits for it. It runs in the server's own process, in a session of its own.
+    It waits until the parent has gone, or SERVER_LIFETIME has passed, then returns, and its
+    process exits. It is needed so that the program stays stuck in the kernel for as long as its
+    parent waits for it. It runs in the server's own process, in a session of its own.
 
     Args:
         device: the open /dev/fuse the file system was mounted with.
-        parent: the process ID of the program's parent, egpuctl.
+        parent: the process ID of the program's parent, program_driver, in egpuctl's place.
     """
     _, opcode, unique = REQUEST.unpack_from(os.read(device, BUFFER))
     if opcode != FUSE_INIT:
@@ -110,7 +111,7 @@ def main():
     # The server's copy is then the only one: once the server exits, the file system aborts.
     os.close(device)
     os.stat(os.path.join(folder, "never"))
-    # Not reached while the server runs
+    # Not reached: once the server goes, the look-up fails
     sys.exit(5)
 
 

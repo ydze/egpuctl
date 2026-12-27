@@ -13,12 +13,14 @@ it, and so do the fuzz targets' seeds and fuzz_pcie.
 Each PCI device has a config file, its configuration space, which egpuctl reads through libpci
 (config_space(), register_at()). Each program in /usr/bin that egpuctl runs has a fake, which
 records its calls (calls()) and does what its test says (add_program()). /run holds the lock record
-and the clock record; /etc/modprobe.d holds the block file, and where a test puts them, the softdep
-file and the driver 620's softdeps, which the fake modprobe's --show-depends reads (kmod.py). The
-other folders prepare and restore change are there too: /etc/default with the GRUB file, and /boot
-with the GRUB menu, which the fake update-grub and grub-mkconfig rebuild; snapshot() tells what is
-in them. /dev/kmsg is the kernel log (set_kernel_log()). hold_run_lock() takes egpuctl's run lock,
-as another egpuctl would hold it, and simulate() has hardware.py play the hardware's part in a run.
+and the clock record, where a test puts them. /etc/modprobe.d holds the block file and, where a
+test puts it, the softdep file; the driver 620's softdeps, where a test puts them, are in
+/usr/lib/modprobe.d and the module folder, under the fake system's root, where the fake modprobe's
+--show-depends alone reads them (kmod.py). The other folders prepare and restore change are there
+too: /etc/default with the GRUB file, and /boot with the GRUB menu, which the fake update-grub and
+grub-mkconfig rebuild; snapshot() tells what is in them. /dev/kmsg is the kernel log
+(set_kernel_log()). hold_run_lock() takes egpuctl's run lock, as another egpuctl would hold it, and
+simulate() has hardware.py play the hardware's part in a run.
 
 Author: Claude Code (Anthropic)
 Reviewer: Yuriy Dzera
@@ -34,7 +36,8 @@ import stat
 # The fake modprobe's --show-depends, kmod.py, next to this file.
 import kmod
 
-# The file run.sh looks for after it has mounted /sys, to know it mounted the fake.
+# The file in /sys that run.sh looks for: before it mounts anything, to know ROOT is a fake system,
+# and once it has mounted /sys, to know it is the fake.
 MARKER = ".egpuctl-fake"
 
 # The folder this file is in, with the rest of the fake system's scripts.
@@ -96,7 +99,7 @@ SOFTDEP = (
     "softdep nvidia_uvm pre:\n"
 )
 
-# The NVIDIA driver 620 brought two softdeps for nvidia to the user's computer (Nov 28, 2026), and
+# With the NVIDIA driver 620, nvidia has two softdeps on the user's computer (Nov 28, 2026), and
 # either makes modprobe skip nvidia's install line: the one in this file, nvidia-utils'
 # /usr/lib/modprobe.d/nvidia-utils.conf, and nvidia.ko's own, which depmod put in modules.softdep
 # (MODULE_SOFTDEP). The fake modprobe's --show-depends reads both (kmod.py); egpuctl reads neither.
@@ -125,7 +128,8 @@ JOURNAL_SOCKET = os.path.join("systemd", "journal", "dev-log")
 # and the message, then the record's dictionary, lines that start with a space. The real one
 # gives one record per read(); the fake is a regular file, which a read() may split anywhere.
 
-# The NVIDIA driver's first message, which link --lock looks for in the kernel log.
+# The NVIDIA driver's first message. Where link --lock finds the driver loaded already, it looks for
+# the start of this message, "NVRM: loading NVIDIA", in the kernel log.
 NVRM = "NVRM: loading NVIDIA UNIX Open Kernel Module for x86_64  610.57.04  Release Build  (builduser@manjaro)  Sat Oct 24 10:00:00 UTC 2026"
 
 # When the driver loads in reference(), in seconds after boot.
@@ -154,7 +158,8 @@ def kernel_log(*records):
     return "".join(lines)
 
 
-# The start of the user's computer's kernel log, as every fake system has it.
+# A few records of a boot, as the user's computer logs them: the kernel log a fake system starts
+# with.
 BOOT_LOG = (
     (0.0, "Linux version 7.2.9-1-MANJARO (builduser@manjaro) (gcc (GCC) 16.2.1) #1 SMP PREEMPT_DYNAMIC"),
     (0.0, f"Command line: {CMDLINE}"),
@@ -228,9 +233,9 @@ GRUB_REBUILD = (
 
 
 def lines(data):
-    """Splits bytes into lines, as sed and awk read them: a last line may have no line break.
+    """Splits bytes into lines, as grep reads them: a last line may have no line break.
 
-    It is needed so that menu() reads the GRUB file as the real tools would. It is used by
+    It is needed so that menu() reads the GRUB file as GRUB_REBUILD's grep does. It is used by
     menu().
 
     Args:
@@ -359,11 +364,12 @@ class Pcie:
     l1ss_supported: int = 0x1f
 
     def registers(self):
-        """Gives the registers egpuctl reads in the device's capabilities, with their values.
+        """Gives the registers in the device's capabilities, with their values.
 
-        A few bits egpuctl ignores are set, as real devices have them. It is needed to build the
-        device's configuration space, and so that a test knows what each register holds. It is
-        used by config_space().
+        They are those egpuctl reads, and L1 PM Substates Capabilities, which it doesn't. A few bits
+        egpuctl ignores are set, as real devices have them. It is needed to build the device's
+        configuration space, and so that a test knows what each register holds. It is used by
+        config_space() and by the tests of what egpuctl reads.
 
         Returns:
             A dict: each register's name in setpci's notation -> a tuple (the capability it
@@ -396,8 +402,8 @@ class Config:
     def __init__(self, size):
         """Makes a configuration space of zeros.
 
-        It is needed before config_space() writes the registers. It is used once for each
-        device.
+        It is needed before config_space() writes the registers. It is used each time that lays
+        out a device.
 
         Args:
             size: its size in bytes.
@@ -422,28 +428,14 @@ class Config:
             raise ValueError(f"{width} bytes at 0x{offset:x} are past the end")
         self.data[offset:offset + width] = value.to_bytes(width, "little")
 
-    def get(self, offset, width):
-        """Reads a register.
-
-        It is needed by the tests that look at a register they laid out. It is used by them.
-
-        Args:
-            offset: the register's offset.
-            width: its width in bytes.
-
-        Returns:
-            Its value.
-        """
-        return int.from_bytes(self.data[offset:offset + width], "little")
-
 
 def config_space(vendor, device, class_, pcie=None, exp_at=EXP_AT, l1pm_at=L1PM_AT):
     """Makes a device's configuration space: the header, and a PCI Express device's capabilities.
 
     A PCI Express device has power management, MSI and PCI Express capabilities, then AER and, if
     it has one, L1 PM Substates, each pointing to the next. It is needed so that egpuctl reads a
-    device's registers as libpci finds them. It is used for each device added, and by the tests
-    that lay out a configuration space of their own.
+    device's registers as libpci finds them. It is used for each device added, each time
+    set_pcie() changes one, and by the tests that lay out a configuration space of their own.
 
     Args:
         vendor: its vendor ID.
@@ -697,9 +689,9 @@ def unlock_record(**changes):
 class FakeSystem:
     """A fake system in a folder, with the block file and the parameters, without PCI devices.
 
-    It starts with the kernel's command line, lockdown off, the start of the user's computer's
-    kernel log, the block file, the GRUB file and its menu, the folders prepare and restore change,
-    and a fake for each program egpuctl runs. A test then adds what it needs, devices (add_device(),
+    It starts with the kernel's command line, lockdown off, a few records of a boot in the kernel
+    log, the block file, the GRUB file and its menu, the folders prepare and restore change, and a
+    fake for each program egpuctl runs. A test then adds what it needs, devices (add_device(),
     reference()), files, records and the fakes' scripts, and runs a program on it through run.sh.
 
     Attributes:
@@ -817,8 +809,8 @@ class FakeSystem:
         """Tells what is in the folders prepare and restore change.
 
         It is needed so that a test can compare them, byte for byte and with their permissions,
-        before and after a run. It is used by the tests of prepare and restore, and of every
-        run that must change none of them.
+        before and after a run. It is used by the tests of prepare and restore, their plans among
+        them, which must change nothing.
 
         Returns:
             A dict: each path, from the fake system's root -> ("file", permissions, bytes),
@@ -1033,8 +1025,9 @@ class FakeSystem:
     def inode(self, address):
         """Gives the inode number of a device's sysfs folder, as egpuctl sees it.
 
-        It is needed because both records keep the GPU's. It is used by the tests that check a
-        record.
+        Where the simulator runs, egpuctl sees the simulator's own number instead (hardware.py). It
+        is needed because both records keep the GPU's. It is used by the tests that write or check
+        a record.
 
         Args:
             address: the device's PCI address.
@@ -1082,7 +1075,7 @@ class FakeSystem:
         """Shows a module as loaded: /sys/module/NAME, with its parameters.
 
         It is needed for the driver's modules and thunderbolt's clx parameter. It is used by
-        reference(), and by the tests of a loaded driver.
+        reference(), and by the harness for a system built without it.
 
         Args:
             name: the module's name.
@@ -1225,7 +1218,7 @@ class FakeSystem:
         """Binds a device to a driver: its driver link, to /sys/bus/pci/drivers/DRIVER.
 
         It is needed because egpuctl reads a device's driver from that link. It is used by
-        add_device() and reference().
+        add_device() and reference(), and by the tests that bind the GPU to another driver.
 
         Args:
             address: the device's PCI address.
@@ -1241,7 +1234,7 @@ class FakeSystem:
 # audio device, and a USB controller (xHCI).
 BRIDGE, VGA, DISPLAY, AUDIO, USB = 0x060400, 0x030000, 0x038000, 0x040300, 0x0c0330
 
-# Their vendor IDs.
+# Their vendor IDs, but for the iGPU's, 0x1002, which is AMD's too.
 AMD, INTEL, NVIDIA = 0x1022, 0x8086, 0x10de
 
 # The reference's eGPU path (sysfs on the user's computer, 2026-11-22): root port 00:01.1, the

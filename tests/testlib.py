@@ -4,8 +4,8 @@ It runs a command on a fake system through run.sh and gives back its exit code, 
 what it sent to the journal and the programs it called; it compares them with what a check
 expects, and prints each check as "ok" or "FAIL", then a last line that sums up. A script with
 many runs can have them go on side by side, and its lines still come out in the script's order.
-It is needed so that every check runs and reports the same way, and none reads the real journal
-or runs a real program. Every tests/check_*.py script imports it.
+It is needed so that every check runs and reports the same way, and none writes to the real journal
+or runs a real system program. Every tests/check_*.py script imports it.
 
 The journal is given as "TAG FACILITY.SEVERITY TEXT" strings, such as "egpuctl user.err FAIL:
 ...", and each program called as a tuple (name, arguments), such as ("journalctl", ["--sync"]).
@@ -208,9 +208,10 @@ def run(command, root=None, stdout=subprocess.PIPE):
     """Runs a command on a fake system, through run.sh, and gives back what it did.
 
     The calls recorded before are forgotten first, so those given back are the command's own. A
-    journal that couldn't be read, or a message that isn't syslog's, shows as a line of its own
-    in the journal, so the check fails on it. It is needed for every run of egpuctl in the
-    checks. It is used by check() and by the checks that compare more than it does.
+    journal that isn't there, or a message that isn't syslog's, shows as a line of its own in the
+    journal, so the check fails on it. It is needed so that the checks start run.sh in one way; the
+    harness, which reads the simulator's timeline too, and the hardening check start it themselves.
+    It is used by check() and by the checks that compare more than it does.
 
     Args:
         command: the command and its arguments.
@@ -283,8 +284,8 @@ def check_json_lines(name, data):
     """Checks that output is egpuctl's JSON lines, each valid and in order.
 
     Every line is one JSON object that starts with "v":1 and its event, with that event's
-    members next, and the result line comes last. It is needed for every run with --json (R5).
-    It is used by the checks of the commands' JSON.
+    members next, and the result line comes last. It is needed for the form that every run with
+    --json must give (R5). It is used by the checks of the commands' JSON.
 
     Args:
         name: the check, as one line.

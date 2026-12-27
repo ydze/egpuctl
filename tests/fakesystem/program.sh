@@ -36,7 +36,7 @@ until mkdir "$calls/$n" 2>/dev/null; do
 done
 call=$calls/$n
 
-# /proc/self is bash itself here: these loops and redirections run without a new process.
+# /proc/self is bash itself here: this loop and these redirections run without a new process.
 while IFS=$'\t' read -r key value; do
     case $key in
         SigBlk: | SigIgn:) printf '%s %s\n' "$key" "$value" ;;

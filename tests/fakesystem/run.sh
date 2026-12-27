@@ -15,9 +15,10 @@
 #
 # Usage: run.sh ROOT OUT COMMAND [ARGS...]
 #
-# If any fake isn't in place, COMMAND doesn't run, and run.sh stops what it had started and
-# exits with 125. Otherwise it exits with COMMAND's exit code. Its scratch folder, for the
-# journal's socket, goes in /tmp (in $TMPDIR, if set).
+# If any fake isn't in place, or the simulator doesn't start, COMMAND doesn't run, and run.sh stops
+# what it had started and exits with 125; where unshare can't make the namespaces, it exits with 1.
+# Otherwise it exits with COMMAND's exit code. Its scratch folder, for the journal's socket and the
+# simulator's sign that it serves, goes in /tmp (in $TMPDIR, if set).
 #
 # Author: Claude Code (Anthropic)
 # Reviewer: Yuriy Dzera
@@ -53,7 +54,7 @@ unshare --map-root-user --mount bash -uo pipefail -c '
     #
     # It is needed because nothing may run on a system whose fakes may not all be in place: a
     # path that is not the fake is the real one. It is used for each mount, and each check of a
-    # fake in place, that fails.
+    # fake in place, that fails, and where the simulator does not start.
     #
     # Usage: fail REASON
     #   REASON  what is wrong, after "run.sh: "
@@ -76,8 +77,8 @@ unshare --map-root-user --mount bash -uo pipefail -c '
         mount --bind "$fake" "/usr/bin/${fake##*/}" || fail "can'\''t mount the fake ${fake##*/}"
     done
 
-    # Make sure every fake really is in place before anything runs: the same file system and
-    # the same inode.
+    # Make sure every fake really is in place before COMMAND runs: the same file system and the
+    # same inode.
     [[ $(stat -Lc %d:%i /dev/log) == "$(stat -c %d:%i "$work/log.sock")" ]] || fail "/dev/log isn'\''t ours"
     for folder in "${folders[@]}"; do
         [[ $(stat -c %d:%i "/$folder") == "$(stat -c %d:%i "$root/$folder")" ]] || fail "/$folder isn'\''t the fake"

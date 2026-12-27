@@ -2,17 +2,17 @@
 
 It serves the fake /sys/devices/pci0000:00 through FUSE, mounted over that real path, and plays
 the hardware's part behind it: whatever reads or writes a device's registers or its
-power/control there talks to it, egpuctl through libpci and the tests alike, and every other
-file there is served as the fake system has it. It is needed because the harness checks what
-egpuctl does to the hardware, and a plain file keeps whatever is written to it, where a register
-keeps only some bits, and a retrain changes the link. run.sh starts it inside the
-test's namespace once the fakes are mounted, when the fake system has ROOT/hardware.json, the
-scenario (FakeSystem.simulate() in fakesys.py), and stops it once its command has ended.
+power/control there, as egpuctl does, talks to it, and every other file there is served as the
+fake system has it. It is needed because the harness checks what egpuctl does to the hardware,
+and a plain file keeps whatever is written to it, where a register keeps only some bits, and a
+retrain changes the link. run.sh starts it inside the test's namespace once the fakes are mounted,
+when the fake system has ROOT/hardware.json, the scenario (FakeSystem.simulate() in fakesys.py),
+and stops it once its command has ended.
 
 As the hardware would:
-  - A register keeps only the bits software may change. Retrain Link reads as 0; Link Status
-    and the L1 PM Substates Capabilities register can't be written; power/control takes "on"
-    or "auto".
+  - A register keeps only the bits software may change. Retrain Link reads as 0; the L1 PM
+    Substates Capabilities register can't be written, nor Link Status, but for its two bandwidth
+    bits, which writing a 1 clears; power/control takes "on" or "auto".
   - Retrain Link on a root or downstream port retrains its link: both ends then show the lowest
     of the port's target speed and each end's highest speed. Or, as the scenario says, the
     link stays at the speed it had (the hardware ignores the lock), keeps training, or goes
@@ -20,10 +20,10 @@ As the hardware would:
   - The kernel can refuse a device's writes: an I/O error.
   - A box that drops off the bus and comes back has new sysfs folders, so new inode numbers,
     and its devices' registers and power/control as they start out.
-  - When the NVIDIA driver loads (the fake modprobe says so), the driver may change registers.
-    If the link isn't locked then, Link Control 2 of the port or the GPU allowing autonomous
-    speed changes, the computer would reset once rendering starts: a hazard. The link is
-    looked at again at the end, if the driver loaded.
+  - When the NVIDIA driver loads (the fake modprobe says so), the driver may change registers or
+    retrain the link, and the link may go down. If the link isn't locked then, Link Control 2 of
+    the port or the GPU allowing autonomous speed changes, the computer would reset once
+    rendering starts: a hazard. The link is looked at again at the end, if the driver loaded.
 Each write, each call of a fake program (program.sh reports it) and each hardware event goes
 to /dev/log as a marker between the program's own messages: a datagram of \\x01 and a JSON
 object. So the test sees one timeline of what the program said, ran and wrote, in order.
@@ -38,8 +38,9 @@ fields, and is read once the fake closes it:
 Usage: hardware.py ROOT WORK
 
 ROOT is the fake system's root, WORK run.sh's scratch folder, where WORK/hardware.ready shows
-that it serves. On SIGTERM it checks the lock once more, writes ROOT/hardware.out.json, the
-inode numbers the device folders have, and ends. Its own errors go to ROOT/hardware.err.
+that it serves. On SIGTERM it checks the lock once more if the driver loaded, writes
+ROOT/hardware.out.json, the inode numbers the device folders had at the start and have now, and
+ends. Its own errors go to ROOT/hardware.err.
 
 Author: Claude Code (Anthropic)
 Reviewer: Yuriy Dzera
@@ -296,7 +297,7 @@ class Device:
         if self.exp is not None:
             # Device Control
             self.allow(self.exp + 0x08, 2, 0xffff)
-            # All of Link Control but Retrain Link, which reads as 0
+            # Link Control's low 12 bits but Retrain Link, which reads as 0
             self.allow(self.exp + LINK_CONTROL, 2, 0x0fdf)
             self.allow(self.exp + LINK_STATUS, 2, 0xc000, rw1c=True)
             # Device Control 2
@@ -461,10 +462,11 @@ class Simulator:
         work: run.sh's scratch folder.
         served: the fake system's folder that MOUNT serves.
         scenario: the scenario, from ROOT/hardware.json.
-        devices: each device, by its folder from the served root, in address order.
+        devices: each device, by its folder from the served root: a port, then all that is below
+            it, then the next port.
         by_address: each device, by its PCI address.
-        inodes: the inode number of each path, from the served root, the same for the same
-            tree run after run, as the lock record keeps one.
+        inodes: the inode number of each path, from the served root, before the box comes back;
+            the same for the same tree run after run, as the lock record keeps one.
         box: the folder of the box's upstream port, or None without a box.
         epoch: how many times the box has come back.
         nodes: the path of each node the kernel knows, by its node number.
@@ -529,7 +531,7 @@ class Simulator:
 
         A marker is a datagram to /dev/log of \\x01 and the event as JSON. It is needed so that
         the test sees what the program wrote and what the hardware did among its messages, in
-        order. It is used for each write, call, hardware event and hazard.
+        order. It is used for each write, call, hardware event, hazard and trouble.
 
         Args:
             **event: the event's members.
@@ -543,8 +545,8 @@ class Simulator:
         """Gives a path's inode number, new for a box that came back.
 
         A path not seen yet gets the next number. It is needed because egpuctl tells a box that
-        came back by its folder's new inode number (H1). It is used for each look-up and each
-        folder's entry.
+        came back by the new inode number of the GPU's folder (H1). It is used for each look-up,
+        each folder's entry and the report at the end.
 
         Args:
             path: the path, from the served root.
@@ -936,12 +938,13 @@ class Simulator:
     def retrain(self, port):
         """Retrains the link below a port, as the scenario's "retrain" says.
 
-        "trains" (the default): after "training_ms" of training, both ends show the lowest of
-        the port's target speed, each end's highest speed and the scenario's "train_at"; "dies":
-        the link goes down; "stuck": it trains for good; any other, such as "ignores": it stays
-        at the speed it had, as if the hardware ignored the lock. It is needed because the lock
-        takes effect only through the retrain. It is used for each write of Retrain Link on a
-        root or downstream port.
+        "trains" (the default): both ends show the lowest of the port's target speed, each end's
+        highest speed and the scenario's "train_at"; "dies": the link goes down; "stuck": it
+        trains for good; any other, such as "ignores": it stays at the speed it had, as if the
+        hardware ignored the lock. A link that trains or stays shows its speed at once, while Link
+        Training reads as set for "training_ms". It is needed because the lock takes effect only
+        through the retrain. It is used for each write of Retrain Link on a root or downstream
+        port.
 
         Args:
             port: the port.
@@ -1041,7 +1044,7 @@ class Simulator:
         default; and "do": "replug", "die", "refuse" its "device", or "signal" the program with
         its "signal", as Ctrl+C sends it. Each is done once. It is needed for the scenarios
         where something happens during the run, such as the box coming back. It is used after
-        each write, call and driver load.
+        each call, each driver load and each write of a register that isn't refused.
 
         Args:
             kind: what happened: "write", "call" or "driver".
