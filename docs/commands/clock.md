@@ -48,7 +48,7 @@ Then the failure, `TXT_CLOCK_LOCK_UNDONE`, or where a reset failed too `TXT_CLOC
 ## Held signals (R3)
 
 - At the user's request, so the both-or-neither rule holds: without the hold, Ctrl+C between `-lmc` and `-lgc` could leave the memory clock locked alone.
-- Ctrl+C and the termination signals are held from right before the first change, after the journal's sync, to the end, as for the unlock (`signals.c`).
+- Ctrl+C and the termination signals are held from right before the first change, after the journal's sync, to the end (`signals.c`); the unlock holds them from before its sync.
 - Where a change fails, both clocks go back as they always do, the command ends with that failure, and the signal is dropped.
 - Before that sync, while `low` reads the driver's list, Ctrl+C ends `clock` at once and leaves no record, as nothing has changed.
 

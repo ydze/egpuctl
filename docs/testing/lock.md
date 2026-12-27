@@ -9,7 +9,7 @@ Its cases that lock are in `docs/testing/lock-cases.md`.
 - Byte for byte: stdout, stderr, journal, programs called and every file of the fake system afterwards, the run lock's and the lock record's included; the record's time and uptime must lie within the run.
 - Its messages and step titles come from texts.py; its writes in setpci's notation, waits, modules and modprobe's parameter are constants of the test, with egpuctl's commands and its nvidia-smi calls.
 - Each case's output, the programs it calls and the files it changes are worked out from the fake registers by the lock's rules, written again in Python (`model_run()`).
-- That model is checked against the reference's run written out by hand: 3 bytes, 12 power/control writes, 13 programs called, the lines of steps 4 and 5, and the lock record.
+- That model is checked against the reference's run written out by hand: 3 bytes, 12 power/control writes, 17 programs called, the lines of steps 4 and 5, and the lock record.
 - The fake modprobe loads nothing unless a case says so, so a case about steps 1 to 3 stops at step 4 with `driver-load-failed`, without step 4's waits.
 - Where it loads the modules, their folders appear in `/sys/module`, and as nvidia loads it acts as the driver might.
 
@@ -17,7 +17,7 @@ Its cases that lock are in `docs/testing/lock-cases.md`.
 
 - The command line; not root and lockdown; udevadm missing or failing.
 - The driver loaded, with three of its four explanations (the fourth is below), and its time from the kernel log in eight forms (none, an empty log, the text in a dictionary line or in a line that isn't a record, two records, a caller field, no last line break, a FIFO).
-- No box, several GPUs and `--gpu`; a GPU bound to a driver, with control codes in its name; the port all ones, or a root port, and `--force`; CLx and the block file; GEN above the link's speed.
+- No box, several GPUs and `--gpu`; a GPU bound to a driver, with control codes in its name; the port all ones, or a root port, and `--force`; CLx and the block file; GEN above what the link supports.
 - H1 before the first write: a GPU whose config space doesn't say NVIDIA, which nothing is written to.
 - Without `--plan`, all five steps, the run lock and the lock record.
 

@@ -7,8 +7,9 @@ Part 1, practices (`docs/plan/next.md`), one item at a time; the first is Englis
 - Looks for: sentences that are unclear or wrong, in what egpuctl prints, in the docs and in the comments; a wrong fact found on the way counts too.
 - Not a finding: a sentence that is only plain, or that could be put another way.
 - Fixed in its batch: the user asked for the fixes with the item, so a batch is read, fixed, checked and shown as one change, with no list of findings first.
-- Found often, so looked for in the batches left: "but for a plan" (except for one), "hasn't the parameters", "a link, say", "as ever", "a line break more" (an extra one), "its speed" where it can be the GPU's or the link's, "last word" (the last thing a run does), "one more" (a byte longer), "or else" at a sentence's end (or something else), "each of its own size" (allocated at exactly its size).
+- Found often, so looked for in the batches left: "but for a plan" (except for one), "hasn't the parameters", "a link, say", "as ever", "a line break more" (an extra one), "its speed" where it can be the GPU's or the link's, "last word" (the last thing a run does), "one more" (a byte longer), "or else" at a sentence's end (or something else), "each of its own size" (allocated at exactly its size), "root's and readable by all" (a file that all can read and only root can write), "as they are by default, since an ignored one is inherited" (signals set to their defaults).
 - Out of date in some comments, so looked for too: the check `run`, now `lock`, and `status` as a reader of the kernel log, which only `link --lock` reads.
+- Check names: batches 1 to 13 leave what the tests print as it is, and batch 14 takes it, at the user's request; found so far: "as ever" in `check_lock.py`, `check_unlock.py`, `check_status.py`, `check_clock.py` and `check_blocks.py`, "power states but D0" in `check_lock.py` and `check_harness.py`, and the wrong "held from the first change to the end" in `check_unlock.py`, as the unlock holds the signals from before the sync; in `check_clock.py` the same words are right.
 - Left out: `tests/expected/`, as its files hold only what `egpuctl/src/texts.h` prints, and `tests/fakesystem/supported-clocks.csv`, which is numbers.
 
 | Batch | What it covers | KB | Done |
@@ -22,7 +23,8 @@ Part 1, practices (`docs/plan/next.md`), one item at a time; the first is Englis
 | 7 | `args.*`, `main.c`, `exit_codes.h`, `status.*`, `blocks.*`, `files.*`, `grub.*`, `host.*`, `program.*` | 163 | Yes |
 | 8 | The unit tests and fuzz targets of batch 7, and the rest of `tests/unit/` and `tests/fuzz/` | 186 | Yes |
 | 9 | `tests/fakesystem/`, `tests/testlib.py` | 141 | Yes |
-| 10 | `check_lock.py`, `check_unlock.py` | 172 | |
+| 10 | `check_lock.py`, `check_unlock.py` | 172 | Yes |
 | 11 | `check_harness.py`, `check_status.py`, `check_clock.py` | 175 | |
 | 12 | The other checks in `tests/` | 178 | |
 | 13 | `tools/`, `packaging/`, the CMake files, the settings files | 151 | |
+| 14 | The names of the checks and the headings that every test in `tests/` prints | | |

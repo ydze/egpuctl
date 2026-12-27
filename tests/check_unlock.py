@@ -4,18 +4,18 @@
 mask, 002f, the target at each device's own Max Link Speed, and hardware autonomous speed changes
 allowed. It runs on fake systems, on the terminal and with --json, and stdout, stderr, the
 journal and the programs called are compared byte for byte. Afterwards every file of the fake
-system must be as it was, but for the run lock, the two config files where the unlock wrote
+system must be as it was, except for the run lock, the two config files where the unlock wrote
 them, and the lock record in /run/egpuctl, whose members are compared too. It is needed because
 the unlock writes the link's registers as root, where a write at the wrong moment resets the
 computer, so it must refuse whenever the driver could be at work, write both ends or neither, and
 change nothing when a check fails. It runs as CTest's test unlock, in every build.
 
 The scenarios: the preflight; the checks, which change nothing: a driver at work on the GPU, the
-eGPU, the port, the Max Link Speeds; the unlock on the reference, locked, unlocked and with its link
-below full speed, over a lock's record; its plan; writes that fail, both ends or neither; the
-target checked again after the sync (H1); Ctrl+C and termination signals held from the first
-change to the end (R3); the run lock (H7), which a plan doesn't take; and a lock record that
-can't be written.
+eGPU, the port, the Max Link Speeds; the unlock on the reference: locked, not locked, with its link
+below full speed, and over a lock's record; its plan; writes that fail, both ends or neither; the
+target checked again after the sync (H1); Ctrl+C and termination signals held from before that
+sync to the end (R3); the run lock (H7), which a plan doesn't take; and a lock record that can't
+be written.
 
 Usage: check_unlock.py EGPUCTL
 
@@ -55,7 +55,7 @@ SYNC = [("journalctl", ["--sync"]), ("sync", [])]
 # The lock record's path, which the unlock's record replaces.
 RECORD_FILE = "/run/egpuctl/state.json"
 
-# Runs egpuctl as the user, not root.
+# Runs egpuctl as a user other than root, inside the test's namespace.
 AS_USER = ("/usr/bin/unshare", "--map-user=1000", "--map-group=1000")
 
 # The registers of ASPM (Link Control), Link Status and Link Capabilities, by setpci's names.
@@ -64,8 +64,8 @@ ASPM, LINK_STATUS, LINK_CAPABILITIES = "CAP_EXP+10.w", "CAP_EXP+12.w", "CAP_EXP+
 # Link Control 2 and L1 PM Substates Control 1, by setpci's names.
 LNKCTL2, L1SS = "CAP_EXP+30.w", "ECAP_L1PM+08.l"
 
-# The bits of Link Control 2 the lock writes, and the unlock too: the target and autonomous
-# speed changes.
+# The bits of Link Control 2 that the lock writes, and the unlock too: the target speed, and
+# whether autonomous speed changes are off.
 LOCK_MASK = 0x002f
 
 # The result of the unlock on the reference.
@@ -137,7 +137,7 @@ UNDONE = ("write-failed", texts.UNLOCK_UNDONE.format(gpu=GPU, port=PORT))
 
 
 def held(name):
-    """Gives the warning after an unlock during which a signal came, held (R3).
+    """Gives the warning for a signal that came during the unlock, which held it (R3).
 
     It is needed for the checks of R3. It is used for SIGINT and SIGTERM.
 
@@ -387,7 +387,7 @@ def speed(gen):
 
 
 def state_lines(system, path=REFERENCE, lnkctl2=None):
-    """Gives show_state()'s lines for a fake system as it is, but for Link Control 2 where given.
+    """Gives show_state()'s lines for a fake system as it is, except Link Control 2 where given.
 
     It is needed for the lines the unlock shows before it writes, and after. It is used by
     before() and unlocking().
@@ -505,11 +505,11 @@ def unlock_plan(system, path=REFERENCE):
 # ---- the fake system
 
 def reference(locked=True, **changes):
-    """Gives a builder of the reference, by default locked as link --lock leaves it.
+    """Gives a builder of the reference, by default with its link locked and no driver loaded.
 
-    That is before the driver loads: link --unlock is for a link locked in a boot where the driver
-    didn't load after it, as the unlock refuses while the driver could be at work. It is needed as
-    the system the unlock runs on. It is used for nearly every scenario.
+    A link --lock that stops before loading the driver leaves it so, and that is what link
+    --unlock is for: it refuses once the driver is loaded. It is needed as the system the unlock
+    runs on. It is used for nearly every scenario.
 
     Args:
         locked: whether the link is locked.
@@ -560,9 +560,8 @@ def then(build, *changes):
 def at_sync(script):
     """Gives a fake journalctl that runs a script at each journalctl --sync, while egpuctl waits.
 
-    The first sync is the one right before the writes (R4), then come the next ones. It is
-    needed to change the system, or send a signal, at that moment. It is used for the checks of
-    H1 and R3.
+    The first sync is the one right before the writes (R4). It is needed to change the system, or
+    send a signal, at that moment. It is used for the checks of H1 and R3.
 
     Args:
         script: bash code.
@@ -590,8 +589,8 @@ def config_file(address):
 def read_only(*addresses):
     """Gives a command prefix that mounts the config files of devices read-only, then runs egpuctl.
 
-    A config file is then read as ever, but a write to it fails, as one the kernel refuses. It
-    is needed for the writes that fail. It is used for each of them.
+    A config file then reads as usual, but a write to it fails, like one the kernel refuses. It is
+    needed for the writes that fail. It is used for each of them.
 
     Args:
         *addresses: the devices' addresses.
@@ -639,9 +638,9 @@ def everything(system):
 def lock_files(system):
     """Gives the run lock's files as egpuctl leaves them, in everything()'s form.
 
-    They are its folder, root's and readable by all, with the lock file in it, empty and root's
-    alone. It is needed because the unlock takes the run lock, and leaves its file (H7). It is
-    used for every run that takes it.
+    They are its folder, which all can read and only root can write, and the lock file in it,
+    empty and open to root alone. It is needed because the unlock takes the run lock, and leaves
+    its file (H7). It is used for every run that takes it.
 
     Args:
         system: the FakeSystem.
@@ -660,7 +659,7 @@ def unlocked_files(system, path=REFERENCE):
     """Gives the config files of the port and the GPU as the unlock leaves them.
 
     It is needed to show that the unlock writes Link Control 2 and nothing else. It is used for
-    every unlock that writes.
+    every unlock that changes them.
 
     Args:
         system: the FakeSystem, before the unlock.
@@ -683,14 +682,15 @@ def unlocked_files(system, path=REFERENCE):
 def record_state(got, want, started, ended):
     """Gives the state the lock record's file must be in, in everything()'s form.
 
-    It is root's and readable by all, and one line with the members in egpuctl's order, and a
-    time and an uptime of the command, taken from the file where they lie between its start and
-    its end. It is needed because the time and the uptime differ from run to run, while every
-    other byte must be egpuctl's. It is used after every run that writes the record.
+    It must be a regular file that all can read and only root can write. It holds one line, with
+    the members in egpuctl's order. The time and the uptime are the file's own where they lie
+    between the run's start and its end; one that doesn't is -1 here, so the state given doesn't
+    match the file's. It is needed because those two differ from run to run, while every other
+    byte is known. It is used after every run that writes the record.
 
     Args:
         got: the file's state after the run, as everything() gives it, or None.
-        want: the record's members but its times, as recorded() gives them.
+        want: the record's members after its uptime, as recorded() gives them.
         started: the time and the time since boot when the run started, as clocks_now() gives
             them.
         ended: the same when it ended.
@@ -726,10 +726,11 @@ def clocks_now():
 
 
 def recorded(system, path=REFERENCE):
-    """Gives the unlock's record but its times, as link --unlock writes it on a fake system.
+    """Gives the members after the uptime in the record link --unlock writes on a fake system.
 
-    It is needed for every unlock that succeeds, whose record the tray reads. It is used as
-    scenario()'s record.
+    record_state() adds those before them: v, version, time and uptime. It is needed for every
+    unlock that succeeds, whose record status and the tray read. It is used as scenario()'s
+    record.
 
     Args:
         system: the FakeSystem, before the unlock.
@@ -752,7 +753,7 @@ def scenario(name, build, events, calls=(), fails=None, done=None, record=None, 
     """Runs egpuctl link --unlock, or link --plan unlock, on fake systems, and checks what it did.
 
     It runs on the terminal and with --json, each on a fresh system; checks its output, journal
-    and calls; and afterwards every file must be as it was, but for the run lock, the lock
+    and calls; and afterwards every file must be as it was, except for the run lock, the lock
     record and the changes given. It is needed so that every case is checked alike, in both
     modes. It is used for every case.
 
@@ -899,7 +900,7 @@ DESKTOP_FUNCTIONS = ("0000:01:00.0", "0000:01:00.1")
 
 
 def desktop(system):
-    """Builds a GPU right below a root port, locked at Gen4, as a desktop has it.
+    """Builds a desktop: a GPU right below a root port, with its link locked at Gen4.
 
     It is needed to show that the unlock refuses a root port, as the lock does, and goes on with
     --force. It is used for four scenarios.
@@ -1011,11 +1012,11 @@ def gpu_back_at_sync(system):
 scenario("the GPU comes back at the sync: nothing written", gpu_back_at_sync, lambda s: checks() + before(s) + [step(texts.UNLOCK_STEP)], SYNC, fails=GPU_GONE)
 
 print("== R3: Ctrl+C and termination signals held from the first change to the end")
-# Runs egpuctl with the signals R3 holds as they are by default, however the tests were started,
-# since an ignored one is inherited.
+# Runs egpuctl with SIGINT, SIGTERM, SIGHUP and SIGQUIT, which R3 holds, set to their defaults: one
+# that was ignored when the tests started would be ignored by egpuctl too.
 DEFAULT_SIGNALS = ("/usr/bin/env", "--default-signal=INT,TERM,HUP,QUIT")
 
-# Runs egpuctl with SIGHUP ignored, as nohup does it.
+# Runs egpuctl the same way, but with SIGHUP ignored, as nohup does.
 NOHUP = DEFAULT_SIGNALS + ("/usr/bin/bash", "-c", 'trap "" HUP; exec "$@"', "nohup")
 
 
