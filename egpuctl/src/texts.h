@@ -434,14 +434,17 @@
 
 /**
  * @name Lock record
- * What the last run in this boot did, and whether its lock still applies (record.c). status
- * shows it first.
+ * What the last link --lock or link --unlock in this boot did, and whether its lock still applies
+ * (record.c). status shows it first.
  */
 /** @{ */
 /** `%s`: the run's last message; `%lld`: when it ran, in seconds after boot. */
 #define TXT_RECORD_DONE "In this boot: %s (%lld s after boot)"
-/** `%lld`: when it ran, in seconds after boot; `%s`: its failure message. */
-#define TXT_RECORD_FAILED "In this boot, the last run FAILED (%lld s after boot): %s"
+/**
+ * Only link --lock records a failure. `%lld`: when it ran, in seconds after boot; `%s`: its
+ * failure message.
+ */
+#define TXT_RECORD_FAILED "In this boot, the last 'egpuctl link --lock' FAILED (%lld s after boot): %s"
 #define TXT_RECORD_NONE "In this boot: no lock recorded ('sudo egpuctl link --lock 4' locks the link and loads the driver)"
 /** `%s`: the record's file. */
 #define TXT_RECORD_UNREADABLE "The lock record %s can't be read"
@@ -571,7 +574,7 @@
 /** `%s`: TXT_PREPARE_BLOCK or TXT_PREPARE_SOFTDEP; `%s`: its file. */
 #define TXT_PREPARE_IN_PLACE "%s: already in place (%s)"
 #define TXT_PREPARE_BLOCK "Block for apps / nvidia-modprobe"
-/** The softdep file, without which modprobe skips the block file's line for such a module. */
+/** The softdep file: without it, modprobe skips the block above for a module with a softdep. */
 #define TXT_PREPARE_SOFTDEP "Block for modules with a softdep"
 /** `%s`: the block file, or the softdep file. */
 #define TXT_PREPARE_BLOCK_CREATED "Created %s"
@@ -647,9 +650,9 @@
 
 /**
  * @name link --lock: the driver loaded already
- * Why the driver could load: one failure for each block that is missing, then one for both in
- * place. In each, `%s` is TXT_LOCK_LOADED_AT, or "" if the kernel log doesn't say when the driver
- * loaded.
+ * Why the driver could load: one failure for each block that is missing, then two for when both are
+ * in place. In each, `%s` is TXT_LOCK_LOADED_AT, or "" if the kernel log doesn't say when the
+ * driver loaded.
  */
 /** @{ */
 #define TXT_LOCK_LOADED_NO_BLOCK \
@@ -762,7 +765,7 @@
  */
 /** @{ */
 #define TXT_LOCK_INTERRUPTED "Stopped by %s, which was held until the lock was done: the link is locked, but the driver was NOT loaded."
-#define TXT_LOCK_INTERRUPTED_LOADED "Stopped by %s, which was held until the driver was checked: the link is locked and the driver is loaded, but persistence mode and the clocks were not set."
+#define TXT_LOCK_INTERRUPTED_LOADED "Stopped by %s, which was held until the driver was checked: the link is locked and the driver is loaded, but persistence mode was not turned on."
 /** @} */
 
 /**
@@ -834,7 +837,7 @@
 /**
  * @name link: registers that can't be written (H3)
  * A register that can't be read isn't written (H3), and a warning says why before the run goes on
- * or stops. So does a write that fails, which libpci reports (lock.c).
+ * or stops. A write that fails, which libpci reports, gets the same warning (lock.c).
  */
 /** @{ */
 /**

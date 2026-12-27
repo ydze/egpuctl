@@ -56,10 +56,10 @@ timeline:
   info    GPU link now: 16GT/s (Gen4) x4   (GPU max 32GT/s (Gen5), port max 16GT/s (Gen4))
   info    0000:02:00.0: target 16GT/s (Gen4), autonomous speed changes OFF; ASPM off; no L1 substates
   info    0000:03:00.0: target 16GT/s (Gen4), autonomous speed changes OFF; ASPM off; no L1 substates
-  fail    Stopped by SIGINT, which was held until the driver was checked: the link is locked and the driver is loaded, but persistence mode and the clocks were not set.
+  fail    Stopped by SIGINT, which was held until the driver was checked: the link is locked and the driver is loaded, but persistence mode was not turned on.
   run     journalctl --sync
   run     sync
-lock record: {"v":1,"version":"1.0.0-dev","time":"<time>","uptime":"<uptime>","gpu":"0000:03:00.0","inode":"<inode>","port":"0000:02:00.0","gen":4,"clocks":"none","ok":false,"code":"interrupted","text":"Stopped by SIGINT, which was held until the driver was checked: the link is locked and the driver is loaded, but persistence mode and the clocks were not set.","port_lnkctl2":36,"gpu_lnkctl2":36}
+lock record: {"v":1,"version":"1.0.0-dev","time":"<time>","uptime":"<uptime>","gpu":"0000:03:00.0","inode":"<inode>","port":"0000:02:00.0","gen":4,"clocks":"none","ok":false,"code":"interrupted","text":"Stopped by SIGINT, which was held until the driver was checked: the link is locked and the driver is loaded, but persistence mode was not turned on.","port_lnkctl2":36,"gpu_lnkctl2":36}
 files changed:
   run/egpuctl: folder 755
   run/egpuctl/lock: a text file 600

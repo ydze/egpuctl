@@ -30,13 +30,13 @@
 /** @brief Number of elements in an array, worked out at compile time. */
 #define ARRAY_SIZE(array) (sizeof (array) / sizeof (array)[0])
 
-/** @brief What became of the last lock or clock command: lock.state and clock.state in JSON. */
+/** @brief What became of the last link or clock command: lock.state and clock.state in JSON. */
 enum lock_state {
     /** No record: no run in this boot got far enough to write one. */
     LOCK_NONE,
     /** A record that can't be read. */
     LOCK_UNREADABLE,
-    /** The last run failed. */
+    /** The last link or clock command failed. */
     LOCK_FAILED,
     /**
      * The last link command locked the link, and the lock still applies; or the last clock command
@@ -104,9 +104,10 @@ static struct {
 static struct program_result smi;
 
 /**
- * @brief Shows the lock record: what the last run in this boot did, and whether it still applies.
+ * @brief Shows the lock record: what the last link command in this boot did, and whether its lock
+ * still applies.
  *
- * @details Reads the lock record, says what the last run did and, for a lock, checks with
+ * @details Reads the lock record, says what that command did and, for a lock, checks with
  * record_applies() that the GPU, and Link Control 2 of the port and the GPU, are still as the lock
  * left them. It is needed so that the user sees whether the link is still locked. It is used first
  * in status.

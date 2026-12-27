@@ -296,7 +296,8 @@ HOST_UNCHECKED_NO_MODPROBE = "Could not check the block: modprobe isn't installe
 # The same: modprobe failed; {module}: the module asked for, {code}: modprobe's exit code.
 HOST_UNCHECKED_EXIT = "Could not check the block: 'modprobe --show-depends {module}' exited with {code}"
 
-# The same: a signal ended modprobe, or its limit; {module}: the module asked for.
+# The same: a signal ended modprobe, it ran past its limit or it couldn't start; {module}: the
+# module asked for.
 HOST_UNCHECKED_ENDED = "Could not check the block: 'modprobe --show-depends {module}' didn't finish"
 
 # The same: it printed too much; {module}: the module asked for.
@@ -427,13 +428,13 @@ LINK_NOW = "GPU link now: {link}   (GPU max {gpu_max}, port max {port_max})"
 # {aspm}: ASPM, {l1ss}: L1 substates.
 LINK_DEVICE = "{device}: {lnkctl2}; {aspm}; {l1ss}"
 
-# ---- Lock record: what the last run in this boot did, and whether its lock still applies
+# ---- Lock record: what the last link command in this boot did, and whether its lock still applies
 
 # A run that succeeded; {text}: its last message, {uptime}: when it ran, in seconds after boot.
 RECORD_DONE = "In this boot: {text} ({uptime} s after boot)"
 
-# A run that failed; {uptime}: when it ran, {text}: its failure message.
-RECORD_FAILED = "In this boot, the last run FAILED ({uptime} s after boot): {text}"
+# A link --lock that failed; {uptime}: when it ran, {text}: its failure message.
+RECORD_FAILED = "In this boot, the last 'egpuctl link --lock' FAILED ({uptime} s after boot): {text}"
 
 # No record.
 RECORD_NONE = "In this boot: no lock recorded ('sudo egpuctl link --lock 4' locks the link and loads the driver)"
@@ -804,7 +805,7 @@ LOCK_BELOW_GEN = "The link trained at {speed}, below the requested {wanted}"
 LOCK_INTERRUPTED = "Stopped by {signal}, which was held until the lock was done: the link is locked, but the driver was NOT loaded."
 
 # Held while the driver loaded.
-LOCK_INTERRUPTED_LOADED = "Stopped by {signal}, which was held until the driver was checked: the link is locked and the driver is loaded, but persistence mode and the clocks were not set."
+LOCK_INTERRUPTED_LOADED = "Stopped by {signal}, which was held until the driver was checked: the link is locked and the driver is loaded, but persistence mode was not turned on."
 
 # ---- link --lock: step 4
 

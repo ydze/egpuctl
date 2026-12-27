@@ -627,7 +627,7 @@ scenario("no box", lambda s: fakesys.reference(s, box=False), lock(info(NO_RECOR
 scenario("no box, --gpu", lambda s: fakesys.reference(s, box=False), lock(info(NO_RECORD)) + blocks(), fails=("gpu-not-found", texts.EGPU_NOT_FOUND.format(address=GPU)), args=("--gpu", GPU))
 scenario("no box, the driver loaded", lambda s: fakesys.reference(s, box=False, driver=True), lock(info(NO_RECORD)) + blocks(driver=True), fails=NO_GPU)
 
-heading("the lock record: what the last run in this boot did, and whether it still applies")
+heading("the lock record: what the last link command in this boot did, and whether its lock still applies")
 scenario("it applies", with_record(), lock(info(RECORDED), info(APPLIES)) + blocks() + link_state(LOCKED_LINES), data(lock=lock_data("applies"), ports=LOCKED_PORTS))
 scenario("a member it doesn't know is passed over", with_record(later=1), lock(info(RECORDED), info(APPLIES)) + blocks() + link_state(LOCKED_LINES), data(lock=lock_data("applies"), ports=LOCKED_PORTS))
 scenario("the run failed", with_record(locked=False, ok=False, code="gpu-lost-after-retrain", text=FAILED_TEXT), lock(warn(texts.RECORD_FAILED.format(uptime=754, text=FAILED_TEXT))) + blocks() + link_state(), data(lock=lock_data("failed", ok=False, code="gpu-lost-after-retrain", text=FAILED_TEXT)))
