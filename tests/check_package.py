@@ -2,9 +2,9 @@
 
 It reads the package file tools/package.sh made, and runs the program in it: its version, and
 the hardening test on it. It is needed because the package is what runs as root on the user's
-machine: makepkg's build, strip and packing must leave every file root's and every protection in
-place (S1), and the package must hold nothing more than the program and its documents. It runs
-from tools/package.sh, after makepkg has made the package.
+computer: makepkg's build, strip and packing must leave every file root's (S1) and every
+protection in place (S7), and the package must hold nothing more than the program and its
+documents. It runs from tools/package.sh, after makepkg has made the package.
 
 S1: every file and folder in it is root's, and nothing is writable by anyone else, setuid or
 setgid: /usr/bin/egpuctl and the folders 0755, the documents 0644. It holds exactly the program,
@@ -48,8 +48,6 @@ from testlib import fail, finish, ok, run
 
 # The package file, and the compile_commands.json of its build, as tools/package.sh gives them.
 package, compile_commands = (os.path.abspath(path) for path in sys.argv[1:3])
-# testlib.run() and the hardening test make their scratch folders here.
-os.chdir(os.path.dirname(package))
 
 # The kinds of entry the package holds, as CONTENTS names them.
 FOLDER, FILE = "folder", "file"

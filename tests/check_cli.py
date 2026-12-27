@@ -140,9 +140,9 @@ def bad_plan(command):
 def logged(message):
     """Gives the journal of a run that fails with a message.
 
-    A command line egpuctl refuses leaves its failure in the journal, and nothing else. It is
-    needed so that each refused command line's check says only its message. It is used for every
-    grammar error.
+    A command line egpuctl refuses leaves its failure in the journal, and nothing else; only an
+    unknown command leaves nothing there. It is needed so that each refused command line's check
+    says only its message. It is used for every grammar error.
 
     Args:
         message: the failure's text.

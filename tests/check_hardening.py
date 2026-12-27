@@ -121,10 +121,10 @@ for what, good in (
     else:
         fail(what)
 
-# The build's compile commands, one per source.
+# The build's compile commands: one per source, and fuzz/replay.c's once for each fuzz target.
 entries = json.load(open(compile_commands, encoding="utf-8"))
 
-# The sources compiled without -fstack-protector-strong, or without -fPIE or -fPIC.
+# The sources compiled without -fstack-protector-strong, or with neither -fPIE nor -fPIC.
 missing = sorted(os.path.basename(e["file"]) for e in entries if "-fstack-protector-strong" not in e["command"].split() or not {"-fPIE", "-fPIC"} & set(e["command"].split()))
 if entries and not missing:
     ok(f"all {len(entries)} sources compiled with -fstack-protector-strong and -fPIE or -fPIC")
@@ -166,8 +166,9 @@ plain = {name: value for name, value in os.environ.items() if name != "TZ"}
 os.environ.pop("TZ", None)
 time.tzset()
 
-# A time zone at least an hour from this machine's: UTC+14, which POSIX writes UTC-14, or, where
-# that is this machine's own, UTC-12.
+# A time zone other than this machine's: UTC+14, which POSIX writes UTC-14, or, where that is this
+# machine's own, UTC-12. At UTC-10 it is 24 hours away, so the time of day is the same, and the
+# check below can't fail there.
 hostile_tz = "UTC-14" if time.localtime().tm_gmtoff != 14 * 3600 else "UTC+12"
 
 # The environment with that time zone, and other variables a library could read.

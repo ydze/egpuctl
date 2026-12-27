@@ -13,13 +13,13 @@ before the lock. It runs as CTest's test blocks, in every build.
 The fake systems here start as prepare leaves the reference, with the block file, the softdep file
 and the parameters, and a scenario that needs another state changes that. Prepare compares each of
 the two files with its text byte for byte, and says whether it created the file or replaced one
-that had another text. A plan must change no file and run no program. The failures come from the
-system, as they would on the computer: a folder in the way of a file, a file bind-mounted onto
-itself, which can't be removed (EBUSY), and a file size limit (RLIMIT_FSIZE, with SIGXFSZ ignored),
-past which a write fails (EFBIG). Then the run lock (H7): while another egpuctl holds it, --prepare
-and --restore stop with busy before they change anything, as does a link --lock started while
---prepare runs; the plans don't take it. Last, R2: --prepare finishes even when nobody reads what
-it prints.
+that had another text. A plan must change no file, and run no program but the journal's sync after
+a failure. The failures come from the system, as they would on the computer: a folder in the way of
+a file, a file bind-mounted onto itself, which can't be removed (EBUSY), and a file size limit
+(RLIMIT_FSIZE, with SIGXFSZ ignored), past which a write fails (EFBIG). Then the run lock (H7):
+while another egpuctl holds it, --prepare and --restore stop with busy before they change anything,
+as does a link --lock started while --prepare runs; the plans don't take it. Last, R2: --prepare
+finishes even when nobody reads what it prints.
 
 Usage: check_blocks.py EGPUCTL
 
@@ -461,7 +461,8 @@ def rel(path):
 def file_state(data, mode=0o644):
     """Gives a file's state as a snapshot holds it.
 
-    It is needed for every file a scenario expects to be written. It is used for each of them.
+    It is needed for the files a scenario expects to be written. It is used for each of them whose
+    permissions don't come from the snapshot before the run.
 
     Args:
         data: the file's text or bytes.
@@ -611,7 +612,8 @@ def grub_of(before):
 def prepared(block=True, softdep=None, params=True, menu=True):
     """Gives a function that tells what prepare changes, as scenario() takes it.
 
-    It is needed for the scenarios in which prepare writes files. It is used for each of them.
+    It is needed for the scenarios in which prepare edits the GRUB file and rebuilds the menu. It
+    is used for each of them but the one whose GRUB file is a link.
 
     Args:
         block: whether it writes the block file.
@@ -653,7 +655,7 @@ def restored(block=True, params=True):
     """Gives a function that tells what restore changes, as scenario() takes it.
 
     The menu is rebuilt in any case. It is needed for the scenarios in which restore changes
-    files. It is used for each of them.
+    files and nothing stops it. It is used for each of them.
 
     Args:
         block: whether it removes the block file and the softdep file.
@@ -688,9 +690,10 @@ def restored(block=True, params=True):
 # ---- fake systems: as prepare leaves the reference unless a build changes them
 
 def as_prepare_leaves_it(system):
-    """Leaves the fake system as it starts: as prepare leaves the reference.
+    """Leaves the fake system as it starts: in scenario(), as prepare leaves the reference.
 
-    It is needed as the build of the scenarios that start there. It is used for each of them.
+    It is needed as the build of the scenarios that start there. It is used for each of them, and
+    for the checks of restore's JSON lines, whose system starts without the softdep file.
 
     Args:
         system: the FakeSystem to build on.
@@ -713,7 +716,8 @@ def without_softdep(system):
 def grub(text, mode=0o644, block=True):
     """Gives a build with a GRUB file, and the menu built from it.
 
-    It is needed for the scenarios of the GRUB file. It is used for each of them.
+    It is needed for the scenarios that start from another GRUB file than the one prepare leaves. It
+    is used for each of them but those where the file is missing, a folder or a link.
 
     Args:
         text: the GRUB file's text or bytes.
@@ -801,7 +805,8 @@ def link(path, target):
 def folder_at(path):
     """Gives a build that puts a folder in a file's place.
 
-    It is needed for the files that can't be written or removed. It is used for each of them.
+    It is needed to show what prepare and restore do with a folder where they expect a file. It is
+    used for each scenario of one.
 
     Args:
         path: the folder's real path.
@@ -819,7 +824,7 @@ def program(name, script=None, installed=True):
 
     Args:
         name: the program's name.
-        script: the bash it runs, or None for the fake's own.
+        script: the bash it runs, or None for none: it then exits with 0.
         installed: whether it is installed.
 
     Returns:
@@ -1010,7 +1015,7 @@ scenario("a GRUB file only root reads: the new one and the backup keep its permi
 
 
 def through_link(before):
-    """Gives what prepare changes when the GRUB file is a link to a file only its group reads.
+    """Gives what prepare changes when the GRUB file is a link to a file not everyone can read.
 
     The backup and the new GRUB file keep the permissions of the file the link points to, and
     the new file replaces the link, as sed -i does. It is needed for that scenario. It is used

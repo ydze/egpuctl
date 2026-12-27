@@ -6,7 +6,7 @@ runs has a fake, each program's path, what a program starts with (S4), its outpu
 ended, and the time limits (R1): a program that ends at SIGTERM, one that ignores it, a stopped
 one, and one stuck in the kernel, where no signal reaches it. It is needed because egpuctl runs
 these programs as root, so each must start with only what egpuctl means to give it (S4), and one
-that hangs must not hang the lock at boot (R1). It runs as CTest's test programs, in every build.
+that hangs must not hang egpuctl (R1). It runs as CTest's test programs, in every build.
 
 Before a run the driver puts its own process in as awkward a state as egpuctl's caller could, such
 as with stdin closed and signals blocked; the program must see none of it.
@@ -53,7 +53,7 @@ def printf(data):
     """Gives a bash command that prints bytes exactly, each as an escape.
 
     It is needed for output that a script can't spell out plainly, such as NUL bytes. It is used
-    for the checks of the output.
+    for the check of those.
 
     Args:
         data: the bytes to print.
@@ -83,7 +83,8 @@ def gone(pid, wait=5.0):
     """Tells whether a process has ended, waiting a while for it.
 
     A zombie counts as ended: its new parent just hasn't collected it yet. It is needed to show
-    that a program egpuctl left behind doesn't stay. It is used after the runs that leave one.
+    that no process of a run stays. It is used for one a program left running, which egpuctl
+    ends, and for a program stuck in the kernel, which egpuctl leaves.
 
     Args:
         pid: the process's ID.
@@ -115,7 +116,7 @@ def go(program, mode="both", limit=5, args=(), script=None, installed=True):
         mode: what program_driver does with its output: both, stdout or discard.
         limit: its time limit, in seconds.
         args: its arguments.
-        script: the bash script its fake runs, or None for the fake's own.
+        script: the bash script its fake runs, or None for none: it then exits with 0.
         installed: whether it is installed.
 
     Returns:
@@ -194,7 +195,7 @@ def scenario(name, program, end, args=(), mode="both", limit=5, script=None, ins
         args: its arguments.
         mode: what the driver does with its output: both, stdout or discard.
         limit: its time limit, in seconds.
-        script: the bash script its fake runs, or None for the fake's own.
+        script: the bash script its fake runs, or None for none: it then exits with 0.
         installed: whether it is installed.
         calls: how often its fake must have been called.
         **want: the rest of what verify() checks, by its parameters' names.
@@ -252,7 +253,8 @@ for name in fakesys.PROGRAMS:
 
 
 print("== what a program starts with (S4)")
-# Arguments a shell would change: an empty one, spaces, quotes, $(...), backquotes, ; and *.
+# Arguments, the last three of which a shell would change: an empty one, one with a space, and one
+# with quotes, $(...), backquotes, ; and *.
 ARGS = [
     "--ignore-install",
     "nvidia",

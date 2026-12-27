@@ -106,8 +106,8 @@ def scenario(name, build, address=None, out=None, fails=None):
 
     A run that finds the GPU must print what it found, and call no program; one that fails must
     print egpu_fail()'s message on the terminal, then as JSON, and leave it in the journal, with
-    the journal's sync. It is needed so that every case is checked alike, in both modes. It is used
-    for every case.
+    the journal's sync. It is needed so that all the cases that find the GPU are checked alike, and
+    all that fail. It is used for every case.
 
     Args:
         name: the check, as one line.
@@ -160,8 +160,8 @@ def crowded(system, box=True):
     They are an NVIDIA display controller, an NVIDIA USB controller, an AMD VGA controller, an
     NVIDIA VGA controller with its vendor ID in capitals, one without a class, an entry whose link
     leads nowhere, and one with a domain above ffff. It is needed to show that only NVIDIA's VGA
-    and 3D controllers, the two classes a GPU can have, count, and that a broken entry doesn't
-    stop the search. It is used with and without the box.
+    and 3D controllers, the two classes egpuctl takes for a GPU, count, and that a broken entry
+    doesn't stop the search. It is used with and without the box.
 
     Args:
         system: the FakeSystem to build on.

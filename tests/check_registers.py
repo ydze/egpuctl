@@ -4,8 +4,8 @@ Each fake device has a config file, its configuration space (fakesys.py). pcie_d
 register egpuctl uses from it, through libpci and the real /sys paths, and puts them into pcie.c's
 words; this checks both, line by line, then masked writes, as setpci makes them. It is needed
 because every decision egpuctl makes about the link rests on these registers, and every change it
-makes is one of these writes, made as root on the user's hardware (H2, H3). It runs as CTest's test
-registers, in every build.
+makes to them is one of these writes, made as root on the user's hardware (H2, H3). It runs as
+CTest's test registers, in every build.
 
 On the reference the words, put into egpuctl's lines, must give what the user's computer logged on
 Nov 22, in texts.py's words. Then come the words the reference doesn't give, and configuration
@@ -113,7 +113,8 @@ def lnkctl2(gen, autonomous=True):
     return texts.PCIE_LNKCTL2.format(target=speed(gen), autonomous=texts.PCIE_AUTONOMOUS_ON if autonomous else texts.PCIE_AUTONOMOUS_OFF)
 
 
-# The words for a device whose registers can't be read ("type" is pcie_driver's own).
+# The words for a device whose registers can't be read, or that has no PCI Express capability
+# ("type" is pcie_driver's own).
 NO_WORDS = dict(type="unreadable", max=speed(0), current=speed(0), link=texts.PCIE_LINK_UNREADABLE, lnkctl2=texts.PCIE_LNKCTL2_UNREADABLE, aspm=texts.PCIE_ASPM_UNREADABLE, l1ss=texts.PCIE_L1SS_NONE)
 
 # What pcie_driver prints for every register of a device it can't read.
@@ -219,11 +220,11 @@ def scenario(name, build, devices, prefix=()):
 
 # ---- the reference
 
-# The words the user's computer logged on Nov 22 for the port above the reference's eGPU
-# (fakesys.reference).
+# The words for the port above the reference's eGPU (fakesys.reference): all but its type are what
+# the user's computer logged on Nov 22.
 PORT_WORDS = dict(type=texts.PCIE_TYPE_DOWNSTREAM, max=speed(4), current=speed(4), link=link(4, 4), lnkctl2=lnkctl2(4), aspm=texts.PCIE_ASPM_OFF, l1ss=texts.PCIE_L1SS_NONE)
 
-# The words it logged for the reference's eGPU.
+# The words for the reference's eGPU: all but its type are what it logged then too.
 GPU_WORDS = dict(type=texts.PCIE_TYPE_ENDPOINT, max=speed(5), current=speed(4), link=link(4, 4), lnkctl2=lnkctl2(5), aspm=texts.PCIE_ASPM_OFF, l1ss=texts.PCIE_L1SS_NONE)
 
 # The words for the link to the box, a USB4 tunnel. Its speeds and widths are assumed; ASPM and L1
@@ -335,9 +336,9 @@ ALL_ON = Pcie(TYPE_ENDPOINT, max_speed=5, max_width=16, speed=3, width=16, targe
 # A legacy endpoint with ASPM L0s and two L1 substates on.
 SOME_ON = Pcie(TYPE_LEGACY_ENDPOINT, max_speed=2, max_width=2, speed=2, width=2, target=2, aspm=1, l1ss=0x5)
 
-# A device with values no PCI Express device has: a port type, speeds and a target that are
-# unknown. L1 substates supported but off: the Capabilities register says 0x1f, all supported,
-# and Control 1, which pcie.c reads, that they are off.
+# A device with values pcie.c has no name for: a port type, speeds and a target. L1 substates
+# supported but off: the Capabilities register says 0x1f, all supported, and Control 1, which
+# pcie.c reads, that they are off.
 ODD = Pcie(9, max_speed=6, max_width=32, speed=0, width=0, target=15, aspm=2, l1ss=0, l1ss_supported=0x1f)
 
 
@@ -378,7 +379,8 @@ def add_plain(system, address, **layout):
     """Adds a PCI Express endpoint with PLAIN's registers to a fake system, on the host bridge.
 
     It is needed as the device each odd configuration space starts from. It is used for every
-    device of the checks of short and broken configuration spaces.
+    device of the checks of short and broken configuration spaces, except 0000:20:00.0, which has
+    no capabilities at all.
 
     Args:
         system: the FakeSystem to add it to.
@@ -572,7 +574,8 @@ def with_l1ss(system):
     system.add_device("0000:40:00.0", None, NVIDIA, 0x2d04, VGA, pcie=L1SS_ON)
 
 
-# The lock's writes: (address, register, value, mask, what pcie_driver must say of it).
+# The lock's writes, then two with bits outside the mask: (address, register, value, mask, what
+# pcie_driver must say of it).
 LOCK_WRITES = [
     # The lock: 0004 -> 0024.
     (PORT, "CAP_EXP+30.w", 0x0024, 0x002f, "written"),

@@ -1,13 +1,14 @@
-"""Checks sysfs.c reading the reference's fake system through the real paths, as egpuctl will.
+"""Checks sysfs.c reading the reference's fake system through the real paths, as egpuctl does.
 
 It builds the reference in a few states, runs sysfs_driver on it, and checks every kind of
-value egpuctl reads: PCI ids and classes (also through the /sys/bus/pci/devices links), the power
-state and runtime power management, driver links, loaded modules, thunderbolt's clx, kernel
-lockdown and the kernel command line. It also checks the fake modprobe's --show-depends against
-what the user's computer's modprobe printed. It is needed because the other checks run egpuctl on
-the fake system, and they are worth only as much as the fake is like the user's computer. It also
-shows that the tests see the fake alone: the driver isn't loaded there, even while it is on the
-user's computer. It runs as CTest's test fakesys, in every build.
+value egpuctl reads with sysfs.c: PCI ids and classes, through the links in /sys/bus/pci/devices
+and once through the device's own folder in /sys/devices, the power state and runtime power
+management, driver links, loaded modules, thunderbolt's clx, kernel lockdown and the kernel
+command line. It also checks the fake modprobe's --show-depends against what the user's
+computer's modprobe printed. It is needed because the other checks run egpuctl on the fake
+system, and they are worth only as much as the fake is like the user's computer. It also shows
+that the tests see the fake alone: the driver isn't loaded there, even while it is on the user's
+computer. It runs as CTest's test fakesys, in every build.
 
 Usage: check_fakesys.py SYSFS_DRIVER
 
@@ -118,7 +119,8 @@ scenario("no box", lambda s: fakesys.reference(s, box=False), NO_BOX)
 def locked_down(system):
     """Builds the reference with lockdown on, USB4 low-power states on and no boot blacklist.
 
-    It is needed for the values a computer not yet prepared gives. It is used for one scenario.
+    It is needed for the values of a computer that isn't ready to lock: under lockdown, and not yet
+    prepared. It is used for one scenario.
 
     Args:
         system: the FakeSystem to build on.
@@ -180,7 +182,7 @@ NVIDIA_LOADED = f"{LIB}/extramodules/nvidia.ko.zst NVreg_TemporaryFilePath=/var/
 # modprobe's line for nvidia when the block file's install line stops it.
 NVIDIA_BLOCKED = "install /bin/false NVreg_TemporaryFilePath=/var/tmp"
 
-# The DRM helper modules nvidia_drm depends on, as modprobe lists them.
+# The modules nvidia_drm depends on besides the driver's own, as modprobe lists them.
 DRM_HELPERS = [
     f"{LIB}/kernel/drivers/platform/wmi/wmi.ko.zst",
     f"{LIB}/kernel/drivers/acpi/video.ko.zst",
@@ -197,7 +199,8 @@ def show_depends(name, build, module, want):
     Each line must end as kmod's does, with a space after an insmod or install line and none
     after a builtin line, and be what the user's computer's modprobe printed. It is needed because
     the block's check reads this output, and the fake must give it as the user's computer's modprobe
-    does. It is used once for each module and each state of the softdeps.
+    does. It is used for nvidia and nvidia_drm without and with the softdep file, and for
+    nvidia_uvm with it.
 
     Args:
         name: the check, as one line.
@@ -225,9 +228,10 @@ def show_depends(name, build, module, want):
 
 
 def driver_620(system):
-    """Builds a fake system with the NVIDIA driver 620's softdeps, which load nvidia.
+    """Builds a fake system with the NVIDIA driver 620's softdeps, and no softdep file.
 
-    It is needed for modprobe's output before the softdep file. It is used for two checks.
+    Those softdeps make modprobe skip nvidia's install line, and load nvidia. It is needed for
+    modprobe's output before the softdep file. It is used for two checks.
 
     Args:
         system: the FakeSystem to build on.

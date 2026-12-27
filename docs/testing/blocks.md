@@ -5,7 +5,7 @@
 
 - Compared byte for byte: stdout, stderr, journal, programs called and every file in the folders they change, with its permissions.
 - What the GRUB file must become comes from sed and awk, an edit written another way than egpuctl's, as a second opinion.
-- The block file's text and the parameters are fakesys.py's.
+- The texts of the block file and the softdep file, and the parameters, are fakesys.py's.
 - The fake systems start as prepare leaves the reference, the softdep file included, unless a case changes that.
 
 ## prepare and restore
@@ -29,4 +29,4 @@
 
 ## --plan restore
 
-In eight scenarios, each changing no file and running no program: the reference as prepare leaves it and without the softdep file, nothing to remove, GRUB lines where awk removes the parameters oddly, no GRUB file, grub-mkconfig in place of update-grub, neither tool, and not root.
+In eight scenarios, each changing no file and running no program but the journal's sync after a failure: the reference as prepare leaves it and without the softdep file, nothing to remove, two GRUB lines with the parameters, one of them with odd bytes, no GRUB file, grub-mkconfig in place of update-grub, neither tool, and not root.

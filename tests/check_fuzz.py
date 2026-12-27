@@ -4,10 +4,10 @@ In the test build, every target, built with fuzz/replay.c, runs on its seeds (fu
 then on a fixed series of inputs made from them; with --libfuzzer, every target, built with
 libFuzzer, runs for a given time on inputs libFuzzer makes. All the targets run side by side, and
 fuzz_pcie on a fake system with one device (fuzz/fake_device.py). Each must find nothing: exit 0,
-and in the test build nothing on stderr. It is needed because egpuctl parses what the kernel,
-other programs and files give it, as root, and the fuzz targets feed those parsers what a
-review would not think of (C5). It runs as CTest's test fuzz, in every build but the fuzz
-preset's, and with --libfuzzer from tools/fuzz.sh, on the fuzz preset's build.
+and in the test build nothing on stderr. It is needed because egpuctl parses its command line
+and what the kernel, other programs and files give it, as root, and the fuzz targets feed those
+parsers what a review would not think of (C5). It runs as CTest's test fuzz, in every build but
+the fuzz preset's, and with --libfuzzer from tools/fuzz.sh, on the fuzz preset's build.
 
 Usage: check_fuzz.py FUZZ_DIR
        check_fuzz.py --libfuzzer SECONDS FUZZ_DIR WORK LOGS
@@ -42,9 +42,9 @@ import seeds
 FAKE_DEVICE = os.path.join(HERE, "fuzz", "fake_device.py")
 
 # Each target: the longest input it takes, and how many inputs the test makes from its seeds.
-# Some take long ones, to reach a limit egpuctl keeps: kmsg a line longer than any record, egpu a
-# path with more devices than any computer has, grub a GRUB file of FILES_SIZE, nvidia a list of
-# clocks longer than PROGRAM_OUTPUT_SIZE.
+# Some take long ones, to reach a limit egpuctl keeps: kmsg a line longer than KMSG_LINE_SIZE,
+# egpu a path with more devices than EGPU_PATH_MAX, grub a GRUB file of FILES_SIZE, nvidia a list
+# of clocks longer than PROGRAM_OUTPUT_SIZE.
 TARGETS = {
     "args": (4096, 200_000),
     "egpu": (8192, 100_000),
@@ -82,8 +82,8 @@ def replay(fuzz_dir):
     """Runs every target built with replay.c on its seeds and on inputs made from them.
 
     The seeds go to a scratch folder; every target then runs side by side, and must exit with 0,
-    print nothing on stderr and say "no failure". It is needed so that every build that can run
-    the targets runs them in CTest, on the same inputs each time. It runs as the test fuzz.
+    print nothing on stderr and say "no failure". It is needed so that CTest runs every target,
+    in every build it tests, on the same inputs each time. It runs as the test fuzz.
 
     Args:
         fuzz_dir: the folder the targets were built in.

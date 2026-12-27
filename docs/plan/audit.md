@@ -13,7 +13,11 @@ Proposed for it, not agreed: what the comments say, and which only repeat the do
 - Check names: batch 14 alone took what the tests print, at the user's request; the labels of the harness's runs stayed, as each names its expected file.
 - Left out: `tests/expected/`, as its words are those of `egpuctl/src/texts.h`, the simulator, the fake programs and the harness, which batches 1, 9 and 11 cover, and `tests/fakesystem/supported-clocks.csv`, which is numbers.
 - The second reading: each sentence is checked against the code it describes, as about half of what the first missed in batch 1 were wrong facts in clear sentences.
-- Found for batch 14: the `lock` test's line that sums up its files names sys, run, etc and boot, but `everything()` compares the whole fake system, without the programs' calls and `/run/mount`.
+- Found for batch 14, in what these tests print:
+    - `lock`: the line that sums up its files names sys, run, etc and boot, but `everything()` compares the whole fake system, without the programs' calls and `/run/mount`.
+    - `status`: a check's name says that modprobe gets past the line for nvidia_modeset, which only counts as loaded.
+    - `fuzz`: the hint on how to get an input as a file starts fuzz_pcie without `fake_device.py`, where it refuses to run.
+    - `hardening`: the number of sources it gives counts the compile commands, of which `replay.c` has one for each fuzz target.
 
 | Batch | What it covers | KB | First | Second |
 | --- | --- | --- | --- | --- |
@@ -28,6 +32,6 @@ Proposed for it, not agreed: what the comments say, and which only repeat the do
 | 9 | `tests/fakesystem/`, `tests/testlib.py` | 141 | Yes | Yes |
 | 10 | `check_lock.py`, `check_unlock.py` | 172 | Yes | Yes |
 | 11 | `check_harness.py`, `check_status.py`, `check_clock.py` | 175 | Yes | Yes |
-| 12 | The other checks in `tests/` | 178 | Yes | |
+| 12 | The other checks in `tests/` | 178 | Yes | Yes |
 | 13 | `tools/`, `packaging/`, the CMake files, the settings files | 151 | Yes | |
 | 14 | The names of the checks and the headings that every test in `tests/` prints | 153 | Yes | |
