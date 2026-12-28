@@ -3,24 +3,13 @@
  * @brief Finding the eGPU: the NVIDIA GPU on the PCI bus, its functions, and the PCI path from it
  * up to the root port.
  *
- * @details Finds the one NVIDIA GPU on the PCI bus, or the one --gpu names, lists the functions of
- * its device, and works out the PCI path from it up to the root port, whose second device is the
- * port right above the GPU: the lock goes on both. It all comes from sysfs: /sys/bus/pci/devices
- * has an entry for every PCI device, named by its address, with the device's vendor and class in
- * it, and each entry links to the device's folder under /sys/devices, whose path runs through every
- * bridge above the device. It is needed because every register egpuctl reads or writes belongs to a
- * device on that path, the GPU included, or to another function of one. It is used in link's and
- * clock's checks, before they read a register, and in status, before it shows the link.
- *
- * @par The path on the user's computer
- * The GPU's folder under /sys/devices, and what each device on its path is:
- * @verbatim
- *   /sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/0000:02:00.0/0000:03:00.0
- *                           root port    switch,      switch,      the GPU
- *                                        upstream     downstream
- * @endverbatim
- * So the path is 0000:03:00.0 0000:02:00.0 0000:01:00.0 0000:00:01.1, and the port right above
- * the GPU is 0000:02:00.0.
+ * @details Finds the one NVIDIA GPU on the PCI bus, or the one --gpu names, the functions of its
+ * device, and the PCI path from it up to the root port, whose second device is the port right above
+ * the GPU: the lock goes on both. It all comes from sysfs (docs/helper/egpu.md); the path on the
+ * user's computer is in docs/hardware/egpu-readings.md. It is needed because every register egpuctl
+ * reads or writes belongs to a device on that path, the GPU included, or to another function of
+ * one. It is used in link's and clock's checks, before they read a register, and in status, before
+ * it shows the link.
  *
  * @see egpu.c
  *
@@ -102,14 +91,11 @@ enum egpu_result {
 /**
  * @brief Finds the eGPU and fills @p egpu.
  *
- * @details Without --gpu, looks through /sys/bus/pci/devices for the one NVIDIA GPU on the bus:
- * vendor 0x10de, class 0x0300xx (a VGA controller) or 0x0302xx (a 3D controller). With --gpu, it
- * takes that address without a search, whatever the device is, so the user can name a GPU the
- * search wouldn't count. Then it checks that the GPU is on the bus, lists its device's functions,
- * and takes the PCI path from the end of its resolved sysfs path. It is needed because every
- * command that looks at the hardware works on that GPU and the devices above it. It is used in
- * link's and clock's checks and in status, and again by link --lock and link --unlock to check that
- * the GPU and the port above it are still the same (H1).
+ * @details The search counts NVIDIA's GPUs alone, while an address given is taken whatever the
+ * device is, so that --gpu can name a GPU the search wouldn't count (docs/helper/egpu.md). It is
+ * needed because every command that looks at the hardware works on that GPU and the devices above
+ * it. It is used in link's and clock's checks and in status, and again by link --lock and link
+ * --unlock to check that the GPU and the port above it are still the same (H1).
  *
  * @param[in]  address  The GPU's address: --gpu's, or the one found before, to check it again; or
  *                      "" to search the bus.
@@ -123,26 +109,22 @@ enum egpu_result {
 /**
  * @brief Stops egpuctl with the message for why no eGPU was found.
  *
- * @details Fails with the result code and the text for @p result; for several GPUs, the text lists
- * the first EGPU_GPUS_MAX by address. It is needed so that every command reports these the same
- * way, in the same words. It is used when egpu_find() found no eGPU, and when the GPU it found
- * turns out not to be there after all.
+ * @details For several GPUs, the text lists the first EGPU_GPUS_MAX by address. It is needed so
+ * that every command reports these the same way, in the same words. It is used when egpu_find()
+ * found no eGPU, and when the GPU it found turns out not to be there after all.
  *
  * @param[in] result  Why no eGPU was found; not EGPU_FOUND.
  * @param[in] egpu    What egpu_find() filled in.
- *
- * @pre @p result is not EGPU_FOUND.
  */
 [[noreturn]] void egpu_fail(enum egpu_result result, const struct egpu *egpu);
 
 /**
  * @brief Lists every function of the device at @p address that is on the bus.
  *
- * @details Looks in /sys/bus/pci/devices for functions 0 to 7 of the device, the device itself
- * included, and gives those that are there in order. It is needed because a device can have other
- * functions, such as the GPU's audio, and link --lock has to keep them awake and turn their ASPM
- * off too. It is used when egpu_find() finds the eGPU, and when link --lock turns off ASPM
- * on each link of the path, for the device below each port.
+ * @details They come in the order of their function number, the device at @p address among them. It
+ * is needed because a device can have other functions, such as the GPU's audio, and link --lock has
+ * to keep them awake and turn their ASPM off too. It is used when egpu_find() finds the eGPU, and
+ * when link --lock turns off ASPM on each link of the path, for the device below each port.
  *
  * @param[in]  address    Any function of the device.
  * @param[out] functions  Receives the addresses of the functions that are on the bus.
@@ -154,11 +136,10 @@ enum egpu_result {
 /**
  * @brief Takes the PCI devices from the end of a resolved sysfs path into @p egpu, the last first.
  *
- * @details Reads @p path back from its end, one part at a time, up to the first part that isn't a
- * PCI address: ".../pci0000:00/0000:00:01.1/0000:01:00.0" gives 0000:01:00.0, then 0000:00:01.1.
- * It is needed to turn the GPU's folder under /sys/devices into the path of devices from the GPU
- * up to the root port. It is used by egpu_find(), and by the unit tests and the fuzzer, which can
- * give it any path.
+ * @details Reads @p path back from its end, up to the first part that isn't a PCI address:
+ * ".../pci0000:00/0000:00:01.1/0000:01:00.0" gives 0000:01:00.0, then 0000:00:01.1. It is needed to
+ * turn the GPU's folder under /sys/devices, which lies in the folders of the devices above it, into
+ * the PCI path. It is used by egpu_find().
  *
  * @param[in]  path  A path as realpath() gives it.
  * @param[out] egpu  Receives the devices in path, and their count in path_length.

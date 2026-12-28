@@ -3,22 +3,14 @@
  * @brief The PCI configuration registers egpuctl uses, and the fields in them, named as in the
  * PCI Express Base Specification (C4).
  *
- * @details Gives the offset of every register egpuctl reads or writes, the mask of every field
- * in them it looks at, and the values of two of those fields, Device/Port Type and ASPM Control,
- * under the specification's names, so that the code says Link Control 2 and Target Link Speed, not
- * CAP_EXP+30.w and 000f. Every register but Vendor ID lies at an offset into a capability: a
- * structure in the device's configuration space, whose own place differs from device to device and
- * which libpci finds (pcie.c). Each register's name in setpci's notation, which plans and messages
- * show, is quoted below in brackets: CAP_EXP+30.w is the 16-bit register 0x30 bytes into the PCI
- * Express capability, ECAP_L1PM+08.l the 32-bit one 8 bytes into the L1 PM Substates extended
+ * @details Gives the offset of every register egpuctl reads or writes, the mask of every field in
+ * them it looks at, and the values of two of those fields, under the specification's names. Every
+ * register but Vendor ID lies at an offset into a capability, whose own place differs from device
+ * to device and which libpci finds (pcie.c). In brackets is each register's name in setpci's
+ * notation, which plans and messages show: CAP_EXP+30.w is the 16-bit register 0x30 bytes into the
+ * PCI Express capability, ECAP_L1PM+08.l the 32-bit one 8 bytes into the L1 PM Substates extended
  * capability. It is needed so that each number is written once, where a review can check it against
  * the specification. It is used wherever egpuctl reads, writes or shows a register.
- *
- * @par Fields
- * A field is a mask over its register, and pcie_field() shifts it down: the PCI Express
- * Capabilities register of a switch downstream port holds 0x0062, and its Device/Port Type is
- * pcie_field(0x0062, PCIE_CAPABILITIES_PORT_TYPE), 6. The link speed fields hold the speed as its
- * generation: 1 is 2.5 GT/s (Gen1), 2 is 5 GT/s, 3 is 8 GT/s, 4 is 16 GT/s and 5 is 32 GT/s.
  *
  * @author Claude Code (Anthropic)
  * @par Reviewer
@@ -32,8 +24,7 @@
 
 /**
  * @name Configuration space
- * The sizes of its parts, each counted from the start of the space: the header, the PCI-compatible
- * part, then the extended configuration space.
+ * The sizes of its parts, each counted from the start of the space.
  */
 /** @{ */
 /** The header, of this size in every device; the capabilities follow it. */
@@ -93,7 +84,7 @@ constexpr unsigned PCIE_PORT_TYPE_DOWNSTREAM = 0x6;
 /** @{ */
 /** The register's offset. */
 constexpr unsigned PCIE_LINK_CAPABILITIES = 0x0c;
-/** Max Link Speed. */
+/** Max Link Speed, as its generation, as every link speed field holds it: 4 is 16 GT/s (Gen4). */
 constexpr uint32_t PCIE_LINK_CAPABILITIES_MAX_LINK_SPEED = 0x0000000f;
 /** Data Link Layer Link Active Reporting Capable: the port sets Data Link Layer Link Active. */
 constexpr uint32_t PCIE_LINK_CAPABILITIES_DLL_ACTIVE_REPORTING = 0x00100000;

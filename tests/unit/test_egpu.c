@@ -3,13 +3,12 @@
  * @brief Unit test of the parts of egpu.c that don't read sysfs: the PCI path taken from a sysfs
  * path, and addresses joined for a message.
  *
- * @details Gives egpu_parse_path() the paths realpath() gives on the reference, paths whose parts
- * aren't all PCI addresses, paths realpath() never gives for a PCI device, the deepest path that
- * fits, and one a device deeper; then joins addresses with egpu_join(), to the longest list that
- * fits its buffer. It is needed because egpuctl finds the port above the GPU, and every link whose
- * ASPM it turns off, from this path alone: an address read wrong, or a path cut short, would make
- * it write the registers of another device (C2). It runs as CTest's test egpu; the check discover
- * tests finding the eGPU itself, on fake systems.
+ * @details egpu_parse_path() gets the paths realpath() gives on the reference, paths with parts
+ * that aren't PCI addresses, the deepest path that fits and one a device deeper; egpu_join() gets
+ * lists up to the longest that fits its buffer. It is needed because egpuctl finds the port above
+ * the GPU, and every link whose ASPM it turns off, from this path alone: an address read wrong, or
+ * a path cut short, would make it write the registers of another device (C2). It runs as CTest's
+ * test egpu; the check discover tests finding the eGPU itself, on fake systems.
  *
  * @see egpu.h
  *
@@ -36,16 +35,15 @@ static char text[EGPU_LIST_SIZE + 16];
 /**
  * @brief Checks that egpu_parse_path() gives @p want_ok and the PCI path @p want for @p path.
  *
- * @details Fills the result with garbage first, so that a field the parser forgets to set shows,
- * then joins the path it found with egpu_join() and compares it with @p want, the addresses from
- * the GPU up, a space between each. A failure prints the path, what it got and what it wanted. It
- * is needed so that each case is one line of the test. It is used through PATH() for every path
- * the test gives but the two deepest.
+ * @details The result holds garbage at first, so that a field the parser forgets to set shows. It
+ * is needed so that each case is one line of the test. It is used through PATH() for every path the
+ * test gives but the two deepest.
  *
  * @param[in] line     The test's line, which a failure names.
  * @param[in] path     The path to parse, as realpath() would give it.
  * @param[in] want_ok  What egpu_parse_path() must return.
- * @param[in] want     The path it must find, joined; empty for none.
+ * @param[in] want     The path it must find, from the GPU up, as egpu_join() gives it; empty for
+ *                     none.
  */
 static void check_path(int line, const char *path, bool want_ok, const char *want)
 {
@@ -66,8 +64,7 @@ static void check_path(int line, const char *path, bool want_ok, const char *wan
 /**
  * @brief Runs the test: paths parsed, the deepest path, and addresses joined.
  *
- * @details Makes every check in turn and ends with check_summary(). It is needed as the test's
- * program. It runs as CTest's test egpu.
+ * @details It is the test's program, which CTest runs as its test egpu.
  *
  * @retval EXIT_SUCCESS  Every check passed.
  * @retval EXIT_FAILURE  At least one failed.

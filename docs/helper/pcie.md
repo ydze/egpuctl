@@ -4,7 +4,7 @@ How `pcie.c` reads and writes PCI registers, through libpci.
 
 ## Opening a device
 
-- libpci reads each device's configuration space from `/sys/bus/pci/devices/ADDRESS/config`, through its sysfs method only; left to choose, it could fall back to I/O ports or `/dev/mem`, past the kernel.
+- libpci reads each device's configuration space from `/sys/bus/pci/devices/ADDRESS/config`, which the kernel gives whole to root alone, through its sysfs method only; left to choose, it could fall back to I/O ports or `/dev/mem`, past the kernel.
 - A read opens the config file read-only; only a write has libpci open it read-write, for that write alone, as libpci's `writeable` stays 0; so `status` and a plan never open one for writing.
 - strace in the fake system shows it: `O_RDONLY` for every read; for a write, the read `O_RDONLY`, then `O_RDWR` and one `pwrite64` of the register's width. The `registers` test reads every register through a read-only mount.
 

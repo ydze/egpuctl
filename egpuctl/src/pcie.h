@@ -5,18 +5,11 @@
  *
  * @details Reads the registers egpuctl uses, each at its width; writes the three the lock writes,
  * as setpci's masked writes do; and gives their values in words, and a write in setpci's notation.
- * libpci reads a device's configuration space from /sys/bus/pci/devices/ADDRESS/config, where the
- * kernel gives it to root, and finds the device's capabilities in it. Each read is done afresh:
- * libpci looks for the capability again, then reads the register, so a device that went away reads
- * as unreadable, never as an old value. It is needed because the lock is made of these registers,
- * and egpuctl must never act on a value a device doesn't hold. It is used by link to check, lock
- * and unlock the link, by status and the lock record to show and check it, and by clock to check
- * that the link is locked.
- *
- * @par Reads and writes
- * A read opens the config file read-only. Only pcie_write(), which link --lock and link --unlock
- * call, has libpci open it for writing, for that one write; status, clock and a plan never do. A
- * plan shows the writes it would make instead, in setpci's notation (pcie_write_text()).
+ * Each read starts afresh, so a device that went away reads as unreadable, never as an old value
+ * (docs/helper/pcie.md). It is needed because the lock is made of these registers, and egpuctl must
+ * never act on a value a device doesn't hold. It is used by link to check, lock and unlock the
+ * link, by status to show it and to check the lock record, and by clock to check that the link is
+ * locked.
  *
  * @see pcie.c, pcie_regs.h
  *
@@ -80,11 +73,9 @@ enum pcie_status {
 /**
  * @brief Reads the register @p reg of the device at @p address.
  *
- * @details Finds the register's capability afresh, then reads the register at its width (H2). A
- * device that doesn't answer gives all ones, and so does a read libpci couldn't make, so all ones
- * is never taken for a value (H3). It is needed so that egpuctl only ever acts on a value the
- * device holds now. It is used for every register egpuctl looks at: in link's checks and steps, in
- * clock's checks, in status, and when the lock record is checked.
+ * @details A device that doesn't answer gives all ones, and so does a read libpci couldn't make, so
+ * all ones is never taken for a value (H3). It is needed so that egpuctl only ever acts on a value
+ * the device holds now. It is used for every register egpuctl looks at.
  *
  * @param[in]  address  The device's PCI address.
  * @param[in]  reg      The register.
@@ -100,13 +91,10 @@ enum pcie_status {
 /**
  * @brief Writes the bits in @p mask of the register @p reg, as setpci's REG=VALUE:MASK does.
  *
- * @details Reads the register, then writes it back at its width with the bits in @p mask from
- * @p value and the others as they were (H2); bits past its width don't count. A register that
- * can't be read isn't written (H3). Only the three registers the lock writes can be written: Link
- * Control, Link Control 2 and L1 PM Substates Control 1; any other is left alone. It is needed so
- * that each write changes only the field it means to, on a device that still answers, and so that
- * a write the kernel refuses is reported, never missed. It is used for every register write of
- * link --lock and link --unlock: ASPM, L1 substates, the lock and the retrain.
+ * @details The other bits stay as they were (H2), and bits past the register's width don't count. A
+ * register that can't be read isn't written (H3), nor is one the lock never writes. It is needed so
+ * that each write changes only the field it means to, and so that a write the kernel refuses is
+ * reported, never missed. It is used for every register write of link --lock and link --unlock.
  *
  * @param[in]  address  The device's PCI address.
  * @param[in]  reg      Link Control, Link Control 2 or L1 PM Substates Control 1.
@@ -126,12 +114,10 @@ enum pcie_status {
 /**
  * @brief Gives the name of @p reg in setpci's notation, such as "CAP_EXP+30.w".
  *
- * @details Returns the name kept in the table of registers, next to the register's place and
- * width: the name pcie_write_text() puts in each write that link's plan and messages show.
- * egpuctl itself never calls it. It is needed by the tests, which check those names: each must be
+ * @details egpuctl itself never calls it. It is needed by the tests, which check that each name is
  * setpci's, so that every write a plan shows (H6) reads as setpci would take it. It is used by the
- * unit test of pcie.c, which checks every name, and by the driver of the registers check, which
- * reads or writes a register named on its command line.
+ * unit test of pcie.c, and by the driver of the registers check, which prints each register by its
+ * name and takes a write's register by it.
  *
  * @param[in] reg  The register.
  *
@@ -142,19 +128,19 @@ enum pcie_status {
 /**
  * @brief Closes libpci, which the first read or write opened.
  *
- * @details Frees what libpci holds, if it was opened; a read after it opens libpci again. It is
- * needed so that nothing of libpci's is left held once a command has read its last register. It
- * is used at the end of link and status, and by clock before it runs nvidia-smi.
+ * @details A read after it opens libpci again. It is needed so that nothing of libpci's is left
+ * held once a command has read its last register. It is used at the end of link and status, and by
+ * clock before it runs nvidia-smi.
  */
 void pcie_close(void);
 
 /**
  * @brief Gives the field @p mask of @p value, shifted down to bit 0.
  *
- * @details Masks @p value and shifts the result right past the zero bits below the mask; a mask
- * of 0 gives 0. It is needed to read the fields pcie_regs.h names, such as a Device/Port Type or
- * a link speed, without a shift written by hand at each use. It is used wherever a field's value
- * is needed; whether any bit of a field is set is tested with the mask alone.
+ * @details A mask of 0 gives 0. It is needed to read the fields pcie_regs.h names, such as a
+ * Device/Port Type or a link speed, without a shift written by hand at each use. It is used
+ * wherever a field's value is needed; whether any bit of a field is set is tested with the mask
+ * alone.
  *
  * @param[in] value  The register's value.
  * @param[in] mask   The field: one of the masks in pcie_regs.h.
@@ -171,9 +157,9 @@ constexpr size_t PCIE_TEXT_SIZE = 64;
 /**
  * @brief Gives what a masked write leaves in a register that holds @p old.
  *
- * @details Takes the bits in @p mask from @p value and the others from @p old, as setpci's
- * REG=VALUE:MASK does (H2). It is needed so that a plan shows what each write would leave, by
- * the same rule pcie_write() writes by. It is used by pcie_write(), and when a plan shows a write.
+ * @details The bits in @p mask come from @p value, the others from @p old. It is needed so that a
+ * plan shows what each write would leave, by the same rule pcie_write() writes by. It is used by
+ * pcie_write(), and when a plan shows a write.
  *
  * @param[in] old    What the register holds.
  * @param[in] value  The bits to write.
@@ -217,9 +203,8 @@ void pcie_write_text(char text[static PCIE_TEXT_SIZE], enum pcie_reg reg, uint32
  * @brief Writes a link speed in words: "16GT/s (Gen4)".
  *
  * @details Names the generations 1 to 5; any other speed is "unknown (N)". It is needed so that
- * every message shows a speed the same way, as a rate and its generation. It is used for the speed
- * to lock at, the speed a link trained at, the highest speeds of the GPU and the port, and a link's
- * target speed.
+ * every message shows a speed the same way, as a rate and its generation. It is used wherever a
+ * message shows a link's speed, its target or its highest speed.
  *
  * @param[out] text   Receives the words.
  * @param[in]  speed  The speed as its generation, as a link speed field holds it.
@@ -242,9 +227,8 @@ void pcie_type_text(char text[static PCIE_TEXT_SIZE], unsigned type);
 /**
  * @brief Writes the link's speed and width in words: "16GT/s (Gen4) x4".
  *
- * @details Takes the Current Link Speed and the Negotiated Link Width from @p link_status. It is
- * needed to show the speed and width the link runs at. It is used through pcie_link_words(), and
- * by the unit tests, which give it every value.
+ * @details It is needed to show the speed and width the link runs at. It is used through
+ * pcie_link_words().
  *
  * @param[out] text         Receives the words.
  * @param[in]  link_status  Link Status, as read.
@@ -254,9 +238,9 @@ void pcie_link_text(char text[static PCIE_TEXT_SIZE], uint32_t link_status);
 /**
  * @brief Writes Link Control 2 in words.
  *
- * @details Gives the Target Link Speed, and whether autonomous speed changes are on: "target
- * 16GT/s (Gen4), autonomous speed changes OFF". It is needed to show whether the lock holds. It is
- * used through pcie_lnkctl2_words(), and by the unit tests, which give it every value.
+ * @details Gives the Target Link Speed, and whether autonomous speed changes are on: "target 16GT/s
+ * (Gen4), autonomous speed changes OFF". It is needed to show whether the lock holds. It is used
+ * through pcie_lnkctl2_words().
  *
  * @param[out] text            Receives the words.
  * @param[in]  link_control_2  Link Control 2, as read.
@@ -267,8 +251,7 @@ void pcie_lnkctl2_text(char text[static PCIE_TEXT_SIZE], uint32_t link_control_2
  * @brief Writes ASPM Control in Link Control in words: "ASPM off".
  *
  * @details Names each value the field can hold: off, L0s, L1, or L0s+L1. It is needed to show
- * whether ASPM is off. It is used through pcie_aspm_words(), and by the unit tests, which give it
- * every value.
+ * whether ASPM is off. It is used through pcie_aspm_words().
  *
  * @param[out] text          Receives the words.
  * @param[in]  link_control  Link Control, as read.
@@ -278,9 +261,9 @@ void pcie_aspm_text(char text[static PCIE_TEXT_SIZE], uint32_t link_control);
 /**
  * @brief Writes the enable bits of L1 PM Substates Control 1 in words.
  *
- * @details Gives "L1 substates off" when none of the four is on, otherwise "L1 substates ON
- * (0xf)" with the bits that are. It is needed to show whether L1 substates are off. It is
- * used through pcie_l1ss_words(), and by the unit tests, which give it every value.
+ * @details Gives "L1 substates off" when none of the four is on, otherwise "L1 substates ON (0xf)"
+ * with the bits that are. It is needed to show whether L1 substates are off. It is used through
+ * pcie_l1ss_words().
  *
  * @param[out] text       Receives the words.
  * @param[in]  control_1  L1 PM Substates Control 1, as read.
@@ -292,25 +275,23 @@ void pcie_l1ss_text(char text[static PCIE_TEXT_SIZE], uint32_t control_1);
 /**
  * @brief Reads the Device/Port Type of the device at @p address.
  *
- * @details Reads PCI Express Capabilities and takes its Device/Port Type field. It is needed to
- * check that the port above the GPU is a switch downstream port, as an eGPU's is, and to find
- * the links on the path. It is used in link's checks, each time the target is checked again before
- * a write (H1), and when link --lock turns off ASPM on each link.
+ * @details It is needed to check that the port above the GPU is a switch downstream port, as an
+ * eGPU's is, and to find the links on the path. It is used in link's checks, each time the target
+ * is checked again before a write (H1), and when link --lock turns off ASPM on each link.
  *
  * @param[in]  address  The device's PCI address.
  * @param[out] type     Receives the Device/Port Type; set only on success.
  *
  * @retval true   The type is in @p type.
- * @retval false  The register can't be read.
+ * @retval false  It can't be read.
  */
 [[nodiscard]] bool pcie_port_type(const char address[static PCI_ADDRESS_SIZE], unsigned *type);
 
 /**
  * @brief Reads the Max Link Speed of the device at @p address.
  *
- * @details Reads Link Capabilities and takes its Max Link Speed field. It is needed to check that
- * the link can run at the speed asked for, and to know each end's default target. It is used in
- * link's checks, and by link --unlock.
+ * @details It is needed to check that the link can run at the speed asked for, and to know each
+ * end's default target. It is used in the checks of link --lock and link --unlock.
  *
  * @param[in] address  The device's PCI address.
  *
@@ -322,9 +303,8 @@ void pcie_l1ss_text(char text[static PCIE_TEXT_SIZE], uint32_t control_1);
 /**
  * @brief Reads the Current Link Speed of the device at @p address.
  *
- * @details Reads Link Status and takes its Current Link Speed field. It is needed to check the
- * speed the link trained at. It is used by link --lock after the retrain and after the driver
- * loaded, and by link --unlock to say the speed the link stays at.
+ * @details It is needed to check the speed the link trained at. It is used by link --lock after the
+ * retrain and after the driver loaded, and by link --unlock to say the speed the link stays at.
  *
  * @param[in] address  The device's PCI address.
  *
@@ -392,8 +372,7 @@ void pcie_l1ss_words(char text[static PCIE_TEXT_SIZE], enum pcie_status status, 
  * @brief Reads ASPM Control of the device at @p address and writes it in words.
  *
  * @details Reads Link Control afresh and writes as pcie_aspm_words() does. It is needed where a
- * register is only shown, not judged. It is used when link --lock shows each link once ASPM is
- * off, and by the unit tests' driver and the fuzzer.
+ * register is only shown, not judged. It is used when link --lock shows each link once ASPM is off.
  *
  * @param[out] text     Receives the words.
  * @param[in]  address  The device's PCI address.
@@ -405,7 +384,7 @@ void pcie_aspm_line(char text[static PCIE_TEXT_SIZE], const char address[static 
  *
  * @details Reads L1 PM Substates Control 1 afresh and writes as pcie_l1ss_words() does. It is
  * needed where a register is only shown, not judged. It is used when link --lock shows each link
- * once L1 substates are off, and by the unit tests' driver and the fuzzer.
+ * once L1 substates are off.
  *
  * @param[out] text     Receives the words.
  * @param[in]  address  The device's PCI address.

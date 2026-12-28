@@ -2,13 +2,11 @@
  * @file egpu.c
  * @brief Implementation of egpu.h: the eGPU found in sysfs.
  *
- * @details Implements egpu.h by reading /sys/bus/pci/devices: the vendor and class of every
- * device to find NVIDIA's GPUs, the entries of a device's functions, and where the GPU's entry
- * links to under /sys/devices for its path. The GPUs found are kept sorted by address, so what
- * egpuctl lists doesn't depend on the order the folder is read in. Keeping the search in one file
- * is needed so that every command finds the GPU the same way, and a review finds each test in one
- * place. It runs in link's and clock's checks and in status, and again when link --lock or link
- * --unlock checks the target (H1).
+ * @details Reads the entries of /sys/bus/pci/devices, and where the GPU's entry leads for its path.
+ * The GPUs found are kept sorted by address, so what egpuctl lists doesn't depend on the order the
+ * folder is read in. Keeping the search in one file is needed so that every command finds the GPU
+ * the same way, and a review finds each test in one place. It runs in link's and clock's checks and
+ * in status, and again when link --lock or link --unlock checks the target (H1).
  *
  * @see egpu.h
  *
@@ -45,10 +43,8 @@ static constexpr unsigned CLASS_3D = 0x0302;
 /**
  * @brief Tells whether the device at @p address is an NVIDIA GPU, by its vendor and class.
  *
- * @details Reads the device's vendor and class from sysfs: vendor 0x10de, and class 0x0300xx or
- * 0x0302xx. A device whose vendor or class can't be read isn't one. It is needed to tell the GPU
- * from the other devices on the bus. It is used for every entry of /sys/bus/pci/devices named by a
- * PCI address when no --gpu is given.
+ * @details It is needed to tell the GPU from the other devices on the bus. It is used for every
+ * entry of /sys/bus/pci/devices named by a PCI address when no --gpu is given.
  *
  * @param[in] address  The device's PCI address.
  *
@@ -70,11 +66,9 @@ static constexpr unsigned CLASS_3D = 0x0302;
 /**
  * @brief Adds @p address to the GPUs found, keeping them sorted.
  *
- * @details Inserts @p address into egpu->gpus in order of address, and counts it in
- * egpu->gpu_count. When the list is full, it keeps the first ones by address, and gpu_count still
+ * @details When the list is full, it keeps the first ones by address, and egpu->gpu_count still
  * counts every GPU. It is needed so that "Several NVIDIA GPUs found" lists the same GPUs in the
- * same order whatever order the folder is read in. It is used for each NVIDIA GPU the search
- * finds.
+ * same order whatever order the folder is read in. It is used for each NVIDIA GPU the search finds.
  *
  * @param[in,out] egpu     Holds the GPUs found so far.
  * @param[in]     address  The GPU found.
@@ -106,10 +100,9 @@ static void add_gpu(struct egpu *egpu, const char address[static PCI_ADDRESS_SIZ
 /**
  * @brief Searches the PCI bus for the one NVIDIA GPU.
  *
- * @details Reads every entry of the folder, adds each NVIDIA GPU to egpu->gpus, and takes the GPU
- * into egpu->gpu if it is the only one. A folder that couldn't be read to its end may hide a GPU,
- * so then none counts as found. It is needed because without --gpu, egpuctl works on the one NVIDIA
- * GPU there is. It is used by egpu_find() when no --gpu is given.
+ * @details A folder that couldn't be read to its end may hide a GPU, so then none counts as found.
+ * It is needed because without --gpu, egpuctl works on the one NVIDIA GPU there is. It is used by
+ * egpu_find() when no --gpu is given.
  *
  * @param[in,out] egpu  Receives the GPUs found and, if there is only one, the GPU.
  *
@@ -191,8 +184,8 @@ enum egpu_result egpu_find(const char address[static PCI_ADDRESS_SIZE], struct e
     }
     egpu->function_count = egpu_functions(egpu->gpu, egpu->functions);
 
-    // The PCI addresses from the end of the resolved path. A device's folder is named by its
-    // address, so the path must end with the GPU; anything else isn't its path.
+    // A device's folder is named by its address, so the path must end with the GPU; anything else
+    // isn't its path.
     char resolved[SYSFS_PATH_SIZE];
     if (realpath(device, resolved) == nullptr || !egpu_parse_path(resolved, egpu) || egpu->path_length == 0 || strcmp(egpu->path[0], egpu->gpu) != 0) {
         return EGPU_NO_PATH;

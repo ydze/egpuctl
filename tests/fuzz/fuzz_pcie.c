@@ -4,19 +4,13 @@
  * fake device's configuration space, against a model of libpci's capability walk and pcie.c's
  * rules; then masked writes.
  *
- * @details For each input it writes the config file of the fake device 0000:03:00.0. Each register
- * egpuctl reads must read as a model written here says: libpci's capability lists followed as
- * pciutils 3.15 follows them (lib/caps.c), then pcie.c's rules from pcie.h. A register in a
- * capability that lies where none can be, or runs past the end of its part, or that reads as all
- * ones, can't be read (H3); one whose capability isn't there is absent while the device answers.
- * The port type, the speeds and the words pcie.c gives must be those of the model's values. Then
- * come the three registers egpuctl writes, and one it never writes, each with a value and a mask
- * from the input: afterwards the config file must hold exactly what setpci's masked write leaves
- * there, at the register's width (H2), or be as it was where the register can't be read (H3), or is
- * one egpuctl never writes. It is needed because link writes these registers as root, and a device
- * that answers in a way no test thought of must never get a write egpuctl didn't mean (H2, H3, C5).
- * It runs only on a fake system, in the test's namespace, where fake_device.py starts it, and
- * refuses to start anywhere else: nothing it writes, a config file or a register through
+ * @details The input becomes the config file of the fake device 0000:03:00.0. Each register must
+ * then read as a model written here says, and after a masked write of each register egpuctl writes,
+ * and of one it never writes, the file must hold exactly what the model has
+ * (docs/testing/fuzz-targets.md). It is needed because link writes these registers as root, and a
+ * device that answers in a way no test thought of must never get a write egpuctl didn't mean (H2,
+ * H3, C5). It runs only on a fake system, in the test's namespace, where fake_device.py starts it,
+ * and refuses to start anywhere else: nothing it writes, a config file or a register through
  * pcie_write(), may ever reach a real device.
  *
  * @see pcie.h
@@ -162,11 +156,10 @@ static size_t config_length;
 /**
  * @brief Finds a capability as libpci 3.15 does, by following the device's lists.
  *
- * @details Follows the normal capabilities from 0x34 while the Status register says there are
- * any, and, if they hold a PCI Express capability, the extended ones from 0x100; each list stops
- * at a capability seen before, at ID 0xff among the normal ones, and at a header of 0 or all ones
- * among the extended ones. It is needed as the model of where pcie.c finds a register. It is used
- * by model_read().
+ * @details Follows them as lib/caps.c of pciutils 3.15 does: the extended capabilities count only
+ * where the normal ones hold a PCI Express capability, and each list stops at a capability seen
+ * before, or at an ID or a header that none has. It is needed as the model of where pcie.c finds a
+ * register. It is used by model_read().
  *
  * @param[in] id        The capability's ID.
  * @param[in] extended  Whether it is an extended capability.
@@ -218,11 +211,8 @@ static size_t config_length;
 /**
  * @brief Tells what pcie_read() must give for regs[@p r], and where the register lies.
  *
- * @details A register outside the header needs its capability: without it, the register is
- * absent while the device answers, and unreadable when it doesn't. A capability that lies outside
- * its part of the space, a register that runs past the end of its part, and one that reads as
- * all ones are unreadable (H3). It is needed as the model pcie_read() is checked against. It is
- * used by check_reads() and check_writes().
+ * @details Follows the rules for reads in docs/helper/pcie.md. It is needed as the model
+ * pcie_read() is checked against. It is used by check_reads() and check_writes().
  *
  * @param[in]  r      The register's index in regs.
  * @param[out] pos    Receives where it lies; 0 unless it can be read.
@@ -339,11 +329,10 @@ static void check_config(void)
  * @brief Checks every register's read against the model, and the port type, the speeds and the
  * words pcie.c gives.
  *
- * @details pcie_read() must give the model's result and value; the port type and the speeds must be
- * the fields of the model's values; and the words link and status show must be those for the
- * model's value, whether pcie.c reads the register afresh or the caller reads it first. It is
- * needed because link judges the link from these reads, and status and link show these words.
- * It runs for each input, after write_config().
+ * @details The port type and the speeds must be the fields of the model's values, and the words
+ * those for its values, whether pcie.c reads the register afresh or the caller reads it first. It
+ * is needed because link judges the link from these reads, and status and link show these words. It
+ * runs for each input, after write_config().
  */
 static void check_reads(void)
 {
@@ -392,11 +381,10 @@ static void check_reads(void)
  * @brief Checks a masked write of each register egpuctl writes, and of Link Status, against the
  * model.
  *
- * @details Each gets a value and a mask from the input. A register that can be read must take
- * setpci's VALUE:MASK at its width, and nothing else in the config file may change (H2); one that
- * can't be read must not be written at all (H3); and Link Status, which egpuctl never writes, as
- * a write would clear its status bits, must be refused. It is needed because link --lock and
- * link --unlock write these registers as root. It runs for each input, last.
+ * @details Each gets a value and a mask from the input. A write must change only the bits in its
+ * mask (H2), a register that can't be read must not be written (H3), and Link Status must be
+ * refused, as a write would clear its status bits. It is needed because link --lock and link
+ * --unlock write these registers as root. It runs for each input, last.
  *
  * @param[in] data  The input, which seeds the values and the masks.
  * @param[in] size  Its size in bytes.

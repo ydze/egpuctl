@@ -3,16 +3,12 @@
  * @brief Unit test of sysfs.c: small files read safely, what is at a path, links, a value
  * written, the parsers and paths.
  *
- * @details Makes files, a folder, links and a FIFO in a scratch folder in /tmp and reads them
- * through sysfs.c: values that just fit their buffer and ones a byte longer, a NUL inside a value,
- * a folder, a link, a FIFO and a file that can't be read; a procfs file, which says it is empty;
- * what is at each path; where links point; sysfs_write(), which replaces all that was there with
- * the value, never writes through a link, into a folder or a FIFO, or into a new file, and reports
- * a write that stops partway; then the parsers on every form the kernel writes and many it doesn't,
- * and paths that just fit and one a byte longer. It is needed because egpuctl, as root, decides
- * from these values which devices to write, and writes power/control through this code: a value cut
- * short, or a file that isn't what it should be, must be an error (C2). It runs as CTest's test
- * sysfs; the check fakesys reads the reference through sysfs.c.
+ * @details Makes files, a folder, links and a FIFO in a scratch folder in /tmp, for sysfs.c to
+ * read, to write or to refuse; then gives the parsers every form the kernel writes and many it
+ * doesn't (docs/testing/unit.md). It is needed because egpuctl, as root, decides from these values
+ * which devices to write, and writes power/control through this code: a value cut short, or a file
+ * that isn't what it should be, must be an error (C2). It runs as CTest's test sysfs; the check
+ * fakesys reads the reference through sysfs.c.
  *
  * @see sysfs.h
  *
@@ -45,9 +41,8 @@ static int made_count;
 /**
  * @brief Gives the path of @p name in the scratch folder.
  *
- * @details Writes the path into one of two static buffers in turn, so that a call can take two
- * paths at once; aborts the test if it doesn't fit. It is needed to name every file the test
- * makes or reads. It is used throughout the test.
+ * @details Two static buffers take turns, so that a call can take two paths at once. It is needed
+ * to name every file the test makes or reads. It is used throughout the test.
  *
  * @param[in] name  The name in the scratch folder.
  *
@@ -67,8 +62,8 @@ static const char *at(const char *name)
 /**
  * @brief Notes @p name as made, so the test removes it at its end.
  *
- * @details Aborts the test when made is full. It is needed so that the scratch folder is left
- * empty and can be removed. It is used for each file, link and FIFO the test makes.
+ * @details It is needed so that the scratch folder is left empty and can be removed. It is used for
+ * each file, link and FIFO the test makes.
  *
  * @param[in] name  The name in the scratch folder.
  */
@@ -83,10 +78,9 @@ static void remember(const char *name)
 /**
  * @brief Makes the file @p name with @p length bytes of @p bytes and the permissions @p mode.
  *
- * @details Makes a new file, writes it and sets its permissions after the write, so that a file
- * no one can read can still be filled; aborts the test if any of it fails. It is needed for the
- * files the test reads and writes. It is used through MAKE(), and directly for a file with a NUL
- * in it or with other permissions.
+ * @details The permissions are set after the write, so that a file no one can read can still be
+ * filled. It is needed for the files the test reads and writes. It is used through MAKE(), and
+ * directly for a file with a NUL in it or with other permissions.
  *
  * @param[in] name    The name in the scratch folder.
  * @param[in] bytes   What the file holds.
@@ -108,8 +102,8 @@ static void make_file(const char *name, const char *bytes, size_t length, mode_t
 /**
  * @brief Makes the symbolic link @p name, pointing to @p target.
  *
- * @details Aborts the test if it fails. It is needed for the links that sysfs.c must not follow,
- * and those whose last part sysfs_link_name() reads. It is used for each link the test makes.
+ * @details It is needed for the links that sysfs.c must not follow, and those whose last part
+ * sysfs_link_name() reads. It is used for each link the test makes.
  *
  * @param[in] name    The link's name in the scratch folder.
  * @param[in] target  Where it points, as given.
@@ -125,10 +119,9 @@ static void make_link(const char *name, const char *target)
 /**
  * @brief Checks that sysfs_read() of @p path into @p size bytes gives @p want and @p want_text.
  *
- * @details Fills the buffer with 'Z' first, and checks that nothing is written past @p size
- * bytes; with @p size 0 the text isn't compared. A failure prints what it got and what it wanted.
- * It is needed so that each read is one line of the test. It is used through READ(), and directly
- * for a path outside the scratch folder.
+ * @details The buffer holds 'Z' at first, so that a byte written past @p size shows; with @p size 0
+ * the text isn't compared. It is needed so that each read is one line of the test. It is used
+ * through READ(), and directly for a path outside the scratch folder.
  *
  * @param[in] line       The test's line, which a failure names.
  * @param[in] path       The file to read.
@@ -142,7 +135,6 @@ static void check_read(int line, const char *path, size_t size, enum sysfs_statu
     memset(text, 'Z', sizeof text);
     const enum sysfs_status got = sysfs_read(path, text, size);
     bool ok = got == want && (size == 0 || strcmp(text, want_text) == 0);
-    // Nothing written past size.
     for (size_t i = size; i < sizeof text; i++) {
         ok = ok && text[i] == 'Z';
     }
@@ -154,9 +146,8 @@ static void check_read(int line, const char *path, size_t size, enum sysfs_statu
 /**
  * @brief Checks that sysfs_parse_hex() of @p text up to @p max gives @p want_ok and @p want.
  *
- * @details The value is compared only when the parse worked. A failure prints what it got and
- * what it wanted. It is needed so that each text is one line of the test. It is used through
- * HEX().
+ * @details The value is compared only when the parse worked. It is needed so that each text is one
+ * line of the test. It is used through HEX().
  *
  * @param[in] line     The test's line, which a failure names.
  * @param[in] text     The text to parse.
@@ -182,8 +173,7 @@ static void check_hex(int line, const char *text, unsigned max, bool want_ok, un
 /**
  * @brief Runs the test: reads, values, what is at a path, links, writes, parsers and paths.
  *
- * @details Makes the scratch folder, makes every check in turn, removes the folder and ends with
- * check_summary(). It is needed as the test's program. It runs as CTest's test sysfs.
+ * @details It is the test's program, which CTest runs as its test sysfs.
  *
  * @retval EXIT_SUCCESS  Every check passed.
  * @retval EXIT_FAILURE  At least one failed.

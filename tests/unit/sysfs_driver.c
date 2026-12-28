@@ -2,20 +2,17 @@
  * @file sysfs_driver.c
  * @brief Reads values through sysfs.c and prints what each read gave, for the check fakesys.
  *
- * @details For each pair of arguments, a query and a path, reads the path as the query says and
- * prints one line: "ok" and the value, or what went wrong; for kind and kind-follow, only the word
- * for what is there. The queries are read (sysfs_read()), hex16 and hex24 (sysfs_read_hex() up to
- * 0xffff and 0xffffff, as for a vendor and a class), yes-no (sysfs_read_yes_no()), lockdown
- * (whether the lockdown file's text blocks register writes), kind and kind-follow (sysfs_kind())
- * and link-name (sysfs_link_name()). It is needed so that the check can see sysfs.c read the
- * reference through the real paths, as egpuctl reads the real system. It runs only from
- * check_fakesys.py, on a fake system, as CTest's test fakesys.
+ * @details For each query and its path, prints one line: "ok" and the value, or what went wrong;
+ * for kind and kind-follow, only the word for what is there. It is needed so that the check can see
+ * sysfs.c read the reference through the real paths, as egpuctl reads the real system. It runs only
+ * from check_fakesys.py, on a fake system, as CTest's test fakesys.
  *
  * @par Usage
  * @verbatim
  *   sysfs_driver QUERY PATH [QUERY PATH ...]
  * @endverbatim
- * Exits with 0 once it has made every query, and with 2 at a query it doesn't know.
+ * QUERY names the function of sysfs.h to call: read, hex16 or hex24, as for a vendor or a class,
+ * yes-no, lockdown, kind, kind-follow, which follows a link at the end of PATH, or link-name.
  *
  * @see sysfs.h
  *
@@ -32,8 +29,8 @@
 /**
  * @brief Gives the word the driver prints for @p status.
  *
- * @details Maps each enum sysfs_status to a word of its own. It is needed so that the check reads
- * a failure by its name. It is used for every read that doesn't give a value.
+ * @details It is needed so that the check reads a failure by its name. It is used for every read
+ * that doesn't give a value.
  *
  * @param[in] status  How the read ended.
  *
@@ -55,8 +52,8 @@ static const char *status_name(enum sysfs_status status)
 /**
  * @brief Gives the word the driver prints for @p kind.
  *
- * @details Maps each enum sysfs_kind to a word of its own. It is needed so that the check reads
- * what is at a path by its name. It is used for the queries kind and kind-follow.
+ * @details It is needed so that the check reads what is at a path by its name. It is used for the
+ * queries kind and kind-follow.
  *
  * @param[in] kind  What sysfs_kind() found.
  *
@@ -77,8 +74,8 @@ static const char *kind_name(enum sysfs_kind kind)
 /**
  * @brief Makes each query, and prints a line for each.
  *
- * @details Takes the arguments two at a time, a query and its path; an odd one left at the end is
- * ignored. It is needed as the driver's program. It runs once per case of the check fakesys.
+ * @details An odd argument left at the end is ignored. It is needed as the driver's program. It
+ * runs once per case of the check fakesys.
  *
  * @param[in] argc  Number of arguments, the program's name included.
  * @param[in] argv  The queries and their paths.

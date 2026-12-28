@@ -3,38 +3,20 @@
  * @brief Reads and writes PCI registers through pcie.c and prints what each gave, for the check
  * registers.
  *
- * @details For each address, prints each register egpuctl uses, by setpci's name, with its value
- * as setpci shows it, or why there is none; then pcie.c's words for them. With --write, writes
- * each register, by setpci's name, with VALUE under MASK, both in hex, through pcie_write(), and
- * prints what that gave: the write in setpci's notation and the value written, or absent,
- * unreadable or failed. Its last line is how many more files it has open after pcie_close() than
- * at its start: "files +0", unless libpci leaks one per read or write. It is needed so that the
- * check can see pcie.c and libpci read and write the config files of fake devices, and compare the
- * words for the reference with what the user's computer logged on Nov 22. It runs only from
+ * @details For each address, prints each register egpuctl uses, by setpci's name, or why it can't
+ * be read, then pcie.c's words for them; with --write, makes each write through pcie_write() and
+ * prints what it gave. Its last line is how many more files it has open after pcie_close() than at
+ * its start: "files +0", unless libpci leaks one per read or write. It is needed so that the check
+ * can see pcie.c and libpci read and write the config files of fake devices, and compare the words
+ * for the reference with what the user's computer logged (docs/testing/parts.md). It runs only from
  * check_registers.py, on fake systems, as CTest's test registers.
  *
  * @par Usage
  * @verbatim
  *   pcie_driver ADDRESS [ADDRESS ...]
  *   pcie_driver --write ADDRESS REG VALUE MASK [ADDRESS REG VALUE MASK ...]
- *
- *   0000:02:00.0 VENDOR_ID.w 8086
- *   0000:02:00.0 CAP_EXP+02.w 0062
- *   ...
- *   0000:02:00.0 ECAP_L1PM+08.l absent
- *   0000:02:00.0 type switch downstream port
- *   0000:02:00.0 max 16GT/s (Gen4)
- *   0000:02:00.0 current 16GT/s (Gen4)
- *   0000:02:00.0 link 16GT/s (Gen4) x4
- *   0000:02:00.0 lnkctl2 target 16GT/s (Gen4), autonomous speed changes on
- *   0000:02:00.0 aspm ASPM off
- *   0000:02:00.0 l1ss no L1 substates
- *   files +0
- *
- *   0000:02:00.0 CAP_EXP+30.w=0024:002f written 0024
  * @endverbatim
- * Exits with 0 once it has printed its lines, and with 2 where --write's arguments don't come in
- * fours, an address is longer than a PCI address, or a register isn't one egpuctl knows.
+ * REG is setpci's name, such as CAP_EXP+30.w; VALUE and MASK are in hex.
  *
  * @see pcie.h
  *
@@ -59,10 +41,9 @@ static constexpr size_t REG_COUNT = sizeof every_reg / sizeof every_reg[0];
 /**
  * @brief Counts the files the driver has open, as the entries of /proc/self/fd.
  *
- * @details Counts every entry of the folder, its own descriptor and the folder's "." and ".."
- * included, which cancel out between two counts. It is needed to show that libpci leaves no file
- * open after pcie_close(), so egpuctl hands none on to the programs it runs. It is used at the
- * driver's start and at its end.
+ * @details Its own descriptor and the folder's "." and ".." are counted too, which cancel out
+ * between two counts. It is needed to show that libpci leaves no file open after pcie_close(), so
+ * egpuctl hands none on to the programs it runs. It is used at the driver's start and at its end.
  *
  * @return The number of entries, or -1 if the folder can't be opened.
  */
@@ -83,8 +64,8 @@ static int open_files(void)
 /**
  * @brief Gives the word the driver prints for how a read or a write ended.
  *
- * @details Maps each enum pcie_status to a word of its own. It is needed so that the check can tell
- * why a register gave no value. It is used for every read or write that failed.
+ * @details It is needed so that the check can tell why a register gave no value. It is used for
+ * every read or write that failed.
  *
  * @param[in] status  How the read or the write ended.
  *
@@ -108,10 +89,9 @@ static const char *status_name(enum pcie_status status)
 /**
  * @brief Prints each register of the device at @p address, as setpci shows it.
  *
- * @details Reads each register of every_reg through pcie_read() and prints a line with its name
- * and its value, four hexadecimal digits for a 16-bit register and eight for a 32-bit one, as
- * setpci prints them; or why it has none. It is needed so that the check sees each value as
- * libpci read it from the fake config file. It is used for every address given without --write.
+ * @details One that has no value gets the reason in its place. It is needed so that the check sees
+ * each value as libpci read it from the fake config file. It is used for every address given
+ * without --write.
  *
  * @param[in] address  The device's PCI address.
  */
@@ -133,12 +113,10 @@ static void print_registers(const char address[static PCI_ADDRESS_SIZE])
 /**
  * @brief Prints the words for the registers of the device at @p address.
  *
- * @details Prints the port type, the maximum and current speeds, and the link, Link Control 2,
- * ASPM and L1 substates, as egpuctl's lines show them; Link Status and Link Control 2 are read
- * here and put in words as link and status do, the rest through pcie.c's own functions. It is
- * needed so that the check can compare these words, put into egpuctl's lines, with what the user's
- * computer logged on Nov 22. It is used for every address given without --write, after
- * print_registers().
+ * @details Link Status and Link Control 2 are read here and put in words as link and status do, the
+ * rest through pcie.c's own functions. It is needed so that the check can compare these words, put
+ * into egpuctl's lines, with what the user's computer logged (docs/hardware/egpu-readings.md). It
+ * is used for every address given without --write, after print_registers().
  *
  * @param[in] address  The device's PCI address.
  */
@@ -174,9 +152,9 @@ static void print_words(const char address[static PCI_ADDRESS_SIZE])
 /**
  * @brief Copies @p arg into @p address, if it fits a PCI address.
  *
- * @details Copies all of @p arg, or tells that it doesn't fit. It is needed because pcie.c takes
- * an address in a buffer of PCI_ADDRESS_SIZE bytes, and egpuctl never gives it a longer one:
- * args_parse() refuses it. It is used for every address on the command line.
+ * @details It is needed because pcie.c takes an address in a buffer of PCI_ADDRESS_SIZE bytes, and
+ * egpuctl never gives it a longer one: args_parse() refuses it. It is used for every address on the
+ * command line.
  *
  * @param[out] address  Receives the address.
  * @param[in]  arg      The address as given.
@@ -192,10 +170,9 @@ static bool take_address(char address[static PCI_ADDRESS_SIZE], const char *arg)
 /**
  * @brief Makes one write from the command line, and prints what it gave.
  *
- * @details Finds the register by its setpci name, writes VALUE under MASK through pcie_write(),
- * and prints the write in setpci's notation with the value written, or why it wasn't. It is
- * needed so that the check can give pcie.c any write, egpuctl's and others, and compare the
- * config file afterwards (H2, H3). It is used for each group of four arguments after --write.
+ * @details It is needed so that the check can give pcie.c any write, egpuctl's and others, and
+ * compare the config file afterwards (H2, H3). It is used for each group of four arguments after
+ * --write.
  *
  * @param[in] args  ADDRESS, REG, VALUE and MASK, VALUE and MASK in hex.
  *
@@ -232,9 +209,8 @@ static bool write_one(char *const args[static 4])
 /**
  * @brief Reads the registers of each address, or makes each write, then counts the open files.
  *
- * @details Counts the open files, reads or writes as the arguments say, closes libpci with
- * pcie_close(), and prints how many files are open now that weren't at the start. It is needed as
- * the driver's program. It runs once per case of the check registers.
+ * @details The files are counted again after pcie_close(), so that one libpci left open shows. It
+ * is needed as the driver's program. It runs once per case of the check registers.
  *
  * @param[in] argc  Number of arguments, the program's name included.
  * @param[in] argv  The addresses, or --write and groups of four.

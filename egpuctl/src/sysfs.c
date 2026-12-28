@@ -2,13 +2,10 @@
  * @file sysfs.c
  * @brief Implementation of sysfs.h: small files read and written with plain system calls.
  *
- * @details Implements sysfs.h with open(), fstat(), read() and write(), readlink(), stat() and
- * lstat(). A file is opened with O_NOFOLLOW unless a link at the end of its path is to be followed,
- * O_NONBLOCK so that a FIFO can't make open() hang, and O_CLOEXEC so that no program egpuctl starts
- * inherits it. Keeping every check in this one file, the file's type, the buffer's size, a NUL
- * inside a value and a link at the end of a path, is needed so that a review finds them all and no
- * caller can skip one. It runs whenever egpuctl reads or writes one of these files, or checks what
- * is at a path.
+ * @details Holds every check on these files: the file's type, the buffer's size, a NUL inside a
+ * value and a link at the end of a path. Keeping them all in this one file is needed so that a
+ * review finds them and no caller can skip one. It runs whenever egpuctl reads or writes one of
+ * these files, or checks what is at a path.
  *
  * @see sysfs.h
  *
@@ -44,11 +41,11 @@ bool sysfs_path(char path[static SYSFS_PATH_SIZE], const char *format, ...)
  * @brief Reads everything from @p fd into @p text, and tells a file that just fits from a
  * longer one.
  *
- * @details Reads until the end of the file, keeping the last byte of @p text free for the
- * caller's NUL. Once the rest is full, it reads one more byte aside: none means the file just
- * fit, one means it is too long. That extra read is needed because a value must be read whole
- * or not at all (C2), and until then a file that fills the buffer exactly looks the same as a
- * longer one. It is used once a file is open and known to be a regular file.
+ * @details The last byte of @p text stays free for the caller's NUL. Once the rest is full, one
+ * more byte is read aside: none means the file just fit, one means it is too long. That extra read
+ * is needed because a value must be read whole or not at all (C2), and until then a file that fills
+ * the buffer exactly looks the same as a longer one. It is used once a file is open and known to be
+ * a regular file.
  *
  * @param[in]  fd      Open file, read from its current offset to its end.
  * @param[out] text    Receives the bytes read, not NUL-terminated.
@@ -88,10 +85,8 @@ bool sysfs_path(char path[static SYSFS_PATH_SIZE], const char *format, ...)
 /**
  * @brief Reads the small file at @p path into @p text, following a link at its end or not.
  *
- * @details Opens the file without blocking, checks that it is a regular file, reads it whole with
- * read_all(), refuses a NUL byte inside the value and removes one trailing line break. It is
- * needed so that sysfs_read() and sysfs_read_followed() share every check and differ only in
- * @p follow_link. It runs for every read of a small file, whether a link is followed or not.
+ * @details It is needed so that sysfs_read() and sysfs_read_followed() share every check and differ
+ * only in @p follow_link. It is used by both, for every read of a small file.
  *
  * @param[in]  path         Absolute path of the file.
  * @param[out] text         Receives the value, NUL-terminated; empty after any failure.

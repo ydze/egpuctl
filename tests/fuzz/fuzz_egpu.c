@@ -3,14 +3,13 @@
  * @brief Fuzz target of egpu.c: egpu_parse_path() on the input as a path, against a naive
  * version, and egpu_join() on what it found.
  *
- * @details egpu_parse_path() takes the PCI path from the end of a resolved sysfs path; it is
- * checked against a version that splits the whole path first. Then egpu_join() must list what it
- * found, the addresses separated by spaces, as link's messages show the path. The input is the
- * path, as text: a path longer than SYSFS_PATH_SIZE never comes from realpath(), but
- * egpu_parse_path() must take any, and one with more PCI devices than EGPU_PATH_MAX fails with
- * nothing kept. It is needed because the PCI path decides which devices above the GPU link writes
- * to as root, and a path no test thought of must neither overrun the path's array nor give the
- * wrong devices (C2, C5). It runs in the test fuzz and in tools/fuzz.sh, as fuzz.h says.
+ * @details egpu_parse_path() gets the input as text and is checked against a version that splits
+ * the whole path first; egpu_join() must then list what it found (docs/testing/fuzz-targets.md).
+ * egpu_parse_path() must take any path, one realpath() never gives too: longer than
+ * SYSFS_PATH_SIZE, or with more PCI devices than EGPU_PATH_MAX, where it keeps none. It is needed
+ * because the PCI path decides which devices above the GPU link writes to as root, and a path no
+ * test thought of must neither overrun the path's array nor give the wrong devices (C2, C5). It
+ * runs in the test fuzz and in tools/fuzz.sh, as fuzz.h says.
  *
  * @see egpu.h
  *
@@ -29,11 +28,8 @@ static struct egpu egpu;
  * @brief Checks egpu_parse_path() and egpu_join() on @p path, against egpu_parse_path() written
  * another way.
  *
- * @details Splits the whole path at its slashes first, then counts the parts at its end that are
- * PCI addresses, the last one first. egpu_parse_path() must succeed exactly when there are at
- * most EGPU_PATH_MAX of them, and then give each, the GPU first; on failure it keeps none. Then
- * egpu_join() must list them with a space between, in a buffer of exactly EGPU_LIST_SIZE. It is
- * needed because egpu_find() takes the PCI path this way from the GPU's folder in sysfs. It runs
+ * @details Splits the whole path at its slashes first, then counts the PCI addresses at its end. It
+ * is needed because egpu_find() takes the PCI path this way from the GPU's folder in sysfs. It runs
  * for each input.
  *
  * @param[in] path    The input as text.
@@ -82,7 +78,7 @@ static void check_path(const char *path, size_t length)
         FUZZ_CHECK(strlen(egpu.path[i]) == PCI_ADDRESS_SIZE - 1 && memcmp(egpu.path[i], &path[starts[p]], PCI_ADDRESS_SIZE - 1) == 0);
     }
 
-    // egpu_join(): the addresses with a space between, in a buffer of exactly EGPU_LIST_SIZE
+    // In a buffer of exactly EGPU_LIST_SIZE, so that a write past it shows
     char *joined = malloc(EGPU_LIST_SIZE);
     if (joined == nullptr) {
         abort();

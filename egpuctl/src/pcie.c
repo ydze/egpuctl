@@ -2,13 +2,11 @@
  * @file pcie.c
  * @brief Implementation of pcie.h: registers read and written with libpci, through sysfs only.
  *
- * @details Implements pcie.h with libpci, opened on the first access with its sysfs method alone,
- * so that it never falls back to I/O ports or /dev/mem, past the kernel. A table gives each
- * register's place, offset, width and setpci's name; each access finds the register's capability
- * afresh and checks that the register lies in its part of the configuration space. libpci's
- * errors stop egpuctl, and its warnings are dropped, as the reads and writes report every failure
- * themselves. Keeping every register access in this one file is needed so that a review finds
- * each rule (H2, H3) in one place. It runs whenever a command reads, writes or shows a register.
+ * @details Each access finds the register's capability afresh, and checks that the register lies in
+ * its part of the configuration space. libpci is held to its sysfs method, its errors stop egpuctl,
+ * and its warnings are dropped (docs/helper/pcie.md). Keeping every register access in this one
+ * file is needed so that a review finds each rule (H2, H3) in one place. It runs whenever a command
+ * reads, writes or shows a register.
  *
  * @see pcie.h
  *
@@ -107,12 +105,10 @@ static struct pci_access *libpci;
 /**
  * @brief Stops egpuctl with libpci's error message, as a failure with the result code pci-error.
  *
- * @details Formats libpci's message and fails with it; a message too long for its buffer is cut,
- * and says so (C2). With the calls egpuctl makes, libpci's only error is running out of memory, and
- * libpci expects this handler not to return. It is needed because libpci's own handler would print
- * to stderr and exit by itself, outside egpuctl's output and result codes. Its noreturn is GNU's,
- * not C23's, because libpci's pointer to it has that as part of its type, which clang checks. It
- * is used by libpci when it meets an error.
+ * @details It is needed because libpci's own handler would print to stderr and exit by itself,
+ * outside egpuctl's output and result codes. libpci expects its handler not to return; the noreturn
+ * is GNU's, not C23's, because libpci's pointer to it has that as part of its type, which clang
+ * checks. It is used by libpci when it meets an error, in practice only when it runs out of memory.
  *
  * @param[in] format  libpci's printf format.
  * @param[in] ...     Its arguments.
@@ -134,10 +130,9 @@ static struct pci_access *libpci;
 /**
  * @brief Drops libpci's warnings.
  *
- * @details libpci warns about a config file it couldn't open, read or write. A read then gives
- * all ones, which pcie_read() reports, and a write fails, which pcie_write() reports, so the
- * warning adds nothing. It is needed because libpci's own handler would print the warning to
- * stderr, which --json keeps for JSON alone. It is used by libpci when it would warn.
+ * @details They add nothing, as pcie_read() and pcie_write() report every access that failed. It is
+ * needed because libpci's own handler would print them to stderr, where nothing may come with
+ * --json. It is used by libpci when it would warn.
  *
  * @param[in] ...  libpci's arguments for its format, unused.
  */
@@ -148,11 +143,10 @@ static struct pci_access *libpci;
 /**
  * @brief Gives libpci's state, opening libpci on the first call.
  *
- * @details Opens libpci with its sysfs method alone, which uses /sys/bus/pci: left to choose,
- * libpci could fall back to I/O ports or /dev/mem, past the kernel. It isn't opened writeable: a
- * read opens a device's config file read-only, and only a write, pci_write_word() or
- * pci_write_long(), has libpci open it for writing. It is needed so that libpci is set up once,
- * with egpuctl's handlers, before any access. It is used at the start of every read and write.
+ * @details libpci is held to its sysfs method, so that it can't go past the kernel, and isn't
+ * opened writeable, so that only a write opens a config file for writing (docs/helper/pcie.md). It
+ * is needed so that libpci is set up once, with egpuctl's handlers, before any access. It is used
+ * at the start of every read and write.
  *
  * @return libpci's state. Should libpci be out of memory, egpuctl stops instead.
  */
@@ -184,8 +178,8 @@ void pcie_close(void)
 /**
  * @brief Gives the value of @p count hexadecimal digits.
  *
- * @details Reads lowercase digits only, as a PCI address that args_is_pci_address() checked has.
- * It is needed to split an address into the numbers libpci takes. It is used by get_device().
+ * @details It is needed to split an address into the numbers libpci takes. It is used by
+ * get_device().
  *
  * @param[in] digits  The digits.
  * @param[in] count   How many there are.
@@ -207,9 +201,9 @@ void pcie_close(void)
 /**
  * @brief Gives libpci's device for @p address.
  *
- * @details Splits the address into its domain, bus, device and function. libpci doesn't check
- * whether the device is there; its config file is opened at the first read. It is needed because
- * libpci names a device by those numbers. It is used at the start of every read and write.
+ * @details libpci doesn't check whether the device is there; its config file is opened at the first
+ * read. It is needed because libpci names a device by its domain, bus, device and function. It is
+ * used at the start of every read and write.
  *
  * @param[in] address  The device's PCI address.
  *
@@ -227,8 +221,8 @@ void pcie_close(void)
  * @brief Reads @p width bytes at @p pos in the configuration space of @p device.
  *
  * @details libpci gives all ones for a read that failed, the same as a device that doesn't answer
- * gives, so all ones is no value either way (H3). It is needed so that no caller can take all
- * ones for a value. It is used for every register read, and to check whether a device answers.
+ * gives. It is needed so that no caller can take all ones for a value (H3). It is used for every
+ * register read, and to check whether a device answers.
  *
  * @param[in]  device  The device.
  * @param[in]  pos     The register's offset in the configuration space.
@@ -261,10 +255,9 @@ void pcie_close(void)
  * configuration space it must lie in ends.
  *
  * @details libpci follows the device's own pointers to the capability, and one that points outside
- * its part, such as into the header, is malformed: no register of it is there. A device
- * without the capability is told from one that doesn't answer by its Vendor ID. It is needed so
- * that a register is read only where it can be. It is used for every register outside the
- * header.
+ * its part, such as into the header, is malformed. A device without the capability is told from one
+ * that doesn't answer by its Vendor ID. It is needed so that a register is read, or written, only
+ * where it can be. It is used for every register outside the header.
  *
  * @param[in]  device  The device.
  * @param[in]  place   IN_PCI_EXPRESS or IN_L1_PM_SUBSTATES.
@@ -293,9 +286,9 @@ void pcie_close(void)
 /**
  * @brief Finds where @p reg lies in the configuration space of @p device.
  *
- * @details Adds the register's offset to the start of the header, or of its capability, which
- * find() looks for, and checks that the whole register lies in that part. It is needed so that
- * every read and write lands on the register meant. It is used by pcie_read() and pcie_write().
+ * @details The whole register must lie in the header, or in its capability's part of the space. It
+ * is needed so that every read and write lands on the register meant. It is used by pcie_read() and
+ * pcie_write().
  *
  * @param[in]  device  The device.
  * @param[in]  reg     The register.
@@ -346,9 +339,8 @@ enum pcie_status pcie_read(const char address[static PCI_ADDRESS_SIZE], enum pci
  * @brief Tells whether egpuctl writes @p reg: the three registers the lock writes, and nothing
  * else.
  *
- * @details Allows Link Control, Link Control 2 and L1 PM Substates Control 1. It is needed so
- * that a mistake elsewhere can't make egpuctl write any other register. It is used at the
- * start of pcie_write().
+ * @details It is needed so that a mistake elsewhere can't make egpuctl write any other register. It
+ * is used at the start of pcie_write().
  *
  * @param[in] reg  The register.
  *
@@ -379,9 +371,8 @@ enum pcie_status pcie_write(const char address[static PCI_ADDRESS_SIZE], enum pc
         status = read_at(device, pos, width, &old);
     }
     if (status == PCIE_OK) {
-        // libpci opens the config file for writing for this, then closes it with the device. It
-        // returns whether the kernel took the write, which setpci never checks. Bits of VALUE and
-        // MASK past the register's width don't count, so WRITTEN is what it holds.
+        // libpci opens the config file for writing for this write alone, and closes it with the
+        // device. Bits past the register's width are dropped, so that WRITTEN is what it holds.
         const uint32_t all_ones = width == 2 ? UINT16_MAX : UINT32_MAX;
         const uint32_t result = pcie_masked(old, value, mask) & all_ones;
         const int done = width == 2 ? pci_write_word(device, (int)pos, (u16)result) : pci_write_long(device, (int)pos, result);
@@ -412,12 +403,10 @@ unsigned pcie_field(uint32_t value, uint32_t mask)
 /**
  * @brief Writes a printf-style text into a buffer of PCIE_TEXT_SIZE.
  *
- * @details Formats the text, which always fits. The numbers in the words come from fields of 6
- * bits at most, so the longest is "target 2.5GT/s (Gen1), autonomous speed changes OFF", 51
- * characters, and test_pcie puts every value of every field into words. The longest write is
- * "ECAP_L1PM+08.l=ffffffff:ffffffff", 32. It is needed so that every text is built the same way,
- * with the compiler checking each format against its arguments. It is used for every text pcie.h
- * writes.
+ * @details Every text fits: test_pcie puts every value of every field into words, and the longest
+ * write, of a 32-bit register, is 32 characters. It is needed so that every text is built the same
+ * way, with the compiler checking each format against its arguments. It is used for every text
+ * pcie.h writes.
  *
  * @param[out] text    Receives the text.
  * @param[in]  format  printf format of the text.
@@ -441,8 +430,8 @@ uint32_t pcie_masked(uint32_t old, uint32_t value, uint32_t mask)
 /**
  * @brief Gives how many hexadecimal digits a value of @p reg has: two for each byte.
  *
- * @details Gives 4 for a 16-bit register and 8 for a 32-bit one. It is needed to show values with
- * as many digits as setpci does. It is used by pcie_hex() and pcie_write_text().
+ * @details It is needed to show values with as many digits as setpci does. It is used by pcie_hex()
+ * and pcie_write_text().
  *
  * @param[in] reg  The register.
  *

@@ -3,12 +3,10 @@
  * @brief Fuzz target of sysfs.c: its parsers on the input as text, and its reads on a file and a
  * link made from the input.
  *
- * @details Checks sysfs_parse_hex(), sysfs_parse_yes_no() and sysfs_lockdown_blocks_writes() on
- * the input as text, each against a naive version; then, in a scratch folder in /tmp, writes the
- * input to a file and makes a link that points to the input as text, and checks sysfs_read_hex(),
- * sysfs_read_yes_no() and sysfs_kind() on them, and sysfs_read() and sysfs_link_name() into buffers
- * of several sizes, each allocated at exactly its size. It is needed because egpuctl reads the PCI
- * devices' attributes, the driver bound to the GPU and the kernel's settings through these
+ * @details The parsers get the input as text, each checked against a naive version; then, in a
+ * scratch folder in /tmp, the input becomes a file and the target of a link, which sysfs.c reads
+ * into buffers of several sizes (docs/testing/fuzz-targets.md). It is needed because egpuctl reads
+ * the PCI devices' attributes, the driver bound to the GPU and the kernel's settings through these
  * functions as root, and a file or a link no test thought of must neither overrun a buffer nor read
  * wrong (C2, C5). It runs in the test fuzz and in tools/fuzz.sh, as fuzz.h says.
  *
@@ -67,9 +65,9 @@ int LLVMFuzzerInitialize(int *, char ***)
 /**
  * @brief sysfs_parse_hex() written another way.
  *
- * @details Checks the form first, all of it, then takes the value from its digits without
- * leading zeros, of which there can be any number. It is needed as the naive version
- * sysfs_parse_hex() is checked against. It is used by check_parsers() and check_read().
+ * @details Checks the whole form first, then takes the value from its digits without leading zeros,
+ * of which there can be any number. It is needed as the naive version sysfs_parse_hex() is checked
+ * against. It is used by check_parsers() and check_read().
  *
  * @param[in]  text   The text.
  * @param[in]  max    The largest value allowed.
@@ -106,9 +104,8 @@ int LLVMFuzzerInitialize(int *, char ***)
 /**
  * @brief sysfs_lockdown_blocks_writes() written another way.
  *
- * @details Looks for "[integrity]" or "[confidentiality]" anywhere in the text, one after the
- * other, as grep would. It is needed as the naive version sysfs_lockdown_blocks_writes() is
- * checked against. It is used by check_parsers().
+ * @details Compares each word with the text at every place, as grep would. It is needed as the
+ * naive version sysfs_lockdown_blocks_writes() is checked against. It is used by check_parsers().
  *
  * @param[in] text  The text of /sys/kernel/security/lockdown.
  *
@@ -132,9 +129,8 @@ int LLVMFuzzerInitialize(int *, char ***)
 /**
  * @brief Checks the parsers on the input as text, each against its naive version.
  *
- * @details sysfs_parse_hex() with several maxima, sysfs_parse_yes_no() and
- * sysfs_lockdown_blocks_writes(). It is needed because they take apart what egpuctl reads from
- * sysfs. It runs first for each input.
+ * @details It is needed because they take apart what egpuctl reads from sysfs. It runs first for
+ * each input.
  *
  * @param[in] text  The input as text.
  */
@@ -160,9 +156,8 @@ static void check_parsers(const char *text)
  * @brief Tells what sysfs_read() must make of a file of @p length bytes at @p data, read into
  * @p size bytes.
  *
- * @details Too long unless it fits with its NUL; malformed with a NUL inside; else the bytes,
- * without one line break at their end. It is needed as the naive version sysfs_read() is checked
- * against. It is used by check_read().
+ * @details It is needed as the naive version sysfs_read() is checked against. It is used by
+ * check_read().
  *
  * @param[in]  data         The file's bytes.
  * @param[in]  length       How many.
@@ -212,9 +207,8 @@ static void write_file(const uint8_t *data, size_t size)
 /**
  * @brief Checks sysfs_read() and the values read with it on the input as a file.
  *
- * @details Reads the file into buffers of several sizes, each allocated at exactly its size, and
- * checks the result and the text against naive_read(); a buffer of size 0 must stay untouched. Then
- * reads it as egpu.c and lock.c read values, as hex and as Y or N. It is needed because every
+ * @details Each buffer is allocated at exactly its size, so that a write past it shows. The file is
+ * then read as egpu.c and lock.c read values, as hex and as Y or N. It is needed because every
  * attribute egpuctl reads comes through sysfs_read(). It runs for each input, after
  * check_parsers().
  *
@@ -268,11 +262,9 @@ static void check_read(const uint8_t *data, size_t size)
 /**
  * @brief Checks sysfs_kind() and sysfs_link_name() on a link to @p target.
  *
- * @details Makes the link, if one can be made, which sysfs_kind() must see as a link, and reads its
- * name into buffers of several sizes, each allocated at exactly its size: the last part of where it
- * points, its trailing slashes aside, or too long, or malformed where there is no such part; a
- * buffer of size 0 must stay untouched. It is needed because link names the driver bound to the GPU
- * from its link in sysfs. It runs for each input, last.
+ * @details The name must be the last part of where the link points, its trailing slashes aside;
+ * each buffer is allocated at exactly its size, so that a write past it shows. It is needed because
+ * link names the driver bound to the GPU from its link in sysfs. It runs for each input, last.
  *
  * @param[in] target  The input as text, which the link points to.
  */
@@ -297,6 +289,7 @@ static void check_link(const char *target)
         if (name == nullptr) {
             abort();
         }
+        // For size 0, a buffer of one byte, which must stay as it is
         name[0] = 'Z';
         const enum sysfs_status want = sizes[i] == 0 ? SYSFS_TOO_LONG : length == 0 ? SYSFS_MALFORMED : length >= sizes[i] ? SYSFS_TOO_LONG : SYSFS_OK;
         FUZZ_CHECK(sysfs_link_name(link_path, name, sizes[i]) == want);

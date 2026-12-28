@@ -2,17 +2,14 @@
  * @file sysfs.h
  * @brief Safe reads of small files, chiefly in /sys and /proc, and writes to sysfs attributes.
  *
- * @details Reads a file's value whole into a fixed buffer, without the kernel's trailing line
- * break, parses values in the forms the kernel writes them, tells what is at a path and where a
- * link points, and writes a value to an attribute that is already there. Only regular files are
- * read or written, and of the reads and writes only sysfs_read_followed() follows a symbolic link
- * at the end of a path. These rules are needed because egpuctl runs as root and decides from these
- * values which device is the eGPU and whether a command may go on: a value cut to fit its buffer
- * (C2), or one read from a FIFO or through a link where the kernel keeps a plain file, must be an
- * error, never a value acted on. It is used whenever a command looks in /sys or /proc for the state
- * of a device, a module or the kernel, or reads the block file or one of egpuctl's records in
- * /run/egpuctl, and when link --lock turns off runtime power management on the path to the GPU and
- * on the GPU's other functions.
+ * @details Reads a file's value whole, parses values in the forms the kernel writes them, tells
+ * what is at a path and where a link points, and writes a value to an attribute that is already
+ * there, each by the rules in docs/helper/parts.md. These rules are needed because egpuctl runs as
+ * root and decides from these values which device is the eGPU and whether a command may go on: a
+ * value cut to fit its buffer (C2), or one read from a FIFO or through a link where the kernel
+ * keeps a plain file, must be an error, never a value acted on. It is used whenever a command looks
+ * in /sys or /proc for the state of a device, a module or the kernel, or reads the block file or
+ * one of egpuctl's records, and when link --lock keeps the path to the GPU awake.
  *
  * @see sysfs.c
  *
@@ -79,12 +76,11 @@ enum sysfs_kind {
 /**
  * @brief Reads the value of the small file at @p path into @p text.
  *
- * @details Reads the whole file into @p text and removes the kernel's trailing line break; a
- * symbolic link at the end of @p path is not followed. Reading this way is needed so that a
- * value is either whole or an error: a file too long for @p text, anything but a regular file,
- * and a NUL byte inside the value are all refused instead of read in part. It is used for every
- * value egpuctl reads itself in /sys and /proc, such as a device's power state, the lockdown mode
- * and the kernel command line, and for the records in /run/egpuctl.
+ * @details The kernel's trailing line break is removed, and a symbolic link at the end of @p path
+ * is not followed. Reading this way is needed so that a value is either whole or an error: a file
+ * too long for @p text, anything but a regular file, and a NUL byte inside the value are all
+ * refused instead of read in part. It is used for every value egpuctl reads itself in /sys and
+ * /proc, and for the records in /run/egpuctl.
  *
  * @param[in]  path  Absolute path of the file.
  * @param[out] text  Receives the value, NUL-terminated; empty after any failure.
@@ -103,10 +99,9 @@ enum sysfs_kind {
 /**
  * @brief Reads the value of the small file at @p path into @p text, following a link at its end.
  *
- * @details Works as sysfs_read(), but opens what a symbolic link at the end of @p path points to,
- * which must still be a regular file. It is needed for files that modprobe reads through a link,
- * so that egpuctl judges them as modprobe does. It is used for files that only root can write and
- * that are read only for what they hold, such as the block file in /etc/modprobe.d.
+ * @details Works as sysfs_read(), but reads what the link points to, which must still be a regular
+ * file. It is needed because modprobe reads the block file through a link too, and egpuctl must
+ * judge it as modprobe does. It is used for the block file alone, which only root can write.
  *
  * @param[in]  path  Absolute path of the file, or of a link to it.
  * @param[out] text  Receives the value, NUL-terminated; empty after any failure.
@@ -119,16 +114,14 @@ enum sysfs_kind {
 /**
  * @brief Writes @p text to the sysfs attribute at @p path.
  *
- * @details Writes all of @p text to a regular file that is already there, as echo writes it, so
- * @p text ends with its line break: "on\n". It never follows a link at the end of @p path and
- * never makes a file, and it reports a value the kernel refused, which sysfs reports from
- * write(). This care is needed because egpuctl writes as root: a link or a FIFO where an
- * attribute should be must neither redirect the write nor make it hang. It is used when link
- * --lock sets power/control to "on" on each device on the path to the GPU and on each function of
- * the GPU, which keeps them out of runtime suspend.
+ * @details It never follows a link at the end of @p path and never makes a file, and it reports a
+ * value the kernel refused, which sysfs reports from write(). This care is needed because egpuctl
+ * writes as root: a link or a FIFO where an attribute should be must neither redirect the write nor
+ * make it hang. It is used when link --lock sets power/control to "on" on each device on the path
+ * to the GPU and on each function of the GPU, which keeps them out of runtime suspend.
  *
  * @param[in] path  Absolute path of the attribute.
- * @param[in] text  The value, with its trailing line break.
+ * @param[in] text  The value, with its trailing line break, as echo writes it: "on\n".
  *
  * @retval true   The kernel took the whole value.
  * @retval false  The file isn't there or isn't a regular file, not all of @p text was written,
@@ -141,11 +134,10 @@ enum sysfs_kind {
 /**
  * @brief Reads a hexadecimal value, such as a PCI vendor ("0x10de") or class ("0x030000").
  *
- * @details Reads the file at @p path as sysfs_read() does and parses its text with
- * sysfs_parse_hex(): "0x" and lowercase hexadecimal digits, as the kernel writes them, up to
- * @p max. It is needed because egpuctl tells the GPU from other devices by these numbers, and a
- * number read wrong would make it pick the wrong device. It is used when egpuctl looks for the eGPU
- * among the PCI devices.
+ * @details Reads the file as sysfs_read() does, and its text as sysfs_parse_hex() does. It is
+ * needed because egpuctl tells the GPU from other devices by these numbers, and a number read wrong
+ * would make it pick the wrong device. It is used when egpuctl looks for the eGPU among the PCI
+ * devices.
  *
  * @param[in]  path   Absolute path of the file.
  * @param[in]  max    Largest value accepted.
@@ -160,10 +152,9 @@ enum sysfs_kind {
 /**
  * @brief Reads a boolean module parameter, "Y" or "N", such as thunderbolt's clx.
  *
- * @details Reads the file at @p path as sysfs_read() does and accepts exactly "Y" or "N", as the
- * kernel writes a boolean parameter. It is needed so that a parameter that can't be read, or
- * holds anything else, is told apart from "N". It is used in the checks of link --lock, which warn
- * when thunderbolt's CLx low-power states are on.
+ * @details Reads the file as sysfs_read() does, and its text as sysfs_parse_yes_no() does. It is
+ * needed so that a parameter that can't be read, or holds anything else, is told apart from "N". It
+ * is used in the checks of link --lock, which warn when thunderbolt's CLx low-power states are on.
  *
  * @param[in]  path   Absolute path of the parameter's file.
  * @param[out] value  Receives true for "Y" and false for "N"; set only on success.
@@ -177,11 +168,8 @@ enum sysfs_kind {
 /**
  * @brief Tells what is at @p path: nothing, a regular file, a directory, a link or something else.
  *
- * @details Looks at @p path with lstat(), or with stat() when @p follow_link is set, and maps the
- * file's type to an enum sysfs_kind. It is needed because the kernel shows a device or a loaded
- * module as a directory, and a bound driver as a link. It is used whenever a command checks
- * whether a device, a module or a driver link is there: a GPU's directory and its functions, the
- * driver's directory in /sys/module, a device's driver link.
+ * @details It is needed because the kernel shows a device or a loaded module as a directory, and a
+ * bound driver as a link. It is used whenever a command checks whether one of these is there.
  *
  * @param[in] path         Absolute path to look at.
  * @param[in] follow_link  Whether a link at the end of @p path counts as what it points to.
@@ -193,10 +181,9 @@ enum sysfs_kind {
 /**
  * @brief Reads the last part of where the symbolic link at @p path points.
  *
- * @details Reads the link with readlink() and keeps the last part of its target, without a
- * trailing slash: for the driver link of a device bound to the NVIDIA driver, "nvidia". It is
- * needed to name, in a message, the driver a device is bound to. It is used when the checks
- * before link locks or unlocks find the GPU bound to a driver.
+ * @details For the driver link of a device bound to the NVIDIA driver, that is "nvidia"; a trailing
+ * slash is no part of it. It is needed to name, in a message, the driver a device is bound to. It
+ * is used when the checks before link locks or unlocks find the GPU bound to a driver.
  *
  * @param[in]  path  Absolute path of the link.
  * @param[out] name  Receives the name, NUL-terminated; empty after any failure.
@@ -214,11 +201,10 @@ enum sysfs_kind {
 /**
  * @brief Parses @p text as a hexadecimal number in the kernel's form, up to @p max.
  *
- * @details Accepts "0x" followed by one or more lowercase hexadecimal digits, the form in which
- * the kernel writes these values, and nothing else: no uppercase, no spaces, no sign. Taking
- * exactly that form is needed so that a file which isn't what egpuctl expects is an error, not a
- * number; and keeping the parser apart from sysfs_read_hex() lets the unit tests and the fuzzer
- * give it any text. It is used each time sysfs_read_hex() has read a value.
+ * @details Accepts "0x" followed by one or more lowercase hexadecimal digits, and nothing else: no
+ * uppercase, no spaces, no sign. Taking exactly that form is needed so that a file which isn't what
+ * egpuctl expects is an error, not a number. It is used each time sysfs_read_hex() has read a
+ * value, and is apart from it so that the tests can give it any text.
  *
  * @param[in]  text   NUL-terminated text to parse.
  * @param[in]  max    Largest value accepted.
@@ -232,10 +218,9 @@ enum sysfs_kind {
 /**
  * @brief Parses @p text as a boolean module parameter, "Y" or "N".
  *
- * @details Accepts exactly "Y" or "N", the kernel's form for a boolean parameter, and nothing
- * else. Taking exactly that form is needed so that a parameter holding anything else is an
- * error, not "N"; and keeping the parser apart from sysfs_read_yes_no() lets the unit tests and
- * the fuzzer give it any text. It is used each time sysfs_read_yes_no() has read a value.
+ * @details Taking exactly the kernel's form is needed so that a parameter holding anything else is
+ * an error, not "N". It is used each time sysfs_read_yes_no() has read a value, and is apart from
+ * it so that the tests can give it any text.
  *
  * @param[in]  text   NUL-terminated text to parse.
  * @param[out] value  Receives true for "Y" and false for "N"; set only on success.
@@ -249,11 +234,10 @@ enum sysfs_kind {
  * @brief Tells whether the text of /sys/kernel/security/lockdown says lockdown blocks PCI
  * register writes.
  *
- * @details Looks for "[integrity]" or "[confidentiality]" anywhere in @p text: the kernel shows
- * the active mode in brackets, and in either of these two modes it refuses writes to PCI
- * configuration space from user space. It is needed so that a command stops at its start with a
- * message that says why, before it has changed anything. It is used in the preflight check at the
- * start of every command that looks at the system.
+ * @details The kernel shows the active mode in brackets, and in the modes integrity and
+ * confidentiality it refuses writes to PCI configuration space from user space. It is needed so
+ * that a command stops at its start with a message that says why, before it has changed anything.
+ * It is used in the preflight check at the start of every command that looks at the system.
  *
  * @param[in] text  Contents of the lockdown file, NUL-terminated.
  *
