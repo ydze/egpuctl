@@ -38,6 +38,7 @@ The brief replaces the planning conversations of Oct–Nov 2026 and the original
 | `docs/plan/audit-10.md` | The clashes of names found in the lock's and the unlock's tests, W97 to W104, each with the name to keep | When a batch of the terminology item is read, or its clashes are decided |
 | `docs/plan/audit-11.md` | The clashes of names found in the harness and the tests of status and the clocks, W105 to W110, each with the name to keep | When a batch of the terminology item is read, or its clashes are decided |
 | `docs/plan/audit-12.md` | The clashes of names found in the other checks in `tests/`, W111 to W119, each with the name to keep | When a batch of the terminology item is read, or its clashes are decided |
+| `docs/plan/audit-13.md` | The clashes of names found in the tools, the package, the CMake files and the settings files, W120 to W125, each with the name to keep | When a batch of the terminology item is read, or its clashes are decided |
 | `docs/plan/tray-steps.md` | The tray's draft step list | At the tray's go-ahead |
 | `docs/plan/rollout.md` | The four rollout gates and their state; what to do when something goes wrong | When a gate comes up, or something goes wrong |
 | `docs/build/layout.md` | The repository's folders and files, `tests/` and `tools/` among them, the build folder, and what comes with the tray | When a step adds, moves or removes a folder, a tool, a settings file or a part of the fake system; for a test, only where a search finds the test's name in it |
