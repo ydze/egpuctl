@@ -3,27 +3,19 @@
  * @brief main() for the fuzz targets where libFuzzer isn't linked in: runs a target on its seeds
  * and on a fixed series of inputs made from them.
  *
- * @details Each SEED is a file, or a folder of files: an input the fuzzer starts from, as seeds.py
- * writes them. It runs the target on each seed as it is, then on N inputs made from the seeds by a
- * fixed series of random changes, the same every time, so that a failure repeats: a bit flipped,
- * bytes changed, put in or taken out, a part repeated, the input cut short, or its end replaced by
- * another seed's. No input is longer than BYTES, 65536 by default. Each one reaches the target in
- * a buffer of exactly its size, so that AddressSanitizer catches a read past its end. When the
- * target fails, at one of its checks or at a sanitizer's finding, it first shows which input it was
- * given, as a C string; --save I FILE writes input I, counted from 0 with the seeds first, to FILE
- * instead of running anything, for a closer look with libFuzzer's build. It is needed so that CTest
- * runs the fuzz targets on many inputs in a few seconds, under the sanitizers too, without clang's
- * libFuzzer (C5). It is linked into each target in every build but the fuzz preset's, and the test
- * fuzz (check_fuzz.py) runs every target this way.
+ * @details Each SEED is a file, or a folder of files, as seeds.py writes them. The target runs on
+ * each seed as it is, then on N inputs made from the seeds by a fixed series of random changes
+ * (docs/testing/fuzzing.md), none longer than BYTES, 65536 by default; one it fails on is shown as
+ * a C string. --save I FILE writes input I, counted from 0 with the seeds first, to FILE instead of
+ * running anything, for a closer look with libFuzzer's build. It is needed so that CTest runs the
+ * fuzz targets on many inputs in a few seconds, under the sanitizers too, without clang's libFuzzer
+ * (C5). It is linked into each target in every build but the fuzz preset's, and the test fuzz
+ * (check_fuzz.py) runs every target this way.
  *
  * @par Usage
  * @verbatim
  *   fuzz_NAME [--mutations N] [--max-length BYTES] [--save I FILE] SEED...
  * @endverbatim
- * Exits with 0 once every input has run, or once --save has written its input; with 2 at a wrong
- * command line, a seed it can't read or that is longer than BYTES, or a FILE it can't write. Where
- * the target fails, a failed check aborts it, and a sanitizer's finding ends it with the
- * sanitizer's exit code.
  *
  * @see fuzz.h
  *
@@ -111,9 +103,8 @@ static size_t current_size;
 /**
  * @brief Reads the seed at @p path, and exits with 2 if it can't.
  *
- * @details Reads through one buffer, then keeps the seed in a buffer of exactly its size, as a
- * corpus may hold thousands. A seed longer than --max-length is an error. It is needed to give the
- * target its seeds. It is used by add_seeds() for each file.
+ * @details A seed longer than --max-length is an error. It is needed to give the target its seeds.
+ * It is used by add_seeds() for each file.
  *
  * @param[in] path  The seed's file.
  */
@@ -267,10 +258,9 @@ static size_t smaller(size_t a, size_t b)
 /**
  * @brief Makes the next input of the series in work: a seed with one to four changes.
  *
- * @details Each change is a bit flipped, a byte changed, bytes put in or taken out, a part
- * repeated somewhere else, the input cut short, or its end replaced by another seed's; none makes
- * the input longer than max_length. It is needed to try inputs near the seeds, which reach deep
- * into the parsers. It is used by main() for each input after the seeds.
+ * @details The changes are those of docs/testing/fuzzing.md; none makes the input longer than
+ * max_length. It is needed to try inputs near the seeds, which reach deep into the parsers. It is
+ * used by main() for each input after the seeds.
  *
  * @param[in,out] random  The series.
  */
@@ -400,8 +390,8 @@ static void put_bytes(const char *bytes, size_t length)
 /**
  * @brief Writes @p text to stderr through write() alone.
  *
- * @details Counts its length without strlen(), as put_bytes() does without stdio. It is needed
- * for the report's words. It is used by show_input().
+ * @details It is needed for the report's words, which stdio can't write in a signal handler. It is
+ * used by show_input().
  *
  * @param[in] text  The text.
  */
@@ -534,15 +524,16 @@ static void save(const char *path, const uint8_t *data, size_t size)
 /**
  * @brief Runs the target on its seeds and the series made from them, or saves one input.
  *
- * @details Prepares the target, reads the options and the seeds, then runs the target on each seed
- * and on each input mutate() makes, the series seeded the same every time; it prints a line when no
+ * @details The series is the same every time, so that a failure repeats; a line says so when no
  * input failed. It is needed as the target's program outside the fuzz preset. It runs from the test
  * fuzz, once for each target.
  *
  * @param[in] argc  How many arguments there are.
  * @param[in] argv  The arguments, as the usage gives them.
  *
- * @return 0 once every input has run, or --save has written its input.
+ * @return 0 once every input has run, or --save has written its input. A wrong command line, a seed
+ *         it can't read or a FILE it can't write exits with 2, and a target that fails aborts, or
+ *         exits as its sanitizer does.
  */
 int main(int argc, char *argv[])
 {

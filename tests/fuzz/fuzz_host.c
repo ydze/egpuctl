@@ -3,18 +3,12 @@
  * @brief Fuzz target of host.c: its tests of the computer's driver blocks, each against a naive
  * version, as grep or cmp would make it, and its reader of what modprobe --show-depends printed.
  *
- * @details host_cmdline_blacklists() gets the input as /proc/cmdline, against grep -F for
- * "modprobe.blacklist=nvidia" anywhere in it; host_block_text_blocks() gets it as the block file,
- * against grep for a line that starts "install nvidia /bin/false". host_block_text_in_place() and
- * host_softdep_text_in_place() get the input's bytes as the block file or the softdep file, NUL
- * bytes too, against a comparison of each byte in turn, as cmp makes it. host_parse_depends() gets
- * the input as modprobe --show-depends printed it, without its NUL bytes as program.c keeps it,
- * against a reader that splits the lines first and reads each with regular expressions (regex.h):
- * the verdict, the module and the very line that decided it. It is needed because these tests
- * decide what status shows of the blocks, whether system --prepare writes its files, and whether
- * link --lock trusts the driver not to load, and a file or an output no test thought of must
- * neither crash them nor get a wrong answer (C5). It runs in the test fuzz and in tools/fuzz.sh, as
- * fuzz.h says.
+ * @details host.c's tests get the input as /proc/cmdline, as the block file, as the softdep file,
+ * and as what modprobe --show-depends printed; each must agree with a version written another way
+ * (docs/testing/fuzz-targets.md). It is needed because these tests decide what status shows of the
+ * blocks, whether system --prepare writes its files, and whether link --lock trusts the driver not
+ * to load, and a file or an output no test thought of must neither crash them nor get a wrong
+ * answer (C5). It runs in the test fuzz and in tools/fuzz.sh, as fuzz.h says.
  *
  * @see host.h
  *
@@ -70,7 +64,7 @@ int LLVMFuzzerInitialize(int *, char ***)
 [[nodiscard]] static bool holds_at(const char *text, size_t at, const char *word)
 {
     for (size_t i = 0; word[i] != '\0'; i++) {
-        // Also where TEXT ends: its NUL equals no byte of WORD
+        // Also where the text ends: its NUL equals no byte of the word
         if (text[at + i] != word[i]) {
             return false;
         }
@@ -127,9 +121,8 @@ int LLVMFuzzerInitialize(int *, char ***)
 /**
  * @brief The test that a file holds what prepare writes, as cmp makes it.
  *
- * @details Compares the input with the text a byte at a time, then their lengths. It is needed as
- * the naive version host_block_text_in_place() and host_softdep_text_in_place() are checked
- * against. It is used for each input, once for each file.
+ * @details It is needed as the naive version host_block_text_in_place() and
+ * host_softdep_text_in_place() are checked against. It is used for each input, once for each file.
  *
  * @param[in] data  The input's bytes, as the file.
  * @param[in] size  How many.
@@ -155,8 +148,8 @@ int LLVMFuzzerInitialize(int *, char ***)
 /**
  * @brief Returns the one of host_modules that a module's @p name is, or nullptr.
  *
- * @details Takes the name's bytes up to its first '.', with '-' read as '_', as modprobe does. It
- * is needed to name the module a line loads. It is used by naive_line().
+ * @details The name is read as modprobe reads it (docs/commands/block-check.md). It is needed to
+ * name the module a line loads. It is used by naive_line().
  *
  * @param[in] name  The name, from a path's last part or after "builtin".
  *
@@ -183,10 +176,8 @@ int LLVMFuzzerInitialize(int *, char ***)
 /**
  * @brief Reads one line of modprobe --show-depends with the regular expressions.
  *
- * @details An insmod line loads the module its path names, and one with an empty path can't be
- * judged; a builtin line loads the module it names, and one without a name can't be judged; an
- * install line counts, and can't be judged unless it runs /bin/false; any other line can't be
- * judged. It is needed by check_depends() for each line.
+ * @details It judges the line as docs/commands/block-check.md says. It is needed to read a line
+ * another way than host.c does. It is used by check_depends() for each line.
  *
  * @param[in]     line      The line, a C string.
  * @param[out]    module    Receives the module the line loads, if it is one of the four.
@@ -232,11 +223,9 @@ int LLVMFuzzerInitialize(int *, char ***)
  * @brief Checks host_parse_depends() against a reading that splits the lines first and reads
  * each whole with regex.h.
  *
- * @details The first line that loads one of the four modules decides; where there is none, the
- * first line egpuctl can't judge makes the verdict unknown; output with neither and no install line
- * is unknown too, without a line. The verdict, the module and the line that decided it must be the
- * same. It is needed because status and link --lock tell from this whether a load would get past
- * the block. It runs for each input, last.
+ * @details The verdict, the module and the line that decided it must be the same. It is needed
+ * because status and link --lock tell from this whether a load would get past the block. It runs
+ * for each input, last.
  *
  * @param[in] text    The output, as program.c keeps it.
  * @param[in] length  Its length.

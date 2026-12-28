@@ -3,22 +3,14 @@
  * @brief What egpuctl's fuzz targets share: the functions libFuzzer calls, a check that aborts,
  * inputs as C strings, a naive PCI address and a fixed series of random numbers.
  *
- * @details A fuzz target, fuzz_NAME.c, defines LLVMFuzzerTestOneInput(), which is called with each
- * input tried. It hands the input to egpuctl's parsers and checks what they make of it: against a
- * naive version written another way, or by writing back what was read. A check that fails aborts,
- * which ends the run as a sanitizer's finding does, so that the input is kept or shown. It is
- * needed because the parsers read, as root, what the command line, the kernel, the driver, GRUB and
- * the records give them, and an input no test thought of must neither crash them nor be read wrong
- * (S3, C5). It is included by every fuzz target and by replay.c; each target builds two ways, as
- * tests/CMakeLists.txt says, and seeds.py writes the seeds both builds start from.
- *
- * @par The two builds
- * @verbatim
- *   fuzz preset     clang, libFuzzer, AddressSanitizer and UBSan: tools/fuzz.sh runs every
- *                   target for a minute or the time given, starting from its seeds
- *   other presets   replay.c's main(), which runs the target on its seeds and a fixed series of
- *                   inputs made from them; the test fuzz does so (check_fuzz.py)
- * @endverbatim
+ * @details A fuzz target, fuzz_NAME.c, hands each input to egpuctl's parsers and checks what they
+ * make of it, against a naive version written another way, or by writing back what was read. A
+ * check that fails aborts, which ends the run as a sanitizer's finding does, so that the input is
+ * kept or shown. It is needed because the parsers read, as root, what the command line, the kernel,
+ * the driver, GRUB and the records give them, and an input no test thought of must neither crash
+ * them nor be read wrong (S3, C5). It is included by every fuzz target and by replay.c; each target
+ * builds two ways, with libFuzzer for tools/fuzz.sh and with replay.c for the test fuzz
+ * (docs/testing/fuzzing.md).
  *
  * @author Claude Code (Anthropic)
  * @par Reviewer
@@ -65,9 +57,8 @@ int LLVMFuzzerInitialize(int *argc, char ***argv);
 /**
  * @brief Reports a check that failed, and aborts.
  *
- * @details Prints "FILE:LINE: fuzz check failed: WHAT" on stderr. It is needed so that a failed
- * check ends the run as a sanitizer's finding does: libFuzzer keeps the input, and replay.c
- * shows it. It is used by FUZZ_CHECK().
+ * @details It is needed so that a failed check ends the run as a sanitizer's finding does:
+ * libFuzzer keeps the input, and replay.c shows it. It is used by FUZZ_CHECK().
  *
  * @param[in] file  The target's file.
  * @param[in] line  The check's line.
@@ -85,7 +76,7 @@ int LLVMFuzzerInitialize(int *argc, char ***argv);
 /**
  * @brief Copies @p length bytes at @p data into a new C string.
  *
- * @details The bytes, then a NUL, in a buffer of exactly that size. It is needed so that
+ * @details The buffer has exactly the string's size, its NUL included. It is needed so that
  * AddressSanitizer catches a read past the string's end. It is used wherever a target hands an
  * input, or a part of one, to a function that takes a C string.
  *
@@ -155,10 +146,9 @@ int LLVMFuzzerInitialize(int *argc, char ***argv);
  * @brief Tells whether @p text is a full PCI address, checked another way than
  * args_is_pci_address().
  *
- * @details Checks the characters each place allows, then the end, against the pattern
- * `^[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7]$`. It is needed as the naive version that
- * args_is_pci_address() is checked against. It is used by fuzz_args, and by the targets whose
- * parsers read addresses, in a path or a record.
+ * @details It is needed as the naive version that args_is_pci_address() is checked against. It is
+ * used for each argument of a command line, and by the targets whose parsers read addresses, in a
+ * path or a record.
  *
  * @param[in] text  NUL-terminated text to check.
  *
@@ -193,9 +183,9 @@ struct fuzz_random {
 /**
  * @brief Seeds @p random from the input.
  *
- * @details Hashes the input with FNV-1a, so that the same input always gives the same series. It is
- * needed so that a failure repeats with the input that caused it. It is used at the start of each
- * input by the targets that need such a series.
+ * @details The same input always gives the same series. It is needed so that a failure repeats with
+ * the input that caused it. It is used at the start of each input by the targets that need such a
+ * series.
  *
  * @param[out] random  The series to seed.
  * @param[in]  data    The input.

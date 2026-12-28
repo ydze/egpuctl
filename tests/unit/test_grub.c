@@ -2,18 +2,14 @@
  * @file test_grub.c
  * @brief Unit test of grub.c's text functions on the GRUB file, against grep, sed and awk.
  *
- * @details Checks that grub.c reads a GRUB file's lines as sed and awk do, looks for the parameters
- * and for the line they go in as grep -qF and grep -qE do, and adds the parameters as the sed
- * command in check_blocks.py does and removes them as its awk program does, on Manjaro's GRUB file
- * and on many odd forms of the line: either quote, Windows line breaks, NUL bytes, no last line
- * break, a comment, the parameters twice; then results that just fit their buffer and ones a byte
- * too long for it, and a file whose every line would get the parameters. What a search or an edit
- * must give here is what those commands gave for the same bytes, run with LC_ALL=C, except for one
- * search of a file with a NUL byte, whose comment says why. It is needed because prepare and
- * restore edit /etc/default/grub as root through this code, and a wrong edit can stop the computer
- * from booting; a result too long for its buffer must be an error, never cut to fit (C2). It runs
- * as CTest's test grub; the check blocks runs the sed and the awk on the fake GRUB files of its
- * scenarios too.
+ * @details Runs the searches and the edits on Manjaro's GRUB file and on many odd forms of the
+ * line, then into buffers that just fit and ones a byte too short (docs/testing/unit.md). What each
+ * must give is what grep -qF, grep -qE, and the sed and the awk of check_blocks.py gave for the
+ * same bytes, run with LC_ALL=C, except for one search of a file with a NUL byte, whose comment
+ * says why. It is needed because prepare and restore edit /etc/default/grub as root through this
+ * code, and a wrong edit can stop the computer from booting; a result too long for its buffer must
+ * be an error, never cut to fit (C2). It runs as CTest's test grub; the check blocks runs the sed
+ * and the awk on the fake GRUB files of its scenarios too.
  *
  * @see grub.h
  *
@@ -41,9 +37,8 @@ static char edited[GRUB_EDITED_SIZE];
  * @brief Prints @p length bytes of @p bytes after @p label, every byte that isn't printable as an
  * escape.
  *
- * @details Prints printable ASCII as it is and every other byte, the backslash too, as "\xNN". It
- * is needed so that a failure shows line breaks, carriage returns and NUL bytes, which a GRUB file
- * can hold. It is used by check_edit() when a check fails.
+ * @details The backslash is escaped too. It is needed so that a failure shows line breaks, carriage
+ * returns and NUL bytes, which a GRUB file can hold. It is used by check_edit() when a check fails.
  *
  * @param[in] label   What the bytes are: "text", "got " or "want".
  * @param[in] bytes   The bytes.
@@ -67,9 +62,8 @@ static void print_bytes(const char *label, const char *bytes, size_t length)
  * @brief Checks that @p edit, grub_add_params() or grub_remove_params(), gives @p want for
  * @p text.
  *
- * @details Runs the edit into edited, with room to spare, and compares the result byte for byte.
- * A failure prints the text, what it got and what it wanted, byte for byte. It is needed so that
- * each edit is one line of the test. It is used through ADD() and REMOVE().
+ * @details The edit goes into a buffer with room to spare. It is needed so that each edit is one
+ * line of the test. It is used through ADD() and REMOVE().
  *
  * @param[in] line         The test's line, which a failure names.
  * @param[in] edit         The edit to run.
@@ -127,8 +121,7 @@ static void check_edit(int line, bool (*edit)(const char *, size_t, char *, size
 /**
  * @brief Runs the test: lines, the searches, the edits, and results that don't fit.
  *
- * @details Makes every check in turn and ends with check_summary(). It is needed as the test's
- * program. It runs as CTest's test grub.
+ * @details It is the test's program, which CTest runs as its test grub.
  *
  * @retval EXIT_SUCCESS  Every check passed.
  * @retval EXIT_FAILURE  At least one failed.

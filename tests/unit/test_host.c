@@ -4,13 +4,10 @@
  * command line and the block file, prepare's on the softdep file, and the block's check on what
  * modprobe printed.
  *
- * @details Gives host.c's tests the texts they read: /proc/cmdline, searched as grep -F searches
- * it; the block file, searched as grep -q '^install nvidia /bin/false' searches it, and compared
- * with what prepare writes byte for byte, as prepare compares it; the softdep file, compared the
- * same way, and its name, which must sort before the files of the driver's own softdeps; and what
- * modprobe --show-depends printed on the user's computer on Nov 28, 2026, with every kind of line
- * it could print and some it doesn't, for the block's check. It is needed because status, the lock
- * and prepare decide from these tests whether the driver is kept from loading on its own: a test
+ * @details Gives host.c's tests the texts they read: the kernel command line, the block file, the
+ * softdep file, and what modprobe --show-depends printed on the user's computer, with every kind of
+ * line it could print and some it doesn't (docs/testing/unit.md). It is needed because status, the
+ * lock and prepare decide from these tests whether the driver is kept from loading on its own: one
  * that says the block holds when it doesn't could let the driver load before the lock, which can
  * reset the computer. It runs as CTest's test host; the check status runs status, which reads these
  * files, on fake systems, and the check blocks compares the block file prepare writes with
@@ -36,7 +33,7 @@
 
 /**
  * @name What modprobe --show-depends printed
- * What it printed on the user's computer on Nov 28, 2026 for nvidia, nvidia_drm and nvidia_uvm, in
+ * What it printed on the user's computer on Nov 28, 2026 (docs/hardware/program-readings.md), in
  * parts, as program.c keeps it: the line breaks at the end removed. The check fakesys has the same
  * lines.
  */
@@ -69,10 +66,8 @@
  * @brief Tells whether host_parse_depends() gives @p depends for @p output, with the module
  * @p module and the line @p line.
  *
- * @details Compares the verdict, the module, nullptr where there must be none, and, unless the
- * verdict is HOST_DEPENDS_BLOCKED, the line that decided it, which must be the very line of
- * @p output that @p line is, not a copy. It is needed so that each output is one line of the test.
- * It is used through VERDICT().
+ * @details The line that decided it must be the very one in @p output, not a copy. It is needed so
+ * that each output is one line of the test. It is used through VERDICT().
  *
  * @param[in] output   What modprobe printed.
  * @param[in] length   Its length in bytes.
@@ -133,8 +128,7 @@ static const char block_file[] = BLOCK_BODY "\n";
  * @brief Runs the test: the kernel command line, the block file, the softdep file, and what
  * modprobe printed.
  *
- * @details Makes every check in turn and ends with check_summary(). It is needed as the test's
- * program. It runs as CTest's test host.
+ * @details It is the test's program, which CTest runs as its test host.
  *
  * @retval EXIT_SUCCESS  Every check passed.
  * @retval EXIT_FAILURE  At least one failed.

@@ -3,17 +3,12 @@
  * @brief Unit test of files.c: a file read whole, a text looked for in a file of any length, a
  * file written whole (S6), and one removed.
  *
- * @details Makes files, links, a folder and a FIFO in a scratch folder in /tmp, and runs files.c on
- * them: files_is_file(); a file read whole, every byte, its owner, group, permissions and times, up
- * to FILES_SIZE, and one a byte longer refused; a text found wherever it is, across the chunks the
- * search reads too; files written whole with the permissions given whatever the umask, a link in
- * the way replaced and never followed, times kept; failures that leave nothing behind and what was
- * there as it was; and files removed, a link itself. The test runs as the user, so the files it
- * writes have the user as owner; in the check blocks, on the fake system, they are owned by root.
- * It is needed because prepare and restore write and remove files in /etc as root through this
- * code, and a file written in part, through a link or with the wrong owner or permissions could
- * stop the computer from booting or let another user change what root runs (S6). It runs as CTest's
- * test files.
+ * @details Makes files, links, a folder and a FIFO in a scratch folder in /tmp, and runs files.c's
+ * functions on them (docs/testing/unit.md). The test runs as the user, so the files it writes have
+ * the user as owner; in the check blocks, on the fake system, they are owned by root. It is needed
+ * because prepare and restore write and remove files in /etc as root through this code, and a file
+ * written in part, through a link or with the wrong owner or permissions could stop the computer
+ * from booting or let another user change what root runs (S6). It runs as CTest's test files.
  *
  * @see files.h
  *
@@ -41,9 +36,9 @@ static char folder[] = "/tmp/egpuctl-files-test.XXXXXX";
 /**
  * @brief Gives the path of @p name in the scratch folder.
  *
- * @details Writes the path into one of two static buffers in turn, so that a call can take two
- * paths at once; aborts the test if it doesn't fit. It is needed to name every file the test
- * makes or reads. It is used throughout the test.
+ * @details The path is in one of two static buffers in turn, so that a call can take two paths at
+ * once; one that doesn't fit aborts the test. It is needed to name every file the test makes or
+ * reads. It is used throughout the test.
  *
  * @param[in] name  The name in the scratch folder.
  *
@@ -64,10 +59,10 @@ static const char *at(const char *name)
  * @brief Makes the file @p name, or makes it again, with @p length bytes of @p data and the
  * permissions @p mode.
  *
- * @details Writes the file, then sets its permissions with chmod(), as the umask would take some of
- * those given to open(); aborts the test if any of it fails. It is needed for the files the test
- * reads and searches. It is used through MAKE(), and directly for data that isn't a string literal
- * or permissions other than 0644.
+ * @details The permissions are set with chmod(), as the umask would take some of those given to
+ * open(); a failure aborts the test. It is needed for the files the test reads and searches. It is
+ * used through MAKE(), and directly for data that isn't a string literal or permissions other than
+ * 0644.
  *
  * @param[in] name    The name in the scratch folder.
  * @param[in] data    What the file holds.
@@ -105,9 +100,9 @@ static void make_link(const char *name, const char *target)
  * @brief Tells whether the file @p name holds exactly @p length bytes of @p data, with the
  * permissions @p mode.
  *
- * @details Looks at the file itself, not through a link, and reads it with files_read(). It is
- * needed to check what a write left. It is used through HOLDS() on files a write made or replaced,
- * and on those a write must leave as they were.
+ * @details A link at the path isn't such a file. It is needed to check what a write left. It is
+ * used through HOLDS() on files a write made or replaced, and on those a write must leave as they
+ * were.
  *
  * @param[in] name    The name in the scratch folder.
  * @param[in] data    What the file must hold.
@@ -130,9 +125,8 @@ static bool holds(const char *name, const char *data, size_t length, mode_t mode
 /**
  * @brief Counts the temporary files files_write() left in the scratch folder.
  *
- * @details Counts the names with ".egpuctl-" in them, as files_write() names its temporary file
- * before it renames it. It is needed to show that a write that fails leaves nothing behind. It
- * is used once the failing writes are done.
+ * @details Each has ".egpuctl-" in its name. It is needed to show that a write that fails leaves
+ * nothing behind. It is used once the failing writes are done.
  *
  * @return How many there are.
  */
@@ -155,9 +149,8 @@ static int leftovers(void)
 /**
  * @brief Removes everything in the scratch folder, one folder deep, then the folder.
  *
- * @details Removes each entry as a file, or as an empty folder if that fails, then checks that
- * the scratch folder itself could be removed. It is needed so that the test leaves nothing in
- * /tmp. It is used at the test's end.
+ * @details It is needed so that the test leaves nothing in /tmp, which is a check too. It is used
+ * at the test's end.
  */
 static void clean_up(void)
 {
@@ -184,9 +177,8 @@ static constexpr size_t NEEDLE_LENGTH = sizeof NEEDLE - 1;
  * @brief Runs files_contains() on a file of @p size bytes of 'x', with NEEDLE's first @p length
  * bytes at @p offset.
  *
- * @details Makes the file "haystack" again each time. It is needed to put the text, whole or cut
- * short, at every place a chunk of the search could split it. It is used by the checks of
- * files_contains().
+ * @details It is needed to put the text, whole or cut short, at every place a chunk of the search
+ * could split it. It is used by the checks of files_contains().
  *
  * @param[in] size    The file's size, at most four chunks.
  * @param[in] offset  Where NEEDLE starts in it.
@@ -207,8 +199,7 @@ static bool contains_at(size_t size, size_t offset, size_t length)
 /**
  * @brief Runs the test: files read, searched, written and removed.
  *
- * @details Makes the scratch folder, makes every check in turn, removes the folder and ends with
- * check_summary(). It is needed as the test's program. It runs as CTest's test files.
+ * @details It is the test's program, which CTest runs as its test files.
  *
  * @retval EXIT_SUCCESS  Every check passed.
  * @retval EXIT_FAILURE  At least one failed.

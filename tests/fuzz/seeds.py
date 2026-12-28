@@ -1,18 +1,12 @@
 """Writes the seeds of the fuzz targets, the inputs each starts from, to FOLDER/NAME.
 
 Takes some of the seeds from the reference's fake system (fakesystem/fakesys.py) and writes the
-others out here, so that each target starts from what egpuctl reads on the user's computer: its
-command lines, sysfs values and paths, the lock record and the clock record, nvidia-smi's answers
-and its list of supported clocks, the kernel's command line, the block file and the softdep file,
-what modprobe --show-depends prints, the GRUB file, the kernel log and the eGPU path's
-configuration spaces; with them go odd and wrong ones. A few more sit at the limits egpuctl keeps
-(C2), so that inputs made from them cross them: an argument one character longer than egpuctl
-shows, the most devices on a path, the longest string the JSON reader keeps, a kernel log line
-longer than any record, a GRUB file over several of the chunks the menu's search reads, a list of
-clocks longer than egpuctl keeps of a program's output. It is needed because a fuzzer that starts
-from inputs a parser takes reaches deep into it at once, where random bytes would be refused at the
-first one. check_fuzz.py imports it to write the seeds before each run, for the test fuzz and for
-tools/fuzz.sh; run on its own, it writes them for a closer look at one input.
+others out here: what egpuctl reads on the user's computer, odd and wrong inputs, and a few at the
+limits egpuctl keeps, so that inputs made from them cross the limits (docs/testing/fuzzing.md). It
+is needed because a fuzzer that starts from inputs a parser takes reaches deep into it at once,
+where random bytes would be refused at the first one. check_fuzz.py imports it to write the seeds
+before each run, for the test fuzz and for tools/fuzz.sh; run on its own, it writes them for a
+closer look at one input.
 
 Usage: seeds.py FOLDER
 
@@ -47,10 +41,8 @@ SMI_VALUES = "4, 4, P8, 180 MHz, 405 MHz, 4.79 W"
 def command_lines():
     """Returns fuzz_args's seeds: command lines, the ones egpuctl takes and wrong ones.
 
-    Every command and action with its options, and wrong ones, each in its own way, as
-    args_parse() refuses them; each line's arguments are joined with NUL bytes, as fuzz_args
-    splits them. It is needed so that fuzz_args starts from every path through the grammar. It is
-    used by seeds().
+    Each line's arguments are joined with NUL bytes, as fuzz_args splits them. It is needed so that
+    fuzz_args starts from every path through the grammar. It is used by seeds().
 
     Returns:
         A list of (what it is, bytes).
@@ -110,9 +102,8 @@ def command_lines():
 def sysfs_values():
     """Returns fuzz_sysfs's seeds: values and links as egpuctl reads them in sysfs.
 
-    A vendor, two classes, Y and N, power settings, the kernel's lockdown with and without
-    integrity, and a driver's link, relative and absolute. It is needed so that fuzz_sysfs starts
-    from what each parser and read takes. It is used by seeds().
+    It is needed so that fuzz_sysfs starts from what each parser and read takes. It is used by
+    seeds().
 
     Returns:
         A list of (what it is, bytes).
@@ -137,9 +128,8 @@ def sysfs_values():
 def paths():
     """Returns fuzz_egpu's seeds: resolved sysfs paths of devices.
 
-    The GPU's path on the reference, the iGPU's, a root port's, and paths of more devices than any
-    path can have, EGPU_PATH_MAX (315), and of exactly that many. It is needed so that fuzz_egpu
-    starts from the reference's path and from its limit. It is used by seeds().
+    It is needed so that fuzz_egpu starts from the reference's path and from its limit. It is used
+    by seeds().
 
     Returns:
         A list of (what it is, bytes).
@@ -159,12 +149,8 @@ def paths():
 def records():
     """Returns fuzz_record's seeds: lock records and clock records, most as egpuctl writes them.
 
-    Lock records of a run that succeeded, of ones that failed after the lock, before it and
-    before the GPU was found, of a later egpuctl, with the longest text; the unlock's record, and
-    one with a GEN, which egpuctl refuses; a lock's with its action, which egpuctl reads but never
-    writes; clock records of low and none, of a run that failed, and with the highest clocks. It is
-    needed so that fuzz_record starts from every form a record takes. It is used by seeds() and
-    json_lines().
+    It is needed so that fuzz_record starts from every form a record takes. It is used by seeds()
+    and json_lines().
 
     Returns:
         A list of (what it is, bytes).
@@ -176,7 +162,8 @@ def records():
         ("without the GPU", fakesys.record(ok=False, code="write-failed", gpu=None, inode=None, port=None, port_lnkctl2=None, gpu_lnkctl2=None)),
         ("from a later egpuctl", fakesys.record(more="a member this egpuctl doesn't know")),
         ("the longest text", fakesys.record(ok=False, code="interrupted", text="\x01" * 2047)),
-        # The unlock's, and a lock's with its action
+        # The unlock's, one that egpuctl refuses, and a lock's with its action, which egpuctl reads
+        # but never writes
         ("unlocked", fakesys.unlock_record()),
         ("unlocked, with gen", fakesys.unlock_record(gen=4)),
         ("locked, its action given", fakesys.record(action="lock")),
@@ -228,11 +215,8 @@ def writer_ops(*ops):
 def json_lines():
     """Returns fuzz_json's seeds: lines as egpuctl writes them, and things for the writer to add.
 
-    The records, lines --json prints, the ends of the numbers' range, an empty object and the
-    longest string the reader keeps; then, for the writer, a result line as status's with an
-    object and an array in it, a flat one, and one too long. It is needed so that fuzz_json
-    starts from what the reader takes and from what reaches the writer's every case. It is used
-    by seeds().
+    It is needed so that fuzz_json starts from what the reader takes and from what reaches the
+    writer's every case. It is used by seeds().
 
     Returns:
         A list of (what it is, bytes).
@@ -257,13 +241,8 @@ def json_lines():
 def smi_outputs():
     """Returns fuzz_nvidia's seeds: what nvidia-smi printed for status's query and clock's list.
 
-    status's query on the reference, locked and idle, with values the GPU doesn't support, and
-    without a GPU; then the reference's list of supported clocks as clock asks for it, as program.c
-    keeps it, its lowest pairs, one pair, with its header, with Windows line breaks, with leading
-    zeros and the highest clocks, with values the GPU doesn't support, and lists longer than the
-    65535 bytes egpuctl keeps of a program's output and just within them. It is needed so that
-    fuzz_nvidia starts from what both readers take, and from the limit of what is kept. It is used
-    by seeds().
+    It is needed so that fuzz_nvidia starts from what both readers take, and from the limit of what
+    is kept. It is used by seeds().
 
     Returns:
         A list of (what it is, bytes).
@@ -296,11 +275,10 @@ def smi_outputs():
 def show_depends(scratch):
     """Returns what the fake modprobe's --show-depends prints for each of the four modules.
 
-    On the reference with the NVIDIA driver 620, before the softdep file and after it, as program.c
-    keeps it: kmod.py's output, which check_fakesys.py compares with what modprobe printed on the
-    user's computer. Each fake system is built in a folder of its own in SCRATCH, and removed. It
-    is needed so that fuzz_host starts from what host_parse_depends() reads on the user's computer.
-    It is used by host_files().
+    The fake systems are the reference with the NVIDIA driver 620, before the softdep file and after
+    it, each built in a folder of its own in SCRATCH, and removed; the output is as program.c keeps
+    it, the line breaks at its end removed. It is needed so that fuzz_host starts from what
+    host_parse_depends() reads on the user's computer. It is used by host_files().
 
     Args:
         scratch: a folder to build the fake systems in.
@@ -326,11 +304,8 @@ def show_depends(scratch):
 def host_files(scratch):
     """Returns fuzz_host's seeds: the kernel's command line, the block files and modprobe's output.
 
-    The reference's command line; the block file as it is, without its line break, with more lines
-    and with NUL bytes; another block; the softdep file with and without its line break; what
-    modprobe --show-depends prints on the user's computer; and an install line that loads nvidia,
-    and a builtin line of one of the four modules. It is needed so that fuzz_host starts from what
-    each of host.c's tests reads. It is used by seeds().
+    It is needed so that fuzz_host starts from what each of host.c's tests reads. It is used by
+    seeds().
 
     Args:
         scratch: a folder to build the fake systems in.
@@ -357,11 +332,8 @@ def host_files(scratch):
 def grub_files():
     """Returns fuzz_grub's seeds: /etc/default/grub as egpuctl finds it, and GRUB's menu.
 
-    The file as the reference has it and fresh, in double quotes, with Windows line breaks, without
-    its last line break, with the parameters twice; the menu; and a file over several of the chunks
-    the menu's search reads, in lines of digits that don't repeat, so that what straddles the end
-    of a chunk is found there or nowhere. It is needed so that fuzz_grub starts from what each edit
-    and the search take. It is used by seeds().
+    It is needed so that fuzz_grub starts from what each edit and the search take. It is used by
+    seeds().
 
     Returns:
         A list of (what it is, bytes).
@@ -386,10 +358,8 @@ def grub_files():
 def kernel_logs():
     """Returns fuzz_kmsg's seeds: the kernel's log as /dev/kmsg gives it.
 
-    The reference's boot with the driver loaded and without; a record with a caller field; the
-    longest line kept, of KMSG_LINE_SIZE bytes; and a line one byte longer, which is no record and
-    is passed over. It is needed so that fuzz_kmsg starts from the log it reads, and from its
-    limit. It is used by seeds().
+    It is needed so that fuzz_kmsg starts from the log it reads, and from its limit. It is used by
+    seeds().
 
     Returns:
         A list of (what it is, bytes).
@@ -411,10 +381,8 @@ def kernel_logs():
 def config_spaces(scratch):
     """Returns fuzz_pcie's seeds: configuration spaces of PCI devices.
 
-    Those of the reference's eGPU path, as the fake system has them, and of a device with L1 PM
-    Substates, of one without PCI Express, and the header alone. The fake system is built in a
-    folder of its own in SCRATCH, and removed. It is needed so that fuzz_pcie starts from devices
-    whose capabilities the reader finds. It is used by seeds().
+    The fake system is built in a folder of its own in SCRATCH, and removed. It is needed so that
+    fuzz_pcie starts from devices whose capabilities the reader finds. It is used by seeds().
 
     Args:
         scratch: a folder to build the fake system in.

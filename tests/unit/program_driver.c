@@ -2,30 +2,19 @@
  * @file program_driver.c
  * @brief Runs programs through program.c and prints how each run went, for the check programs.
  *
- * @details With list, prints a line for each program egpuctl can run: its name, its path, and
- * "installed" or "missing". With run, runs one program by its name through program_run(), with a
- * time limit of LIMIT seconds, and prints how it ended, what program_run() returned, whether the
- * output was cut, the output in hex, and how long the run took. What program_run() reports goes to
- * stderr and the journal, as egpuctl's warnings do. Before a run, the driver leaves its own
- * process as awkward as whoever starts egpuctl could: stdin closed, a file open that isn't closed
- * on exec, SIGCHLD and SIGHUP ignored (and SIGPIPE, by output_init()), SIGINT and SIGTERM
- * blocked; the program must see none of it (S4). It is needed so that the check can see
- * program.c run the fake programs: their paths, what they start with, their output and the time
- * limits (R1). It runs only from check_programs.py, on fake systems, as CTest's test programs.
+ * @details With list, prints each program's name, its path, and "installed" or "missing"; with run,
+ * runs one program through program_run(), and prints how it ended, what program_run() returned,
+ * whether the output was cut, the output in hex, and the milliseconds it took. Before a run the
+ * driver leaves its own process as awkward as whoever starts egpuctl could, and the program must
+ * see none of it (S4). It is needed so that the check can see program.c run the fake programs
+ * (docs/testing/parts.md). It runs only from check_programs.py, on fake systems, as CTest's test
+ * programs.
  *
  * @par Usage
  * @verbatim
  *   program_driver list
  *   program_driver run PROGRAM discard|stdout|both LIMIT [ARG ...]
- *
- *   end exited 0        exited, signaled, not-started, timed-out or abandoned, and the status
- *   ok yes              what program_run() returned
- *   cut no              whether the output was cut
- *   output 6f75740a65   the output, in hex
- *   elapsed 12          how long program_run() took, in milliseconds
  * @endverbatim
- * Exits with 0 once it has printed its lines, and with 2 on wrong usage, a program it doesn't
- * know, a LIMIT over an hour, or when it can't make its process awkward.
  *
  * @see program.h
  *
@@ -54,8 +43,8 @@ static int open_on_exec = -1;
 /**
  * @brief Gives the word the driver prints for how a program ended.
  *
- * @details Maps each enum program_end to a word of its own. It is needed so that the check reads
- * the end of a run by its name. It is used once per run.
+ * @details It is needed so that the check reads the end of a run by its name. It is used once per
+ * run.
  *
  * @param[in] end  How the program ended.
  *
@@ -77,9 +66,9 @@ static const char *end_name(enum program_end end)
 /**
  * @brief Gives the time on the monotonic clock, in milliseconds.
  *
- * @details Reads CLOCK_MONOTONIC, which no change of the system's time moves. It is needed to
- * measure how long program_run() took, which the check compares with the time limits. It is used
- * right before and right after the run.
+ * @details No change of the system's time moves it. It is needed to measure how long program_run()
+ * took, which the check compares with the time limits. It is used right before and right after the
+ * run.
  *
  * @return Milliseconds since some fixed point in the past.
  */
@@ -93,10 +82,10 @@ static long long milliseconds(void)
 /**
  * @brief Leaves the driver's process as awkward as egpuctl's caller could, and exits if it can't.
  *
- * @details Opens a file without O_CLOEXEC, closes stdin, ignores SIGCHLD and SIGHUP, and blocks
- * SIGINT and SIGTERM. It is needed so that the check can see that program.c gives every program a
- * clean start whatever egpuctl was started with: stdin from /dev/null, no file but its own, and
- * every signal at its default and unblocked (S4). It is used right before the run.
+ * @details It leaves stdin closed, a file open that isn't closed on exec, SIGCHLD and SIGHUP
+ * ignored, as output_init() leaves SIGPIPE, and SIGINT and SIGTERM blocked. It is needed so that
+ * the check can see that program.c gives every program a clean start whatever egpuctl was started
+ * with (S4). It is used right before the run.
  */
 static void make_awkward(void)
 {
@@ -120,12 +109,12 @@ static void make_awkward(void)
 /**
  * @brief Lists the programs, or runs one and prints how it went.
  *
- * @details Takes the program by its name, the output mode and the time limit, makes the process
- * awkward, then runs the program with the rest of the arguments and prints the five lines. It is
- * needed as the driver's program. It runs once per case of the check programs.
+ * @details What program_run() reports goes to stderr and the journal, as egpuctl's warnings do. It
+ * is needed as the driver's program. It runs once per case of the check programs.
  *
  * @param[in] argc  Number of arguments, the program's name included.
- * @param[in] argv  list, or run and the program, the output mode, the limit and its arguments.
+ * @param[in] argv  list, or run and the program, the output mode, the limit in seconds and the
+ *                  program's arguments.
  *
  * @retval 0  The list, or the run's lines, were printed.
  * @retval 2  Wrong usage, a program it doesn't know, or a limit over an hour; make_awkward() exits

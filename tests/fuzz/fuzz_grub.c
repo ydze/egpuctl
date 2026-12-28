@@ -4,21 +4,12 @@
  * naive version of a grep, sed or awk command, and the search of GRUB's menu.
  *
  * @details The input's bytes are the file, any bytes, NUL bytes and a last line without a line
- * break too. grub_has_params() is checked against grep -qF -- "$PARAMS", the parameters anywhere;
- * grub_has_cmdline() against grep -qE "^GRUB_CMDLINE_LINUX_DEFAULT=[\"']", the expression through
- * regex.h, on each line as sed reads it, where grep would end one at a NUL byte too;
- * grub_add_params() against sed -E "s/^(GRUB_CMDLINE_LINUX_DEFAULT=[\"'])/\1$PARAMS /", the same
- * expression with the parameters and a space where its match ends; and grub_remove_params() against
- * an awk program, i = index($0, p " "), or where that is 0, index($0, p), the parameters cut out
- * there, and print, which ends every line with a line break. Each edit goes into three buffers,
- * each allocated at exactly its size: one with room, one just big enough, one a byte short. Restore
- * after prepare must give the file back, with a line break at its end, when the file didn't hold
- * the parameters before. Then files_contains(), as grep -qF over /boot/grub/grub.cfg, searches the
- * input as a file in a scratch folder in /tmp: it reads FILES_CHUNK bytes at a time, so the
- * parameters must be found wherever they are, and so must the 8 bytes that straddle the end of each
- * chunk. It is needed because system --prepare and --restore edit GRUB's settings as root, and a
- * file no test thought of must neither overrun a buffer nor be edited other than as sed and awk
- * would (C2, C5). It runs in the test fuzz and in tools/fuzz.sh, as fuzz.h says.
+ * break too. The searches are checked against grep written again, the edits against the sed and the
+ * awk of check_blocks.py, and the menu's search on the input as a file in a scratch folder in /tmp;
+ * restore after prepare must give the file back (docs/testing/fuzz-targets.md). It is needed
+ * because system --prepare and --restore edit GRUB's settings as root, and a file no test thought
+ * of must neither overrun a buffer nor be edited other than as sed and awk would (C2, C5). It runs
+ * in the test fuzz and in tools/fuzz.sh, as fuzz.h says.
  *
  * @see grub.h
  *
@@ -215,7 +206,6 @@ static void naive_add(const char *text, size_t length, struct out *out)
         const size_t end = line_end(text, length, start);
         const char *line = &text[start];
         const size_t line_length = end - start;
-        // Where it goes on as it was
         const size_t rest = cmdline_match(line, line_length);
         if (rest > 0) {
             append(out, line, rest);
@@ -268,9 +258,9 @@ static void naive_remove(const char *text, size_t length, struct out *out)
  * @brief Checks that @p edit of @p text gives @p want into buffers of several sizes, or fails
  * where it doesn't fit.
  *
- * @details Each buffer is allocated at exactly its size: GRUB_EDITED_SIZE, just big enough, or a
- * byte short. It is needed because a truncated edit must be an error, never a shorter file (C2). It
- * is used for each input, once for each edit.
+ * @details The buffers have room, just enough and a byte too little. It is needed because a
+ * truncated edit must be an error, never a shorter file (C2). It is used for each input, once for
+ * each edit.
  *
  * @param[in] edit         grub_add_params() or grub_remove_params().
  * @param[in] text         The file.

@@ -3,17 +3,13 @@
  * @brief Unit test of args.c: the command table and the grammar of the command line, every
  * command, action and option, and every error.
  *
- * @details Calls args_parse() with command lines and checks what it reports: the command, its
- * action and options, or the error, the argument at fault and what asked for the first of two
- * actions. It covers help in every form, unknown commands with the old command names among them,
- * version, link's and clock's --lock, --unlock and --plan, status, system, options before and after
- * the action, each at most once, GEN, CLOCKS and ADDRESS wrong in many ways, an argv without even
- * the program's name and a very long argument; then the names of CLOCKS both ways, and
- * args_show(), which makes a text safe to show in a message. It is needed because the grammar keeps
- * a command line egpuctl doesn't know from reaching any action, which runs as root (S3);
- * args_parse() is called directly, so the grammar is tested without running any command. It runs as
- * CTest's test args; the check cli runs egpuctl with command lines it refuses and checks its
- * messages, and the fuzz target fuzz_args feeds args_parse() any command line.
+ * @details Gives args_parse() command lines of every kind, right ones and wrong ones, and checks
+ * what it reports; then the names of CLOCKS both ways, and what args_show() makes of a text
+ * (docs/testing/unit.md). It is needed because the grammar keeps a command line egpuctl doesn't
+ * know from reaching any action, which runs as root (S3); called directly, args_parse() is tested
+ * without running any command. It runs as CTest's test args; the check cli runs egpuctl with
+ * command lines it refuses and checks its messages, and the fuzz target fuzz_args feeds
+ * args_parse() any command line.
  *
  * @see args.h
  *
@@ -113,13 +109,10 @@ static const char *or_null(const char *s)
 /**
  * @brief Checks that args_parse() of egpuctl followed by @p words reports @p want.
  *
- * @details Copies the words into an argv of their own, so that bad_arg can be checked to point into
- * it, and fills the result with garbage first, so that a field args_parse() forgets shows. Without
- * an error every field but first_action must match; after one, the argument at fault, the command's
- * row, --json and, after ARGS_TWO_ACTIONS, what asked for the first action; an unknown command has
- * no row, and its --json isn't seen. A failure prints the arguments, what it got and what it
- * wanted, first_action aside. It is needed so that each case is one line of the test. It is used
- * through PARSE().
+ * @details After an error only what args_parse() still promises must match: the argument at fault,
+ * the command's row, --json and, after ARGS_TWO_ACTIONS, what asked for the first action; an
+ * unknown command has no row, and its --json isn't seen. It is needed so that each case is one line
+ * of the test. It is used through PARSE().
  *
  * @param[in] line   The test's line, which a failure names.
  * @param[in] words  The arguments after egpuctl, ending with nullptr.
@@ -182,9 +175,8 @@ static void check_parse(int line, const char *const words[], struct expect want)
  * @brief Checks that args_show() shows @p arg as @p want, and writes nothing past
  * ARGS_SHOWN_SIZE.
  *
- * @details Fills the buffer, larger than ARGS_SHOWN_SIZE, with 'Z' first, so that a byte written
- * past the end shows. A failure prints what it gave. It is needed so that each case is one line
- * of the test. It is used through SHOW().
+ * @details The buffer is larger than ARGS_SHOWN_SIZE, so that a byte written past the end shows. It
+ * is needed so that each case is one line of the test. It is used through SHOW().
  *
  * @param[in] line  The test's line, which a failure names.
  * @param[in] arg   The argument to show.
@@ -196,7 +188,6 @@ static void check_show(int line, const char *arg, const char *want)
     memset(buffer, 'Z', sizeof buffer);
     args_show(buffer, arg);
     bool ok = strcmp(buffer, want) == 0;
-    // Nothing written past ARGS_SHOWN_SIZE
     for (size_t i = ARGS_SHOWN_SIZE; i < sizeof buffer; i++) {
         ok = ok && buffer[i] == 'Z';
     }
@@ -236,8 +227,7 @@ static char long_arg[100001];
 /**
  * @brief Runs the test: every command line, the names of CLOCKS, and args_show().
  *
- * @details Makes every check in turn and ends with check_summary(). It is needed as the test's
- * program. It runs as CTest's test args.
+ * @details It is the test's program, which CTest runs as its test args.
  *
  * @retval EXIT_SUCCESS  Every check passed.
  * @retval EXIT_FAILURE  At least one failed.

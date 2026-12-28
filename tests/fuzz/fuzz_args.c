@@ -4,18 +4,12 @@
  * written out a second time, and args_show(), args_is_pci_address() and args_parse_clocks().
  *
  * @details The input is a command line, the arguments after "egpuctl", split at its NUL bytes, each
- * in a buffer of exactly its size, so that a read past an argument's end shows. What args_parse()
- * makes of it is checked against the grammar of docs/helper/command-line.md, written out here a
- * second time: help, -h or --help after a command gives that command's help, whatever else is
- * there; --json is seen even when the command line is wrong, if the command takes it; otherwise a
- * model walks the arguments as the grammar reads them, the actions and --plan with them, and must
- * find the same result, the same argument at fault or none, and for a command line it takes the
- * same action, GEN or CLOCKS, and options. args_show() must keep the first 40 characters, each
- * printable or '?', then "..." if there are more; and args_is_pci_address() and args_parse_clocks()
- * must agree with naive versions. It is needed because the grammar keeps a command line egpuctl
- * doesn't know from reaching any action, which runs as root, and an argument no test thought of
- * must neither overrun a buffer nor be taken for another (S3, C5). It runs in the test fuzz and in
- * tools/fuzz.sh, as fuzz.h says.
+ * in a buffer of exactly its size, so that a read past an argument's end shows. args_parse() must
+ * make of it what the grammar of docs/helper/command-line.md, written out here a second time, makes
+ * of it, and the other three must agree with naive versions (docs/testing/fuzz-targets.md). It is
+ * needed because the grammar keeps a command line egpuctl doesn't know from reaching any action,
+ * which runs as root, and an argument no test thought of must neither overrun a buffer nor be taken
+ * for another (S3, C5). It runs in the test fuzz and in tools/fuzz.sh, as fuzz.h says.
  *
  * @see args.h
  *
@@ -27,12 +21,7 @@
 #include "args.h"
 #include "fuzz.h"
 
-/**
- * @brief A command of the grammar: a name it answers to, its options and its actions.
- *
- * @details A command with actions also takes --plan, with the name of one of them after it, without
- * its dashes.
- */
+/** @brief A command of the grammar: a name it answers to, its options and its actions. */
 struct row {
     /** The name. */
     const char *name;
@@ -282,14 +271,12 @@ static struct model refuse(struct model model, enum args_error error, int bad)
 }
 
 /**
- * @brief Walks the arguments after the command as the grammar of args.h reads them, up to the
- * first that is wrong.
+ * @brief Walks the arguments after the command as the grammar reads them, up to the first that is
+ * wrong.
  *
- * @details An action, or --plan and an action's name, comes once: a second is ARGS_REPEATED if
- * the same option asks for it, --plan twice too, whatever they plan, else ARGS_TWO_ACTIONS. --lock
- * takes a GEN for link and CLOCKS for clock. Each option the command takes comes at most once,
- * --gpu with an ADDRESS; anything else is ARGS_UNEXPECTED. A command with actions needs one. It is
- * needed as the model args_parse() is checked against. It is used by check_parse().
+ * @details A second action is ARGS_REPEATED if the same option asks for it, --plan twice too,
+ * whatever they plan, else ARGS_TWO_ACTIONS. It is needed as the model args_parse() is checked
+ * against. It is used by check_parse().
  *
  * @param[in] row     The command's row.
  * @param[in] count   How many arguments there are after the command.
@@ -380,11 +367,9 @@ static struct model refuse(struct model model, enum args_error error, int bad)
 /**
  * @brief Checks args_parse() on a command line, against the grammar.
  *
- * @details Fills the result with garbage first, so that a member args_parse() doesn't set shows. No
- * arguments give the overview; an unknown command is refused, as the argument at fault; help after
- * the command gives its help; --json is seen if the command takes it; and everything else must be
- * what walk() finds. It is needed because every command line reaches the actions through
- * args_parse(). It runs first for each input.
+ * @details An unknown command, help and --json are checked first; everything else must be what
+ * walk() finds. It is needed because every command line reaches the actions through args_parse().
+ * It runs first for each input.
  *
  * @param[in] argc  How many arguments there are, "egpuctl" first.
  * @param[in] argv  The arguments, each in a buffer of exactly its size, ending with nullptr.
@@ -441,9 +426,8 @@ static void check_parse(int argc, char *const argv[])
 /**
  * @brief Checks args_show() on @p arg, in a buffer of exactly ARGS_SHOWN_SIZE bytes.
  *
- * @details args_show() must give the first ARGS_SHOWN_MAX characters, printable ASCII as it is and
- * anything else as '?', then "..." if there were more. It is needed because egpuctl shows an
- * argument at fault in its messages through args_show(). It runs for each argument.
+ * @details It is needed because egpuctl shows an argument at fault in its messages through
+ * args_show(). It runs for each argument.
  *
  * @param[in] arg  The argument.
  */
