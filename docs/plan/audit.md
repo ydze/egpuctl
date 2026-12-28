@@ -22,7 +22,7 @@ The docs and the printed texts go first, as they set the names; the batches keep
 | 1 | Printed texts: `texts.h`, `tests/texts.py` | 90 | Yes |
 | 2 | CLAUDE.md, README.md, `.claude/`; in `docs/`: its own files, `plan/`, `requirements/`, `hardware/`, `interface/` | 119 | Yes |
 | 3 | In `docs/`: `helper/`, `commands/`, `build/`, `testing/`, `tray/` | 147 | Yes |
-| 4 | `lock.*`, `link.*`, `clock.*`, `nvidia.*`, `kmsg.*`, `signals.*`, `runlock.*`, with their unit tests and fuzz targets | 158 | |
+| 4 | `lock.*`, `link.*`, `clock.*`, `nvidia.*`, `kmsg.*`, `signals.*`, `runlock.*`, with their unit tests and fuzz targets | 158 | Yes |
 | 5 | `pcie.*`, `pcie_regs.h`, `egpu.*`, `sysfs.*`, with theirs and their drivers | 163 | |
 | 6 | `record.*`, `json.*`, `output.*`, with theirs and the output driver | 191 | |
 | 7 | `args.*`, `main.c`, `exit_codes.h`, `status.*`, `blocks.*`, `files.*`, `grub.*`, `host.*`, `program.*` | 147 | |
