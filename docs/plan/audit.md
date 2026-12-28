@@ -30,5 +30,5 @@ The docs and the printed texts go first, as they set the names; the batches keep
 | 9 | `tests/fakesystem/`, `tests/testlib.py` | 143 | Yes |
 | 10 | `check_lock.py`, `check_unlock.py` | 169 | Yes |
 | 11 | `check_harness.py`, `check_status.py`, `check_clock.py` | 171 | Yes |
-| 12 | The other checks in `tests/` | 172 | |
+| 12 | The other checks in `tests/` | 172 | Yes |
 | 13 | `tools/`, `packaging/`, the CMake files, the settings files | 139 | |
