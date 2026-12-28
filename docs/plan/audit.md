@@ -19,7 +19,7 @@ The docs and the printed texts go first, as they set the names; the batches keep
 
 | Batch | What it covers | KB | Read |
 | --- | --- | --- | --- |
-| 1 | Printed texts: `texts.h`, `tests/texts.py` | 90 | |
+| 1 | Printed texts: `texts.h`, `tests/texts.py` | 90 | Yes |
 | 2 | CLAUDE.md, README.md, `.claude/`; in `docs/`: its own files, `plan/`, `requirements/`, `hardware/`, `interface/` | 119 | |
 | 3 | In `docs/`: `helper/`, `commands/`, `build/`, `testing/`, `tray/` | 147 | |
 | 4 | `lock.*`, `link.*`, `clock.*`, `nvidia.*`, `kmsg.*`, `signals.*`, `runlock.*`, with their unit tests and fuzz targets | 158 | |
