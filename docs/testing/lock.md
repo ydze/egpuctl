@@ -31,4 +31,4 @@ Its cases that lock are in `docs/testing/lock-cases.md`.
 
 - In every run that gets to it, in the programs called: the model's list for the reference has its four calls after udevadm settle, 17 programs in all.
 - Its own cases: the driver 620's softdeps, a warning; with the softdep file, nothing said; CLx on and a check that fails, both warnings in their order.
-- The driver loaded with both blocks in place and the driver 620's softdeps, the fourth explanation, `TXT_LOCK_LOADED_SKIPPED`, after the check's warnings; and with a check that fails, its warning, then `TXT_LOCK_LOADED`.
+- The driver loaded with both blocks in place and the driver 620's softdeps, the fourth explanation, `TXT_LOCK_LOADED_GOT_PAST`, after the check's warnings; and with a check that fails, its warning, then `TXT_LOCK_LOADED`.

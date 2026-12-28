@@ -3,7 +3,7 @@
 It works out what kmod 34 prints for MODULE on the fake system at ROOT, from the fake system's
 configuration, by the rules of kmod's libkmod-config.c and libkmod-module.c, the same in 34.2 and
 34.3; it loads nothing and changes nothing. It is needed because status and the lock ask modprobe
-whether a load would get past the driver's block (docs/commands/block-check.md), and the answer
+whether a load would get past the block for apps (docs/commands/block-check.md), and the answer
 depends on every file of modprobe's configuration, the softdep file that prepare writes among them.
 program.sh runs it for the fake modprobe's --show-depends, unless the test has a script of its own
 for it (fakesys.FakeSystem.set_show_depends()); the test fakesys compares it with what modprobe
@@ -31,14 +31,14 @@ FOLDERS = ("etc/modprobe.d", "run/modprobe.d", "usr/local/lib/modprobe.d", "usr/
 MODULE_FOLDER = f"usr/lib/modules/{KERNEL}"
 
 # The modules nvidia_drm needs besides the NVIDIA driver's own, in the order they load.
-DRM_HELPERS = ("wmi", "video", "cec", "drm_display_helper", "ttm", "drm_ttm_helper")
+DRM_MODULES = ("wmi", "video", "cec", "drm_display_helper", "ttm", "drm_ttm_helper")
 
 # Each module the user's computer has that the lock's modules lead to: name -> (its file in the
 # module folder, or None if it is built in; all its dependencies, in the order they load).
 MODULES = {
     "nvidia": ("extramodules/nvidia.ko.zst", ()),
     "nvidia_modeset": ("extramodules/nvidia-modeset.ko.zst", ("nvidia",)),
-    "nvidia_drm": ("extramodules/nvidia-drm.ko.zst", (*DRM_HELPERS, "nvidia", "nvidia_modeset")),
+    "nvidia_drm": ("extramodules/nvidia-drm.ko.zst", (*DRM_MODULES, "nvidia", "nvidia_modeset")),
     "nvidia_uvm": ("extramodules/nvidia-uvm.ko.zst", ("nvidia",)),
     "wmi": ("kernel/drivers/platform/wmi/wmi.ko.zst", ()),
     "video": ("kernel/drivers/acpi/video.ko.zst", ()),

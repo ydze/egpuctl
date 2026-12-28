@@ -102,8 +102,8 @@ static constexpr long AFTER_SETTLE = 2000;
 /**
  * @brief What step 4 passes to modprobe for each module, each after the modules it depends on.
  *
- * @details --ignore-install gets past the block file, which makes every other load fail, and the
- * nvidia module's parameter turns runtime D3 off. The module's name comes second, where
+ * @details --ignore-install gets past the block for apps, which makes every other load fail, and
+ * the nvidia module's parameter turns runtime D3 off. The module's name comes second, where
  * load_module() reads it.
  */
 static const char *const MODULES[][4] = {
@@ -326,14 +326,14 @@ static void record_run(enum result_code code, const char *text)
     if (kmsg_find(DRIVER_LOADING, &seconds)) {
         (void)snprintf(when, sizeof when, TXT_LOCK_LOADED_AT, seconds);
     }
-    if (!host_block_file_active()) {
+    if (!host_block_file_in_place()) {
         output_fail(RESULT_DRIVER_ALREADY_LOADED, TXT_LOCK_LOADED_NO_BLOCK, when);
     }
     if (!host_boot_blacklist_active()) {
         output_fail(RESULT_DRIVER_ALREADY_LOADED, TXT_LOCK_LOADED_NO_BLACKLIST, when);
     }
-    if (host_check_block() == HOST_BLOCK_SKIPPED) {
-        output_fail(RESULT_DRIVER_ALREADY_LOADED, TXT_LOCK_LOADED_SKIPPED, when);
+    if (host_check_block() == HOST_BLOCK_GOT_PAST) {
+        output_fail(RESULT_DRIVER_ALREADY_LOADED, TXT_LOCK_LOADED_GOT_PAST, when);
     }
     output_fail(RESULT_DRIVER_ALREADY_LOADED, TXT_LOCK_LOADED, when);
 }
@@ -418,7 +418,7 @@ static void check(const struct args *args)
     if (sysfs_read_yes_no(THUNDERBOLT_CLX, &clx) == SYSFS_OK && clx) {
         output_warn(TXT_LOCK_CLX_ON);
     }
-    if (!host_block_file_active()) {
+    if (!host_block_file_in_place()) {
         output_warn(TXT_LOCK_NOT_BLOCKED);
     } else {
         // Its warnings say what is wrong; the driver isn't loaded yet, so the run goes on.

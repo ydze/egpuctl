@@ -172,7 +172,7 @@ NVIDIA_LOADED = f"{LIB}/extramodules/nvidia.ko.zst NVreg_TemporaryFilePath=/var/
 NVIDIA_BLOCKED = "install /bin/false NVreg_TemporaryFilePath=/var/tmp"
 
 # The modules nvidia_drm depends on besides the driver's own, as modprobe lists them.
-DRM_HELPERS = [
+DRM_MODULES = [
     f"{LIB}/kernel/drivers/platform/wmi/wmi.ko.zst",
     f"{LIB}/kernel/drivers/acpi/video.ko.zst",
     f"{LIB}/kernel/drivers/media/cec/core/cec.ko.zst",
@@ -241,9 +241,9 @@ def fixed(system):
 
 print("== the fake modprobe --show-depends, compared with what modprobe printed on the user's computer on Nov 28, 2026")
 show_depends("nvidia, the driver 620: its own softdep comes first, and loads it", driver_620, "nvidia", CRYPTO + [NVIDIA_LOADED])
-show_depends("nvidia_drm, the driver 620: nvidia loads as its dependency", driver_620, "nvidia_drm", DRM_HELPERS + CRYPTO + [NVIDIA_LOADED, "install /bin/false", "install /bin/false"])
+show_depends("nvidia_drm, the driver 620: nvidia loads as its dependency", driver_620, "nvidia_drm", DRM_MODULES + CRYPTO + [NVIDIA_LOADED, "install /bin/false", "install /bin/false"])
 show_depends("nvidia, with the softdep file: blocked", fixed, "nvidia", [NVIDIA_BLOCKED])
-show_depends("nvidia_drm, with the softdep file: blocked", fixed, "nvidia_drm", DRM_HELPERS + [NVIDIA_BLOCKED, "install /bin/false", "install /bin/false"])
+show_depends("nvidia_drm, with the softdep file: blocked", fixed, "nvidia_drm", DRM_MODULES + [NVIDIA_BLOCKED, "install /bin/false", "install /bin/false"])
 show_depends("nvidia_uvm, with the softdep file: blocked", fixed, "nvidia_uvm", [NVIDIA_BLOCKED, "install /bin/false"])
 
 finish()

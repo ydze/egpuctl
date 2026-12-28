@@ -152,6 +152,6 @@ constexpr size_t GRUB_EDITED_SIZE = 2 * FILES_SIZE;
  *
  * @warning Stops egpuctl if neither is installed, or it fails.
  */
-void grub_update_menu(bool plan);
+void grub_rebuild_menu(bool plan);
 
 #endif

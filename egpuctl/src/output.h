@@ -93,7 +93,7 @@ enum result_code {
     RESULT_FILE_REMOVE_FAILED,
     /** no-grub-tool: "Neither update-grub nor grub-mkconfig found". */
     RESULT_NO_GRUB_TOOL,
-    /** grub-update-failed: "Updating GRUB failed". */
+    /** grub-update-failed: "Rebuilding the GRUB menu failed". */
     RESULT_GRUB_UPDATE_FAILED,
     /** pci-error: libpci stopped with an error, such as out of memory. */
     RESULT_PCI_ERROR,

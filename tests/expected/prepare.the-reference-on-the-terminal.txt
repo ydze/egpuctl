@@ -5,9 +5,9 @@ closing:
       sudo egpuctl link --lock 4
 timeline:
   info    • Blocking automatic loading of the NVIDIA driver
-  info    Block for apps / nvidia-modprobe: already in place (/etc/modprobe.d/egpuctl-block.conf)
+  info    Block for apps / nvidia-modprobe: already as prepare writes it (/etc/modprobe.d/egpuctl-block.conf)
   info    Created /etc/modprobe.d/egpuctl-softdep.conf
-  info    Boot parameters: already in /etc/default/grub
+  info    Kernel parameters: already in /etc/default/grub
   info    GRUB menu already up to date
 lock record: as it was
 files changed:

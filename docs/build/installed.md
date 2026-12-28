@@ -18,7 +18,7 @@ The files the package installs, what egpuctl makes outside it, and how to remove
 
 - `/run/egpuctl/`: the lock record, the clock record and the run lock, gone at every reboot.
 - The block file, `/etc/modprobe.d/egpuctl-block.conf`, the softdep file, `/etc/modprobe.d/egpuctl-softdep.conf`, and the GRUB line: made by `system --prepare`, removed by `system --restore`.
-- The package carries neither file in `/etc/modprobe.d`: pacman would refuse to install over the files already on the user's computer, and prepare is needed anyway for the GRUB parameters, which no package can carry.
+- The package carries neither file in `/etc/modprobe.d`: pacman would refuse to install over the files already on the user's computer, and prepare is needed anyway for the kernel parameters, which no package can carry.
 - The GRUB file's backup, `/etc/default/grub.egpuctl-backup`, made by `system --prepare` before it adds the parameters, stays, as the user's copy of their file.
 - `~/.config`: the tray's settings and, if the user turns it on, its autostart entry.
 

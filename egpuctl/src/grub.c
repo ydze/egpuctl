@@ -232,7 +232,7 @@ bool grub_menu_has_params(void)
     return files_contains(GRUB_MENU, GRUB_PARAMS);
 }
 
-void grub_update_menu(bool plan)
+void grub_rebuild_menu(bool plan)
 {
     // update-grub is Manjaro's way to rebuild the menu, and runs grub-mkconfig itself.
     static const char *const update_grub[] = { nullptr };
@@ -247,17 +247,17 @@ void grub_update_menu(bool plan)
         args = grub_mkconfig;
     }
     if (plan) {
-        output_info(TXT_GRUB_WOULD_UPDATE, program_name(program));
+        output_info(TXT_GRUB_WOULD_REBUILD, program_name(program));
         return;
     }
 
     // Its own lines come only once it has finished, so a message first says what takes the time.
-    output_info(TXT_GRUB_UPDATING, program_name(program));
+    output_info(TXT_GRUB_REBUILDING, program_name(program));
     // Static, as it is 64 KB.
     static struct program_result result;
     const bool exited_0 = program_run(program, args, PROGRAM_STDOUT_STDERR, UPDATE_LIMIT, &result);
     program_show_output(&result);
     if (!exited_0) {
-        output_fail(RESULT_GRUB_UPDATE_FAILED, TXT_GRUB_UPDATE_FAILED);
+        output_fail(RESULT_GRUB_UPDATE_FAILED, TXT_GRUB_REBUILD_FAILED);
     }
 }

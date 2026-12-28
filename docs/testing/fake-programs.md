@@ -1,6 +1,6 @@
 # The fake programs
 
-The fakes of the programs egpuctl runs, on every fake system (`docs/testing/fakesystem.md`), and the tests' own helper programs.
+The fakes of the programs egpuctl runs, on every fake system (`docs/testing/fakesystem.md`), and the tests' own programs.
 
 ## program.sh
 

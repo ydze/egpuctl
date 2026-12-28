@@ -105,8 +105,8 @@ bool host_block_text_blocks(const char *text)
  * @brief Tells whether a file holds exactly @p wanted.
  *
  * @details An extra NUL byte or line break makes it another text. It is needed so that system
- * --prepare leaves alone a file already in place, and writes anew one that holds anything else. It
- * is used for the block file and the softdep file.
+ * --prepare leaves alone a file that already holds its text, and writes anew one that holds
+ * anything else. It is used for the block file and the softdep file.
  *
  * @param[in] text           The file's bytes; not NUL-terminated.
  * @param[in] length         How many there are.
@@ -116,19 +116,19 @@ bool host_block_text_blocks(const char *text)
  * @retval true   The file holds @p wanted, and nothing else.
  * @retval false  It holds anything else.
  */
-[[nodiscard]] static bool text_in_place(const char *text, size_t length, const char *wanted, size_t wanted_length)
+[[nodiscard]] static bool holds_exactly(const char *text, size_t length, const char *wanted, size_t wanted_length)
 {
     return length == wanted_length && memcmp(text, wanted, length) == 0;
 }
 
-bool host_block_text_in_place(const char *text, size_t length)
+bool host_block_text_as_written(const char *text, size_t length)
 {
-    return text_in_place(text, length, HOST_BLOCK_TEXT, sizeof HOST_BLOCK_TEXT - 1);
+    return holds_exactly(text, length, HOST_BLOCK_TEXT, sizeof HOST_BLOCK_TEXT - 1);
 }
 
-bool host_softdep_text_in_place(const char *text, size_t length)
+bool host_softdep_text_as_written(const char *text, size_t length)
 {
-    return text_in_place(text, length, HOST_SOFTDEP_TEXT, sizeof HOST_SOFTDEP_TEXT - 1);
+    return holds_exactly(text, length, HOST_SOFTDEP_TEXT, sizeof HOST_SOFTDEP_TEXT - 1);
 }
 
 bool host_boot_blacklist_active(void)
@@ -136,7 +136,7 @@ bool host_boot_blacklist_active(void)
     return sysfs_read(CMDLINE, file_text, sizeof file_text) == SYSFS_OK && host_cmdline_blacklists(file_text);
 }
 
-bool host_block_file_active(void)
+bool host_block_file_in_place(void)
 {
     // modprobe follows a link, so the check does too.
     return sysfs_read_followed(HOST_BLOCK_FILE, file_text, sizeof file_text) == SYSFS_OK && host_block_text_blocks(file_text);
@@ -165,7 +165,7 @@ bool host_warn_conflicts(void)
     return found;
 }
 
-// ---- Whether the block works.
+// ---- Whether the block for apps works.
 
 /**
  * @brief Tells whether @p line starts with @p word.
@@ -309,17 +309,17 @@ struct host_depends_verdict host_parse_depends(const char *output, size_t length
  * @brief Tells whether the block file and the softdep file hold what system --prepare writes.
  *
  * @details It tests both as prepare does, so true means that prepare would change neither. It is
- * needed to say what would fix a block modprobe gets past: prepare, or a look at what else gets
- * past it. It is used when modprobe would load one of the four modules.
+ * needed to say what would fix a block that modprobe gets past: prepare, or a look at what else
+ * lets it past. It is used when modprobe would load one of the four modules.
  *
  * @retval true   Both hold what prepare writes.
  * @retval false  Either holds anything else, or can't be read.
  */
-[[nodiscard]] static bool prepare_files_in_place(void)
+[[nodiscard]] static bool prepare_files_as_written(void)
 {
     // Static: it's over 64 KB.
     static struct files_data file;
-    return files_read(HOST_BLOCK_FILE, &file) == FILES_OK && host_block_text_in_place(file.data, file.length) && files_read(HOST_SOFTDEP_FILE, &file) == FILES_OK && host_softdep_text_in_place(file.data, file.length);
+    return files_read(HOST_BLOCK_FILE, &file) == FILES_OK && host_block_text_as_written(file.data, file.length) && files_read(HOST_SOFTDEP_FILE, &file) == FILES_OK && host_softdep_text_as_written(file.data, file.length);
 }
 
 /**
@@ -378,13 +378,13 @@ enum host_block host_check_block(void)
         case HOST_DEPENDS_BLOCKED:
             continue;
         case HOST_DEPENDS_LOADS:
-            output_warn(TXT_HOST_BLOCK_SKIPPED, module, verdict.module);
-            if (prepare_files_in_place()) {
+            output_warn(TXT_HOST_BLOCK_GOT_PAST, module, verdict.module);
+            if (prepare_files_as_written()) {
                 output_warn(TXT_HOST_BLOCK_FIX_OTHER, module);
             } else {
                 output_warn(TXT_HOST_BLOCK_FIX, HOST_BLOCK_FILE, HOST_SOFTDEP_FILE);
             }
-            return HOST_BLOCK_SKIPPED;
+            return HOST_BLOCK_GOT_PAST;
         case HOST_DEPENDS_UNKNOWN:
             warn_line(module, &verdict);
             return HOST_BLOCK_UNKNOWN;

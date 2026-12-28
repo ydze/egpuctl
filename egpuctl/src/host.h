@@ -1,14 +1,14 @@
 /**
  * @file host.h
- * @brief The checks of the computer around the eGPU: root and kernel lockdown, the driver autoload
- * blocks, whether the driver is loaded, and software that fights over the eGPU.
+ * @brief The checks of the computer around the eGPU: root and kernel lockdown, the driver blocks,
+ * whether the driver is loaded, and software that fights over the eGPU.
  *
  * @details The file also holds what system --prepare writes into the block file and the softdep
  * file. The checks are needed because the link can only be locked safely while the driver has not
  * loaded, and only these blocks keep it from loading before link --lock loads it on purpose
  * (docs/hardware/driver-block.md). They are used at the start of every command that looks at the
  * system, by link and clock before they change anything, by status, and by system --prepare to tell
- * whether its files are in place already.
+ * whether its files are already as it writes them.
  *
  * @see host.c
  *
@@ -23,7 +23,8 @@
 #include <stddef.h>
 
 /**
- * @brief The block for apps and nvidia-modprobe, which system --prepare writes.
+ * @brief The block file, which system --prepare writes: the block for apps, which load the driver
+ * through nvidia-modprobe.
  *
  * @details Its name starts with egpuctl's, as the softdep file's does, so that a look at
  * /etc/modprobe.d tells which program wrote it, and both sort together.
@@ -96,7 +97,7 @@ void host_preflight(void);
 [[nodiscard]] bool host_boot_blacklist_active(void);
 
 /**
- * @brief Tells whether the block for apps and nvidia-modprobe is in place.
+ * @brief Tells whether the block for apps is in place.
  *
  * @details It is needed because the block keeps apps from loading the driver through
  * nvidia-modprobe, which ignores the boot blacklist. It is used by status to show the blocks, and
@@ -105,7 +106,7 @@ void host_preflight(void);
  * @retval true   The block file holds the block's line.
  * @retval false  It doesn't, or it can't be read.
  */
-[[nodiscard]] bool host_block_file_active(void);
+[[nodiscard]] bool host_block_file_in_place(void);
 
 /**
  * @brief Tells whether the NVIDIA driver is loaded.
@@ -148,8 +149,8 @@ void host_preflight(void);
  * @brief Tells whether a block file's text holds the block.
  *
  * @details A line that starts "install nvidia /bin/false" is the block. It is needed to tell a
- * block file from any other text at its path. It is used by host_block_file_active(), and is apart
- * from it so that the tests can give it any text.
+ * block file from any other text at its path. It is used by host_block_file_in_place(), and is
+ * apart from it so that the tests can give it any text.
  *
  * @param[in] text  The file's text, NUL-terminated.
  *
@@ -161,7 +162,7 @@ void host_preflight(void);
 /**
  * @brief Tells whether the block file holds what system --prepare writes.
  *
- * @details It is needed so that prepare leaves alone a block file that is already in place, and
+ * @details It is needed so that prepare leaves alone a block file that is as it writes it, and
  * replaces one that holds anything else. It is used by system --prepare, and when the block doesn't
  * work, to say what would fix it.
  *
@@ -171,12 +172,12 @@ void host_preflight(void);
  * @retval true   The file holds HOST_BLOCK_TEXT, and nothing else.
  * @retval false  It holds anything else.
  */
-[[nodiscard]] bool host_block_text_in_place(const char *text, size_t length);
+[[nodiscard]] bool host_block_text_as_written(const char *text, size_t length);
 
 /**
  * @brief Tells whether the softdep file holds what system --prepare writes.
  *
- * @details It is needed so that prepare leaves alone a softdep file that is already in place, and
+ * @details It is needed so that prepare leaves alone a softdep file that is as it writes it, and
  * replaces one that holds anything else. It is used by system --prepare, and when the block doesn't
  * work, to say what would fix it.
  *
@@ -186,9 +187,9 @@ void host_preflight(void);
  * @retval true   The file holds HOST_SOFTDEP_TEXT, and nothing else.
  * @retval false  It holds anything else.
  */
-[[nodiscard]] bool host_softdep_text_in_place(const char *text, size_t length);
+[[nodiscard]] bool host_softdep_text_as_written(const char *text, size_t length);
 
-// ---- Whether the block works, as modprobe itself tells it.
+// ---- Whether the block for apps works, as modprobe itself tells it.
 
 /** @brief How many modules the block file blocks. */
 constexpr size_t HOST_MODULES = 4;
@@ -240,19 +241,19 @@ struct host_depends_verdict {
  */
 [[nodiscard]] struct host_depends_verdict host_parse_depends(const char *output, size_t length);
 
-/** @brief Whether the block works, for all four modules. */
+/** @brief Whether the block for apps works, for all four modules. */
 enum host_block {
     /** modprobe would load none of them. */
     HOST_BLOCK_WORKS,
-    /** It would load one: it skips the block. */
-    HOST_BLOCK_SKIPPED,
+    /** It would load one: it gets past the block. */
+    HOST_BLOCK_GOT_PAST,
     /** modprobe couldn't tell, or said what egpuctl can't judge. */
     HOST_BLOCK_UNKNOWN,
 };
 
 /**
  * @brief Asks "modprobe --show-depends" for each of the four modules whether a load would get
- * past the block.
+ * past the block for apps.
  *
  * @details The modules after the first that isn't blocked aren't asked
  * (docs/commands/block-check.md). It is needed because modprobe can skip the install line of a
@@ -260,9 +261,9 @@ enum host_block {
  * --lock in its checks, and when link --lock finds the driver already loaded with both blocks in
  * place.
  *
- * @retval HOST_BLOCK_WORKS    modprobe would load none of the four.
- * @retval HOST_BLOCK_SKIPPED  It would load one; warnings said which, and what would fix it.
- * @retval HOST_BLOCK_UNKNOWN  It couldn't be told; a warning said why.
+ * @retval HOST_BLOCK_WORKS     modprobe would load none of the four.
+ * @retval HOST_BLOCK_GOT_PAST  It would load one; warnings said which, and what would fix it.
+ * @retval HOST_BLOCK_UNKNOWN   It couldn't be told; a warning said why.
  */
 [[nodiscard]] enum host_block host_check_block(void);
 

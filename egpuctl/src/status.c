@@ -82,7 +82,7 @@ static struct {
     bool boot_blacklist;
     /** Whether the block file is in place. */
     bool block_file;
-    /** What modprobe says of the block, where the block file has its line. */
+    /** What modprobe says of the block for apps, where the block file has its line. */
     enum host_block block;
     /** Whether the nvidia module is loaded. */
     bool driver_loaded;
@@ -187,7 +187,7 @@ static struct program_result smi;
 }
 
 /**
- * @brief Shows the "Driver autoload blocks", and whether the driver is loaded.
+ * @brief Shows the driver blocks, and whether the driver is loaded.
  *
  * @details What it finds goes in found. It is needed because the blocks are what keep the driver
  * from loading before the link is locked. It is used in status, after the conflicts.
@@ -200,7 +200,7 @@ static void show_blocks(void)
     } else {
         output_info(TXT_STATUS_BLACKLIST_INACTIVE);
     }
-    found.block_file = host_block_file_active();
+    found.block_file = host_block_file_in_place();
     if (found.block_file) {
         output_info(TXT_STATUS_BLOCK_IN_PLACE, HOST_BLOCK_FILE);
         found.block = host_check_block();

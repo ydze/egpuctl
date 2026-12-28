@@ -79,6 +79,16 @@ Each part of the brief enters a session's context at its own time, so a fact goe
 | the user's computer | the machine the user runs egpuctl on | laptop |
 | host | any machine egpuctl runs on | laptop |
 | reference | the user's computer as the tests and the fakes model it, such as the reference scenario | this laptop |
+| automatic loading | every load of the driver but the lock's: udev's, and an app's through nvidia-modprobe | autoload |
+| the driver blocks | the two that stop it: the boot blacklist and the block for apps | three blocks, with the softdep file |
+| the block for apps | what the block file's install lines do; it is in place where the file has nvidia's line | the block file, for what it does |
+| as prepare writes it | a file with exactly prepare's text | in place |
+| gets past the block | a load that the block for apps doesn't stop | skips it, as modprobe skips the install line alone |
+| kernel parameters | what prepare adds to the GRUB file | boot parameters, GRUB parameters |
+| rebuild the GRUB menu | what update-grub or grub-mkconfig does | update it |
+| stock | a computer, or its GRUB file, without egpuctl's changes | normal, fresh |
+| fresh | a fake system built for one run | |
+| helper | egpuctl, beside the tray | nvidia-modprobe, a module, a test's program |
 
 Not chosen: other words for the plan of the work and for a step of it, beside a command's plan and the lock's steps, as the sentence tells which is meant.
 

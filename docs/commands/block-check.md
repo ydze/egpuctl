@@ -1,6 +1,6 @@
 # The block's check
 
-`host_check_block()` (`host.c`): modprobe itself tells whether a load would get past the block (`docs/hardware/driver-block.md`).
+`host_check_block()` (`host.c`): modprobe itself tells whether a load would get past the block for apps (`docs/hardware/driver-block.md`).
 `status` runs it right after the block file's line, where the file has its line; the lock runs it among its checks (`docs/commands/lock.md`).
 
 ## Asking modprobe
@@ -26,6 +26,6 @@ Its stderr isn't read, as kmod warns there about configuration lines it passes o
 ## What it says
 
 - All four blocked: `TXT_HOST_BLOCK_WORKS`, in `status` alone.
-- At the first that gets past, the warning `TXT_HOST_BLOCK_SKIPPED`, then what to do: `TXT_HOST_BLOCK_FIX` where prepare would change the block file or the softdep file, `TXT_HOST_BLOCK_FIX_OTHER` where both are as prepare writes them.
+- At the first that gets past, the warning `TXT_HOST_BLOCK_GOT_PAST`, then what to do: `TXT_HOST_BLOCK_FIX` where prepare would change the block file or the softdep file, `TXT_HOST_BLOCK_FIX_OTHER` where both are as prepare writes them.
 - Where it can't tell, one warning, and the modules after it aren't asked: modprobe not installed, `TXT_HOST_UNCHECKED_NO_MODPROBE`; an exit code other than 0, `TXT_HOST_UNCHECKED_EXIT`; not finished, `TXT_HOST_UNCHECKED_ENDED`, for a signal, or for its limit or a start that failed, which program.c says first; more output than egpuctl reads, `TXT_HOST_UNCHECKED_CUT`; a line it can't judge, `TXT_HOST_UNCHECKED_LINE`, the line as `args_show()` shows it; no install line, `TXT_HOST_UNCHECKED_NO_INSTALL`.
 - `status --json` gives the result as `blocks.modprobe_block_works` (`docs/interface/status-json.md`).

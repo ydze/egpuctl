@@ -121,8 +121,9 @@ int LLVMFuzzerInitialize(int *, char ***)
 /**
  * @brief The test that a file holds what prepare writes, as cmp makes it.
  *
- * @details It is needed as the naive version host_block_text_in_place() and
- * host_softdep_text_in_place() are checked against. It is used for each input, once for each file.
+ * @details It is needed as the naive version host_block_text_as_written() and
+ * host_softdep_text_as_written() are checked against. It is used for each input, once for each
+ * file.
  *
  * @param[in] data  The input's bytes, as the file.
  * @param[in] size  How many.
@@ -131,7 +132,7 @@ int LLVMFuzzerInitialize(int *, char ***)
  * @retval true   The file holds the text, and nothing else.
  * @retval false  It doesn't.
  */
-[[nodiscard]] static bool naive_in_place(const uint8_t *data, size_t size, const char *text)
+[[nodiscard]] static bool naive_as_written(const uint8_t *data, size_t size, const char *text)
 {
     size_t i = 0;
     while (i < size && text[i] != '\0') {
@@ -302,8 +303,8 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size)
     FUZZ_CHECK(host_block_text_blocks(text) == naive_blocks(text));
     free(text);
     char *bytes = fuzz_copy(data, size);
-    FUZZ_CHECK(host_block_text_in_place(bytes, size) == naive_in_place(data, size, HOST_BLOCK_TEXT));
-    FUZZ_CHECK(host_softdep_text_in_place(bytes, size) == naive_in_place(data, size, HOST_SOFTDEP_TEXT));
+    FUZZ_CHECK(host_block_text_as_written(bytes, size) == naive_as_written(data, size, HOST_BLOCK_TEXT));
+    FUZZ_CHECK(host_softdep_text_as_written(bytes, size) == naive_as_written(data, size, HOST_SOFTDEP_TEXT));
     free(bytes);
 
     // What modprobe printed, as program.c keeps it: its NUL bytes dropped, in a buffer of exactly

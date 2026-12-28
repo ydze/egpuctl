@@ -1923,11 +1923,11 @@ def _(s):
 
 # -- system --prepare and --restore
 
-def fresh(system):
-    """Makes the reference's files as before any prepare: no block file, no parameters in GRUB's.
+def stock(system):
+    """Makes the reference's files stock, as before any prepare: no block file, no parameters.
 
     GRUB's menu is built without the parameters too; the kernel's command line keeps them, as
-    prepare doesn't read it. It is needed for prepare's scenarios on a fresh computer. It is used as
+    prepare doesn't read it. It is needed for prepare's scenarios on a stock computer. It is used as
     a change for reference().
 
     Args:
@@ -1945,7 +1945,7 @@ PREPARE = ("system", "--prepare")
 RESTORE = ("system", "--restore")
 
 
-@scenario("prepare", "system --prepare: on the reference, on a fresh computer, and with grub-mkconfig")
+@scenario("prepare", "system --prepare: on the reference, on a stock computer, and with grub-mkconfig")
 def _(s):
     """Checks system --prepare, on the terminal and with --json.
 
@@ -1956,8 +1956,8 @@ def _(s):
     """
     for label, build in (
         ("the reference", reference()),
-        ("fresh", reference(fresh)),
-        ("grub-mkconfig", reference(fresh, without("update-grub"))),
+        ("stock", reference(stock)),
+        ("grub-mkconfig", reference(stock, without("update-grub"))),
     ):
         run_modes(s, build, PREPARE, ("terminal", "json"), label=label)
 
@@ -1976,7 +1976,7 @@ def _(s):
         ("no GRUB file", lambda system: system.set_file("/etc/default/grub", None)),
         ("no GRUB_CMDLINE_LINUX_DEFAULT", lambda system: system.set_file("/etc/default/grub", "GRUB_TIMEOUT=5\n")),
     ):
-        run_modes(s, reference(fresh, change), PREPARE, ("terminal", "json"), label=label)
+        run_modes(s, reference(stock, change), PREPARE, ("terminal", "json"), label=label)
 
 
 @scenario("restore", "system --restore: on the reference")

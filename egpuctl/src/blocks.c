@@ -29,7 +29,7 @@
 static struct files_data grub;
 
 /** @brief The block file or the softdep file, as read; static, as it is 64 KB or more. */
-static struct files_data block;
+static struct files_data modprobe_conf;
 
 /** @brief /etc/default/grub, as it is to be; static, as it is 64 KB or more. */
 static char edited[GRUB_EDITED_SIZE];
@@ -104,7 +104,7 @@ struct modprobe_file {
     /** The length of text, in bytes. */
     size_t length;
     /** The function of host.h that tells whether a file holds exactly text. */
-    bool (*in_place)(const char *text, size_t length);
+    bool (*as_written)(const char *text, size_t length);
     /** Its name in what prepare says. */
     const char *name;
 };
@@ -114,7 +114,7 @@ static const struct modprobe_file BLOCK_FILE = {
     .path = HOST_BLOCK_FILE,
     .text = HOST_BLOCK_TEXT,
     .length = sizeof HOST_BLOCK_TEXT - 1,
-    .in_place = host_block_text_in_place,
+    .as_written = host_block_text_as_written,
     .name = TXT_PREPARE_BLOCK,
 };
 
@@ -123,7 +123,7 @@ static const struct modprobe_file SOFTDEP_FILE = {
     .path = HOST_SOFTDEP_FILE,
     .text = HOST_SOFTDEP_TEXT,
     .length = sizeof HOST_SOFTDEP_TEXT - 1,
-    .in_place = host_softdep_text_in_place,
+    .as_written = host_softdep_text_as_written,
     .name = TXT_PREPARE_SOFTDEP,
 };
 
@@ -131,8 +131,8 @@ static const struct modprobe_file SOFTDEP_FILE = {
  * @brief Writes a file in /etc/modprobe.d unless it already holds its text.
  *
  * @details It says whether it created the file or replaced one, or for a plan which it would do. It
- * is needed to put each file in place once, so that a second prepare changes nothing, and to say
- * when it overwrites a file. It is used by prepare, for the block file, then the softdep file.
+ * is needed to write each file once, so that a second prepare changes nothing, and to say when it
+ * overwrites a file. It is used by prepare, for the block file, then the softdep file.
  *
  * @param[in] file  The file.
  * @param[in] plan  Whether only to say what it would do.
@@ -141,15 +141,15 @@ static const struct modprobe_file SOFTDEP_FILE = {
  */
 static void put_file(const struct modprobe_file *file, bool plan)
 {
-    const enum files_status status = files_read(file->path, &block);
-    if (status == FILES_OK && file->in_place(block.data, block.length)) {
-        output_info(TXT_PREPARE_IN_PLACE, file->name, file->path);
+    const enum files_status status = files_read(file->path, &modprobe_conf);
+    if (status == FILES_OK && file->as_written(modprobe_conf.data, modprobe_conf.length)) {
+        output_info(TXT_PREPARE_AS_WRITTEN, file->name, file->path);
         return;
     }
     // A regular file is there, which may not be prepare's, so the user is told that it is replaced.
     const bool replaces = status != FILES_MISSING;
     if (plan) {
-        output_info(replaces ? TXT_PREPARE_BLOCK_WOULD_REPLACE : TXT_PREPARE_BLOCK_WOULD_CREATE, file->path);
+        output_info(replaces ? TXT_PREPARE_FILE_WOULD_REPLACE : TXT_PREPARE_FILE_WOULD_CREATE, file->path);
         return;
     }
     const int error = files_write(file->path, file->text, file->length, &FILES_NEW);
@@ -157,7 +157,7 @@ static void put_file(const struct modprobe_file *file, bool plan)
         warn_error(file->path, error);
         output_fail(RESULT_FILE_WRITE_FAILED, TXT_FILES_WRITE_FAILED, file->path);
     }
-    output_info(replaces ? TXT_PREPARE_BLOCK_REPLACED : TXT_PREPARE_BLOCK_CREATED, file->path);
+    output_info(replaces ? TXT_PREPARE_FILE_REPLACED : TXT_PREPARE_FILE_CREATED, file->path);
 }
 
 /**
@@ -212,7 +212,7 @@ static void show_changed_lines(size_t length)
 static void add_params(bool plan)
 {
     if (grub_has_params(grub.data, grub.length)) {
-        output_info(TXT_PREPARE_PARAMS_IN_PLACE, GRUB_FILE);
+        output_info(TXT_PREPARE_PARAMS_THERE, GRUB_FILE);
         return;
     }
     if (!grub_has_cmdline(grub.data, grub.length)) {
@@ -247,13 +247,13 @@ static void add_params(bool plan)
  *
  * @param[in] plan  Whether only to say what it would do.
  */
-static void update_menu(bool plan)
+static void rebuild_menu(bool plan)
 {
     if (grub_menu_has_params()) {
         output_info(TXT_GRUB_MENU_UP_TO_DATE);
         return;
     }
-    grub_update_menu(plan);
+    grub_rebuild_menu(plan);
 }
 
 void blocks_prepare(const struct args *args)
@@ -269,7 +269,7 @@ void blocks_prepare(const struct args *args)
     put_file(&BLOCK_FILE, plan);
     put_file(&SOFTDEP_FILE, plan);
     add_params(plan);
-    update_menu(plan);
+    rebuild_menu(plan);
     if (plan) {
         output_closing(TXT_PLAN_CLOSING);
         output_done(TXT_PLAN_DONE);
@@ -296,7 +296,7 @@ void blocks_prepare(const struct args *args)
 static void remove_file(const char *path, bool plan)
 {
     if (!files_is_file(path)) {
-        output_info(TXT_RESTORE_BLOCK_ABSENT, path);
+        output_info(TXT_RESTORE_FILE_MISSING, path);
         return;
     }
     if (plan) {
@@ -358,7 +358,7 @@ void blocks_restore(const struct args *args)
     remove_params(plan);
     // Always, even where the GRUB file had no parameters: the menu may still hold them, or a part
     // of them, and the rebuild makes it match the file.
-    grub_update_menu(plan);
+    grub_rebuild_menu(plan);
 
     if (plan) {
         output_closing(TXT_PLAN_CLOSING);

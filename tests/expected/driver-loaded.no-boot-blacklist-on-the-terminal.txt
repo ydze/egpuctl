@@ -4,7 +4,7 @@ timeline:
   run     udevadm settle --timeout=10
   info    • Checks
   fail    The NVIDIA driver is already loaded (it was loaded 9 s after boot).
-            The boot parameters are not active in this boot (they are missing from /proc/cmdline).
+            The kernel parameters are not active in this boot (they are missing from /proc/cmdline).
             Check that 'update-grub' finished without errors ('sudo egpuctl system --prepare' runs it again),
             then reboot.
   run     journalctl --sync

@@ -74,10 +74,11 @@ OLD_VERSION = re.compile(r"(?<![a-z0-9])v[4](?![0-9])", re.IGNORECASE)
 # too.
 OLD_NAME = re.compile(r"egpu-link[l]ock")
 
-# The words the docs don't use for a plan and for the user's computer, in text and in names, in
-# either case. A "laptop GPU" is a kind of GPU, and modprobe's dry run is kmod's own word. A letter
-# of each is in brackets here, so that the pattern doesn't match itself.
-OLD_WORDS = re.compile(r"lapto[p](?! GPU)|(?<!modprobe's )(?<!kmod's )dr[y][ _]run", re.IGNORECASE)
+# The words the docs don't use for a plan, the user's computer, the driver's automatic loading and
+# the kernel parameters, in text and in names, in either case. A "laptop GPU" is a kind of GPU, and
+# modprobe's dry run is kmod's own word. A letter of each is in brackets here, so that the pattern
+# doesn't match itself.
+OLD_WORDS = re.compile(r"lapto[p](?! GPU)|(?<!modprobe's )(?<!kmod's )dr[y][ _]run|autoloa[d]|(boot|GRUB) parameter[s]", re.IGNORECASE)
 
 
 def blank(out, start, end, filler):

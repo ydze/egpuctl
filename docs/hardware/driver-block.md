@@ -1,15 +1,15 @@
-# The driver block
+# The driver blocks
 
 The link must be locked before the driver loads, and the lock runs by hand after login, so nothing may load the driver at boot.
 Two blocks keep it from loading on its own, and the softdep file makes the first one work; `system --prepare` makes all three, and `system --restore` removes them (`docs/commands/system.md`).
 
-- The block file, `/etc/modprobe.d/egpuctl-block.conf`: `install nvidia /bin/false`, and the same for `nvidia_modeset`, `nvidia_drm` and `nvidia_uvm`. It stops udev and nvidia-modprobe; the lock loads the modules with `modprobe --ignore-install`.
+- The block for apps, in the block file, `/etc/modprobe.d/egpuctl-block.conf`: `install nvidia /bin/false`, and the same for `nvidia_modeset`, `nvidia_drm` and `nvidia_uvm`. It stops udev and nvidia-modprobe; the lock loads the modules with `modprobe --ignore-install`.
 - The kernel parameters, `modprobe.blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm thunderbolt.clx=0`, at the start of `GRUB_CMDLINE_LINUX_DEFAULT` in `/etc/default/grub`: the boot blacklist, and `thunderbolt.clx=0`, which turns off USB4 low-power states.
 - The softdep file, `/etc/modprobe.d/egpuctl-softdep.conf`: an empty `softdep MODULE pre:` for each of the four.
 - Not chosen: one file, `egpuctl.conf`, for both the block file's lines and the softdep file's.
 
 The boot blacklist stops only a load by an alias, such as udev's; a load by name, such as nvidia-modprobe's `modprobe nvidia`, is stopped only by the install line.
-`status` and the lock ask modprobe itself whether a load would get past the block: the block's check (`docs/commands/block-check.md`).
+`status` and the lock ask modprobe itself whether a load would get past the block for apps: the block's check (`docs/commands/block-check.md`).
 
 ## Why the softdep file
 

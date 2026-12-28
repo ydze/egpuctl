@@ -13,7 +13,7 @@ What egpuctl and egpuctl-tray aim for, what bounds them, and how the work is spl
 
 - The user's computer, as `docs/hardware/computer.md` describes it.
 - Manual mode: the lock runs by hand after login (`docs/hardware/driver-block.md`).
-- The driver blocks stay as they are: the block file's install lines, the two kernel parameters, and the softdep file, which only makes modprobe run those lines (`docs/hardware/driver-block.md`); no new kernel parameter, and no other way of blocking the driver.
+- The driver blocks stay as they are: the block file's install lines, which the softdep file only makes modprobe run, and the two kernel parameters (`docs/hardware/driver-block.md`); no new kernel parameter, and no other way of blocking the driver.
 - Linux only.
 
 ## Non-goals

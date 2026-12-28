@@ -21,7 +21,6 @@ One step per row, in order; a step fixes its clashes in every place, takes them 
 
 | What it renames | Clashes |
 | --- | --- |
-| The driver blocks and the GRUB menu, printed texts first | W1, W2, W9, W11, W24, W34, W71, W72, W85 |
 | The link and the lock, printed texts first | W3, W4, W5, W7, W8, W13, W16, W29, W54, W100, W101, W105 |
 | The clocks, printed texts first | W6, W10, W12, W15, W49 |
 | The brief, the README and `docs/tray/` | W17 to W23, W26, W27, W28, W33, W36, W39, W41, W42, W43, W48, W53, W62, W76, W77, W88, W115 |

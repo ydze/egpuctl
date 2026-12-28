@@ -14,10 +14,10 @@ The files in `egpuctl/src/`, a C file and its header for each part, and what eac
 | `egpuctl/src/pcie.c`, `pcie.h` | PCI registers read and written through libpci, and the words for them |
 | `egpuctl/src/pcie_regs.h` | The register offsets and field masks, by their PCIe names (C4) |
 | `egpuctl/src/program.c`, `program.h` | Other programs: absolute paths, a fixed environment, time limits |
-| `egpuctl/src/host.c`, `host.h` | The checks of the host: preflight, the driver autoload blocks, the driver, supergfxd |
+| `egpuctl/src/host.c`, `host.h` | The checks of the host: preflight, the driver blocks, the driver, supergfxd |
 | `egpuctl/src/files.c`, `files.h` | Files in /etc and /boot: read whole, searched, written whole (S6) |
 | `egpuctl/src/grub.c`, `grub.h` | The kernel parameters in /etc/default/grub, and the GRUB menu |
-| `egpuctl/src/blocks.c`, `blocks.h` | `system --prepare` and `--restore`: the driver autoload blocks |
+| `egpuctl/src/blocks.c`, `blocks.h` | `system --prepare` and `--restore`: the driver blocks |
 | `egpuctl/src/link.c`, `link.h` | The eGPU's link, read, shown and checked: `link_show()`, `link_alive()` |
 | `egpuctl/src/record.c`, `record.h` | The lock record, /run/egpuctl/state.json, and the clock record, /run/egpuctl/clocks.json: read, and written |
 | `egpuctl/src/runlock.c`, `runlock.h` | The run lock (H7), /run/egpuctl/lock |

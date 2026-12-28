@@ -3,7 +3,7 @@
  * @brief The status command: the lock, the blocks and the eGPU's link.
  *
  * @details Shows the records and whether they still apply, the software that fights over the eGPU,
- * the driver autoload blocks, the eGPU's link and nvidia-smi's numbers (docs/commands/status.md);
+ * the driver blocks, the eGPU's link and nvidia-smi's numbers (docs/commands/status.md);
  * with --json, the result line carries what it found (docs/interface/status-json.md). It is needed
  * so that the user and the tray can see what state the eGPU, its link and the system are in. It is
  * used by egpuctl status, from a terminal or the tray.

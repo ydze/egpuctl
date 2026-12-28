@@ -26,9 +26,9 @@ After the run lock, `udevadm settle --timeout=10`, so that a box plugged in just
 
 In this order:
 
-1. The driver loaded (`/sys/module/nvidia` is a folder): one of four failures (`fail_driver_loaded()`, `driver-already-loaded`): `TXT_LOCK_LOADED_NO_BLOCK` where the block file isn't in place, else `TXT_LOCK_LOADED_NO_BLACKLIST` where the boot blacklist isn't; with both in place, `TXT_LOCK_LOADED_SKIPPED` where modprobe gets past the block, else `TXT_LOCK_LOADED`.
+1. The driver loaded (`/sys/module/nvidia` is a folder): one of four failures (`fail_driver_loaded()`, `driver-already-loaded`): `TXT_LOCK_LOADED_NO_BLOCK` where the block file isn't in place, else `TXT_LOCK_LOADED_NO_BLACKLIST` where the boot blacklist isn't; with both in place, `TXT_LOCK_LOADED_GOT_PAST` where modprobe gets past the block, else `TXT_LOCK_LOADED`.
     - Each says when the driver loaded, `TXT_LOCK_LOADED_AT`: the first record in the kernel log whose message holds "NVRM: loading NVIDIA", in whole seconds since boot (`kmsg.c`). A log that can't be read, or has no such record, gives no time.
-    - With both blocks in place, the block's check comes first (`docs/commands/block-check.md`): where modprobe gets past the block, its warnings, then `TXT_LOCK_LOADED_SKIPPED`, which says that the driver "may" have loaded on its own, as a lock earlier in this boot loads the driver too. Where it can't tell, its warning, then `TXT_LOCK_LOADED`.
+    - With both blocks in place, the block's check comes first (`docs/commands/block-check.md`): where modprobe gets past the block, its warnings, then `TXT_LOCK_LOADED_GOT_PAST`, which says that the driver "may" have loaded on its own, as a lock earlier in this boot loads the driver too. Where it can't tell, its warning, then `TXT_LOCK_LOADED`.
 2. The eGPU, found as `status` finds it (`docs/helper/egpu.md`), with its failures.
 3. The GPU bound to a driver, its `driver` entry a link: `TXT_LOCK_GPU_BOUND` (`gpu-bound`), with the last part of where the link leads, as `args_show()` shows it (`docs/helper/command-line.md`).
 4. The port above the GPU: `TXT_LOCK_PORT_UNREADABLE` (`port-unreadable`); then, unless `--force`, a port that isn't a switch downstream port (PCIe port type 6): `TXT_LOCK_NOT_SWITCH_PORT` (`not-switch-port`).

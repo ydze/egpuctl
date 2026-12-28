@@ -10,13 +10,13 @@
 
 ## prepare and restore
 
-- The reference as prepare leaves it, where all is in place; without the softdep file, which is added; and a fresh computer; each with `--plan prepare` too.
+- The reference as prepare leaves it, where nothing is left to do; without the softdep file, which is added; and a stock computer; each with `--plan prepare` too.
 - The backup's times, a second prepare, restore after prepare.
 - The block file in fifteen cases, two of them plans:
-    - replaced, `TXT_PREPARE_BLOCK_REPLACED`, where its text differs at all (more line breaks at its end, none, a NUL byte, a line changed, Windows line breaks, its first line missing, empty, over 64 KiB, a link to another text), and the plan of one, `TXT_PREPARE_BLOCK_WOULD_REPLACE`;
-    - created, `TXT_PREPARE_BLOCK_CREATED`, where there is none, a dangling link too, and its plan, `TXT_PREPARE_BLOCK_WOULD_CREATE`;
-    - a link to its text in place; a folder in its place.
-- The softdep file replaced in seven forms (more line breaks at its end, none, a NUL byte, a line changed, its softdeps alone, the block file's text, a link to another text), a link to its text in place, a folder in its place, one that can't be written after the block file is, and one with another text where there is no block file, so the softdep file is replaced and the block file created, with its plan.
+    - replaced, `TXT_PREPARE_FILE_REPLACED`, where its text differs at all (more line breaks at its end, none, a NUL byte, a line changed, Windows line breaks, its first line missing, empty, over 64 KiB, a link to another text), and the plan of one, `TXT_PREPARE_FILE_WOULD_REPLACE`;
+    - created, `TXT_PREPARE_FILE_CREATED`, where there is none, a dangling link too, and its plan, `TXT_PREPARE_FILE_WOULD_CREATE`;
+    - a link to its text, left alone; a folder in its place.
+- The softdep file replaced in seven forms (more line breaks at its end, none, a NUL byte, a line changed, its softdeps alone, the block file's text, a link to another text), a link to its text, left alone, a folder in its place, one that can't be written after the block file is, and one with another text where there is no block file, so the softdep file is replaced and the block file created, with its plan.
 - The GRUB file missing, a folder, a link, without its line, with either quote, with Windows line breaks and odd bytes, 64 KiB and a byte more, an edit that doesn't fit.
 - The backup old, a link, a folder.
 - The menu missing, stale, a link, long; update-grub missing, neither tool, update-grub failing.

@@ -9,7 +9,7 @@ timeline:
   info    Created /etc/modprobe.d/egpuctl-softdep.conf
   info    Added to the kernel command line: modprobe.blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm thunderbolt.clx=0
   info    Backup of the old file: /etc/default/grub.egpuctl-backup
-  info    Updating the GRUB menu with grub-mkconfig
+  info    Rebuilding the GRUB menu with grub-mkconfig
   run     grub-mkconfig -o /boot/grub/grub.cfg
   info    Generating grub configuration file ...
   info    Found linux image: /boot/vmlinuz-7.2-x86_64

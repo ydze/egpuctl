@@ -26,7 +26,7 @@ The clock record follows (`docs/interface/clock-record.md`), only where there is
 `host_warn_conflicts()`: `systemctl is-enabled supergfxd.service`, and only if that fails `systemctl is-active supergfxd.service`, output discarded, 10 s each.
 Either succeeding gives three warnings, `TXT_HOST_SUPERGFXD_1`, `TXT_HOST_SUPERGFXD_2` and `TXT_HOST_SUPERGFXD_3`; without systemctl there is none.
 
-## Driver autoload blocks
+## The driver blocks
 
 `TXT_STATUS_STEP_BLOCKS`, three lines:
 

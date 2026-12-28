@@ -7,8 +7,8 @@
  * link --unlock puts the link's registers back at the PCIe defaults (docs/commands/lock.md,
  * docs/commands/unlock.md). The lock is needed because the eGPU's link must hold one speed before
  * the NVIDIA driver loads: a link that changes its speed resets the computer. link --lock is run
- * once per boot, from a terminal or the tray, after system --prepare has blocked the driver's
- * autoload; link --unlock when the lock is to be taken away without a reboot.
+ * once per boot, from a terminal or the tray, after system --prepare has blocked automatic loading
+ * of the driver; link --unlock when the lock is to be taken away without a reboot.
  *
  * @see lock.c
  *

@@ -114,9 +114,9 @@ HELP_STATUS = (
     "  - the last lock, from /run/egpuctl/state.json, and whether it still applies;\n"
     "    the clocks the last 'egpuctl clock' set, from /run/egpuctl/clocks.json\n"
     "  - a warning if supergfxd (ASUS GPU switching) is enabled or running\n"
-    "  - the driver autoload blocks: the boot blacklist, the block file in\n"
-    "    /etc/modprobe.d and whether modprobe obeys it (modprobe --show-depends),\n"
-    "    and whether the NVIDIA driver is loaded\n"
+    "  - the blocks on automatic loading of the driver: the boot blacklist, and the\n"
+    "    block for apps in /etc/modprobe.d and whether it works (modprobe\n"
+    "    --show-depends); then whether the NVIDIA driver is loaded\n"
     "  - the PCI path from the GPU to the computer, the link speed and width, and for\n"
     "    the port above the GPU and the GPU itself: target speed, autonomous speed\n"
     "    changes, ASPM and L1 substates\n"
@@ -139,17 +139,18 @@ HELP_SYSTEM = (
     "--prepare blocks automatic loading of the NVIDIA driver, so the eGPU stays\n"
     "untouched until 'egpuctl link --lock' loads the driver on purpose. Reboot\n"
     "afterwards. It sets up:\n"
-    "  - /etc/modprobe.d/egpuctl-block.conf, which makes every automatic attempt to\n"
-    "    load the driver fail (udev, and apps that load it through nvidia-modprobe)\n"
-    "  - /etc/modprobe.d/egpuctl-softdep.conf, needed because modprobe skips that\n"
+    "  - the block for apps, in /etc/modprobe.d/egpuctl-block.conf, which makes every\n"
+    "    automatic attempt to load the driver fail: udev's, and an app's through\n"
+    "    nvidia-modprobe\n"
+    "  - /etc/modprobe.d/egpuctl-softdep.conf, needed because modprobe gets past that\n"
     "    block for a module with a softdep, and the NVIDIA driver 620 has one\n"
-    "  - kernel parameters in /etc/default/grub: a boot blacklist for the driver, and\n"
-    "    USB4 low-power states (CLx) off\n"
+    "  - kernel parameters in /etc/default/grub: the boot blacklist for the driver,\n"
+    "    and USB4 low-power states (CLx) off\n"
     "Before it changes /etc/default/grub, it saves a copy as grub.egpuctl-backup next\n"
     "to it. It rebuilds the GRUB menu only if the menu lacks the parameters, and it\n"
-    "leaves alone what is already in place.\n"
+    "leaves alone what is already as it writes it.\n"
     "\n"
-    "--restore removes those blocks again: both files in /etc/modprobe.d and the\n"
+    "--restore removes all of this again: both files in /etc/modprobe.d and the\n"
     "kernel parameters, then it rebuilds the GRUB menu. Reboot afterwards. Without\n"
     "the link lock, the NVIDIA driver loads at boot as before, and rendering on the\n"
     "eGPU will reset the computer again. egpuctl itself stays installed:\n"
@@ -263,38 +264,38 @@ HOST_SUPERGFXD_2 = "it tries to load the driver, changes the eGPU's power manage
 # The third.
 HOST_SUPERGFXD_3 = "Turn it off with:  sudo systemctl disable --now supergfxd"
 
-# ---- Host: whether the block works, as modprobe --show-depends tells it; {module}: the module
-# asked for
+# ---- Host: whether the block for apps works, as modprobe --show-depends tells it; {module}: the
+# module asked for
 
 # The block works.
-HOST_BLOCK_WORKS = "The block works: modprobe would load none of nvidia, nvidia_modeset, nvidia_drm and nvidia_uvm (modprobe --show-depends)"
+HOST_BLOCK_WORKS = "The block for apps works: modprobe would load none of nvidia, nvidia_modeset, nvidia_drm and nvidia_uvm (modprobe --show-depends)"
 
 # The block doesn't work; {loaded}: the NVIDIA module that would load.
-HOST_BLOCK_SKIPPED = "The block doesn't work: 'modprobe {module}' would load {loaded}, as modprobe --show-depends shows"
+HOST_BLOCK_GOT_PAST = "The block for apps doesn't work: 'modprobe {module}' would load {loaded}, as modprobe --show-depends shows"
 
-# After HOST_BLOCK_SKIPPED, where prepare would change the block file or the softdep file.
+# After HOST_BLOCK_GOT_PAST, where prepare would change the block file or the softdep file.
 HOST_BLOCK_FIX = "Running 'sudo egpuctl system --prepare', then rebooting, should fix it: prepare writes {block} and {softdep}, and without the second, modprobe skips the install line of a module with a softdep"
 
-# After HOST_BLOCK_SKIPPED, where both files are as prepare writes them.
-HOST_BLOCK_FIX_OTHER = "Both files that 'sudo egpuctl system --prepare' writes are in place, so the cause is something else: see what 'modprobe --show-depends {module}' prints"
+# After HOST_BLOCK_GOT_PAST, where both files are as prepare writes them.
+HOST_BLOCK_FIX_OTHER = "Both files are as 'sudo egpuctl system --prepare' writes them, so the cause is something else: see what 'modprobe --show-depends {module}' prints"
 
 # The block can't be checked: no modprobe.
-HOST_UNCHECKED_NO_MODPROBE = "Could not check the block: modprobe isn't installed"
+HOST_UNCHECKED_NO_MODPROBE = "Could not check the block for apps: modprobe isn't installed"
 
 # The same: modprobe failed; {code}: its exit code.
-HOST_UNCHECKED_EXIT = "Could not check the block: 'modprobe --show-depends {module}' exited with {code}"
+HOST_UNCHECKED_EXIT = "Could not check the block for apps: 'modprobe --show-depends {module}' exited with {code}"
 
 # The same: a signal ended modprobe, or it ran too long or didn't start.
-HOST_UNCHECKED_ENDED = "Could not check the block: 'modprobe --show-depends {module}' didn't finish"
+HOST_UNCHECKED_ENDED = "Could not check the block for apps: 'modprobe --show-depends {module}' didn't finish"
 
 # The same: it printed too much.
-HOST_UNCHECKED_CUT = "Could not check the block: 'modprobe --show-depends {module}' printed more than egpuctl reads"
+HOST_UNCHECKED_CUT = "Could not check the block for apps: 'modprobe --show-depends {module}' printed more than egpuctl reads"
 
 # The same: a line egpuctl can't judge; {line}: as args_show() shows it.
-HOST_UNCHECKED_LINE = "Could not check the block: 'modprobe --show-depends {module}' printed '{line}', which egpuctl doesn't understand"
+HOST_UNCHECKED_LINE = "Could not check the block for apps: 'modprobe --show-depends {module}' printed '{line}', which egpuctl doesn't understand"
 
 # The same: no install line.
-HOST_UNCHECKED_NO_INSTALL = "Could not check the block: 'modprobe --show-depends {module}' printed no install line"
+HOST_UNCHECKED_NO_INSTALL = "Could not check the block for apps: 'modprobe --show-depends {module}' printed no install line"
 
 # ---- Finding the eGPU
 
@@ -460,8 +461,8 @@ CLOCK_RECORD_WRITE_FAILED = "Could not write the clock record {file}: {reason}"
 # The title of the lock's part.
 STATUS_STEP_LOCK = "Link lock"
 
-# The title of the blocks' part.
-STATUS_STEP_BLOCKS = "Driver autoload blocks"
+# The title of the driver blocks' part.
+STATUS_STEP_BLOCKS = "Blocks on automatic loading of the NVIDIA driver"
 
 # The title of the link's part.
 STATUS_STEP_LINK = "eGPU link state"
@@ -531,16 +532,16 @@ GRUB_EDIT_FAILED = "Editing {file} failed"
 GRUB_MENU_UP_TO_DATE = "GRUB menu already up to date"
 
 # The menu is rebuilt; {program}: update-grub or grub-mkconfig.
-GRUB_UPDATING = "Updating the GRUB menu with {program}"
+GRUB_REBUILDING = "Rebuilding the GRUB menu with {program}"
 
 # A plan's: the menu would be rebuilt.
-GRUB_WOULD_UPDATE = "Would update the GRUB menu with {program}"
+GRUB_WOULD_REBUILD = "Would rebuild the GRUB menu with {program}"
 
 # Neither program installed.
 GRUB_NO_TOOL = "Neither update-grub nor grub-mkconfig found"
 
 # The program failed.
-GRUB_UPDATE_FAILED = "Updating GRUB failed"
+GRUB_REBUILD_FAILED = "Rebuilding the GRUB menu failed"
 
 # A plan's: a line of the GRUB file would change; {number}: its number, {line}: how it would read.
 GRUB_LINE_WOULD_READ = "Line {number} would read: {line}"
@@ -564,29 +565,29 @@ PREPARE_STEP = "Blocking automatic loading of the NVIDIA driver"
 # Its plan's step's title.
 PREPARE_STEP_PLAN = PREPARE_STEP + PLAN_STEP
 
-# A file in place; {what}: PREPARE_BLOCK or PREPARE_SOFTDEP, {file}: its file.
-PREPARE_IN_PLACE = "{what}: already in place ({file})"
+# A file as prepare writes it; {what}: PREPARE_BLOCK or PREPARE_SOFTDEP, {file}: its file.
+PREPARE_AS_WRITTEN = "{what}: already as prepare writes it ({file})"
 
 # The block file.
 PREPARE_BLOCK = "Block for apps / nvidia-modprobe"
 
 # The softdep file.
-PREPARE_SOFTDEP = "Block for modules with a softdep"
+PREPARE_SOFTDEP = "Softdep file"
 
 # A file written; {file}: the block file or the softdep file.
-PREPARE_BLOCK_CREATED = "Created {file}"
+PREPARE_FILE_CREATED = "Created {file}"
 
 # A plan's: a file would be written.
-PREPARE_BLOCK_WOULD_CREATE = "Would create {file}"
+PREPARE_FILE_WOULD_CREATE = "Would create {file}"
 
 # A file that wasn't as prepare writes it, replaced; {file}: the block file or the softdep file.
-PREPARE_BLOCK_REPLACED = "Replaced {file}"
+PREPARE_FILE_REPLACED = "Replaced {file}"
 
 # A plan's: a file that isn't as prepare writes it would be replaced.
-PREPARE_BLOCK_WOULD_REPLACE = "Would replace {file}"
+PREPARE_FILE_WOULD_REPLACE = "Would replace {file}"
 
 # The GRUB file has the parameters; {file}: the GRUB file.
-PREPARE_PARAMS_IN_PLACE = "Boot parameters: already in {file}"
+PREPARE_PARAMS_THERE = "Kernel parameters: already in {file}"
 
 # The parameters added.
 PREPARE_PARAMS_ADDED = "Added to the kernel command line: {params}"
@@ -615,7 +616,7 @@ PREPARE_CLOSING = OUTPUT_BULLET + PREPARE_DONE + (
 # ---- system --restore
 
 # Its step's title.
-RESTORE_STEP_BLOCKS = "Removing the driver-autoload blocks"
+RESTORE_STEP_BLOCKS = "Removing the blocks on automatic loading of the NVIDIA driver"
 
 # Its plan's step's title.
 RESTORE_STEP_BLOCKS_PLAN = RESTORE_STEP_BLOCKS + PLAN_STEP
@@ -627,7 +628,7 @@ RESTORE_REMOVED = "Removed {file}"
 RESTORE_WOULD_REMOVE = "Would remove {file}"
 
 # No block file, or no softdep file; {file}: that file.
-RESTORE_BLOCK_ABSENT = "{file} is not there; nothing to remove"
+RESTORE_FILE_MISSING = "{file} is not there; nothing to remove"
 
 # The parameters removed.
 RESTORE_PARAMS_REMOVED = "Removed from the kernel command line: {params}"
@@ -636,10 +637,10 @@ RESTORE_PARAMS_REMOVED = "Removed from the kernel command line: {params}"
 RESTORE_PARAMS_WOULD_REMOVE = "Would remove from the kernel command line: {params}"
 
 # The GRUB file doesn't have the parameters; {file}: the GRUB file.
-RESTORE_PARAMS_ABSENT = "The boot parameters are not in {file}; nothing to remove"
+RESTORE_PARAMS_ABSENT = "The kernel parameters are not in {file}; nothing to remove"
 
 # The result line's text.
-RESTORE_DONE = "Done. Reboot to return to the normal setup."
+RESTORE_DONE = "Done. Reboot to return to the stock setup."
 
 # The closing text on the terminal.
 RESTORE_CLOSING = OUTPUT_BULLET + RESTORE_DONE + (
@@ -676,15 +677,15 @@ LOCK_STEP_CLOCKS = "Clocks: {clocks}"
 # The block file missing.
 LOCK_LOADED_NO_BLOCK = (
     "The NVIDIA driver is already loaded{when}.\n"
-    "  The boot blacklist only stops automatic loading. Apps that use the NVIDIA libraries load\n"
-    "  the driver through NVIDIA's helper, nvidia-modprobe, which ignores the blacklist.\n"
+    "  The boot blacklist stops only udev. Apps that use the NVIDIA libraries load the driver\n"
+    "  through NVIDIA's own program, nvidia-modprobe, which ignores the blacklist.\n"
     "  Fix: run 'sudo egpuctl system --prepare', which blocks that too, then reboot."
 )
 
 # The boot blacklist missing.
 LOCK_LOADED_NO_BLACKLIST = (
     "The NVIDIA driver is already loaded{when}.\n"
-    "  The boot parameters are not active in this boot (they are missing from /proc/cmdline).\n"
+    "  The kernel parameters are not active in this boot (they are missing from /proc/cmdline).\n"
     "  Check that 'update-grub' finished without errors ('sudo egpuctl system --prepare' runs it again),\n"
     "  then reboot."
 )
@@ -698,10 +699,10 @@ LOCK_LOADED = (
 )
 
 # Both blocks in place, but modprobe gets past the one for apps.
-LOCK_LOADED_SKIPPED = (
+LOCK_LOADED_GOT_PAST = (
     "The NVIDIA driver is already loaded{when}, so the link can't be changed safely.\n"
     "  Both blocks are in place, but modprobe gets past the block for apps (see above), so\n"
-    "  the driver may have loaded on its own. Fix the block as said above, then reboot."
+    "  the driver may have loaded on its own. Fix that block as said above, then reboot."
 )
 
 # When the driver loaded; {seconds}: in seconds after boot.
@@ -722,7 +723,7 @@ LOCK_NOT_SWITCH_PORT = "{port}, the port above the GPU, is not an eGPU switch po
 LOCK_CLX_ON = "USB4 low-power states (CLx) are still enabled; run 'sudo egpuctl system --prepare' and reboot to turn them off"
 
 # The block file not in place.
-LOCK_NOT_BLOCKED = "Driver autoload is not fully blocked; run 'sudo egpuctl system --prepare' and reboot"
+LOCK_NOT_BLOCKED = "Automatic loading of the driver is not fully blocked; run 'sudo egpuctl system --prepare' and reboot"
 
 # The GPU; {functions}: its functions, with a space between.
 LOCK_GPU = "GPU {gpu} (functions: {functions})"

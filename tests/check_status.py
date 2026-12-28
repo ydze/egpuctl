@@ -107,15 +107,15 @@ FAILED_TEXT = "The GPU did not come back after retraining. The driver was NOT lo
 # The softdep file's path, which system --prepare writes.
 SOFTDEP_FILE = "/etc/modprobe.d/egpuctl-softdep.conf"
 
-# What status says when the block works.
+# What status says when the block for apps works.
 WORKS = texts.HOST_BLOCK_WORKS
 
 # What status says to fix a block that doesn't work.
 FIX = texts.HOST_BLOCK_FIX.format(block=BLOCK, softdep=SOFTDEP_FILE)
 
 
-def skipped(asked, loaded):
-    """Gives the warning when the block doesn't work: modprobe would load a module.
+def got_past(asked, loaded):
+    """Gives the warning when the block for apps doesn't work: modprobe would load a module.
 
     It is needed for the block's check. It is used for every case where modprobe gets past the
     block.
@@ -127,7 +127,7 @@ def skipped(asked, loaded):
     Returns:
         The warning's text.
     """
-    return texts.HOST_BLOCK_SKIPPED.format(module=asked, loaded=loaded)
+    return texts.HOST_BLOCK_GOT_PAST.format(module=asked, loaded=loaded)
 
 
 # pcie.c's words for the port's Link Control 2 on the reference, before the lock.
@@ -218,7 +218,7 @@ def lock(*lines):
 
 
 def blocks(blacklist=True, block=True, driver=False, checked=(info(WORKS),)):
-    """Gives the step "Driver autoload blocks", with its lines.
+    """Gives the driver blocks' step, with its lines.
 
     It is needed by every run that gets past the preflight. It is used for each of them.
 
@@ -608,7 +608,7 @@ heading("a GPU that doesn't answer: no nvidia-smi")
 scenario("the GPU reads as all ones", gpu_gone_silent, lock(info(NO_RECORD)) + blocks(driver=True) + link_state(link_lines(port=LOCKED, gpu=texts.PCIE_LNKCTL2_UNREADABLE, now=texts.PCIE_LINK_UNREADABLE, gpu_max=texts.PCIE_SPEED_UNKNOWN.format(value=0), gpu_aspm=texts.PCIE_ASPM_UNREADABLE), answers=False) + [warn(NOT_ANSWERING)], data(driver=True, answers=False, link=dict(speed=None, width=None, gpu_max_speed=None, port_max_speed=4), ports=(PORT_LOCKED, dict(address=GPU, target_speed=None, autonomous=None, aspm=None, l1ss=None))))
 scenario("the port reports its link down", port_link_down, lock(info(NO_RECORD)) + blocks(driver=True) + link_state(LOCKED_LINES, answers=False) + [warn(NOT_ANSWERING)], data(driver=True, answers=False, ports=LOCKED_PORTS))
 
-heading("no box: the failure, after the lines of the driver autoload blocks")
+heading("no box: the failure, after the lines of the driver blocks")
 scenario("no box", lambda s: fakesys.reference(s, box=False), lock(info(NO_RECORD)) + blocks(), fails=NO_GPU)
 scenario("no box, --gpu", lambda s: fakesys.reference(s, box=False), lock(info(NO_RECORD)) + blocks(), fails=("gpu-not-found", texts.EGPU_NOT_FOUND.format(address=GPU)), args=("--gpu", GPU))
 scenario("no box, the driver loaded", lambda s: fakesys.reference(s, box=False, driver=True), lock(info(NO_RECORD)) + blocks(driver=True), fails=NO_GPU)
@@ -960,7 +960,7 @@ scenario("supergfxd running, not enabled", services(active=["supergfxd.service"]
 scenario("another service enabled", services(enabled=["nvidia-powerd.service"]), READY, data())
 scenario("no systemctl: no systemd to run supergfxd, no warning", services(installed=False), READY, data(), calls=SHOW)
 
-heading("the driver autoload blocks: the boot blacklist on the command line, and the block file")
+heading("the driver blocks: the boot blacklist on the command line, and the block file")
 
 
 def cmdline(text):
@@ -1045,7 +1045,7 @@ def block_folder(system):
 
 # What the block's check says of the block file with only nvidia's line: nvidia_modeset, which has
 # no install line then, counts as loaded.
-MODESET = (warn(skipped("nvidia_modeset", "nvidia_modeset")), warn(FIX))
+MODESET = (warn(got_past("nvidia_modeset", "nvidia_modeset")), warn(FIX))
 
 # What it says of a block file with Windows line breaks.
 WINDOWS = (warn(texts.HOST_UNCHECKED_LINE.format(module="nvidia", line="install /bin/false? ")),)
@@ -1055,7 +1055,7 @@ WINDOWS = (warn(texts.HOST_UNCHECKED_LINE.format(module="nvidia", line="install 
 NOT_CHECKED = (IS_ENABLED, IS_ACTIVE)
 # Each form of the block file: its builder, whether status counts it as in place, what the check
 # says, whether the block works, and the programs status runs.
-for name, build, active, checked, works, calls in (
+for name, build, in_place, checked, works, calls in (
     ("no block file", block_file(None), False, (), None, NOT_CHECKED),
     ("the block without nvidia's line", block_file(fakesys.BLOCK_TEXT.replace("install nvidia /bin/false\n", "")), False, (), None, NOT_CHECKED),
     ("nvidia's line commented out", block_file("#install nvidia /bin/false\n"), False, (), None, NOT_CHECKED),
@@ -1067,9 +1067,9 @@ for name, build, active, checked, works, calls in (
     ("a link to the block's text", block_link, True, (info(WORKS),), True, CHECKED),
     ("a folder in the file's place", block_folder, False, (), None, NOT_CHECKED),
 ):
-    scenario(name, build, lock(info(NO_RECORD)) + blocks(block=active, checked=checked) + link_state(), data(block=active, works=works), calls=calls)
+    scenario(name, build, lock(info(NO_RECORD)) + blocks(block=in_place, checked=checked) + link_state(), data(block=in_place, works=works), calls=calls)
 
-heading("whether the block works, as modprobe --show-depends shows it")
+heading("whether the block for apps works, as modprobe --show-depends shows it")
 
 
 def changed(*changes, driver=False):
@@ -1100,7 +1100,7 @@ def changed(*changes, driver=False):
 
 
 def driver_620(**which):
-    """Gives a change that adds the driver 620's softdeps, which make modprobe skip the block.
+    """Gives a change that adds the driver 620's softdeps, with which modprobe gets past the block.
 
     It is needed for the states with either softdep or both. It is used with changed().
 
@@ -1140,15 +1140,15 @@ def show_depends(script):
 
 
 # What the block's check says when modprobe would load nvidia.
-NVIDIA_SKIPPED = (warn(skipped("nvidia", "nvidia")), warn(FIX))
+NVIDIA_GOT_PAST = (warn(got_past("nvidia", "nvidia")), warn(FIX))
 # Each state of modprobe: its builder, what the check says, whether the block works, and the
 # programs status runs.
 for name, build, checked, works, calls in (
-    ("the driver 620: nvidia-utils.conf's softdep and nvidia.ko's own make modprobe skip it", changed(driver_620()), NVIDIA_SKIPPED, False, CHECKED[:3]),
-    ("nvidia-utils.conf's post softdep alone makes modprobe skip it", changed(driver_620(module=False)), NVIDIA_SKIPPED, False, CHECKED[:3]),
-    ("nvidia.ko's own softdep alone makes modprobe skip it", changed(driver_620(utils=False)), NVIDIA_SKIPPED, False, CHECKED[:3]),
+    ("the driver 620: modprobe gets past it by nvidia-utils.conf's softdep and nvidia.ko's own", changed(driver_620()), NVIDIA_GOT_PAST, False, CHECKED[:3]),
+    ("nvidia-utils.conf's post softdep alone: modprobe gets past it", changed(driver_620(module=False)), NVIDIA_GOT_PAST, False, CHECKED[:3]),
+    ("nvidia.ko's own softdep alone: modprobe gets past it", changed(driver_620(utils=False)), NVIDIA_GOT_PAST, False, CHECKED[:3]),
     ("the driver 620 and the softdep file: it works", changed(driver_620(), softdep_file), (info(WORKS),), True, CHECKED),
-    ("both of system --prepare's files, but a softdep in a file read first", changed(driver_620(), softdep_file, lambda s: s.set_file("/etc/modprobe.d/00-mine.conf", "softdep nvidia pre: ctr\n")), (warn(skipped("nvidia", "nvidia")), warn(texts.HOST_BLOCK_FIX_OTHER.format(module="nvidia"))), False, CHECKED[:3]),
+    ("both of system --prepare's files, but a softdep in a file read first", changed(driver_620(), softdep_file, lambda s: s.set_file("/etc/modprobe.d/00-mine.conf", "softdep nvidia pre: ctr\n")), (warn(got_past("nvidia", "nvidia")), warn(texts.HOST_BLOCK_FIX_OTHER.format(module="nvidia"))), False, CHECKED[:3]),
     ("an install line for nvidia read first, which loads it: can't be judged", changed(lambda s: s.set_file("/etc/modprobe.d/00-load.conf", "install nvidia /sbin/modprobe --ignore-install nvidia\n")), (warn(texts.HOST_UNCHECKED_LINE.format(module="nvidia", line="install /sbin/modprobe --ignore-install ...")),), None, CHECKED[:3]),
     ("modprobe not installed", changed(lambda s: s.add_program("modprobe", installed=False)), (warn(texts.HOST_UNCHECKED_NO_MODPROBE),), None, NOT_CHECKED),
     ("modprobe fails", changed(show_depends("echo oops >&2\nexit 1\n")), (warn(texts.HOST_UNCHECKED_EXIT.format(module="nvidia", code=1)),), None, CHECKED[:3]),
@@ -1160,7 +1160,7 @@ for name, build, checked, works, calls in (
 ):
     scenario(name, build, lock(info(NO_RECORD)) + blocks(checked=checked) + link_state(), data(works=works), calls=calls)
 
-scenario("the boot of Nov 28: the driver 620 loaded at boot, past the block", changed(driver_620(), driver=True), lock(info(NO_RECORD)) + blocks(driver=True, checked=NVIDIA_SKIPPED) + link_state() + [warn(NOT_LOCKED)], data(driver=True, works=False), calls=CHECKED[:3])
+scenario("the boot of Nov 28: the driver 620 loaded at boot, past the block", changed(driver_620(), driver=True), lock(info(NO_RECORD)) + blocks(driver=True, checked=NVIDIA_GOT_PAST) + link_state() + [warn(NOT_LOCKED)], data(driver=True, works=False), calls=CHECKED[:3])
 
 heading("nvidia-smi: what it prints, line by line, and its values for the JSON")
 # What status shows on the reference locked without a record, the driver loaded, before nvidia-smi's

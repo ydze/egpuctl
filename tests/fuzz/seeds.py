@@ -339,13 +339,13 @@ def grub_files():
         A list of (what it is, bytes).
     """
     grub = fakesys.grub_file()
-    fresh = fakesys.grub_file(params=False)
+    stock = fakesys.grub_file(params=False)
     found = [
         ("as the reference has it", grub),
-        ("fresh", fresh),
-        ("in double quotes", fresh.replace("DEFAULT='quiet splash udev.log_priority=3'", 'DEFAULT="quiet splash udev.log_priority=3"')),
-        ("Windows line breaks", fresh.replace("\n", "\r\n")),
-        ("no last line break", fresh.rstrip("\n")),
+        ("stock", stock),
+        ("in double quotes", stock.replace("DEFAULT='quiet splash udev.log_priority=3'", 'DEFAULT="quiet splash udev.log_priority=3"')),
+        ("Windows line breaks", stock.replace("\n", "\r\n")),
+        ("no last line break", stock.rstrip("\n")),
         ("the parameters twice", grub.replace("splash", fakesys.PARAMS + " splash")),
         ("the menu", fakesys.menu(grub).decode()),
         # Over several of the chunks the menu's search reads, in lines of digits that don't

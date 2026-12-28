@@ -26,10 +26,10 @@
 #include "host.h"
 
 /** @brief prepare's test of the block file, on the string literal @p text. */
-#define IN_PLACE(text) host_block_text_in_place((text), sizeof (text) - 1)
+#define AS_WRITTEN(text) host_block_text_as_written((text), sizeof (text) - 1)
 
 /** @brief prepare's test of the softdep file, on the string literal @p text. */
-#define SOFTDEP_IN_PLACE(text) host_softdep_text_in_place((text), sizeof (text) - 1)
+#define SOFTDEP_AS_WRITTEN(text) host_softdep_text_as_written((text), sizeof (text) - 1)
 
 /**
  * @name What modprobe --show-depends printed
@@ -53,7 +53,7 @@
     "builtin ctr\n"
 #define NVIDIA_LOADED LIB "/extramodules/nvidia.ko.zst NVreg_TemporaryFilePath=/var/tmp "
 #define NVIDIA_BLOCKED "install /bin/false NVreg_TemporaryFilePath=/var/tmp "
-#define DRM_HELPERS \
+#define DRM_MODULES \
     LIB "/kernel/drivers/platform/wmi/wmi.ko.zst \n" \
     LIB "/kernel/drivers/acpi/video.ko.zst \n" \
     LIB "/kernel/drivers/media/cec/core/cec.ko.zst \n" \
@@ -173,41 +173,41 @@ int main(void)
 
     // Prepare's comparison: the file must hold the text byte for byte, its one line break at the
     // end too; with an extra NUL byte, or one line break too many or too few, it doesn't.
-    CHECK(IN_PLACE(block_file));
-    CHECK(!host_block_text_in_place(block_file, sizeof block_file - 2));
-    CHECK(!IN_PLACE(BLOCK_BODY "\n\n"));
-    CHECK(!IN_PLACE("\0# Written" BLOCK_REST "\n"));
-    CHECK(!IN_PLACE("# Writ\0ten" BLOCK_REST "\n"));
-    CHECK(!IN_PLACE(BLOCK_BODY "\n\0"));
-    CHECK(!IN_PLACE(""));
-    CHECK(!IN_PLACE("\n"));
+    CHECK(AS_WRITTEN(block_file));
+    CHECK(!host_block_text_as_written(block_file, sizeof block_file - 2));
+    CHECK(!AS_WRITTEN(BLOCK_BODY "\n\n"));
+    CHECK(!AS_WRITTEN("\0# Written" BLOCK_REST "\n"));
+    CHECK(!AS_WRITTEN("# Writ\0ten" BLOCK_REST "\n"));
+    CHECK(!AS_WRITTEN(BLOCK_BODY "\n\0"));
+    CHECK(!AS_WRITTEN(""));
+    CHECK(!AS_WRITTEN("\n"));
     // Without its last line: the start of the text isn't the text.
     const size_t last_line = sizeof "install nvidia_uvm /bin/false\n" - 1;
-    CHECK(!host_block_text_in_place(block_file, sizeof block_file - 1 - last_line));
-    CHECK(!host_block_text_in_place(block_file, sizeof block_file - 3));
-    CHECK(!IN_PLACE(BLOCK_BODY " \n"));
-    CHECK(!IN_PLACE(BLOCK_BODY "\nx"));
-    CHECK(!IN_PLACE(BLOCK_BODY "\r\n"));
-    CHECK(!IN_PLACE("\n" BLOCK_BODY "\n"));
-    CHECK(!IN_PLACE("# written" BLOCK_REST "\n"));
+    CHECK(!host_block_text_as_written(block_file, sizeof block_file - 1 - last_line));
+    CHECK(!host_block_text_as_written(block_file, sizeof block_file - 3));
+    CHECK(!AS_WRITTEN(BLOCK_BODY " \n"));
+    CHECK(!AS_WRITTEN(BLOCK_BODY "\nx"));
+    CHECK(!AS_WRITTEN(BLOCK_BODY "\r\n"));
+    CHECK(!AS_WRITTEN("\n" BLOCK_BODY "\n"));
+    CHECK(!AS_WRITTEN("# written" BLOCK_REST "\n"));
 
     // The softdep file, the same way; the block file's text isn't it, nor the other way round
-    CHECK(SOFTDEP_IN_PLACE(HOST_SOFTDEP_TEXT));
-    CHECK(!host_softdep_text_in_place(HOST_SOFTDEP_TEXT, sizeof HOST_SOFTDEP_TEXT - 2));
-    // padded holds a NUL byte, the text and an extra line break: the text alone is in place, but
-    // not with either of them.
+    CHECK(SOFTDEP_AS_WRITTEN(HOST_SOFTDEP_TEXT));
+    CHECK(!host_softdep_text_as_written(HOST_SOFTDEP_TEXT, sizeof HOST_SOFTDEP_TEXT - 2));
+    // padded holds a NUL byte, the text and an extra line break: the text alone is as prepare
+    // writes it, but not with either of them.
     char padded[sizeof HOST_SOFTDEP_TEXT + 1];
     padded[0] = '\0';
     memcpy(padded + 1, HOST_SOFTDEP_TEXT, sizeof HOST_SOFTDEP_TEXT - 1);
     padded[sizeof HOST_SOFTDEP_TEXT] = '\n';
-    CHECK(host_softdep_text_in_place(padded + 1, sizeof padded - 2));
-    CHECK(!host_softdep_text_in_place(padded, sizeof padded - 1));
-    CHECK(!host_softdep_text_in_place(padded + 1, sizeof padded - 1));
-    CHECK(!host_softdep_text_in_place(HOST_SOFTDEP_TEXT, sizeof HOST_SOFTDEP_TEXT - 3));
-    CHECK(!SOFTDEP_IN_PLACE(""));
-    CHECK(!SOFTDEP_IN_PLACE(block_file));
-    CHECK(!IN_PLACE(HOST_SOFTDEP_TEXT));
-    CHECK(!SOFTDEP_IN_PLACE("softdep nvidia pre:\nsoftdep nvidia_modeset pre:\nsoftdep nvidia_drm pre:\nsoftdep nvidia_uvm pre:\n"));
+    CHECK(host_softdep_text_as_written(padded + 1, sizeof padded - 2));
+    CHECK(!host_softdep_text_as_written(padded, sizeof padded - 1));
+    CHECK(!host_softdep_text_as_written(padded + 1, sizeof padded - 1));
+    CHECK(!host_softdep_text_as_written(HOST_SOFTDEP_TEXT, sizeof HOST_SOFTDEP_TEXT - 3));
+    CHECK(!SOFTDEP_AS_WRITTEN(""));
+    CHECK(!SOFTDEP_AS_WRITTEN(block_file));
+    CHECK(!AS_WRITTEN(HOST_SOFTDEP_TEXT));
+    CHECK(!SOFTDEP_AS_WRITTEN("softdep nvidia pre:\nsoftdep nvidia_modeset pre:\nsoftdep nvidia_drm pre:\nsoftdep nvidia_uvm pre:\n"));
     // What it ends with: an empty softdep for each of the four modules, in the block file's order
     static const char softdeps[] =
         "\n"
@@ -225,10 +225,10 @@ int main(void)
     // The reference before the softdep file: nvidia.ko's softdep, then nvidia itself, loaded
     CHECK(VERDICT(CRYPTO NVIDIA_LOADED, HOST_DEPENDS_LOADS, "nvidia", NVIDIA_LOADED));
     // nvidia_drm loads nvidia as its dependency, before its own install line
-    CHECK(VERDICT(DRM_HELPERS CRYPTO NVIDIA_LOADED "\ninstall /bin/false \ninstall /bin/false ", HOST_DEPENDS_LOADS, "nvidia", NVIDIA_LOADED));
+    CHECK(VERDICT(DRM_MODULES CRYPTO NVIDIA_LOADED "\ninstall /bin/false \ninstall /bin/false ", HOST_DEPENDS_LOADS, "nvidia", NVIDIA_LOADED));
     // After it: every one blocked
     CHECK(VERDICT(NVIDIA_BLOCKED, HOST_DEPENDS_BLOCKED, nullptr, nullptr));
-    CHECK(VERDICT(DRM_HELPERS NVIDIA_BLOCKED "\ninstall /bin/false \ninstall /bin/false ", HOST_DEPENDS_BLOCKED, nullptr, nullptr));
+    CHECK(VERDICT(DRM_MODULES NVIDIA_BLOCKED "\ninstall /bin/false \ninstall /bin/false ", HOST_DEPENDS_BLOCKED, nullptr, nullptr));
     CHECK(VERDICT(NVIDIA_BLOCKED "\ninstall /bin/false ", HOST_DEPENDS_BLOCKED, nullptr, nullptr));
     // A post softdep after nvidia: the install lines that follow don't matter
     CHECK(VERDICT(NVIDIA_LOADED "\n" NVIDIA_BLOCKED "\ninstall /bin/false ", HOST_DEPENDS_LOADS, "nvidia", NVIDIA_LOADED));
@@ -259,7 +259,7 @@ int main(void)
     // Unknown: output with no install line, or with a line kmod doesn't print, the first of which
     // counts; a line that loads one of the four wins over it
     CHECK(VERDICT("", HOST_DEPENDS_UNKNOWN, nullptr, nullptr));
-    CHECK(VERDICT(DRM_HELPERS "builtin ctr", HOST_DEPENDS_UNKNOWN, nullptr, nullptr));
+    CHECK(VERDICT(DRM_MODULES "builtin ctr", HOST_DEPENDS_UNKNOWN, nullptr, nullptr));
     CHECK(VERDICT("modprobe: WARNING: x\ninstall /bin/false ", HOST_DEPENDS_UNKNOWN, nullptr, "modprobe: WARNING: x"));
     static const char empty_line[] = "install /bin/false \n\ninstall /bin/false ";
     const struct host_depends_verdict empty = host_parse_depends(empty_line, sizeof empty_line - 1);

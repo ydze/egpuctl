@@ -2070,9 +2070,9 @@ scenario("CLx on", lambda s: fakesys.reference(s, clx=True), planned_run(warning
 scenario("no block file", lambda s: (fakesys.reference(s), s.set_block_file(None)), planned_run(warnings=(texts.LOCK_NOT_BLOCKED,)), modes=(True,))
 scenario("CLx on and no block file", lambda s: (fakesys.reference(s, clx=True), s.set_block_file(None)), planned_run(warnings=(texts.LOCK_CLX_ON, texts.LOCK_NOT_BLOCKED)), modes=(True,))
 
-heading("whether the block works, as modprobe --show-depends shows it: a warning in the checks, and the lock's fourth explanation where the driver is loaded")
-# The warning when the block doesn't work.
-SKIPPED = texts.HOST_BLOCK_SKIPPED.format(module="nvidia", loaded="nvidia")
+heading("whether the block for apps works, as modprobe --show-depends shows it: a warning in the checks, and the lock's fourth explanation where the driver is loaded")
+# The warning when the block for apps doesn't work.
+GOT_PAST = texts.HOST_BLOCK_GOT_PAST.format(module="nvidia", loaded="nvidia")
 
 # The warning after it, which says how to fix the block.
 FIX = texts.HOST_BLOCK_FIX.format(block="/etc/modprobe.d/egpuctl-block.conf", softdep="/etc/modprobe.d/egpuctl-softdep.conf")
@@ -2085,7 +2085,7 @@ FIRST_CHECK = [SETTLE, SHOW[0]]
 
 
 def driver_620(softdep=False):
-    """Gives a change that adds the driver 620's softdeps, which make modprobe skip the block.
+    """Gives a change that adds the driver 620's softdeps, with which modprobe gets past the block.
 
     It is needed for the scenarios in which the block doesn't work, or works again with the
     softdep file. It is used for each of them.
@@ -2122,10 +2122,10 @@ def failing_check(system):
     system.set_show_depends("exit 1\n")
 
 
-scenario("the driver 620's softdeps: the block doesn't work, a warning", then(fakesys.reference, driver_620()), planned_run(warnings=(SKIPPED, FIX)), modes=(True,), calls=FIRST_CHECK)
+scenario("the driver 620's softdeps: the block doesn't work, a warning", then(fakesys.reference, driver_620()), planned_run(warnings=(GOT_PAST, FIX)), modes=(True,), calls=FIRST_CHECK)
 scenario("the driver 620's softdeps and the softdep file: it works, nothing said", then(fakesys.reference, driver_620(softdep=True)), planned_run(), modes=(True,))
 scenario("CLx on, and the check fails: both warnings, in the checks' order", then(lambda s: fakesys.reference(s, clx=True), failing_check), planned_run(warnings=(texts.LOCK_CLX_ON, UNCHECKED)), modes=(True,), calls=FIRST_CHECK)
-scenario("the driver loaded, both blocks in place, but the driver 620's softdeps: the explanation that modprobe gets past the block", then(driver_loaded(), driver_620()), lambda s, is_plan: first_step(s, is_plan) + [warn(SKIPPED), warn(FIX)], fails=loaded(texts.LOCK_LOADED_SKIPPED), calls=FIRST_CHECK)
+scenario("the driver loaded, both blocks in place, but the driver 620's softdeps: the explanation that modprobe gets past the block", then(driver_loaded(), driver_620()), lambda s, is_plan: first_step(s, is_plan) + [warn(GOT_PAST), warn(FIX)], fails=loaded(texts.LOCK_LOADED_GOT_PAST), calls=FIRST_CHECK)
 scenario("the driver loaded, and the check fails: its warning, then the explanation for both blocks in place", then(driver_loaded(), failing_check), lambda s, is_plan: first_step(s, is_plan) + [warn(UNCHECKED)], fails=loaded(texts.LOCK_LOADED), calls=FIRST_CHECK, modes=(True,))
 
 heading("GEN above what the link supports")

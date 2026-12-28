@@ -1,7 +1,6 @@
 /**
  * @file blocks.h
- * @brief The driver autoload blocks: system --prepare puts them in place, system --restore
- * removes them.
+ * @brief The driver blocks: system --prepare puts them in place, system --restore removes them.
  *
  * @details prepare writes the block file and the softdep file, adds the kernel parameters to the
  * GRUB file and rebuilds the GRUB menu; restore undoes each of them (docs/hardware/driver-block.md,

@@ -29,7 +29,7 @@ enum program {
     PROGRAM_JOURNALCTL,
     /** sync, run right after it, for whatever else isn't on the disk yet. */
     PROGRAM_SYNC,
-    /** Loads the driver, and tells whether the driver's block works. */
+    /** Loads the driver, and tells whether the block for apps works. */
     PROGRAM_MODPROBE,
     /** Waits for udev. */
     PROGRAM_UDEVADM,

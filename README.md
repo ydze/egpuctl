@@ -12,14 +12,15 @@ Status: in testing, and in daily use on the laptop. A tray program, egpuctl-tray
 
 ## How it works
 
-Two blocks keep the driver from loading on its own: `/etc/modprobe.d/egpuctl-block.conf`, whose
-`install` lines stop modprobe from loading it, and the kernel parameter `modprobe.blacklist` in
-`/etc/default/grub`. Next to that parameter is `thunderbolt.clx=0`, which turns off USB4's
-low-power states. modprobe skips a module's `install` line when the module has a softdep, as the
-NVIDIA driver 620 does, so `egpuctl-softdep.conf`, in the same folder as the block file, gives
-each module an empty softdep that comes first, and modprobe runs the `install` lines again.
-`egpuctl system --prepare` sets all of this up once, and `egpuctl status` asks modprobe itself
-(`modprobe --show-depends`) whether the block works.
+Two blocks keep the driver from loading on its own: the block for apps,
+`/etc/modprobe.d/egpuctl-block.conf`, whose `install` lines stop modprobe from loading it, and the
+boot blacklist, the kernel parameter `modprobe.blacklist` in `/etc/default/grub`. Next to that
+parameter is `thunderbolt.clx=0`, which turns off USB4's low-power states. modprobe skips a
+module's `install` line when the module has a softdep, as the NVIDIA driver 620 does, so
+`egpuctl-softdep.conf`, in the same folder as the block for apps, gives each module an empty
+softdep that comes first, and modprobe runs the `install` lines again. `egpuctl system --prepare`
+sets all of this up once, and `egpuctl status` asks modprobe itself (`modprobe --show-depends`)
+whether the block for apps works.
 
 After logging in, once the box has finished connecting, `egpuctl link --lock 4`:
 
