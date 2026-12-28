@@ -1,22 +1,10 @@
 """Checks egpuctl status on fake systems, on the terminal and with --json.
 
-It builds the reference in many states and runs status on each, on the terminal and with --json.
-stdout, stderr, the journal and the programs called are compared byte for byte with the lines
-status must show, made here from the texts in texts.py, and with --json the result line and its
-data too. It is needed because status is what the user and the tray read to know whether the link
-is locked and safe to use, so every state must show for what it is, and the JSON must give the
-tray the same facts; and status must run nothing that could wake a GPU whose link isn't locked.
-It runs as CTest's test status, in every build.
-
-The states: not root and kernel lockdown (the preflight), the lock record in every state it can
-be in, supergfxd, the driver autoload blocks, the driver loaded with and without the lock, a GPU
-that doesn't answer, no box, and what nvidia-smi prints. Whether the block works, as modprobe
---show-depends tells it: the fake modprobe answers as kmod would (fakesystem/kmod.py), with the
-NVIDIA driver 620's softdeps and the softdep file, or as a scenario says. The clock record in
-every state it can be in, and the unlock's record. Last, R2: status finishes even when nobody
-reads its output.
-
-The scenarios go on side by side (testlib.py), as most of their time goes to starting programs.
+It runs status on the reference in many states, and compares all it did byte for byte with what it
+must do (docs/testing/status.md). It is needed because status is what the user and the tray read to
+know whether the link is locked and safe to use, so every state must show for what it is, and the
+JSON must give the tray the same facts; and status must run nothing that could wake a GPU whose
+link isn't locked. It runs as CTest's test status, in every build.
 
 Usage: check_status.py EGPUCTL
 
@@ -218,8 +206,7 @@ def warn(text):
 def lock(*lines):
     """Gives status's first step, Link lock, with its lines.
 
-    It says what the lock record says of this boot's lock, and whether the lock still applies. It
-    is needed by every run that gets past the preflight. It is used for each of them.
+    It is needed by every run that gets past the preflight. It is used for each of them.
 
     Args:
         *lines: the step's lines, as info() and warn() give them.
@@ -233,8 +220,7 @@ def lock(*lines):
 def blocks(blacklist=True, block=True, driver=False, checked=(info(WORKS),)):
     """Gives the step "Driver autoload blocks", with its lines.
 
-    Where the block file is in place, what the block's check says is among them. It is needed
-    by every run that gets past the preflight. It is used for each of them.
+    It is needed by every run that gets past the preflight. It is used for each of them.
 
     Args:
         blacklist: whether the boot blacklist is active.
@@ -438,8 +424,9 @@ def expected(events, json_mode, fails, data_):
 def scenario(name, build, events, data_=None, fails=None, calls=CHECKED, args=(), prefix=()):
     """Runs status on a fake system, on the terminal and with --json, and checks what it did.
 
-    The two runs go one after the other, side by side with the script's other scenarios. It is
-    needed so that every state is checked alike, in both modes. It is used for every state.
+    Both run on one system, one after the other, side by side with the script's other scenarios;
+    what is compared is in docs/testing/status.md. It is needed so that every state is checked
+    alike, in both modes. It is used for every state.
 
     Args:
         name: the check, as one line.
@@ -607,14 +594,13 @@ def gpu_gone_silent(system):
 def port_link_down(system):
     """Builds the reference, locked, whose port above the GPU reports its link down.
 
-    The port's Data Link Layer Link Active bit is clear. It is needed to show that status runs no
-    nvidia-smi then. It is used for one scenario.
+    It is needed to show that status runs no nvidia-smi then. It is used for one scenario.
 
     Args:
         system: the FakeSystem to build on.
     """
     locked_reference(system)
-    # Gen4 x4, slot clock.
+    # Gen4 x4, slot clock, no link active.
     system.patch_config(PORT, LINK_STATUS, 2, 0x1044)
 
 
@@ -636,8 +622,8 @@ scenario("the run failed", with_record(locked=False, ok=False, code="gpu-lost-af
 def failed_early(system):
     """Builds the reference with the record of a run that stopped before it found the GPU.
 
-    The record has no GPU and no lock. It is needed to show that status reads it as a failure
-    all the same. It is used for one scenario.
+    It is needed to show that status reads a record without a GPU as a failure all the same. It is
+    used for one scenario.
 
     Args:
         system: the FakeSystem to build on.
@@ -783,8 +769,8 @@ for name, text in (
 def record_link(system):
     """Builds the reference, locked, whose lock record is a link to a good record.
 
-    egpuctl doesn't follow it, as it writes its record as a file, never as a link. It is needed to
-    show that status treats it as a record it can't read. It is used for one scenario.
+    It is needed to show that status doesn't follow it (docs/interface/lock-record.md), but treats
+    it as a record it can't read. It is used for one scenario.
 
     Args:
         system: the FakeSystem to build on.
@@ -922,8 +908,8 @@ for name, text in (
 def clock_record_link(system):
     """Builds the reference, locked by egpuctl, whose clock record is a link to a good record.
 
-    egpuctl doesn't follow it. It is needed to show that status treats it as a record it can't
-    read. It is used for one scenario.
+    It is needed to show that status doesn't follow it, but treats it as a record it can't read. It
+    is used for one scenario.
 
     Args:
         system: the FakeSystem to build on.
@@ -1116,8 +1102,7 @@ def changed(*changes, driver=False):
 def driver_620(**which):
     """Gives a change that adds the driver 620's softdeps, which make modprobe skip the block.
 
-    It is needed for the states with either softdep or both, such as the boot of Nov 28, when the
-    driver loaded past the block. It is used with changed().
+    It is needed for the states with either softdep or both. It is used with changed().
 
     Args:
         **which: which softdeps, as FakeSystem.set_driver_620() takes them.

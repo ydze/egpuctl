@@ -1,43 +1,20 @@
 """Checks what egpuctl does on a simulated computer against what it must do: the harness.
 
-Each scenario builds the reference in some state and runs egpuctl on it, on the terminal, with
---json or as a plan; each run is a check. What a check must show is in a file of its own in
-tests/expected: the command, the exit code, what egpuctl printed besides its messages, its
-timeline, its lock record and every file of the fake system it changed. It is needed because the
-lock is what keeps the computer from resetting: a change to any write, program or message of
-egpuctl's shows as a difference here, and only an update the user has reviewed makes it the
-expected one. It runs as CTest's test harness, in every build, and by hand with --update after a
-change to egpuctl's texts.
-
-The fake system (fakesystem/) mounts its fakes over the real paths, and hardware.py serves the
-devices' registers and power/control. It plays the hardware's part: the retrain, a lock the
-hardware ignores, a GPU that dies, a box that comes back, a write the kernel refuses, and the
-driver's changes as it loads. The timeline is everything a run did, in order: each message it
-logged, each program it ran, each write to a register or a power/control, and what the hardware
-did, as hardware.py saw it.
-
-Every check of a run also holds egpuctl to rules no file can change. It causes no hazard: the
-driver loading, or the run ending with it loaded, while the link allows autonomous speed changes,
-which would reset the computer once rendering starts. What it printed is its messages by
-output.c's rules, on the terminal or as JSON lines. Its lock record is readable by all, with the
-inode number the simulator gave the GPU's folder and times within the run.
-
-A few more checks measure times, which no expected file holds. H4: after the retrain, a slow
-retrain, a link that keeps training and udev's settle, egpuctl waits at least as long as the
-lock needs, and at most H4_SLACK s longer, and the whole lock on the reference takes at most
-LOCK_TIME s. R1: a udevadm settle that hangs is stopped at its time limit. The scenarios run side
-by side, as most of their time is egpuctl's waits.
+It runs egpuctl on the reference in many states, while hardware.py plays the hardware's part
+(docs/testing/simulator.md), and compares each run with its expected file in tests/expected; it
+also holds every run to rules no file can change, and measures the lock's waits
+(docs/testing/harness.md). It is needed because the lock is what keeps the computer from resetting:
+a change to any write, program or message of egpuctl's shows as a difference here, and only an
+update the user has reviewed makes it the expected one. It runs as CTest's test harness, in every
+build, and by hand with --update after a change to egpuctl's texts.
 
 Usage: check_harness.py EGPUCTL [--update | --update-all]
 
 EGPUCTL is the egpuctl built. Without an option, it prints a header per scenario, one line per
 check under it, then a last line that sums up, and exits with 0 when every check passed, 1
-otherwise; an expected file that no check has fails too. --update takes a check whose run
-differs from its expected file only in texts: those of its messages and its result, its closing
-text, and what it printed before its messages. It fails a check where more differs. --update-all
-takes every check whose run differs, and removes the files no check has. Either changes the
-files only once every check has passed; where one fails, it changes none. git diff then shows
-what changed, for review. Like CTest, both run egpuctl on the fake system only, outside Claude
+otherwise; an expected file that no check has fails too. --update writes anew the files that
+differ only in texts, --update-all every file that differs, and it removes those no check has
+(docs/testing/harness.md). Like CTest, both run egpuctl on the fake system only, outside Claude
 Code's sandbox, which has no user namespaces:
 python3 -I -B tests/check_harness.py build/dev/egpuctl/egpuctl --update
 
@@ -179,10 +156,8 @@ def hexa(value, width):
 def timeline(log):
     """Gives the events in the test's journal: the messages, and hardware.py's markers.
 
-    A marker is a line that starts with byte 1, then JSON: a write to a register or a
-    power/control, a program's call, a hazard, trouble in the harness, or what the hardware did.
-    It is needed because the timeline is what the harness compares. It is used by launch() for
-    every run.
+    A marker is a line that starts with byte 1, then JSON. It is needed because the timeline is
+    what the harness compares. It is used by launch() for every run.
 
     Args:
         log: the journal's path, as run.sh writes it.
@@ -270,8 +245,8 @@ def everything(system):
 def launch(system, args, stdout=subprocess.PIPE, prefix=()):
     """Runs egpuctl on a fake system, and gives back what it did.
 
-    It runs in a process group of its own, as a terminal runs it (group.py), with a clean
-    environment. It is needed for every run the harness checks. It is used by Scenario.launch().
+    How it runs is in docs/testing/harness.md. It is needed for every run the harness checks. It is
+    used by Scenario.launch().
 
     Args:
         system: the FakeSystem to run on.
@@ -397,10 +372,8 @@ def json_line(event, **members):
 def json_lines(events, total, result):
     """Gives what egpuctl prints with --json for the messages among events, then the result.
 
-    Each message is one JSON line, and the result line comes last; a failure's message shows only
-    in the result line. A step titled N/5 has the number N, any other step 0. It is needed to
-    check that what a run printed with --json is its messages. It is used by view_of() for each
-    run with --json.
+    The rules are output.c's (docs/interface/json.md). It is needed to check that what a run
+    printed with --json is its messages. It is used by view_of() for each run with --json.
 
     Args:
         events: a timeline.
@@ -449,9 +422,8 @@ def differences(label, want_lines, got_lines):
 
 # ---- a run as its expected file has it
 
-# The sections of an expected file that hold texts egpuctl shows. In each, --update may change the
-# lines below the section's own line, and what follows the name on that line; in the result's, only
-# what follows its ok and its code.
+# The sections of an expected file that hold texts egpuctl shows, which --update may change; in the
+# result's, only what follows its ok and its code.
 TEXT_SECTIONS = ("stdout first", "stderr first", "closing", "result")
 
 # For each severity egpuctl logs a message with: the word an expected file has for it, and the
@@ -484,10 +456,9 @@ def quoted(text):
 def is_plain(line):
     """Tells whether a line of a text can go into an expected file as it is.
 
-    It must be printable ASCII, or the bullet that starts a step's title and a closing text
-    (texts.OUTPUT_BULLET), without a space at its end, so that the file has no trailing
-    whitespace. It is needed to choose between a text as it is and a JSON string. It is used by
-    text_lines(), block_lines() and file_lines().
+    It must hold only what an expected file may (docs/testing/simulator.md), without a space at its
+    end, so that the file has no trailing whitespace. It is needed to choose between a text as it
+    is and a JSON string. It is used for every line of a text.
 
     Args:
         line: the line, without its line break.
@@ -501,12 +472,10 @@ def is_plain(line):
 def text_lines(head, text, indent):
     """Gives the lines of a text at the end of an expected file's line: as it is, or as JSON.
 
-    A text of one line stays on the line after head. A text of several lines has its first line
-    there and the others below, each after indent. A text that can't go as it is, or that starts
-    with a space or a double quote, is a JSON string on the line. It is needed so that a
-    message reads as egpuctl shows it, while the file still tells each text exactly. It is used
-    for the messages, the result's text and the events that are a text, such as what the hardware
-    did.
+    A text that can't go as it is, or that starts with a space or a double quote, is a JSON string.
+    It is needed so that a message reads as egpuctl shows it, while the file still tells each text
+    exactly. It is used for the messages, the result's text and the events that are a text, such as
+    what the hardware did.
 
     Args:
         head: what comes before the text on its first line.
@@ -525,11 +494,10 @@ def text_lines(head, text, indent):
 def block_lines(name, data, known):
     """Gives a section of an expected file that holds what egpuctl printed: its name, its lines.
 
-    Bytes that are the same as a known output show as that output's name instead. Each line goes
-    below the name, after two spaces, an empty line as an empty line; bytes that can't be written
-    that way are a JSON string after the name. It is needed for what egpuctl prints before its
-    messages, such as its help, and for its closing text. It is used by view_of(), only where
-    there is something.
+    Bytes that are the same as a known output show as that output's name instead, and bytes that
+    can't go as they are as a JSON string. It is needed for what egpuctl prints before its
+    messages, such as its help, and for its closing text. It is used by view_of(), only where there
+    is something.
 
     Args:
         name: the section's name.
@@ -552,12 +520,10 @@ def block_lines(name, data, known):
 def event_lines(event):
     """Gives the lines of one event of a timeline, as an expected file has them.
 
-    Each starts with two spaces and a word for its kind: info, warn and fail for egpuctl's
-    messages, then run, write, power, hw, hazard, trouble or unparsed. A message's further lines
-    go below it, after ten spaces. A message that isn't egpuctl's, that has a severity egpuctl
-    never logs with, or whose text in the journal lacks the prefix of its severity, shows whole, as
-    msg. It is needed so that the timeline reads as what happened, yet tells each event exactly. It
-    is used by view_of() for every event.
+    Their form is in docs/testing/simulator.md; a message that isn't egpuctl's, that has a severity
+    egpuctl never logs with, or whose text in the journal lacks the prefix of its severity, shows
+    whole, as msg. It is needed so that the timeline reads as what happened, yet tells each event
+    exactly. It is used by view_of() for every event.
 
     Args:
         event: the event.
@@ -627,14 +593,11 @@ def byte_changes(old, new):
 def file_lines(path, old, new):
     """Gives the lines of a file of the fake system that a run changed.
 
-    A file that is gone shows as removed; a link and a folder show as what they are now. Any other
-    file shows with its permissions. A text file that was a text file before shows the lines that
-    changed, as unified_diff() gives them without context, and a new text file all its lines. Of
-    the rest, a file whose length stayed the same shows the bytes that changed, and any other all
-    its bytes, in hex. Lines go below the path, after six spaces; where one can't be written that
-    way, the whole file follows the path as a JSON string. It is needed so that the changes read
-    as what they are, yet tell the file exactly, given the fake system before the run. It is used
-    by view_of() for each file that changed.
+    A text file shows the lines that changed, or all of them where it is new, and any other file
+    its bytes, only those that changed where its length stayed the same; a text with a line that
+    can't go as it is shows whole, as a JSON string. It is needed so that the changes read as what
+    they are, yet tell the file exactly, given the fake system before the run. It is used by
+    view_of() for each file that changed.
 
     Args:
         path: the file's path, from the fake system's root.
@@ -673,12 +636,9 @@ def file_lines(path, old, new):
 def record_lines(run, problems):
     """Gives the line of the lock record a run left, and checks what the expected file can't.
 
-    For a record left as it was, the line says so. For a record written, it holds the members,
-    with placeholders for the time, the uptime and the inode number, as they differ from run to
-    run: the time and the uptime must lie within the run, and the inode number must be the one the
-    simulator gave the GPU's folder at the start. The file must be readable by all. It is needed
-    because the record is how the tray and status tell that the lock was made. It is used by
-    view_of() for every run.
+    The members that differ from run to run show as placeholders, so they are checked here, as is
+    the file's mode (docs/testing/harness.md). It is needed because the record is how the tray and
+    status tell that the lock was made. It is used by view_of() for every run.
 
     Args:
         run: the Run.
@@ -746,12 +706,10 @@ def json_result(out, problems):
 def view_of(run, json_mode, known, volatile):
     """Gives a run as its expected file has it, and what is wrong with it whatever the file says.
 
-    The file has the command, the exit code, then with --json the result and the steps' total,
-    and on the terminal what egpuctl printed before its messages and after them, its closing
-    text; then the timeline, the lock record and the files the run changed. What it printed must
-    be its messages by output.c's rules, on the terminal between what it printed first and its
-    closing text; anything else is a problem. The volatile texts, which differ from run to run,
-    are replaced last. It is needed for every check. It is used by Scenario.check().
+    What the file holds, and the rules for what a run printed and for its lock record, are in
+    docs/testing/harness.md; a rule broken is a problem. The volatile texts, which differ from run
+    to run, show as their placeholders. It is needed for every check. It is used by
+    Scenario.check().
 
     Args:
         run: the Run.
@@ -810,10 +768,9 @@ def view_of(run, json_mode, known, volatile):
 def skeleton(text):
     """Gives an expected file without the texts --update may change.
 
-    The texts are those of the messages, with their further lines, and of the sections in
-    TEXT_SECTIONS; each shows as "...". It is needed so that --update writes a file anew only
-    where nothing but a text changed: a write, a program or a file can change only with
-    --update-all, once the user has checked it. It is used by Scenario.check() with --update.
+    It is needed so that --update writes a file anew only where nothing but a text changed: a
+    write, a program or a file can change only with --update-all, once the user has checked it. It
+    is used by Scenario.check() for each run that differs from its file.
 
     Args:
         text: the file's text.
@@ -851,9 +808,8 @@ class Modprobe:
     """The fake modprobe, as a scenario wants it.
 
     With --ignore-install, every module loads, so its folder appears in /sys/module, except those
-    that fail: for them the fake prints the output on stderr instead. Without it, the call exits
-    with 1 and nothing loads, as the block file has it. As nvidia loads, the fake tells the
-    simulator, which then plays the driver's part as the scenario says.
+    that fail; without it, nothing loads, as the block file has it. As nvidia loads, the fake tells
+    the simulator, which then plays the driver's part (docs/testing/simulator.md).
 
     Attributes:
         fails: the modules that don't load.
@@ -894,8 +850,6 @@ SMI_VALUES = "4, 4, P8, 210 MHz, 405 MHz, 9.87 W"
 class Smi:
     """The fake nvidia-smi, as a scenario wants it.
 
-    Persistence mode exits with its code, and status's query prints its answer.
-
     Attributes:
         pm: the exit code of -pm, persistence mode.
         status: the answer to status's query, which starts with pcie.
@@ -917,9 +871,7 @@ class Smi:
 def reference(*changes, hardware=None, modprobe=Modprobe(), smi=Smi(), base=fakesys.reference, **options):
     """Gives a build of the reference, changed, with its hardware simulated.
 
-    The build runs base with the options, then the changes; the fake modprobe and nvidia-smi are
-    as given, and hardware.py simulates the hardware as hardware says. It is needed for every
-    system the harness runs on. It is used by every scenario.
+    It is needed for every system the harness runs on. It is used by every scenario.
 
     Args:
         *changes: functions of the FakeSystem, run in order after base.
@@ -1123,8 +1075,8 @@ class Scenario:
     def good(self, what):
         """Records a check that passed.
 
-        It is needed so that the line prints with the scenario's others. It is used by check() and
-        expect().
+        It is needed so that the line prints with the scenario's others. It is used for each check
+        that passes.
 
         Args:
             what: the check's line.
@@ -1134,8 +1086,8 @@ class Scenario:
     def bad(self, what, detail):
         """Records a check that failed.
 
-        It is needed so that the line prints with the scenario's others. It is used by check(),
-        expect(), waits() and main().
+        It is needed so that the line prints with the scenario's others. It is used for each check
+        that fails, and for trouble in the harness itself.
 
         Args:
             what: the check's line.
@@ -1146,12 +1098,10 @@ class Scenario:
     def check(self, label, run, json_mode=False, known=None, volatile=()):
         """Checks a run against its expected file, or in an update takes it to write the file anew.
 
-        The run must also pass the rules no file can change: no trouble in the harness, no
-        hazard, an output made of its messages, its lock record's mode, times and inode number.
-        With --update, a file is taken only where nothing but a text differs; with
-        --update-all, wherever it differs. main() writes the files taken once every check has
-        passed. It is needed for every run the harness makes, but for those that only prepare
-        another, such as the lock before status. It is used by the scenarios and run_modes().
+        The rules no file can change, and what each update takes, are in docs/testing/harness.md;
+        main() writes the files taken, once every check has passed. It is needed for every run the
+        harness makes, but for those that only prepare another, such as the lock before status. It
+        is used by the scenarios and run_modes().
 
         Args:
             label: the check's name, which also names its file.
@@ -1212,10 +1162,8 @@ class Scenario:
     def waits(self, run, points):
         """Checks H4: egpuctl waits where the lock needs it to, long enough and not much longer.
 
-        After each point, egpuctl must wait at least as long as the lock needs there, and at
-        most H4_SLACK s longer. It is needed because a lock that waits too little can fail, and
-        one that waits much longer holds the computer up for nothing. It is used by the scenarios
-        with the lock's waits.
+        It is needed because a lock that waits too little can fail, and one that waits much longer
+        holds the computer up for nothing. It is used by the scenarios with the lock's waits.
 
         Args:
             run: egpuctl's Run.
@@ -1349,15 +1297,14 @@ def plan_of(args):
 def run_modes(s, build, args, modes=("terminal",), label="", prefix=()):
     """Runs egpuctl in each mode, each on a fresh system, and checks each run.
 
-    The modes are "terminal", "json" (--json) and "plan" (link --plan lock). It is needed so that
-    a scenario runs a command in each of its modes, and checks each run, with one call. It is used
-    by the scenarios of the lock and of prepare.
+    It is needed so that a scenario runs a command in each of its modes, and checks each run, with
+    one call. It is used by the scenarios of the lock and of prepare.
 
     Args:
         s: the Scenario.
         build: the build of the system.
         args: egpuctl's arguments.
-        modes: the modes.
+        modes: the modes, of those in MODE_NAMES.
         label: what the checks' names start with, or "".
         prefix: what goes before the command, as launch() takes it.
 
@@ -1393,11 +1340,9 @@ AS_USER = ("/usr/bin/unshare", "--map-user=1000", "--map-group=1000")
 
 @scenario("lock-reference", "the reference, link --lock 4, with --json and the plan; its waits (H4)")
 def _(s):
-    """Checks link --lock 4 on the reference, with --json and its plan, and its waits.
+    """Checks link --lock 4 on the reference, with --json and its plan, and its waits (H4).
 
-    egpuctl must wait after the retrain and after udev's settle as long as the lock needs (H4),
-    and take no longer than LOCK_TIME in all. It is needed because this is the run the user
-    makes every boot. It runs once, from main().
+    It is needed because this is the run the user makes every boot. It runs once, from main().
 
     Args:
         s: the Scenario.
@@ -1447,10 +1392,8 @@ def _(s):
 def odd_power(system):
     """Changes four devices' power/control, and two devices' power states.
 
-    The port's power/control is "on" already, the GPU's audio function has none, the switch's has
-    a control code in it, and the root port's is a folder. The root port is in D3hot, and the
-    switch has no power_state. It is needed for the warnings about the path's power management. It
-    is used as a change for reference() in that scenario.
+    It is needed for the warnings about the path's power management. It is used as a change for
+    reference() in that scenario.
 
     Args:
         system: the FakeSystem to change.
@@ -1601,8 +1544,8 @@ def _(s):
 def _(s):
     """Checks a lock whose driver undoes the lock and turns ASPM on.
 
-    Once the driver is loaded, egpuctl writes the lock again and turns ASPM off again. It is needed
-    because the lock must hold whatever the driver writes as it loads. It runs once, from main().
+    It is needed because the lock must hold whatever the driver writes as it loads. It runs once,
+    from main().
 
     Args:
         s: the Scenario.
@@ -1628,8 +1571,8 @@ def _(s):
 def _(s):
     """Checks a lock whose link goes down as the driver loads: it fails before step 4's writes.
 
-    egpuctl checks the target again once the driver is loaded (H1). It is needed because
-    nothing must be written to a link that is gone. It runs once, from main().
+    It is needed because nothing must be written to a link that is gone (H1). It runs once, from
+    main().
 
     Args:
         s: the Scenario.
@@ -1685,9 +1628,8 @@ def _(s):
 def _(s):
     """Checks a lock with the driver loaded already, which stops it.
 
-    Both blocks are in place, or one is missing, or the kernel log doesn't say when the driver
-    loaded. It is needed because the lock must never change the link under a loaded driver, and
-    must say why the driver loaded. It runs once, from main().
+    It is needed because the lock must never change the link under a loaded driver, and must say
+    why the driver loaded. It runs once, from main().
 
     Args:
         s: the Scenario.
@@ -1751,8 +1693,8 @@ def _(s):
 def _(s):
     """Checks a lock with L1 PM Substates on: their enable bits off, in Control 1.
 
-    The Capabilities register, which is read-only, keeps its value. It is needed because L1
-    substates on the path are a risk the lock removes. It runs once, from main().
+    It is needed because L1 substates on the path are a risk the lock removes. It runs once, from
+    main().
 
     Args:
         s: the Scenario.
@@ -1764,9 +1706,8 @@ def _(s):
 def _(s):
     """Checks a lock whose GPU audio function doesn't answer, and its plan.
 
-    egpuctl doesn't write a register that can't be read (H3). It is needed because a write puts back
-    the bits it doesn't change as they were read, and all ones, which this function reads as, is no
-    value to put back. It runs once, from main().
+    It is needed because a write puts back the bits it doesn't change as they were read, and all
+    ones, which this function reads as, is no value to put back (H3). It runs once, from main().
 
     Args:
         s: the Scenario.
@@ -1872,9 +1813,8 @@ def _(s):
 def _(s):
     """Checks a box that drops and comes back during the lock: egpuctl stops (H1).
 
-    The registers of a box that came back are as they start out, so its link isn't locked, and
-    loading the driver would be a hazard. It is needed because a driver on a link that isn't locked
-    is what resets the computer. It runs once, from main().
+    It is needed because a box that came back has a link that isn't locked, and the driver on such
+    a link is what resets the computer. It runs once, from main().
 
     Args:
         s: the Scenario.
@@ -1887,8 +1827,8 @@ def _(s):
 def _(s):
     """Checks a port whose writes the kernel refuses: egpuctl stops at the lock.
 
-    Loading the driver on the link that wasn't locked would be a hazard. It is needed because a
-    lock that wasn't written must never load the driver. It runs once, from main().
+    It is needed because a lock that wasn't written must never load the driver. It runs once, from
+    main().
 
     Args:
         s: the Scenario.
@@ -2057,9 +1997,8 @@ def _(s):
 def _(s):
     """Checks the command line: grammar errors and their exit codes, help and unknown commands.
 
-    egpuctl takes its arguments by a fixed grammar (S3), so a word too many fails. Its help
-    shows in the expected files by its name, as the cli test checks it. It is needed because a
-    mistyped command must change nothing. It runs once, from main().
+    Its help shows in the expected files by its name, as the cli test checks it. It is needed
+    because a mistyped command must change nothing (S3). It runs once, from main().
 
     Args:
         s: the Scenario.
@@ -2086,11 +2025,9 @@ def _(s):
 def main():
     """Runs the scenarios side by side, then prints their lines in order, and sums up.
 
-    The slow ones start first. Trouble in the harness itself fails the scenario it happens in,
-    not the rest. An expected file that no check has is then a failure, except with --update-all,
-    which removes it. Either update changes the files only once every check has passed, so that they
-    never hold half an update. It is needed because most of a scenario's time is egpuctl's waits,
-    so one after the other they would take far longer. It runs once, as the script starts.
+    Either update changes the files only once every check has passed, so that they never hold half
+    an update. It is needed because most of a scenario's time is egpuctl's waits, so one after the
+    other they would take far longer. It runs once, as the script starts.
     """
     results = {}
     lock = threading.Lock()
