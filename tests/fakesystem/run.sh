@@ -1,17 +1,14 @@
 #!/usr/bin/env bash
 # Runs a command on a fake system, in a user and mount namespace of its own.
 #
-# It runs COMMAND under unshare --map-root-user --mount, with the fake system at ROOT mounted
-# over the real paths: ROOT/run over /run, ROOT/sys over /sys, ROOT/proc/cmdline over
-# /proc/cmdline, ROOT/dev/kmsg over /dev/kmsg, the kernel log, the folders prepare and restore
-# change (ROOT/etc/modprobe.d, ROOT/etc/default and ROOT/boot) over the real ones, and each fake
-# program ROOT/usr/bin/NAME over /usr/bin/NAME (see fakesys.py). /dev/log leads to listener.py
-# instead of the journal, so every syslog() message lands in OUT, one JSON string per line. With
-# ROOT/hardware.json, hardware.py simulates the hardware, serving /sys/devices/pci0000:00 from the
-# start to the end of COMMAND. It is needed because egpuctl reads, writes and runs what is at the
-# real paths, and has no test hooks (S5): in the namespace those paths are the fakes, root's user
-# ID has none of root's power, and every fake is checked in place before COMMAND runs, so nothing
-# real is read, written or run. Every test that runs egpuctl runs it through this script.
+# It runs COMMAND under unshare --map-root-user --mount, with the fake system at ROOT mounted over
+# the real paths (docs/testing/fakesystem.md). /dev/log leads to listener.py instead of the journal,
+# so every syslog() message lands in OUT, one JSON string per line; with ROOT/hardware.json,
+# hardware.py simulates the hardware while COMMAND runs. It is needed because egpuctl reads, writes
+# and runs what is at the real paths, and has no test hooks (S5): in the namespace those paths are
+# the fakes, root's user ID has none of root's power, and every fake is checked in place before
+# COMMAND runs, so nothing real is read, written or run. Every test that runs egpuctl runs it
+# through this script.
 #
 # Usage: run.sh ROOT OUT COMMAND [ARGS...]
 #

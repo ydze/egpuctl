@@ -7,26 +7,8 @@ fake system has it. It is needed because the harness checks what egpuctl does to
 and a plain file keeps whatever is written to it, where a register keeps only some bits, and a
 retrain changes the link. run.sh starts it inside the test's namespace once the fakes are mounted,
 when the fake system has ROOT/hardware.json, the scenario (FakeSystem.simulate() in fakesys.py),
-and stops it once its command has ended.
-
-As the hardware would:
-  - A register keeps only the bits software may change. Retrain Link reads as 0; the L1 PM
-    Substates Capabilities register can't be written, nor Link Status, but for its two bandwidth
-    bits, which writing a 1 clears; power/control takes "on" or "auto".
-  - Retrain Link on a root or downstream port retrains its link: both ends then show the lowest
-    of the port's target speed and each end's highest speed. Or, as the scenario says, the
-    link stays at the speed it had (the hardware ignores the lock), keeps training, or goes
-    down for good, the GPU no longer answering.
-  - The kernel can refuse a device's writes: an I/O error.
-  - A box that drops off the bus and comes back has new sysfs folders, so new inode numbers,
-    and its devices' registers and power/control as they start out.
-  - When the NVIDIA driver loads (the fake modprobe says so), the driver may change registers or
-    retrain the link, and the link may go down. If the link isn't locked then, Link Control 2 of
-    the port or the GPU allowing autonomous speed changes, the computer would reset once
-    rendering starts: a hazard. The link is looked at again at the end, if the driver loaded.
-Each write, each call of a fake program (program.sh reports it) and each hardware event goes
-to /dev/log as a marker between the program's own messages: a datagram of \\x01 and a JSON
-object. So the test sees one timeline of what the program said, ran and wrote, in order.
+and stops it once its command has ended. What it does as the hardware would, what a hazard is, and
+what the timeline of a run holds are in docs/testing/simulator.md.
 
 The fakes talk to it through /sys/devices/pci0000:00/.egpuctl-hardware, the hub. What a fake
 writes to it, from opening it to closing it, is one message, with a NUL byte between its
@@ -218,9 +200,8 @@ AUTONOMOUS_SPEED_DISABLE = 0x0020
 def capabilities(data):
     """Finds the PCI Express and the L1 PM Substates capabilities, as libpci finds them.
 
-    It follows the capability list, then the extended one, stopping at a loop or the end of the
-    data. It is needed to know where a device's link registers are, and what a write to them
-    may change. It is used once for each device, as the simulator starts.
+    It is needed to know where a device's link registers are, and what a write to them may change.
+    It is used once for each device, as the simulator starts.
 
     Args:
         data: the device's configuration space, as its config file holds it.
@@ -453,9 +434,8 @@ def libc_call(name, *args):
 class Simulator:
     """The FUSE server that serves the devices, and the hardware behind them.
 
-    It answers the kernel's requests for MOUNT, keeps each device's registers and
-    power/control, does what the hardware does when they are written or the driver loads, and
-    sends each event to the timeline.
+    It answers the kernel's requests for MOUNT, does what the hardware does when a device is written
+    or the driver loads, and sends each event to the timeline.
 
     Attributes:
         root: the fake system's root.
@@ -836,10 +816,9 @@ class Simulator:
     def write_config(self, device, offset, data):
         """Writes a device's registers, and does what the hardware does then.
 
-        The write goes to the timeline with the value before, the value written and what reads
-        back; a device whose writes the kernel refuses gives an I/O error. A write of Retrain Link
-        retrains the link, and the scenario's events on writes follow. It is needed for every write
-        of a register egpuctl makes. It is used for each write of a config file.
+        The write goes to the timeline first; then a write of Retrain Link retrains the link, and
+        the scenario's events on writes follow. It is needed for every write of a register egpuctl
+        makes. It is used for each write of a config file.
 
         Args:
             device: the device.
@@ -874,8 +853,8 @@ class Simulator:
     def keep(self, device):
         """Writes what a device holds now to the fake system's files.
 
-        Its config file and its power/control. It is needed so that the test can compare every
-        file of the fake system after the run. It is used after each change to a device.
+        It is needed so that the test can compare every file of the fake system after the run. It is
+        used after each change to a device.
 
         Args:
             device: the device.
@@ -1101,9 +1080,7 @@ class Simulator:
     def serve(self):
         """Mounts the file system and serves it until SIGTERM, then reports and unmounts it.
 
-        At the end it marks a hazard for each device not locked if the driver loaded, and
-        writes ROOT/hardware.out.json: each device's inode number at the start and now. It is
-        needed for the whole of the test's command. It runs once, as the script starts.
+        It is needed for the whole of the test's command. It runs once, as the script starts.
         """
         os.makedirs(MOUNT, exist_ok=True)
         fuse = os.open("/dev/fuse", os.O_RDWR)

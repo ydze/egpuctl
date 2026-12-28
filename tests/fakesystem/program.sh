@@ -1,24 +1,16 @@
 # What every fake program does: it records its call, then runs the test's script for it.
 #
-# It records the call in ROOT/calls/N, N counting up from 0: the fake's name, the path it was
-# started as, its arguments, environment and folder, its open files, its blocked and ignored
-# signals, and its process, group and session IDs. Where the hardware simulator runs
-# (hardware.py), the call also goes into the timeline. Then it runs ROOT/programs/NAME.sh, the
-# test's script for it, if there is one. It is needed so that a test sees each program egpuctl
-# runs exactly as egpuctl started it, and decides what the program does, while no real one runs
-# (S4, R1). Each fake (FakeSystem.add_program() in fakesys.py) is a small script that run.sh
-# mounts over the real program; it sets fake_root and fake_name, then sources this file, so it
-# runs as each fake program starts, in the test's namespace.
+# It records the call in ROOT/calls/N, N counting up from 0, and in the simulator's timeline where
+# there is one, then runs ROOT/programs/NAME.sh, the test's script for it, if there is one; it
+# answers modprobe's --show-depends separately (docs/testing/fake-programs.md). It is needed so that
+# a test sees each program egpuctl runs exactly as egpuctl started it, and decides what the program
+# does, while no real one runs (S4, R1). Each fake (FakeSystem.add_program() in fakesys.py) sets
+# fake_root and fake_name, then sources this file, so it runs as each fake program starts, in the
+# test's namespace.
 #
 # The signals and open files recorded are those of bash itself, not of a program it starts, so they
 # are what the caller set up, apart from two changes bash makes as it starts: it ignores SIGQUIT,
-# and it never blocks SIGCHLD. Its own commands and its script's come from /usr/bin, whatever PATH
-# its caller has.
-#
-# modprobe's dry run, --show-depends, is answered separately: by the test's
-# ROOT/programs/modprobe-show-depends.sh if there is one, else by kmod.py, which works out what
-# kmod would print from the fake system's configuration. So a test's modprobe.sh sees only the
-# loads.
+# and it never blocks SIGCHLD.
 #
 # Exits with 0, unless the test's script or kmod.py exits otherwise, or with 125 if it can't record
 # the call.

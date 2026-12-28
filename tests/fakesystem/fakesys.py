@@ -7,20 +7,10 @@ that is tested reads, writes and runs what is at the real paths, so the tests pu
 and nothing real is read, written or run. Every test that runs egpuctl builds its systems with
 it, and so do the fuzz targets' seeds and fuzz_pcie.
 
-    system = FakeSystem(folder)       # the block file and the parameters, no PCI devices
-    reference(system, driver=False)      # the reference with the eGPU connected
+    system = FakeSystem(folder)        # the block file and the parameters, no PCI devices
+    reference(system, driver=False)    # the reference with the eGPU connected
 
-Each PCI device has a config file, its configuration space, which egpuctl reads through libpci
-(config_space(), register_at()). Each program in /usr/bin that egpuctl runs has a fake, which
-records its calls (calls()) and does what its test says (add_program()). /run holds the lock record
-and the clock record, where a test puts them. /etc/modprobe.d holds the block file and, where a
-test puts it, the softdep file; the driver 620's softdeps, where a test puts them, are in
-/usr/lib/modprobe.d and the module folder, under the fake system's root, where the fake modprobe's
---show-depends alone reads them (kmod.py). The other folders prepare and restore change are there
-too: /etc/default with the GRUB file, and /boot with the GRUB menu, which the fake update-grub and
-grub-mkconfig rebuild; snapshot() tells what is in them. /dev/kmsg is the kernel log
-(set_kernel_log()). hold_run_lock() takes egpuctl's run lock, as another egpuctl would hold it, and
-simulate() has hardware.py play the hardware's part in a run.
+What a fake system holds, and what a test can change in it, is in docs/testing/fakesystem.md.
 
 Author: Claude Code (Anthropic)
 Reviewer: Yuriy Dzera
@@ -99,10 +89,9 @@ SOFTDEP = (
     "softdep nvidia_uvm pre:\n"
 )
 
-# With the NVIDIA driver 620, nvidia has two softdeps on the user's computer (Nov 28, 2026), and
-# either makes modprobe skip nvidia's install line: the one in this file, nvidia-utils'
-# /usr/lib/modprobe.d/nvidia-utils.conf, and nvidia.ko's own, which depmod put in modules.softdep
-# (MODULE_SOFTDEP). The fake modprobe's --show-depends reads both (kmod.py); egpuctl reads neither.
+# nvidia-utils' /usr/lib/modprobe.d/nvidia-utils.conf, whose softdep makes modprobe skip nvidia's
+# install line, as MODULE_SOFTDEP does (docs/hardware/driver-block.md). The fake modprobe's
+# --show-depends reads both (kmod.py); egpuctl reads neither.
 NVIDIA_UTILS_CONF = (
     "# Blacklist nouveau and nova\n"
     "blacklist nouveau\n"
@@ -117,7 +106,7 @@ NVIDIA_UTILS_CONF = (
     "options nvidia NVreg_TemporaryFilePath=/var/tmp\n"
 )
 
-# nvidia.ko's own softdep, in modules.softdep (see NVIDIA_UTILS_CONF).
+# nvidia.ko's own softdep with the driver 620, which depmod put in modules.softdep.
 MODULE_SOFTDEP = "softdep nvidia pre: ecdh_generic ecdsa_generic hmac x509_key_parser drbg jitterentropy_rng ghash_ce aesni_intel aes gcm ctr ghash\n"
 
 # Where /dev/log leads on the user's computer, into /run: run.sh mounts the test's journal socket
@@ -139,10 +128,8 @@ DRIVER_LOADED_AT = 9.512345
 def kernel_log(*records):
     """Makes a kernel log, as /dev/kmsg gives it.
 
-    Each record is a line with its number, from 0, and its time, at priority 6 (info), then its
-    dictionary lines, each with a space before it. It is needed so that the tests can give egpuctl
-    the kernel log it reads the driver's load time from. It is used for every fake system's log,
-    and by the tests that need another one.
+    It is needed so that the tests can give egpuctl the kernel log it reads the driver's load time
+    from. It is used for every fake system's log, and by the tests that need another one.
 
     Args:
         *records: each a tuple (seconds after boot, message), or with a third member, a list
@@ -171,10 +158,8 @@ BOOT_LOG = (
 def grub_file(params=True):
     """Makes /etc/default/grub as Manjaro writes it, in part, with or without the parameters.
 
-    The parameters go where prepare puts them: at the start of GRUB_CMDLINE_LINUX_DEFAULT, in line
-    6, which the reference has in single quotes. It is needed so that prepare and restore edit a
-    GRUB file like the reference's. It is used for every fake system, and by the tests of prepare
-    and restore.
+    It is needed so that prepare and restore edit a GRUB file like the reference's. It is used for
+    every fake system, and by the tests of prepare and restore.
 
     Args:
         params: whether the parameters are there.
@@ -253,10 +238,9 @@ def lines(data):
 def menu(grub):
     """Makes the menu the fake update-grub builds from a GRUB file.
 
-    MENU_HEADER, then the file's lines that start with GRUB_CMDLINE_LINUX, each with its line
-    break, as GRUB_REBUILD's grep gives them. It is needed so that a test knows what the menu
-    must hold after a rebuild. It is used for every fake system's menu, and by the tests of
-    prepare and restore.
+    It is what GRUB_REBUILD writes, byte for byte. It is needed so that a test knows what the menu
+    must hold after a rebuild. It is used for every fake system's menu, and by the tests of prepare
+    and restore.
 
     Args:
         grub: the bytes or text of /etc/default/grub.
@@ -432,10 +416,9 @@ class Config:
 def config_space(vendor, device, class_, pcie=None, exp_at=EXP_AT, l1pm_at=L1PM_AT):
     """Makes a device's configuration space: the header, and a PCI Express device's capabilities.
 
-    A PCI Express device has power management, MSI and PCI Express capabilities, then AER and, if
-    it has one, L1 PM Substates, each pointing to the next. It is needed so that egpuctl reads a
-    device's registers as libpci finds them. It is used for each device added, each time
-    set_pcie() changes one, and by the tests that lay out a configuration space of their own.
+    It is needed so that egpuctl reads a device's registers as libpci finds them. It is used for
+    each device added, each time set_pcie() changes one, and by the tests that lay out a
+    configuration space of their own.
 
     Args:
         vendor: its vendor ID.
@@ -480,10 +463,8 @@ def config_space(vendor, device, class_, pcie=None, exp_at=EXP_AT, l1pm_at=L1PM_
 def register_at(data, name):
     """Finds a register given in setpci's notation, such as "CAP_EXP+30.w", in a config space.
 
-    It follows the capability lists as the PCI and PCI Express specifications lay them out,
-    stopping at a loop or the end of the data. It is needed so that a test can tell what a write
-    must leave in a config file, without egpuctl's own reading of it. It is used by the tests
-    that check writes.
+    It is needed so that a test can tell what a write must leave in a config file, without
+    egpuctl's own reading of it. It is used by the tests that check writes.
 
     Args:
         data: the configuration space, as bytes.
@@ -689,10 +670,9 @@ def unlock_record(**changes):
 class FakeSystem:
     """A fake system in a folder, with the block file and the parameters, without PCI devices.
 
-    It starts with the kernel's command line, lockdown off, a few records of a boot in the kernel
-    log, the block file, the GRUB file and its menu, the folders prepare and restore change, and a
-    fake for each program egpuctl runs. A test then adds what it needs, devices (add_device(),
-    reference()), files, records and the fakes' scripts, and runs a program on it through run.sh.
+    What else it starts with is in docs/testing/fakesystem.md. A test then adds what it needs,
+    devices (add_device(), reference()), files, records and the fakes' scripts, and runs a program
+    on it through run.sh.
 
     Attributes:
         root: the fake system's root, an absolute path.
@@ -1091,9 +1071,8 @@ class FakeSystem:
     def add_device(self, address, parent, vendor, device, class_, driver=None, power_state="D0", control="auto", pcie=None, config=None):
         """Adds a PCI device, below a port or on the host bridge.
 
-        Its folder under /sys/devices, its link in /sys/bus/pci/devices, its attributes, its
-        config file, and its driver link if it has a driver. It is needed for every device of a
-        test's system. It is used by reference(), and by the tests that build systems of their own.
+        It is needed for every device of a test's system. It is used by reference(), and by the
+        tests that build systems of their own.
 
         Args:
             address: its PCI address.
@@ -1237,32 +1216,25 @@ BRIDGE, VGA, DISPLAY, AUDIO, USB = 0x060400, 0x030000, 0x038000, 0x040300, 0x0c0
 # Their vendor IDs, but for the iGPU's, 0x1002, which is AMD's too.
 AMD, INTEL, NVIDIA = 0x1022, 0x8086, 0x10de
 
-# The reference's eGPU path (sysfs on the user's computer, 2026-11-22): root port 00:01.1, the
-# box's switch with its upstream port 01:00.0 and downstream port 02:00.0, the GPU 03:00.0 and
-# its audio function 03:00.1.
+# The reference's eGPU path (docs/hardware/egpu-readings.md): the GPU and its audio function, the
+# box's downstream port above them, its upstream port, and the root port it hangs on.
 GPU, GPU_AUDIO, PORT, SWITCH, ROOT_PORT = ("0000:03:00.0", "0000:03:00.1", "0000:02:00.0", "0000:01:00.0", "0000:00:01.1")
 
-# Its links, as the user's computer logged them on Nov 22:
-#   GPU link now: 16GT/s (Gen4) x4   (GPU max 32GT/s (Gen5), port max 16GT/s (Gen4))
-#   0000:02:00.0: target 16GT/s (Gen4), autonomous speed changes on; ASPM off; no L1 substates
-#   0000:03:00.0: target 32GT/s (Gen5), autonomous speed changes on; ASPM off; no L1 substates
-#   link 0000:00:01.1 -> 0000:01:00.0: port ASPM off, device ASPM off, no L1 substates
-# and after the lock, "target 16GT/s (Gen4), autonomous speed changes OFF" on both. So ASPM is
-# off, and no device on the path has L1 PM Substates. Assumed: the widths the devices could
-# do, and the link from the root port to the box, a PCIe tunnel through USB4, which TUNNEL is.
+# The link from the root port to the box, a PCIe tunnel through USB4, as assumed
+# (docs/hardware/egpu-readings.md).
 TUNNEL = dict(max_speed=1, max_width=1, speed=1, width=1, target=1)
 
-# The link of the GPU and of its audio function: Gen5 at most, Gen4 x4 now.
+# The link of the GPU and of its audio function: Gen5 at most, Gen4 x4 now; the width it could do
+# is assumed.
 GPU_LINK = dict(max_speed=5, max_width=8, speed=4, width=4)
 
 
 def reference(system, box=True, driver=False, clx=False, locked=False):
     """Adds the reference's devices to a fake system, and the eGPU's box if it is connected.
 
-    The root port the box hangs on, the internal bridge with the Radeon iGPU and the USB
-    controller, the thunderbolt module; with the box, its switch and four downstream ports, the
-    GPU and its audio function. It is needed for every test that runs on the reference. It is
-    used by the tests, the harness and the fuzz targets' seeds.
+    They are as docs/hardware/egpu-readings.md has them, with the internal bridge, the iGPU and the
+    USB controller beside them, and the thunderbolt module. It is needed for every test that runs
+    on the reference. It is used by the tests, the harness and the fuzz targets' seeds.
 
     Args:
         system: the fake system, a FakeSystem.

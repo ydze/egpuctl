@@ -1,39 +1,13 @@
 """The fake modprobe's answer to "modprobe --show-depends MODULE", kmod's dry run.
 
 It works out what kmod 34 prints for MODULE on the fake system at ROOT, from the fake system's
-configuration, by kmod's own rules, and prints it; it loads nothing and changes nothing. It is
-needed because status and the lock ask modprobe whether a load would get past the driver's
-block (the block's check, docs/commands/block-check.md), and the answer depends on every file
-of modprobe's configuration: the softdep file that prepare writes changes it, and so do the
-driver 620's softdeps. program.sh runs it for the fake modprobe's --show-depends, unless the
-test has a script of its own for it (fakesys.FakeSystem.set_show_depends()).
-
-kmod's rules, from its libkmod-config.c and libkmod-module.c (kmod 34.2 and 34.3, the same in
-both):
-
-- The configuration: the files whose names end in .conf in /etc/modprobe.d, /run/modprobe.d,
-  /usr/local/lib/modprobe.d, /usr/lib/modprobe.d and /lib/modprobe.d, and modules.softdep in the
-  module folder, in one list sorted by file name (strcmp), the first of two with the same name
-  kept (conf_files_insert_sorted()). Here each is the fake system's, under ROOT, and the module
-  folder is ROOT/usr/lib/modules/KERNEL.
-- Its install, softdep and options lines. A line that starts with '#' is a comment, and one that
-  ends with a backslash goes on in the next. A module's name reads '-' as '_' (underscores()).
-- A module's install command: the first install line that matches it (fnmatch). Its options:
-  those of every options line that matches it, in order, then a space (module_options_concat()).
-- Its softdeps: the first softdep line that matches it, and only that one. If that line names a
-  module, pre or post, modprobe skips the module's install line and loads it from its file
-  (ignorecmd), however many install lines it has.
-- The list: each of the module's dependencies with its softdeps, then the module with its own:
-  its pre softdeps, itself, its post softdeps. A softdep is a module of its own, visited once
-  (__kmod_module_get_probe_list(), __kmod_module_fill_softdep()).
-- Each module in the list as print_action() prints it: "install COMMAND OPTIONS" where it runs
-  the install command, else "insmod PATH OPTIONS", or "builtin NAME" for one built into the
-  kernel.
-
-The modules are the user's computer's on kernel 7.4.0-rc2 with the NVIDIA driver 620 (MODULES),
-their files and dependencies as modprobe --show-depends printed them there on Nov 28, 2026, with
-nvidia.ko's own softdep in modules.softdep. The test fakesys (check_fakesys.py) compares the
-model with what modprobe printed there.
+configuration, by the rules of kmod's libkmod-config.c and libkmod-module.c, the same in 34.2 and
+34.3; it loads nothing and changes nothing. It is needed because status and the lock ask modprobe
+whether a load would get past the driver's block (docs/commands/block-check.md), and the answer
+depends on every file of modprobe's configuration, the softdep file that prepare writes among them.
+program.sh runs it for the fake modprobe's --show-depends, unless the test has a script of its own
+for it (fakesys.FakeSystem.set_show_depends()); the test fakesys compares it with what modprobe
+printed on the user's computer (docs/testing/parts.md).
 
 Usage: kmod.py ROOT [MODULE]
 
@@ -93,7 +67,7 @@ ALIASES = {"aes": ("aesni_intel", "padlock_aes"), "ghash": (), "ghash_ce": ()}
 
 
 def underscores(name):
-    """Gives a module's name as kmod reads it, with '_' for each '-'.
+    """Gives a module's name as kmod's underscores() reads it, with '_' for each '-'.
 
     It is needed because kmod matches nvidia-drm and nvidia_drm alike, in a command line and in
     a configuration line. It is used on every module name read.
@@ -110,9 +84,9 @@ def underscores(name):
 def config_files(root):
     """Lists every file of the configuration, in the order kmod reads them.
 
-    The .conf files of FOLDERS and modules.softdep, sorted by name, the first of two with the
-    same name kept; a link is followed, as kmod's stat() follows it. It is needed because kmod
-    takes a module's first softdep line and first install line, so the order decides what it
+    They are the .conf files of FOLDERS and modules.softdep in one list, sorted by name (strcmp),
+    the first of two with the same name kept (conf_files_insert_sorted()). It is needed because
+    kmod takes a module's first softdep line and first install line, so the order decides what it
     does. It is used once for each --show-depends.
 
     Args:
@@ -221,8 +195,8 @@ class Config:
     def options_of(self, module):
         """Gives a module's options: those of every options line that matches it, in order.
 
-        It is needed because print_action() prints them after the module's file or command. It
-        is used for each module in the list.
+        They are as module_options_concat() joins them. It is needed because print_action() prints
+        them after the module's file or command. It is used for each module in the list.
 
         Args:
             module: the module's name.
@@ -322,9 +296,9 @@ class Probe:
     def fill_softdep(self, module):
         """Adds a module to the list, with its pre softdeps before it and its post ones after.
 
-        __kmod_module_fill_softdep(); a module with softdeps has its install line skipped. It
-        is needed because modprobe loads a module's softdeps around it. It runs for each module
-        probe_list() visits and each of its dependencies.
+        __kmod_module_fill_softdep(): a module with softdeps is loaded from its file, however many
+        install lines it has (ignorecmd). It is needed because modprobe loads a module's softdeps
+        around it. It runs for each module probe_list() visits and each of its dependencies.
 
         Args:
             module: the module's name.

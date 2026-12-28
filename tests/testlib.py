@@ -1,11 +1,10 @@
 """What the Python checks share: running a program on the fake system, and reporting each check.
 
-It runs a command on a fake system through run.sh and gives back its exit code, its output,
-what it sent to the journal and the programs it called; it compares them with what a check
-expects, and prints each check as "ok" or "FAIL", then a last line that sums up. A script with
-many runs can have them go on side by side, and its lines still come out in the script's order.
-It is needed so that every check runs and reports the same way, and none writes to the real journal
-or runs a real system program. Every tests/check_*.py script imports it.
+It runs a command on a fake system through run.sh, compares what it did with what a check expects,
+and prints each check as "ok" or "FAIL", then a last line that sums up; a script with many runs can
+have them go on side by side (docs/testing/parallel.md). It is needed so that every check runs and
+reports the same way, and none writes to the real journal or runs a real system program. Every
+tests/check_*.py script imports it.
 
 The journal is given as "TAG FACILITY.SEVERITY TEXT" strings, such as "egpuctl user.err FAIL:
 ...", and each program called as a tuple (name, arguments), such as ("journalctl", ["--sync"]).
@@ -97,11 +96,10 @@ def heading(what):
 def side_by_side(name, function, *args):
     """Starts a run of a program, and its checks, while the script goes on.
 
-    The function runs in a thread, so it must build a fake system of its own, and what it reads
-    must not change once it is started: a function made in a loop takes the loop's variables as
-    defaults of its arguments. An error in it is a check that failed, so none goes unseen. It is
-    needed because most of a run's time goes to waits and to starting programs, so many runs one
-    after another take far longer. It is used by the scripts with the most runs.
+    The function runs later, in a thread, so it must build a fake system of its own, and what it
+    reads must not change once it is started (docs/testing/parallel.md). An error in it is a check
+    that failed. It is needed because many runs one after another take far longer. It is used by the
+    scripts with the most runs.
 
     Args:
         name: the run's name, for an error in the function itself.
@@ -209,9 +207,8 @@ def run(command, root=None, stdout=subprocess.PIPE):
 
     The calls recorded before are forgotten first, so those given back are the command's own. A
     journal that isn't there, or a message that isn't syslog's, shows as a line of its own in the
-    journal, so the check fails on it. It is needed so that the checks start run.sh in one way; the
-    harness, which reads the simulator's timeline too, and the hardening check start it themselves.
-    It is used by check() and by the checks that compare more than it does.
+    journal, so the check fails on it. It is needed so that the checks start run.sh in one way. It
+    is used by check() and by the checks that compare more than it does.
 
     Args:
         command: the command and its arguments.
@@ -250,9 +247,8 @@ def run(command, root=None, stdout=subprocess.PIPE):
 def check(name, command, rc, out=b"", err=b"", journal=(), root=None, calls=None):
     """Runs a command and checks exactly its exit code, stdout, stderr and journal.
 
-    It checks the programs the command called too, unless calls is None. Each part that differs
-    is shown, what was got and what was wanted. It is needed for the checks that know every byte
-    a run must give. It is used by most of the checks.
+    It checks the programs the command called too, unless calls is None. It is needed for the
+    checks that know every byte a run must give. It is used by most of the checks.
 
     Args:
         name: the check, as one line.

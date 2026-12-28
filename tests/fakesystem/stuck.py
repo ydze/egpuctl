@@ -1,23 +1,17 @@
 """A program stuck in the kernel, where no signal reaches it, as modprobe is when a driver hangs.
 
-It mounts a FUSE file system on FOLDER and serves it from a process of its own, in a session of
-its own, so the signals egpuctl sends to the program's process group don't reach the server.
-The server answers the kernel's first request, INIT, then takes the next one, this program's
-look-up of a file, and never answers it. The kernel waits for that answer: at first in a way
-any signal ends, but once a signal has come, in a way none ends, so SIGKILL waits too. When the
-program's parent, program_driver in egpuctl's place, has gone (or after 60 s, before the kernel
-would report a hung task at 120 s), the server exits. That aborts the file system, and the program
-dies of the SIGKILL that waited. It is needed to check that egpuctl abandons a program it can't
-end, and goes on (R1). A fake program execs it in the test programs (check_programs.py), on the
-fake system only, as root of the test's user namespace.
-
-It never loads the fuse module: without FUSE in /proc/filesystems it exits at once.
+It waits for a FUSE file system on FOLDER to look up a file, which the server, a process of its
+own, never answers (docs/testing/fake-programs.md). The kernel waits for that answer at first in a
+way any signal ends, but once a signal has come, in a way none ends, so SIGKILL waits too, until the
+server exits: that aborts the file system, and the program dies. It is needed to check that egpuctl
+abandons a program it can't end, and goes on (R1). A fake program execs it in the test programs
+(check_programs.py), on the fake system only, as root of the test's user namespace.
 
 Usage: stuck.py FOLDER
 
-Exits with 3 without FUSE, and with 4 if the mount fails. Otherwise the SIGKILL ends it; if none
-came before the server went, the look-up fails, and Python exits with 1. It would exit with 5 only
-if the look-up found the file, which the server never says.
+Exits with 3 without FUSE, as it never loads the module, and with 4 if the mount fails. Otherwise
+the SIGKILL ends it; if none came before the server went, the look-up fails, and Python exits with
+1. It would exit with 5 only if the look-up found the file, which the server never says.
 
 Author: Claude Code (Anthropic)
 Reviewer: Yuriy Dzera
@@ -104,6 +98,7 @@ def main():
         sys.exit(4)
     if os.fork() == 0:
         try:
+            # Out of the program's process group, which gets the signals egpuctl sends
             os.setsid()
             serve(device, parent)
         finally:

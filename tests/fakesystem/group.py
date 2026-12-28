@@ -6,9 +6,6 @@ signal to that group (hardware.py), so egpuctl and the program it waits for both
 they would on a terminal. The harness starts egpuctl through it, in the test's namespace
 (check_harness.py).
 
-Python ignores SIGPIPE and SIGXFSZ, and an ignored signal stays ignored across exec, so both are
-set back to their defaults first.
-
 Usage: group.py PIDFILE COMMAND [ARGS...]
 
 COMMAND is a path, run without a search of PATH. It replaces this script, so its exit code is
@@ -21,6 +18,7 @@ import os
 import signal
 import sys
 
+# Python ignores both, and an ignored signal stays ignored across exec.
 for number in (signal.SIGPIPE, signal.SIGXFSZ):
     signal.signal(number, signal.SIG_DFL)
 os.setpgid(0, 0)

@@ -6,9 +6,6 @@ datagram. It is needed so that a test sees exactly what a program sent to the jo
 real journal gets nothing. run.sh starts it before anything else in the namespace and stops it
 once its command has ended.
 
-The socket is bound through a relative path, as a socket's path may have at most 108 bytes, and
-DIR can be longer.
-
 Usage: listener.py DIR OUT
        listener.py --stop DIR
 
@@ -30,7 +27,8 @@ def main():
     """Receives the messages, or sends the stop datagram, as the command line says.
 
     The messages are kept as sent, bytes that aren't UTF-8 among them, and each is flushed to
-    OUT at once. It is needed so that the test reads every message in order, however its
+    OUT at once. The socket goes by a relative path, as a socket's path may have at most 108 bytes,
+    and DIR can be longer. It is needed so that the test reads every message in order, however its
     program ends. It runs once, as the script starts.
     """
     if sys.argv[1] == "--stop":
