@@ -1,21 +1,10 @@
 """Checks egpuctl link --unlock on fake systems, and its plan, link --plan unlock.
 
---unlock puts Link Control 2 of the port and the GPU back at the PCIe defaults: under the lock's
-mask, 002f, the target at each device's own Max Link Speed, and hardware autonomous speed changes
-allowed. It runs on fake systems, on the terminal and with --json, and stdout, stderr, the
-journal and the programs called are compared byte for byte. Afterwards every file of the fake
-system must be as it was, except for the run lock, the two config files where the unlock wrote
-them, and the lock record in /run/egpuctl, whose members are compared too. It is needed because
-the unlock writes the link's registers as root, where a write at the wrong moment resets the
-computer, so it must refuse whenever the driver could be at work, write both ends or neither, and
-change nothing when a check fails. It runs as CTest's test unlock, in every build.
-
-The scenarios: the preflight; the checks, which change nothing: a driver at work on the GPU, the
-eGPU, the port, the Max Link Speeds; the unlock on the reference: locked, not locked, with its link
-below full speed, and over a lock's record; its plan; writes that fail, both ends or neither; the
-target checked again after the sync (H1); Ctrl+C and termination signals held from before that
-sync to the end (R3); the run lock (H7), which a plan doesn't take; and a lock record that can't
-be written.
+It runs the unlock and its plan on the reference in many states, and compares all they did byte for
+byte with what they must do (docs/testing/unlock.md). It is needed because the unlock writes the
+link's registers as root, where a write at the wrong moment resets the computer, so it must refuse
+whenever the driver could be at work, write both ends or neither, and change nothing when a check
+fails. It runs as CTest's test unlock, in every build.
 
 Usage: check_unlock.py EGPUCTL
 
@@ -348,9 +337,8 @@ def register(system, device, name):
 def unlocked_value(system, device):
     """Gives Link Control 2 of a device as the unlock leaves it.
 
-    Under the lock's mask, the target is the device's own Max Link Speed, and autonomous speed
-    changes are allowed; the other bits stay. It is needed for the values the unlock must show,
-    write and record. It is used for the port and the GPU of every unlock, and of every plan.
+    The rule is in docs/commands/unlock.md. It is needed for the values the unlock must show, write
+    and record. It is used for the port and the GPU of every unlock, and of every plan.
 
     Args:
         system: the FakeSystem.
@@ -639,9 +627,8 @@ def everything(system):
 def lock_files(system):
     """Gives the run lock's files as egpuctl leaves them, in everything()'s form.
 
-    They are its folder, which all can read and only root can write, and the lock file in it,
-    empty and open to root alone. It is needed because the unlock takes the run lock, and leaves
-    its file (H7). It is used for every run that takes it.
+    It is needed because the unlock takes the run lock, and leaves its file (H7). It is used for
+    every run that takes it.
 
     Args:
         system: the FakeSystem.
@@ -683,11 +670,10 @@ def unlocked_files(system, path=REFERENCE):
 def record_state(got, want, started, ended):
     """Gives the state the lock record's file must be in, in everything()'s form.
 
-    It must be a regular file that all can read and only root can write. It holds one line, with
-    the members in egpuctl's order. The time and the uptime are the file's own where they lie
-    between the run's start and its end; one that doesn't is -1 here, so the state given doesn't
-    match the file's. It is needed because those two differ from run to run, while every other
-    byte is known. It is used after every run that writes the record.
+    Its time and uptime are the file's own where they lie between the run's start and its end; one
+    that doesn't is -1 here, so the state given doesn't match the file's. It is needed because those
+    two differ from run to run, while every other byte is known. It is used after every run that
+    writes the record.
 
     Args:
         got: the file's state after the run, as everything() gives it, or None.
@@ -753,10 +739,9 @@ scenarios = 0
 def scenario(name, build, events, calls=(), fails=None, done=None, record=None, locks=None, args=(), prefix=(), changes=None, plan=False, outputs=(False, True)):
     """Runs egpuctl link --unlock, or link --plan unlock, on fake systems, and checks what it did.
 
-    It runs on the terminal and with --json, each on a fresh system; checks its output, journal
-    and calls; and afterwards every file must be as it was, except for the run lock, the lock
-    record and the changes given. It is needed so that every case is checked alike, in both
-    modes. It is used for every case.
+    It runs on the terminal and with --json, each on a fresh system; what is compared is in
+    docs/testing/unlock.md. It is needed so that every case is checked alike, in both modes. It is
+    used for every case.
 
     Args:
         name: the check, as one line.

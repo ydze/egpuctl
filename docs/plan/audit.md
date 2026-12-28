@@ -29,7 +29,7 @@ Batch 4 is the model for how deep the cuts go, as the user agreed: every block k
 | 7 | `args.*`, `main.c`, `exit_codes.h`, `status.*`, `blocks.*`, `files.*`, `grub.*`, `host.*`, `program.*` | 166 | Yes |
 | 8 | The unit tests and fuzz targets of batch 7, and the rest of `tests/unit/` and `tests/fuzz/` | 188 | Yes |
 | 9 | `tests/fakesystem/`, `tests/testlib.py` | 151 | Yes |
-| 10 | `check_lock.py`, `check_unlock.py` | 176 | |
+| 10 | `check_lock.py`, `check_unlock.py` | 176 | Yes |
 | 11 | `check_harness.py`, `check_status.py`, `check_clock.py` | 179 | |
 | 12 | The other checks in `tests/` | 182 | |
 | 13 | `tools/`, `packaging/`, the CMake files, the settings files | 157 | |
