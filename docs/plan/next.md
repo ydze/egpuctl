@@ -7,6 +7,7 @@ A step leaves this file once it is done, as git holds its account: a development
 
 1. The audit (`.claude/skills/audit/SKILL.md`), in three parts; each reads every file, samples none, and its notes say which files it covered:
     1. Practices: terminology, assumptions that hold on one machine alone, structure.
+        - For structure: the functions of `sysfs.c` read any small file, those of /proc and the records too, so what they and the file are called is decided there.
     2. Linters: they need packages the user installs and a Python venv in /tmp, so it starts only with the user's OK.
     3. Correctness, against the requirements (`docs/requirements/`).
 

@@ -80,4 +80,6 @@ Each part of the brief enters a session's context at its own time, so a fact goe
 | host | any machine egpuctl runs on | laptop |
 | reference | the user's computer as the tests and the fakes model it, such as the reference scenario | this laptop |
 
+Not chosen: other words for the plan of the work and for a step of it, beside a command's plan and the lock's steps, as the sentence tells which is meant.
+
 Short names for the commands: the lock (`link --lock`), the unlock (`link --unlock`), prepare (`system --prepare`), restore (`system --restore`) and clock (`clock --lock` or `clock --unlock`); a run is one of them, from start to end.
