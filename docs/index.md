@@ -28,6 +28,7 @@ The brief replaces the planning conversations of Oct–Nov 2026 and the original
 | `docs/plan/audit.md` | The audit's item in progress: what it looks for, its batches and which are done | When a batch of the audit starts or ends |
 | `docs/plan/audit-01.md` | The clashes of names found in the printed texts, W1 to W15, each with the name to keep | When a batch of the terminology item is read, or its clashes are decided |
 | `docs/plan/audit-02.md` | The clashes of names found in the brief's first half and the README, W16 to W31, each with the name to keep | When a batch of the terminology item is read, or its clashes are decided |
+| `docs/plan/audit-03.md` | The clashes of names found in the brief's second half, W32 to W43, each with the name to keep | When a batch of the terminology item is read, or its clashes are decided |
 | `docs/plan/tray-steps.md` | The tray's draft step list | At the tray's go-ahead |
 | `docs/plan/rollout.md` | The four rollout gates and their state; what to do when something goes wrong | When a gate comes up, or something goes wrong |
 | `docs/build/layout.md` | The repository's folders and files, `tests/` and `tools/` among them, the build folder, and what comes with the tray | When a step adds, moves or removes a folder, a tool, a settings file or a part of the fake system; for a test, only where a search finds the test's name in it |
