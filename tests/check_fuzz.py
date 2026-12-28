@@ -1,13 +1,10 @@
 """Runs every fuzz target (fuzz/fuzz_*.c), in either build, and checks that it finds nothing.
 
-In the test build, every target, built with fuzz/replay.c, runs on its seeds (fuzz/seeds.py),
-then on a fixed series of inputs made from them; with --libfuzzer, every target, built with
-libFuzzer, runs for a given time on inputs libFuzzer makes. All the targets run side by side, and
-fuzz_pcie on a fake system with one device (fuzz/fake_device.py). Each must find nothing: exit 0,
-and in the test build nothing on stderr. It is needed because egpuctl parses its command line
-and what the kernel, other programs and files give it, as root, and the fuzz targets feed those
-parsers what a review would not think of (C5). It runs as CTest's test fuzz, in every build but
-the fuzz preset's, and with --libfuzzer from tools/fuzz.sh, on the fuzz preset's build.
+In the test build, the targets run on a fixed series of inputs, and with --libfuzzer for a given
+time on inputs libFuzzer makes (docs/testing/fuzzing.md). It is needed because egpuctl parses its
+command line and what the kernel, other programs and files give it, as root, and the fuzz targets
+feed those parsers what a review would not think of (C5). It runs as CTest's test fuzz, in every
+build but the fuzz preset's, and with --libfuzzer from tools/fuzz.sh, on the fuzz preset's build.
 
 Usage: check_fuzz.py FUZZ_DIR
        check_fuzz.py --libfuzzer SECONDS FUZZ_DIR WORK LOGS
@@ -81,9 +78,8 @@ def command(fuzz_dir, name, *args):
 def replay(fuzz_dir):
     """Runs every target built with replay.c on its seeds and on inputs made from them.
 
-    The seeds go to a scratch folder; every target then runs side by side, and must exit with 0,
-    print nothing on stderr and say "no failure". It is needed so that CTest runs every target,
-    in every build it tests, on the same inputs each time. It runs as the test fuzz.
+    It is needed so that CTest runs every target, in every build it tests, on the same inputs each
+    time. It runs as the test fuzz.
 
     Args:
         fuzz_dir: the folder the targets were built in.
@@ -114,10 +110,8 @@ def replay(fuzz_dir):
 def libfuzzer(seconds, fuzz_dir, work, logs):
     """Runs every target built with libFuzzer for a time, side by side, and checks each.
 
-    Each target starts from its seeds and its corpus, adds the inputs it finds to the corpus, and
-    leaves an input it fails on in WORK/crashes; it must exit with 0, and leave no new input
-    there. It is needed so that the fuzzing tools/fuzz.sh does runs every target with the
-    settings each needs, and sums up what each did. It runs from tools/fuzz.sh.
+    It is needed so that the fuzzing tools/fuzz.sh does runs every target with the settings each
+    needs, and sums up what each did. It runs from tools/fuzz.sh.
 
     Args:
         seconds: how long each target runs.

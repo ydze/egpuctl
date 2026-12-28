@@ -1,28 +1,11 @@
 """Checks the built egpuctl for the hardening every build of it must have (S1, S2, S4, S5, S7).
 
 It reads the program with file and readelf, and the build's compile_commands.json, then runs it
-on a fake system in two time zones. It is needed because the program runs as root, and the one
-the package ships must keep every protection the requirements ask for, whatever the compiler or
-the build's settings do; a review of the sources can't see what the build made. It runs as CTest's
-test hardening, in every build, the package's own among them, and once more through
-check_package.py, on the program in the package.
-
-S7: a PIE executable, full RELRO (BIND_NOW and a GNU_RELRO segment), a stack that isn't
-executable, and stack protection: every source compiled with -fstack-protector-strong, and the
-program calling __stack_chk_fail, the canary check. And no text relocations, which PIE code
-never needs.
-
-S1 and S2: its libraries come only from the system's folders, which only root can write: no RPATH
-or RUNPATH, which could point the loader elsewhere. It needs libc and libpci alone, and in the
-sanitize build the sanitizers' runtimes too.
-
-S2 and S5: the program imports nothing that reads the environment (getenv, secure_getenv,
-environ), so no build has a hidden input or a test hook; the tests mount their fakes over the
-real paths instead. And it calls clearenv() before anything else, so no library reads it either:
-TZ=UTC-14 in its environment doesn't move the time glibc's syslog() writes into the journal.
-
-S4: the program starts other programs only through pidfd_spawn(), by absolute path, and imports
-nothing that runs a shell (system, popen), searches PATH (execvp, posix_spawnp ...) or forks.
+on a fake system in two time zones (docs/testing/hardening.md). It is needed because the program
+runs as root, and the one the package ships must keep every protection the requirements ask for,
+whatever the compiler or the build's settings do; a review of the sources can't see what the build
+made. It runs as CTest's test hardening, in every build, the package's own among them, and once
+more through check_package.py, on the program in the package.
 
 Usage: check_hardening.py EGPUCTL COMPILE_COMMANDS
 

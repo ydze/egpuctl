@@ -1,12 +1,10 @@
 """Checks finding the eGPU (egpu.c) on fake systems: the GPU, its port, its functions, its path.
 
-It builds fake systems: the reference with and without the box, other devices in the way, several
-GPUs, other ways to connect a GPU, and odd sysfs entries. On each, egpu_driver prints what it found
-(the GPU, the port above it, its functions and the PCI path), or stops with egpu_fail()'s message,
-which is checked on the terminal, as JSON and in the journal, with the journal's sync. It is needed
-because link, clock and status all find the eGPU this way, and if egpuctl took another device for
-it, it would lock that device's link; egpu.h says what counts as the eGPU, and egpu_fail() gives
-the messages. It runs as CTest's test discover, in every build.
+It has egpu_driver find the eGPU on the reference and on systems with other devices, several GPUs
+or odd sysfs entries, and checks what it found, or the message it stopped with
+(docs/testing/parts.md). It is needed because link, clock and status all find the eGPU this way,
+and if egpuctl took another device for it, it would lock that device's link. It runs as CTest's
+test discover, in every build.
 
 Usage: check_discover.py EGPU_DRIVER
 
@@ -104,10 +102,8 @@ EGPU = found(GPU, PORT, [GPU, GPU_AUDIO], REFERENCE)
 def scenario(name, build, address=None, out=None, fails=None):
     """Runs egpu_driver on a fake system, and checks what it prints, or how it fails.
 
-    A run that finds the GPU must print what it found, and call no program; one that fails must
-    print egpu_fail()'s message on the terminal, then as JSON, and leave it in the journal, with
-    the journal's sync. It is needed so that all the cases that find the GPU are checked alike, and
-    all that fail. It is used for every case.
+    It is needed so that all the cases that find the GPU are checked alike, and all that fail. It
+    is used for every case.
 
     Args:
         name: the check, as one line.
@@ -157,11 +153,8 @@ scenario("an empty system", lambda s: None, fails=NO_GPU)
 def crowded(system, box=True):
     """Builds the reference with devices that are almost an NVIDIA GPU, and broken entries.
 
-    They are an NVIDIA display controller, an NVIDIA USB controller, an AMD VGA controller, an
-    NVIDIA VGA controller with its vendor ID in capitals, one without a class, an entry whose link
-    leads nowhere, and one with a domain above ffff. It is needed to show that only NVIDIA's VGA
-    and 3D controllers, the two classes egpuctl takes for a GPU, count, and that a broken entry
-    doesn't stop the search. It is used with and without the box.
+    It is needed to show that only NVIDIA's VGA and 3D controllers count (docs/helper/egpu.md), and
+    that a broken entry doesn't stop the search. It is used with and without the box.
 
     Args:
         system: the FakeSystem to build on.
@@ -228,8 +221,8 @@ scenario("--gpu the GPU's audio function", fakesys.reference, GPU_AUDIO, out=fou
 def turing(system):
     """Builds the reference with a GPU of four functions, as NVIDIA's Turing cards have.
 
-    They are VGA, audio, USB and USB-C (UCSI). It is needed to show that every function of the
-    GPU is found, whatever its class. It is used for one case.
+    It is needed to show that every function of the GPU is found, whatever its class. It is used
+    for one case.
 
     Args:
         system: the FakeSystem to build on.

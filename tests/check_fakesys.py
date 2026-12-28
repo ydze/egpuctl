@@ -1,12 +1,9 @@
 """Checks sysfs.c reading the reference's fake system through the real paths, as egpuctl does.
 
-It builds the reference in a few states, runs sysfs_driver on it, and checks every kind of
-value egpuctl reads with sysfs.c: PCI ids and classes, through the links in /sys/bus/pci/devices
-and once through the device's own folder in /sys/devices, the power state and runtime power
-management, driver links, loaded modules, thunderbolt's clx, kernel lockdown and the kernel
-command line. It also checks the fake modprobe's --show-depends against what the user's
-computer's modprobe printed. It is needed because the other checks run egpuctl on the fake
-system, and they are worth only as much as the fake is like the user's computer. It also shows
+It runs sysfs_driver on the reference in a few states, and checks every kind of value egpuctl reads
+with sysfs.c; it also checks the fake modprobe's --show-depends against what the user's computer's
+modprobe printed (docs/testing/parts.md). It is needed because the other checks run egpuctl on the
+fake system, and they are worth only as much as the fake is like the user's computer. It also shows
 that the tests see the fake alone: the driver isn't loaded there, even while it is on the user's
 computer. It runs as CTest's test fakesys, in every build.
 
@@ -39,9 +36,8 @@ devices = "/sys/bus/pci/devices"
 def scenario(name, build, queries):
     """Builds a fake system, runs sysfs_driver on it with the queries, and checks what it prints.
 
-    sysfs_driver must exit with 0, print nothing on stderr, log nothing and run no program. It is
-    needed so that each state of the fake system is checked in one run. It is used once for each
-    state.
+    It is needed so that each state of the fake system is checked in one run. It is used once for
+    each state.
 
     Args:
         name: the check, as one line.
@@ -150,13 +146,6 @@ EMPTY = [
 ]
 scenario("empty", lambda s: None, EMPTY)
 
-# The fake modprobe's --show-depends (kmod.py) is checked against what the user's computer's
-# modprobe printed on Nov 28, 2026, with the block file and the NVIDIA driver 620, without the
-# softdep file and with it. kmod's print_action() leaves a space at the end of each insmod and
-# install line, after the options (module_options_concat()), and none at the end of a builtin line.
-# The lines below were pasted from a terminal, which had lost some of those spaces, so the lines
-# are compared without them, and show_depends() checks the fake's spaces by themselves.
-
 # The start of an insmod line, with the modules folder of the kernel the user's computer ran.
 LIB = "insmod /lib/modules/7.4.0-rc2-3-MANJARO"
 
@@ -196,11 +185,10 @@ DRM_HELPERS = [
 def show_depends(name, build, module, want):
     """Runs the fake modprobe --show-depends on a fake system, and checks what it prints.
 
-    Each line must end as kmod's does, with a space after an insmod or install line and none
-    after a builtin line, and be what the user's computer's modprobe printed. It is needed because
-    the block's check reads this output, and the fake must give it as the user's computer's modprobe
-    does. It is used for nvidia and nvidia_drm without and with the softdep file, and for
-    nvidia_uvm with it.
+    kmod ends an insmod or install line with a space and a builtin line without one; these ends are
+    checked apart from the lines (docs/testing/parts.md). It is needed because the block's check
+    reads this output, and the fake must give it as the user's computer's modprobe does. It is used
+    for each module checked, without the softdep file and with it.
 
     Args:
         name: the check, as one line.
@@ -230,8 +218,7 @@ def show_depends(name, build, module, want):
 def driver_620(system):
     """Builds a fake system with the NVIDIA driver 620's softdeps, and no softdep file.
 
-    Those softdeps make modprobe skip nvidia's install line, and load nvidia. It is needed for
-    modprobe's output before the softdep file. It is used for two checks.
+    It is needed for modprobe's output before the softdep file. It is used for two checks.
 
     Args:
         system: the FakeSystem to build on.

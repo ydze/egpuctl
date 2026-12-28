@@ -1,25 +1,9 @@
 """Checks egpuctl system --prepare and --restore, and their plans, on fake systems.
 
---prepare puts the blocks in place, and --restore takes them away; their plans are system
---plan prepare and --plan restore. Each scenario builds a fake system and runs one of them on it,
-on the terminal and with --json, each on a fresh one. stdout, stderr, the journal, the programs
-called and every file in the folders prepare and restore change (/etc/default, /etc/modprobe.d
-and /boot, with their permissions) are compared with what they must be. What the GRUB file must
-become comes from sed and awk, run on a scratch copy of the file: an edit written another way
-than egpuctl's, as a second opinion. It is needed because these two commands change how the computer
-boots: a wrong GRUB file can keep it from booting, and without the block the driver loads
-before the lock. It runs as CTest's test blocks, in every build.
-
-The fake systems here start as prepare leaves the reference, with the block file, the softdep file
-and the parameters, and a scenario that needs another state changes that. Prepare compares each of
-the two files with its text byte for byte, and says whether it created the file or replaced one
-that had another text. A plan must change no file, and run no program but the journal's sync after
-a failure. The failures come from the system, as they would on the computer: a folder in the way of
-a file, a file bind-mounted onto itself, which can't be removed (EBUSY), and a file size limit
-(RLIMIT_FSIZE, with SIGXFSZ ignored), past which a write fails (EFBIG). Then the run lock (H7):
-while another egpuctl holds it, --prepare and --restore stop with busy before they change anything,
-as does a link --lock started while --prepare runs; the plans don't take it. Last, R2: --prepare
-finishes even when nobody reads what it prints.
+It runs each on the reference in many states, on the terminal and with --json, and compares all
+they did byte for byte with what they must do (docs/testing/blocks.md). It is needed because these
+two commands change how the computer boots: a wrong GRUB file can keep it from booting, and without
+the block the driver loads before the lock. It runs as CTest's test blocks, in every build.
 
 Usage: check_blocks.py EGPUCTL
 
@@ -73,8 +57,7 @@ GRUB_MKCONFIG = ("grub-mkconfig", ["-o", MENU])
 # The programs restore runs, unless something stops it before it rebuilds the menu.
 RESTORE_CALLS = [UPDATE_GRUB]
 
-# Prepare's step title. It and the texts below, which prepare and restore show, are texts.py's, with
-# this system's files filled in.
+# Prepare's step title.
 PREPARE = texts.PREPARE_STEP
 
 # The step title of prepare's plan.
@@ -220,13 +203,11 @@ def mounted_on_itself(path):
 
 # ---- the GRUB file's edits by sed and awk: a second opinion on egpuctl's
 
-# The sed command that adds the parameters, as prepare must: first in GRUB_CMDLINE_LINUX_DEFAULT,
-# right after the quote that opens its value, with a space after them.
+# The sed command that adds the parameters, as prepare must (docs/commands/prepare.md).
 SED = f"s/^(GRUB_CMDLINE_LINUX_DEFAULT=[\"'])/\\1{PARAMS} /"
 
-# The awk program that takes away the parameters, which it gets as p, as restore must. It removes
-# them once from each line: at the first place where a space follows them, with that space, or
-# where none does, at the first place they are.
+# The awk program that takes away the parameters, which it gets as p, as restore must
+# (docs/commands/restore.md).
 AWK = (
     "{\n"
     '    i = index($0, p " ")\n'
@@ -240,10 +221,8 @@ AWK = (
 def grub_edit(tool, data):
     """Gives what sed or awk makes of a GRUB file: the parameters added, or taken away.
 
-    The sed adds them as prepare must, the awk takes them away as restore must. They run on a
-    scratch copy of the file, with LC_ALL=C. It is needed so that what the GRUB file must become
-    comes from a second way of editing it, not from egpuctl's own code. It is used by the
-    scenarios that edit the GRUB file.
+    It is needed so that what the GRUB file must become comes from a second way of editing it, not
+    from egpuctl's own code. It is used by the scenarios that edit the GRUB file.
 
     Args:
         tool: "sed" or "awk".
@@ -263,9 +242,8 @@ def grub_edit(tool, data):
 def would_read(data):
     """Gives what system --plan restore shows of the lines the awk changes in a GRUB file.
 
-    Each line that differs is shown by its number and as it would read, with '?' for every byte
-    that isn't printable ASCII. A line break that awk adds at the file's end doesn't count as a
-    change. It is needed for the plan of a GRUB file with odd bytes. It is used for one scenario.
+    A line break that awk adds at the file's end doesn't count as a change. It is needed for the
+    plan of a GRUB file with odd bytes. It is used for one scenario.
 
     Args:
         data: the GRUB file's bytes.
@@ -520,10 +498,9 @@ def scenario(name, build, events, fails=None, calls=(), changes=None, command="p
     """Runs system --prepare or --restore, or its plan, on a fake system, and checks all it did.
 
     It runs on the terminal and with --json, each time on a fresh system, which starts as prepare
-    leaves the reference and which build then changes. The exit code, stdout, stderr, the journal,
-    the programs called and the files must be what is expected: the messages, then the closing
-    text and the result, or the failure. It is needed for every scenario of prepare and
-    restore. It is used directly for prepare's, and through restore() for restore's.
+    leaves the reference; what is compared is in docs/testing/blocks.md. It is needed for every
+    scenario of prepare and restore. It is used directly for prepare's, and through restore() for
+    restore's.
 
     Args:
         name: the scenario's name, in the check's line.
@@ -654,8 +631,8 @@ def prepared(block=True, softdep=None, params=True, menu=True):
 def restored(block=True, params=True):
     """Gives a function that tells what restore changes, as scenario() takes it.
 
-    The menu is rebuilt in any case. It is needed for the scenarios in which restore changes
-    files and nothing stops it. It is used for each of them.
+    It is needed for the scenarios in which restore changes files and nothing stops it. It is used
+    for each of them.
 
     Args:
         block: whether it removes the block file and the softdep file.
@@ -1041,8 +1018,8 @@ PADDING = "# " + "x" * 77 + "\n"
 def padded(size):
     """Gives the fresh GRUB file, made longer with comment lines.
 
-    The last of them has no line break. It is needed for the longest GRUB file prepare reads
-    whole, and one a byte longer. It is used for those two scenarios.
+    It is needed for the longest GRUB file prepare reads whole, and one a byte longer. It is used
+    for those two scenarios.
 
     Args:
         size: the file's size in bytes.
@@ -1190,9 +1167,8 @@ held = []
 def holding(system):
     """Takes the run lock of a fake system, as another egpuctl would hold it.
 
-    The lock stays taken until the end of the run lock's scenarios. It is needed to show that
-    prepare and restore stop at once rather than wait for the lock, and that their plans don't
-    take it. It is used as a build for those scenarios.
+    It is needed to show that prepare and restore stop at once rather than wait for the lock, and
+    that their plans don't take it. It is used as a build for the run lock's scenarios.
 
     Args:
         system: the FakeSystem whose run lock to take.

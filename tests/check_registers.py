@@ -1,22 +1,10 @@
 """Checks reading and writing PCI registers through pcie.c and libpci, on fake systems.
 
-Each fake device has a config file, its configuration space (fakesys.py). pcie_driver reads every
-register egpuctl uses from it, through libpci and the real /sys paths, and puts them into pcie.c's
-words; this checks both, line by line, then masked writes, as setpci makes them. It is needed
-because every decision egpuctl makes about the link rests on these registers, and every change it
-makes to them is one of these writes, made as root on the user's hardware (H2, H3). It runs as
-CTest's test registers, in every build.
-
-On the reference the words, put into egpuctl's lines, must give what the user's computer logged on
-Nov 22, in texts.py's words. Then come the words the reference doesn't give, and configuration
-spaces that are short, missing or all ones, or whose capabilities loop or point where no capability
-can be. libpci must print nothing, log nothing, run no program and keep no file open.
-
-Then writes, as setpci's masked writes: each config file afterwards is compared byte for byte
-with what the writes must leave in it. Only the bits in a write's mask change, at its register's
-width (H2); a register that can't be read isn't written (H3); a register egpuctl never writes is
-refused; and a config file on a read-only mount can be read, but not written, which shows that a
-read never opens it for writing.
+pcie_driver reads every register egpuctl uses from fake devices, through libpci and the real /sys
+paths, and puts them into pcie.c's words; this checks both, line by line, then masked writes, as
+setpci makes them (docs/testing/parts.md). It is needed because every decision egpuctl makes about
+the link rests on these registers, and every change it makes to them is one of these writes, made
+as root on the user's hardware (H2, H3). It runs as CTest's test registers, in every build.
 
 Usage: check_registers.py PCIE_DRIVER
 
@@ -180,9 +168,8 @@ def read_only(*addresses):
 def scenario(name, build, devices, prefix=()):
     """Builds a fake system, has pcie_driver read some of its devices, and checks every line.
 
-    pcie_driver must print exactly each device's registers and words, then "files +0", with
-    nothing on stderr and nothing in the journal. It is needed so that every device is checked
-    alike. It is used for each fake system.
+    The last line, "files +0", says that libpci left no file open. It is needed so that every
+    device is checked alike. It is used for each fake system.
 
     Args:
         name: the check, as one line.
@@ -227,17 +214,15 @@ PORT_WORDS = dict(type=texts.PCIE_TYPE_DOWNSTREAM, max=speed(4), current=speed(4
 # The words for the reference's eGPU: all but its type are what it logged then too.
 GPU_WORDS = dict(type=texts.PCIE_TYPE_ENDPOINT, max=speed(5), current=speed(4), link=link(4, 4), lnkctl2=lnkctl2(5), aspm=texts.PCIE_ASPM_OFF, l1ss=texts.PCIE_L1SS_NONE)
 
-# The words for the link to the box, a USB4 tunnel. Its speeds and widths are assumed; ASPM and L1
-# substates are what the user's computer logged.
+# The words for the link to the box, a USB4 tunnel; its speeds and widths are assumed
+# (docs/hardware/egpu-readings.md).
 TUNNEL_WORDS = dict(max=speed(1), current=speed(1), link=link(1, 1), lnkctl2=lnkctl2(1), aspm=texts.PCIE_ASPM_OFF, l1ss=texts.PCIE_L1SS_NONE)
 
 # The words for Link Control 2 once the link is locked at Gen4.
 LOCKED = lnkctl2(4, autonomous=False)
 
 # What the user's computer logged on Nov 22 before the lock (docs/hardware/egpu-readings.md), in
-# texts.py's words: the link at Gen4 x4, the GPU's top speed Gen5 and the port's Gen4, each target
-# at its top speed with autonomous speed changes on, and ASPM off and no L1 substates on both
-# links.
+# texts.py's words.
 LOGGED_BEFORE = [
     texts.LINK_NOW.format(link=link(4, 4), gpu_max=speed(5), port_max=speed(4)),
     texts.LINK_DEVICE.format(device=PORT, lnkctl2=lnkctl2(4), aspm=texts.PCIE_ASPM_OFF, l1ss=texts.PCIE_L1SS_NONE),
@@ -246,7 +231,7 @@ LOGGED_BEFORE = [
     texts.LOCK_LINK.format(port=ROOT_PORT, device=SWITCH, port_aspm=texts.PCIE_ASPM_OFF, device_aspm=texts.PCIE_ASPM_OFF, device_l1ss=texts.PCIE_L1SS_NONE),
 ]
 
-# What it logged after the lock: both targets at Gen4, with autonomous speed changes off.
+# What it logged after the lock.
 LOGGED_AFTER = [
     texts.LINK_NOW.format(link=link(4, 4), gpu_max=speed(5), port_max=speed(4)),
     texts.LINK_DEVICE.format(device=PORT, lnkctl2=LOCKED, aspm=texts.PCIE_ASPM_OFF, l1ss=texts.PCIE_L1SS_NONE),
@@ -378,9 +363,8 @@ PLAIN_WORDS = dict(type=texts.PCIE_TYPE_ENDPOINT, max=speed(4), current=speed(4)
 def add_plain(system, address, **layout):
     """Adds a PCI Express endpoint with PLAIN's registers to a fake system, on the host bridge.
 
-    It is needed as the device each odd configuration space starts from. It is used for every
-    device of the checks of short and broken configuration spaces, except 0000:20:00.0, which has
-    no capabilities at all.
+    It is needed as the device each odd configuration space starts from. It is used for the checks
+    of short and broken configuration spaces.
 
     Args:
         system: the FakeSystem to add it to.
@@ -507,12 +491,9 @@ scenario("broken lists", broken, BROKEN)
 def write_scenario(name, build, writes, prefix=()):
     """Builds a fake system, has pcie_driver make masked writes, and checks every config file after.
 
-    pcie_driver must print what became of each write, and for one that was made ("written") also the
-    value it left, then "files +0"; it must print nothing on stderr, log nothing and run no program.
-    In the config files, only the registers written may have changed, and in those only the bits in
-    the mask, as setpci's write VALUE:MASK changes them. It is needed because a write that changed a
-    bit outside its mask, or another register, would change the user's hardware in a way the lock
-    never means to (H2). It is used for each set of writes.
+    It is needed because a write that changed a bit outside its mask, or another register, would
+    change the user's hardware in a way the lock never means to (H2). It is used for each set of
+    writes.
 
     Args:
         name: the check, as one line.

@@ -31,5 +31,5 @@ Batch 4 is the model for how deep the cuts go, as the user agreed: every block k
 | 9 | `tests/fakesystem/`, `tests/testlib.py` | 151 | Yes |
 | 10 | `check_lock.py`, `check_unlock.py` | 176 | Yes |
 | 11 | `check_harness.py`, `check_status.py`, `check_clock.py` | 179 | Yes |
-| 12 | The other checks in `tests/` | 182 | |
+| 12 | The other checks in `tests/` | 182 | Yes |
 | 13 | `tools/`, `packaging/`, the CMake files, the settings files | 157 | |

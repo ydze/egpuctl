@@ -1,15 +1,9 @@
 """Checks running other programs through program.c: how they start, their output and time limits.
 
-program_driver runs the fake programs (fakesys.py, program.sh), which run.sh mounts over the
-real ones in /usr/bin, and prints how each run went. This checks that every program egpuctl
-runs has a fake, each program's path, what a program starts with (S4), its output and how it
-ended, and the time limits (R1): a program that ends at SIGTERM, one that ignores it, a stopped
-one, and one stuck in the kernel, where no signal reaches it. It is needed because egpuctl runs
-these programs as root, so each must start with only what egpuctl means to give it (S4), and one
-that hangs must not hang egpuctl (R1). It runs as CTest's test programs, in every build.
-
-Before a run the driver puts its own process in as awkward a state as egpuctl's caller could, such
-as with stdin closed and signals blocked; the program must see none of it.
+program_driver runs the fake programs (docs/testing/fake-programs.md), and prints how each run
+went; what is checked of it is in docs/testing/parts.md. It is needed because egpuctl runs these
+programs as root, so each must start with only what egpuctl means to give it (S4), and one that
+hangs must not hang egpuctl (R1). It runs as CTest's test programs, in every build.
 
 Usage: check_programs.py PROGRAM_DRIVER
 
@@ -185,8 +179,8 @@ def verify(name, report, end, ok_=False, cut=False, output=b"", seconds=(0, SLAC
 def scenario(name, program, end, args=(), mode="both", limit=5, script=None, installed=True, calls=1, **want):
     """Runs a program through the driver, checks the run, and gives its fake's calls.
 
-    The program's fake must have been called as often as expected, by its own name. It is needed
-    so that every run's report and its fake's calls are checked alike. It is used for each case.
+    It is needed so that every run's report and its fake's calls are checked alike. It is used for
+    each case.
 
     Args:
         name: the check, as one line.
@@ -216,10 +210,8 @@ def scenario(name, program, end, args=(), mode="both", limit=5, script=None, ins
 def listing(name, missing=()):
     """Lists the programs on a fake system with some not installed, and checks the list.
 
-    Each program egpuctl runs must be listed at its path in /usr/bin, installed or missing, in
-    the order of fakesys.PROGRAMS. It is needed so that no program egpuctl runs is without a fake,
-    as the tests would then run the real one. It is used with every program installed, and with
-    one missing.
+    It is needed so that no program egpuctl runs is without a fake, as the tests would then run the
+    real one. It is used with every program installed, and with one missing.
 
     Args:
         name: the check, as one line.

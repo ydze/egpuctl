@@ -1,26 +1,10 @@
 """Checks the egpuctl package as pacman will install it: its files, their modes and its metadata.
 
 It reads the package file tools/package.sh made, and runs the program in it: its version, and
-the hardening test on it. It is needed because the package is what runs as root on the user's
-computer: makepkg's build, strip and packing must leave every file root's (S1) and every
-protection in place (S7), and the package must hold nothing more than the program and its
-documents. It runs from tools/package.sh, after makepkg has made the package.
-
-S1: every file and folder in it is root's, and nothing is writable by anyone else, setuid or
-setgid: /usr/bin/egpuctl and the folders 0755, the documents 0644. It holds exactly the program,
-README.md in /usr/share/doc/egpuctl and the license in /usr/share/licenses/egpuctl, beside
-makepkg's own .BUILDINFO, .MTREE and .PKGINFO: no test and none of the design files in docs/.
-
-What pacman learns from it (.PKGINFO): its name, version, architecture, license and
-dependencies; no file to keep as a configuration file (backup), as it has none, and no install
-script (.INSTALL), so installing it runs nothing.
-
-The version: the program in it gives its own, such as 1.0.0-dev, and the package's version is
-that without the dash, then how many commits there are and the last one's hash, as the PKGBUILD's
-pkgver() makes it: 1.0.0dev.r21.g1a2b3c4.
-
-S1, S2, S4, S5 and S7 again: the hardening test runs on the program in the package, which makepkg
-has stripped; the PKGBUILD's check() ran it on the same build before the strip.
+the hardening test on it (docs/build/package-sh.md). It is needed because the package is what runs
+as root on the user's computer: makepkg's build, strip and packing must leave every file root's
+(S1) and every protection in place (S7), and the package must hold nothing more than the program
+and its documents. It runs from tools/package.sh, after makepkg has made the package.
 
 Usage: check_package.py PACKAGE COMPILE_COMMANDS
 
@@ -76,8 +60,7 @@ DEPENDS = ["glibc", "pciutils", "coreutils", "kmod", "systemd", "nvidia-utils", 
 # The optional dependencies, as the PKGBUILD lists them, with what each is for.
 OPTDEPENDS = ["update-grub: system --prepare and --restore rebuild the GRUB menu with it, else grub-mkconfig"]
 
-# The package's version, as pkgver() makes it, and its release: the program's version without its
-# dash, how many commits there are, the last one's hash, then the release.
+# The package's version, as pkgver() makes it (docs/build/pkgbuild.md), then its release.
 PKGVER = re.compile(r"(\d+\.\d+\.\d+)([a-z0-9]*)\.r(\d+)\.g([0-9a-f]{7,})-([1-9]\d*)")
 
 with tarfile.open(package, "r:zst") as archive:

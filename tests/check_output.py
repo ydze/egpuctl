@@ -1,17 +1,10 @@
 """Checks the messages output.c prints, on the terminal, as JSON lines and in the journal.
 
 output_driver prints every kind of message, awkward ones among them, in text mode and in JSON
-mode, and ends in each of its seven ways. Its stdout, stderr and journal must be, byte for byte,
-the messages as docs/helper/output.md has them, and it may run no program except the journal's
-sync after a failure, which gets the messages onto the disk. It is needed because every message
-egpuctl gives goes through output.c, and must read as docs/helper/output.md says on the terminal
-and in the journal, and as the interface says in JSON (R5). It runs as CTest's test output, in
-every build.
-
-Once the result is out, more messages, even a failure, go to the journal only. A failure's hook
-(output_on_fail(), which the lock and clock records use) runs once, before the failure is
-printed, with the failure's code and text. The warning it gives comes first, and leaves the
-failure's text as it was. It doesn't run once the result is out, nor after it has been taken away.
+mode, and ends in each way it can; all it did is compared byte for byte (docs/testing/parts.md).
+It is needed because every message egpuctl gives goes through output.c, and must read as
+docs/helper/output.md says on the terminal and in the journal, and as docs/interface/json.md says
+in JSON (R5). It runs as CTest's test output, in every build.
 
 Usage: check_output.py OUTPUT_DRIVER
 
