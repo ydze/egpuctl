@@ -2,20 +2,11 @@
 """Checks egpuctl's sources against the rules for comments and the layout of lines.
 
 It reads C sources and headers, Python scripts and bash scripts, and reports every place that
-breaks a rule of .claude/rules/ it can check: a file, function, class, type, constant, macro, field,
-enumerator or setting without its comment, a comment without the parts the rules ask for, a comment
-at the end of a line of code or over 100 columns, a character outside ASCII, a name of the script
-egpuctl replaced, a word the docs replaced with another, a line of code wrapped, and a struct
-initialized on one line. It is needed because the rules cover hundreds of items across every source,
-and a rule kept only by care is soon broken: a finding here is one a review would otherwise have to
-catch by eye. It runs as the first of the checks of ./tools/check.sh, so a step is done only when
-the rules hold; it can also be run on its own, on the folders or files given.
-
-What the rules ask of each language is in .claude/rules/doxygen.md for C and in
-.claude/rules/scripts.md for Python and bash: Doxygen blocks in C, Google-style docstrings in
-Python, a comment above each function in bash. This tool checks that each comment is there and has
-its parts; clang checks the Doxygen in the analyze build (-Wdocumentation), and review checks what
-the comments say.
+breaks a rule of .claude/rules/ it can check (docs/testing/check-docs.md). It is needed because the
+rules cover hundreds of items across every source, and a rule kept only by care is soon broken: a
+finding here is one a review would otherwise have to catch by eye. It runs as the first of the
+checks of ./tools/check.sh, so a step is done only when the rules hold; it can also be run on its
+own, on the folders or files given.
 
 Usage: tools/check_docs.py PATH...
 
@@ -92,10 +83,9 @@ OLD_WORDS = re.compile(r"lapto[p](?! GPU)|(?<!modprobe's )(?<!kmod's )dr[y][ _]r
 def blank(out, start, end, filler):
     """Blanks part of a copy of a text, keeping its line breaks.
 
-    Every character from start to end, apart from line breaks, becomes the filler, so positions
-    and line numbers stay as they were. It is needed so that a check can search the code without
-    being misled by what a comment or a string says. It is used by mask() and scan_bash() on each
-    comment, literal and string they find.
+    Positions and line numbers stay as they were. It is needed so that a check can search the code
+    without being misled by what a comment or a string says. It is used on each comment, literal and
+    string of a C source or a bash script.
 
     Args:
         out: the copy, a list of characters, changed in place.
@@ -111,11 +101,9 @@ def blank(out, start, end, filler):
 def mask(text):
     """Blanks the comments and literals of a C source, and returns its comments too.
 
-    Every character of a comment, and every one between the quotes of a string or character
-    literal, becomes a space, apart from line breaks, so positions and line numbers stay as they
-    were. It is needed so that the checks can search the code without being misled by what a
-    comment or a text says. It is used on every C file before it is checked, and on every header
-    whose public names are collected.
+    A literal keeps its quotes, and positions and line numbers stay as they were. It is needed so
+    that the checks can search the code without being misled by what a comment or a text says. It is
+    used on every C file before it is checked, and on every header whose public names are collected.
 
     Args:
         text: the whole file, as read.
@@ -155,9 +143,7 @@ def mask(text):
 def block_lines(comment):
     """Returns the lines of a C /** */ block's text, without its delimiters and leading " * ".
 
-    Each line is stripped, so a block's tags and paragraphs can be read without the decoration
-    around them. It is needed to take a block apart into its paragraphs. It is used by paragraphs()
-    on every block with a @brief.
+    It is needed to take a block apart into its paragraphs. It is used on every block with a @brief.
 
     Args:
         comment: the block, from its "/**" to its "*/".
@@ -212,10 +198,9 @@ def paragraphs(comment):
 def parameter_names(parameters):
     """Returns the names of the parameters in a C function's parameter list.
 
-    A pointer to a function gives the name inside its parentheses, an array its name without the
-    brackets, and a variadic function "..." as a name of its own; "void" and an empty list give
-    none. It is needed so that a function's block can be checked for a @param per parameter. It
-    is used on every function that has a block.
+    A variadic function gives "..." as a name of its own, and "void" none. It is needed so that a
+    function's block can be checked for a @param per parameter. It is used on every function that
+    has a block.
 
     Args:
         parameters: the text between the parentheses of the declaration, comments blanked.
@@ -259,10 +244,8 @@ def parameter_names(parameters):
 def starts_section(line):
     """Tells whether a line of a docstring or a comment starts one of SECTIONS.
 
-    A section starts with its name and a colon at the start of the line, as "Args:" or
-    "Usage: report NAME". It is needed to tell the paragraph after a summary from the sections
-    that follow it. It is used by check_summary() on the third line of each docstring and bash
-    comment that needs that paragraph.
+    It is needed to tell the paragraph after a summary from the sections that follow it. It is used
+    on the third line of each docstring and bash comment that needs that paragraph.
 
     Args:
         line: the line, without its comment mark and its indentation.
@@ -277,11 +260,9 @@ def starts_section(line):
 def docstring_sections(lines):
     """Returns the sections of a Google-style docstring, and the names each one lists.
 
-    A section starts at a line that holds only its name and a colon, such as "Args:", and its
-    entries are the lines below it indented by four spaces, each "name: text"; a longer text goes
-    on, indented by eight. It is needed to check that Args: names every parameter and Attributes:
-    every attribute, and that Returns: and Yields: are there when they should be. It is used on
-    every docstring of a function or a class.
+    It is needed to check that Args: names every parameter and Attributes: every attribute, and that
+    Returns: and Yields: are there when they should be. It is used on every docstring of a function
+    or a class.
 
     Args:
         lines: the docstring's lines, cleaned of its indentation, as ast.get_docstring() gives it.
@@ -337,9 +318,8 @@ def returned(function):
 def assigned_names(target):
     """Returns the names and attributes an assignment's target assigns to.
 
-    A tuple or a list of targets, and a starred one, are taken apart; a subscript assigns to an
-    item, not a name, and gives nothing. It is needed to find the names a class's body defines,
-    and the attributes its methods set on their object. It is used by class_attributes() on every
+    A subscript assigns to an item, not a name, and gives nothing. It is needed to find the names a
+    class's body defines, and the attributes its methods set on their object. It is used on every
     assignment in a class's body and in its methods.
 
     Args:
@@ -360,9 +340,9 @@ def assigned_names(target):
 def assignment_targets(statement):
     """Returns the targets of an assignment statement, or none for another statement.
 
-    Python has three: "a = b = 1" with its targets, "a: int = 1" and "a += 1" with one each. It
-    is needed so that every kind of assignment is read alike. It is used on every statement of a
-    module's or a class's top level, and on every node of a method.
+    It is needed so that every kind of assignment is read alike: "a = b = 1", "a: int = 1" and
+    "a += 1". It is used on every statement of a module's or a class's top level, and on every node
+    of a method.
 
     Args:
         statement: the statement's node in the syntax tree.
@@ -395,10 +375,9 @@ def is_static(function):
 def class_attributes(cls):
     """Returns the names of a Python class's attributes.
 
-    They are the names its body assigns, and the attributes its methods assign on their object,
-    through their first parameter. It is needed so that the class's docstring can be checked for
-    an Attributes: entry for each, as every field of a C struct has its comment. It is used on
-    every class.
+    They are the names its body assigns, and the attributes its methods assign on their object. It
+    is needed so that the class's docstring can be checked for an Attributes: entry for each. It is
+    used on every class.
 
     Args:
         cls: the class's node in the syntax tree.
@@ -424,13 +403,10 @@ def class_attributes(cls):
 def scan_bash(text):
     """Takes a bash script apart into its code, its comments and the lines it joins.
 
-    Comments, the text inside quotes and here-documents are blanked in a copy of the script, so
-    the checks can read its code without being misled by what a comment or a string says. A
-    second copy keeps the text inside double quotes and unquoted here-documents, where bash still
-    expands $1 and $@. Both keep every line break, so positions and line numbers stay as they
-    were. It is needed because Python's library has no parser for bash, and a '#', a '|' or a
-    parenthesis means something else inside quotes. It is used on every bash script before it is
-    checked.
+    The code comes in two copies, as bash still expands $1 and $@ inside double quotes and unquoted
+    here-documents; positions and line numbers stay as they were in both. It is needed because
+    Python's library has no parser for bash, and a '#', a '|' or a parenthesis means something else
+    inside quotes. It is used on every bash script before it is checked.
 
     Args:
         text: the whole script, as read.
@@ -547,10 +523,8 @@ def scan_bash(text):
 class Source:
     """One source file, and the findings in it.
 
-    It holds what every language's checks share: the file's text and lines, the findings, and
-    the checks of characters, the replaced script's names, the replaced words, comment widths,
-    summaries and authors. CSource, PythonSource and BashSource add the rules of their languages.
-    One is made for each file given, then checked once.
+    It holds what every language's checks share; CSource, PythonSource and BashSource add the rules
+    of their languages. One is made for each file given, then checked once.
 
     Attributes:
         path: the file's path, as given or as found in a folder given.
@@ -618,7 +592,6 @@ class Source:
     def check(self):
         """Runs every check on the file and returns its findings.
 
-        The check shared by every language runs first, then the language's own (check_rules()).
         It is needed so that main() can check any file the same way. It runs once for each file.
 
         Returns:
@@ -649,8 +622,7 @@ class Source:
     def check_old_names(self):
         """Reports every place that names the script egpuctl replaced.
 
-        Its version and its name are refused on every line, in code, texts and comments alike. It
-        is needed because every reason and every name in the sources is egpuctl's own, at the
+        It is needed because every reason and every name in the sources is egpuctl's own, at the
         user's request (.claude/rules/comments.md): a comment that gives that script as the reason
         hides the real one, and a name taken from it says nothing about the code. It is used by
         each language's checks.
@@ -664,10 +636,9 @@ class Source:
     def check_words(self):
         """Reports every place that uses a word the docs replaced with another.
 
-        They are refused on every line, in code, texts and comments alike. It is needed because one
-        thing with two names reads as two things, and the docs, the printed texts and the code are
-        read side by side (the table of words in .claude/rules/docs.md). It is used by each
-        language's checks.
+        It is needed because one thing with two names reads as two things, and the docs, the
+        printed texts and the code are read side by side (the table of words in
+        .claude/rules/docs.md). It is used by each language's checks.
         """
         for number, line in enumerate(self.lines, 1):
             for match in OLD_WORDS.finditer(line):
@@ -690,11 +661,10 @@ class Source:
     def check_summary(self, lines, line, what, details=True):
         """Checks the summary at the start of a docstring or a script's comment, and its paragraph.
 
-        The text starts with a summary of one line, then a blank line, then a paragraph that
-        says what the code does, why it is needed and when it is used, as a C block's @brief and
-        @details do (.claude/rules/comments.md). A class needs the paragraph only when
-        its summary isn't enough. It is used on every docstring of a Python file, on every
-        comment above a bash function, and on each script's first comment.
+        A class needs the paragraph only when its summary isn't enough. It is needed so that each
+        of these texts answers what, why and when (.claude/rules/scripts.md). It is used on every
+        docstring of a Python file, on every comment above a bash function, and on each script's
+        first comment.
 
         Args:
             lines: the text's lines, without the comment marks and the indentation.
@@ -712,10 +682,8 @@ class Source:
     def check_author(self, lines, line):
         """Checks that a script's first comment names its author and its reviewer.
 
-        Each is on a line of its own, "Author: ..." and "Reviewer: ...", as a C file's block has
-        @author and @par Reviewer (.claude/rules/scripts.md). It is needed so that
-        every file says who wrote it and who reviewed it. It is used on the first comment of
-        every Python and bash file.
+        It is needed so that every file says who wrote it and who reviewed it
+        (.claude/rules/scripts.md). It is used on the first comment of every Python and bash file.
 
         Args:
             lines: the comment's lines, without the comment marks and the indentation.
@@ -730,9 +698,8 @@ class Source:
 class CSource(Source):
     """A C source or header, and the checks of the rules for C.
 
-    Its comments and literals are blanked in a copy of its text (mask()), so the checks can read
-    its code without being misled by what a comment or a text says; then every file-scope item is
-    found and checked for its Doxygen comment. One is made for each .c and .h file given.
+    Its checks read a copy of its text with the comments and literals blanked (mask()). One is made
+    for each .c and .h file given.
 
     Attributes:
         code: the text with its comments and literals blanked.
@@ -762,11 +729,8 @@ class CSource(Source):
     def check_rules(self):
         """Runs the C checks on the file.
 
-        The file block first, then the names of the replaced script, the replaced words, the
-        comments' layout, the blocks' parts, the member groups, the lines of code, the structs'
-        initializers, and last each file-scope item's comment. It is needed so that the checks run
-        in an order where each has what it needs: the items' check needs the groups. It runs once,
-        from check().
+        It is needed so that the checks run in an order where each has what it needs: the items'
+        check needs the groups. It runs once, from check().
         """
         self.check_file_block()
         self.check_old_names()
@@ -781,10 +745,8 @@ class CSource(Source):
     def check_file_block(self):
         """Checks that the file starts with its block, and that the block has every part.
 
-        The block is a /** */ comment at the very start, with @file and the file's name, @brief,
-        @details, the author, and @par Reviewer with the reviewer on the line below it
-        (.claude/rules/doxygen.md). It is needed so that every file says what it
-        is for, and who wrote and reviewed it. It runs on every C file.
+        It is needed so that every file says what it is for, and who wrote and reviewed it
+        (.claude/rules/doxygen.md). It runs on every C file.
         """
         if not self.comments or self.comments[0][0] != 0 or not self.comments[0][2].startswith("/**"):
             self.report(1, "the file doesn't start with a /** */ block")
@@ -799,10 +761,8 @@ class CSource(Source):
     def check_comment_layout(self):
         """Checks that each comment stands on lines of its own, and wraps at COMMENT_COLUMNS.
 
-        A comment goes above what it explains, never at the end of a line of code, and no code
-        follows it on its last line (.claude/rules/comments.md). It is needed so
-        that every comment reads as a whole, and the code beside it stays plain. It runs on
-        every C file.
+        It is needed so that every comment reads as a whole, and the code beside it stays plain
+        (.claude/rules/comments.md). It runs on every C file.
         """
         for start, end, _ in self.comments:
             first = self.line_of(start)
@@ -819,10 +779,8 @@ class CSource(Source):
     def check_blocks(self):
         """Checks that each block keeps its @brief short, and every paragraph under a tag.
 
-        A @brief takes at most BRIEF_LINES lines, and each paragraph of a block starts with a
-        tag, such as @details or @param. It is needed so that a brief stays short in clangd's
-        hover, and every part of a block says what it is. It runs on every block with a @brief,
-        in every C file.
+        It is needed so that a brief stays short in clangd's hover, and every part of a block says
+        what it is. It runs on every block with a @brief, in every C file.
         """
         for start, _, comment in self.comments:
             if not comment.startswith("/**") or "@brief" not in comment:
@@ -842,10 +800,9 @@ class CSource(Source):
     def check_groups(self):
         """Checks that each member group opens right below its @name block, and is closed.
 
-        A /** @{ */ follows a /** @name */ block on the line right above it, groups don't nest,
-        and each has its /** @} */. The groups found are kept for check_items(), as an item
-        inside one needs no block of its own. It is needed so that a group's @name block
-        documents all of its items. It runs on every C file, before check_items().
+        The groups found are kept for check_items(), as an item inside one needs no block of its
+        own. It is needed so that a group's @name block documents all of its items. It runs on
+        every C file, before check_items().
         """
         opened = None
         for index, (start, end, comment) in enumerate(self.comments):
@@ -868,10 +825,9 @@ class CSource(Source):
     def preprocessor_lines(self):
         """Returns the numbers of the lines that belong to preprocessor directives.
 
-        A directive goes on over the lines its backslashes join. It is needed because a
-        directive's lines follow other rules than code: a macro's text has one output line per
-        line. It is used by the checks of wrapped lines and of initializers, which leave
-        directives out.
+        It is needed because a directive's lines follow other rules than code: a macro's text has
+        one output line per line. It is used by the checks of wrapped lines and of initializers,
+        which leave directives out.
 
         Returns:
             A set of line numbers, counted from 1.
@@ -887,12 +843,9 @@ class CSource(Source):
     def check_wrapped_code(self):
         """Checks that no line of code is wrapped.
 
-        A line break inside parentheses, a line that ends with an operator or begins with one,
-        an attribute on a line of its own, a list of plain values that goes on past its line,
-        and a text split midway all show a line wrapped (.claude/rules/lines.md). It is needed
-        because a line of code stays one line however long it runs, so its end is never hidden
-        on the next. It runs on every C file, and leaves a macro over several lines to
-        check_wrapped_texts().
+        The signs it goes by are in docs/testing/check-docs.md. It is needed because a line of code
+        stays one line however long it runs, so its end is never hidden on the next. It runs on
+        every C file, and leaves a macro over several lines to check_wrapped_texts().
         """
         directives = self.preprocessor_lines()
         depth = 0
@@ -919,11 +872,8 @@ class CSource(Source):
     def check_text_after(self, number):
         """Checks a text that starts on the line after one ending with '='.
 
-        A text over several lines starts on the line after its name, with one output line per
-        line: every line but the last ends with a string literal that ends in a line break. A
-        text of one output line stays on the line of its name. It is needed so that a long text
-        reads in the source as it will be shown. It is used by check_wrapped_code() on each line
-        that ends with '='.
+        How a text is laid out is in .claude/rules/lines.md. It is needed so that a long text reads
+        in the source as it will be shown. It is used on each line that ends with '='.
 
         Args:
             number: the number of the line that ends with '=', counted from 1.
@@ -951,11 +901,8 @@ class CSource(Source):
     def check_wrapped_texts(self):
         """Checks that a macro over several lines is a text with one output line per line.
 
-        Its first line holds only "#define NAME", and every line after it but the last ends with
-        a string literal that ends in a line break: a line that ends elsewhere was wrapped
-        midway, and a text of one output line stays on the line of its #define. It is needed so
-        that each text in texts.h reads in the source as egpuctl shows it. It is used by
-        check_wrapped_code() on every C file.
+        How a text is laid out is in .claude/rules/lines.md. It is needed so that each text in
+        texts.h reads in the source as egpuctl shows it. It is used on every C file.
         """
         number = 0
         while number < len(self.lines):
@@ -975,11 +922,8 @@ class CSource(Source):
     def check_wrapped_braces(self, directives):
         """Checks that a brace with code after it on its line closes on that line too.
 
-        A block, a type's body or a struct's initializer opens with a brace at the end of its
-        line; a list of plain values that starts after its brace, such as a program's arguments,
-        is one line of code, and one that goes on to the next line was wrapped. It is needed
-        because a list of plain values stays on one line (.claude/rules/lines.md). It is used by
-        check_wrapped_code() on every C file.
+        Such a brace opens a list of plain values, such as a program's arguments. It is needed
+        because such a list stays on one line (.claude/rules/lines.md). It is used on every C file.
 
         Args:
             directives: the numbers of the lines of preprocessor directives, which it leaves out.
@@ -999,13 +943,10 @@ class CSource(Source):
     def check_initializers(self):
         """Checks that a struct's initializer names its fields, one per line.
 
-        A field's designator, such as ".name =", starts a line of its own, in an initializer, a
-        compound literal or a row of a table alike: one that follows a brace or another field on
-        its line shows a struct initialized on one line. Designators in a macro call's
-        arguments, which C allows inside parentheses only there, are a test's case written as a
-        row, and stay on the call's line. A struct initialized by position can't be told from a
-        list of plain values without its type, so that one is left to the review. It is needed
-        so that each field can be read, and commented, on its own. It runs on every C file.
+        Designators in a macro call's arguments are a test's case, and stay on the call's line
+        (.claude/rules/tests.md). A struct initialized by position can't be told from a list of
+        plain values without its type, so that one is left to the review. It is needed so that each
+        field can be read, and commented, on its own. It runs on every C file.
         """
         directives = self.preprocessor_lines()
         for number, line in enumerate(self.code_lines, 1):
@@ -1020,9 +961,8 @@ class CSource(Source):
     def innermost_bracket(code):
         """Returns the innermost bracket that is still open at the end of a piece of code.
 
-        It is needed to tell a designator in a macro call's arguments from one in an
-        initializer. It is used by check_initializers() on the part of a line before each
-        designator.
+        It is needed to tell a designator in a macro call's arguments from one in an initializer. It
+        is used on the part of a line before each designator.
 
         Args:
             code: the code, its comments and literals blanked.
@@ -1056,10 +996,8 @@ class CSource(Source):
     def block_above(self, position):
         """Returns the /** */ block that ends on the line right above a position.
 
-        A comment counts only when it is a /** */ block, and nothing but white space, with at
-        most one line break, lies between it and the item. It is needed to find each item's
-        Doxygen comment. It is used on every item, field and enumerator that needs a comment of its
-        own.
+        It is needed to find each item's Doxygen comment. It is used on every item, field and
+        enumerator that needs a comment of its own.
 
         Args:
             position: the position where the item starts.
@@ -1080,10 +1018,9 @@ class CSource(Source):
     def items(self):
         """Yields the file-scope items of the file, one by one.
 
-        Each is a preprocessor directive, a declaration that ends with a semicolon, a function
-        definition, a struct, union or enum definition (with a variable of that type or without),
-        or a variable with a braced initializer. It is needed because each kind of item needs a
-        different comment. It is used by check_items().
+        A "type" is a struct, union or enum, with a variable of that type or without, and an
+        "initialized" item a variable with a braced initializer. It is needed because each kind of
+        item needs a different comment. It is used once for each C file.
 
         Yields:
             A tuple (position, kind, text, body_start, body_end): where the item starts;
@@ -1145,11 +1082,8 @@ class CSource(Source):
     def check_items(self):
         """Checks that every file-scope item has the comment the rules ask for.
 
-        A macro has its block; a function its block with its parts; a type its block, and each
-        field or enumerator its line; a constant or a variable its block, unless a header declares
-        it, where its block is. An include guard and a static_assert need none. It is needed so
-        that nothing in a file goes unexplained (.claude/rules/doxygen.md). It runs on every C
-        file, last, as it needs the member groups.
+        It is needed so that nothing in a file goes unexplained (.claude/rules/doxygen.md). It runs
+        on every C file, last, as it needs the member groups.
         """
         for position, kind, text, body_start, body_end in self.items():
             flat = " ".join(text.split())
@@ -1173,8 +1107,8 @@ class CSource(Source):
         """Tells whether an item defines a variable that a header declares extern.
 
         Such a variable's block is on its extern declaration in the header, so its definition
-        needs none. It is needed so that the definition isn't reported. It is used by
-        check_items() on every constant and variable.
+        needs none. It is needed so that the definition isn't reported. It is used on every
+        constant and variable.
 
         Args:
             flat: the item's text, on one line.
@@ -1190,10 +1124,8 @@ class CSource(Source):
     def declares_function(flat):
         """Tells whether a file-scope declaration declares a function.
 
-        A function's name is followed by its parameter list; a pointer to a function has a '*'
-        right after the first parenthesis, and a variable's initializer an '=' before it. It is
-        needed because a function's declaration needs a full block, and a variable's a brief. It
-        is used by check_items() on every declaration.
+        A pointer to a function is a variable. It is needed because a function's declaration needs
+        a full block, and a variable's a brief. It is used on every declaration.
 
         Args:
             flat: the declaration's text, on one line.
@@ -1230,9 +1162,8 @@ class CSource(Source):
     def check_members(self, body_start, body_end, is_enum):
         """Checks that every field or enumerator of a type's body has its comment.
 
-        Fields end with semicolons and enumerators with commas; a nested body or parameter list
-        is skipped over. It is needed because every field and enumerator has a /** */ line above
-        it (.claude/rules/doxygen.md). It is used by check_items() on every type.
+        It is needed because every field and enumerator has a /** */ line above it
+        (.claude/rules/doxygen.md). It is used on every type.
 
         Args:
             body_start: the position of the body's opening brace.
@@ -1260,7 +1191,7 @@ class CSource(Source):
         """Reports a field or enumerator without a /** */ comment above it.
 
         A member inside a member group needs none. It is needed so that the finding names the
-        member itself, as it reads in the source. It is used by check_members() on each member.
+        member itself, as it reads in the source. It is used on each member of a type.
 
         Args:
             position: where the member starts.
@@ -1273,12 +1204,9 @@ class CSource(Source):
     def check_function(self, position, flat, definition):
         """Checks that a function has its block, with a @param for each parameter and its result.
 
-        The block has @brief and @details, a @param for each parameter, and @return or @retval
-        unless the function returns nothing (void, or [[noreturn]]). A public function's
-        definition needs none, nor does a .c file that declares it again, as replay.c declares
-        LLVMFuzzerInitialize() weak: its block is in its header. It is needed so that a caller
-        knows from the block alone what the function takes and gives. It is used by
-        check_items() on every function's declaration and definition.
+        A public function needs its block only in its header (docs/testing/check-docs.md). It is
+        needed so that a caller knows from the block alone what the function takes and gives. It is
+        used on every function's declaration and definition.
 
         Args:
             position: where the function's declaration or definition starts.
@@ -1362,10 +1290,8 @@ class PythonSource(Source):
     def check_module_docstring(self):
         """Checks that the script starts with its docstring, and that it has every part.
 
-        The docstring has a summary, a paragraph that says what the script does, why it is
-        needed and when it runs, and the author and the reviewer on lines of their own
-        (.claude/rules/scripts.md). It is needed so that every script says what it is for,
-        and who wrote and reviewed it. It runs on every Python file.
+        It is needed so that every script says what it is for, and who wrote and reviewed it
+        (.claude/rules/scripts.md). It runs on every Python file.
         """
         docstring = ast.get_docstring(self.tree)
         if docstring is None:
@@ -1379,8 +1305,7 @@ class PythonSource(Source):
     def check_definitions(self):
         """Checks every class, function and method, wherever it is defined.
 
-        A function defined inside another, or a method, is checked as any function is. It is
-        needed so that no definition is missed, at any depth. It runs on every Python file.
+        It is needed so that no definition is missed, at any depth. It runs on every Python file.
         """
         for parent in ast.walk(self.tree):
             for node in ast.iter_child_nodes(parent):
@@ -1392,12 +1317,9 @@ class PythonSource(Source):
     def check_function(self, node, method):
         """Checks that a function has its docstring, with its Args: and its result.
 
-        The docstring has a summary and a paragraph that says what, why and when; under Args:
-        an entry for each parameter except a method's self or cls, and no other; Yields: when the
-        function yields, or else Returns: when it returns a value; and no Returns: when it returns
-        none. It is needed so that a caller knows from the docstring alone what the function takes
-        and gives, as a C function's block says it. It is used by check_definitions() on every
-        function and method.
+        What the docstring must have is in .claude/rules/scripts.md. It is needed so that a caller
+        knows from the docstring alone what the function takes and gives, as a C function's block
+        says it. It is used on every function and method.
 
         Args:
             node: the function's node in the syntax tree.
@@ -1431,10 +1353,8 @@ class PythonSource(Source):
     def check_class(self, node):
         """Checks that a class has its docstring, with an Attributes: entry for each attribute.
 
-        The docstring has a summary, and a paragraph when the summary isn't enough; under
-        Attributes: an entry for each name its body assigns and each attribute its methods set
-        on their object, and no other. It is needed so that every attribute is explained, as
-        every field of a C struct is. It is used by check_definitions() on every class.
+        What the docstring must have is in .claude/rules/scripts.md. It is needed so that every
+        attribute is explained, as every field of a C struct is. It is used on every class.
 
         Args:
             node: the class's node in the syntax tree.
@@ -1473,9 +1393,8 @@ class PythonSource(Source):
     def check_module_names(self):
         """Checks that every name the script assigns at its top level has a comment right above it.
 
-        A constant or a variable of the module is explained where it is defined, as a C
-        constant has its brief (.claude/rules/scripts.md). It is needed so that
-        no value goes unexplained. It runs on every Python file.
+        It is needed so that no value goes unexplained, as a C constant has its brief
+        (.claude/rules/scripts.md). It runs on every Python file.
         """
         for statement in self.tree.body:
             targets = assignment_targets(statement)
@@ -1486,10 +1405,8 @@ class PythonSource(Source):
     def check_comments(self):
         """Checks that each comment stands on a line of its own, and wraps at COMMENT_COLUMNS.
 
-        A comment goes above what it explains, never at the end of a line of code; comments and
-        docstrings wrap at 100 columns (.claude/rules/lines.md). It is needed so that every
-        comment reads as a whole, and the code beside it stays plain. It runs on every Python
-        file.
+        Docstrings wrap at the same width. It is needed so that every comment reads as a whole, and
+        the code beside it stays plain (.claude/rules/comments.md). It runs on every Python file.
         """
         for token in self.tokens:
             if token.type == tokenize.COMMENT and token.start[0] not in self.comment_lines:
@@ -1503,16 +1420,10 @@ class PythonSource(Source):
     def check_wrapped_lines(self):
         """Checks that no line of code is wrapped, apart from a table or a text of several lines.
 
-        A backslash at the end of a line, and a line break inside parentheses, brackets or
-        braces, show a line of code wrapped. One exception is a list, tuple, dict or set written
-        as a table, as a C struct's initializer or a table of rows is: its opening bracket ends
-        its line, each entry is on a line of its own and ends with a comma, and its closing
-        bracket starts a line. A call's arguments, a function's parameters, a subscript and a
-        condition are never a table. The other is a text of several lines, as a C text is: its
-        opening parenthesis ends its line, each line holds a string literal, and every one but
-        the last ends with a line break, and its closing parenthesis starts a line. It is needed
-        because a line of code stays one line however long it runs, so its end is never hidden
-        on the next (.claude/rules/lines.md). It runs on every Python file.
+        How a table and a text are laid out is in .claude/rules/scripts.md, and the signs of a
+        wrapped line in docs/testing/check-docs.md. It is needed because a line of code stays one
+        line however long it runs, so its end is never hidden on the next. It runs on every Python
+        file.
         """
         brackets = []
         last = None
@@ -1570,10 +1481,8 @@ class PythonSource(Source):
 class BashSource(Source):
     """A bash script, and the checks of the rules for bash.
 
-    Python's library has no parser for bash, so scan_bash() takes the script apart: its code
-    with comments and quoted text blanked, and its comments. A PKGBUILD is bash too; its
-    variables are the settings makepkg reads, so each has a comment above it, as in a settings
-    file. One is made for each .sh file and each PKGBUILD given.
+    A PKGBUILD is bash too; its variables are the settings makepkg reads, so each has a comment
+    above it, as in a settings file. One is made for each .sh file and each PKGBUILD given.
 
     Attributes:
         code: the script with its comments, quoted text and here-documents blanked.
@@ -1620,10 +1529,8 @@ class BashSource(Source):
     def check_first_comment(self):
         """Checks that the script starts with its comment, and that it has every part.
 
-        The comment follows the #! line, if there is one: a summary, a paragraph that says what
-        the script does, why it is needed and when it runs, and the author and the reviewer on
-        lines of their own (.claude/rules/scripts.md). It is needed so that every script says
-        what it is for, and who wrote and reviewed it. It runs on every bash file.
+        It is needed so that every script says what it is for, and who wrote and reviewed it
+        (.claude/rules/scripts.md). It runs on every bash file.
         """
         first = 1 if self.lines[0].startswith("#!") else 0
         lines = []
@@ -1640,9 +1547,8 @@ class BashSource(Source):
     def check_comments(self):
         """Checks that each comment stands on a line of its own, and wraps at COMMENT_COLUMNS.
 
-        A comment goes above what it explains, never at the end of a line of code
-        (.claude/rules/comments.md). It is needed so that every comment reads as a whole, and
-        the code beside it stays plain. It runs on every bash file.
+        It is needed so that every comment reads as a whole, and the code beside it stays plain
+        (.claude/rules/comments.md). It runs on every bash file.
         """
         numbers = set()
         for start, _ in self.comments:
@@ -1655,11 +1561,9 @@ class BashSource(Source):
     def check_wrapped_lines(self):
         """Checks that no line of code is wrapped, apart from a list of one entry per line.
 
-        A backslash at the end of a line, a line that ends or begins with &&, || or |, and a
-        [[ ]] test over several lines show a line wrapped. An array over several lines is a
-        table: its "(" ends its line, each entry is on a line of its own, and its ")" starts a
-        line. It is needed because a command stays one line however long it runs, so its end is
-        never hidden on the next (.claude/rules/lines.md). It runs on every bash file.
+        How such a list is laid out is in .claude/rules/scripts.md, and the signs of a wrapped line
+        in docs/testing/check-docs.md. It is needed because a command stays one line however long
+        it runs, so its end is never hidden on the next. It runs on every bash file.
         """
         for number in self.joined:
             self.report(number, "a line of code joined to the next by a backslash")
@@ -1712,9 +1616,7 @@ class BashSource(Source):
     def comment_above(self, number):
         """Returns the comment on the lines right above a line.
 
-        The comment is the run of lines that hold a comment and nothing else, ending on the line
-        right above. It is needed to check what a function's comment holds. It is used by
-        check_functions() on every function.
+        It is needed to check what a function's comment holds. It is used on every function.
 
         Args:
             number: the line's number, counted from 1.
@@ -1733,12 +1635,9 @@ class BashSource(Source):
     def check_functions(self):
         """Checks that every function has its comment, with a Usage: line if it takes arguments.
 
-        The comment has a summary and a paragraph that says what, why and when; a function that
-        reads $1, $@ or the like also has "Usage: NAME ARG...", with an argument for each it
-        reads, and below it a line for each, indented, that starts with the argument's name. The
-        lines of each function's body are kept, for check_settings(). It is needed so that a
-        caller knows from the comment alone what the function takes and does, as a C
-        function's block says it. It runs on every bash file.
+        The lines of each function's body are kept, for check_settings(). It is needed so that a
+        caller knows from the comment alone what the function takes and does, as a C function's
+        block says it (.claude/rules/scripts.md). It runs on every bash file.
         """
         for number, line in enumerate(self.code_lines, 1):
             definition = re.match(r"\s*(?:function\s+)?([A-Za-z_][\w-]*)\s*\(\s*\)\s*\{?\s*$", line) or re.match(r"\s*function\s+([A-Za-z_][\w-]*)\s*\{?\s*$", line)
@@ -1787,11 +1686,9 @@ class BashSource(Source):
     def check_usage(self, number, name, lines, highest, variadic):
         """Checks a function's Usage: line, and the line for each argument below it.
 
-        A function that reads arguments has "Usage: NAME ARG...", whose ARGs, brackets and
-        "..." aside, are at least as many as the highest $N it reads; each has a line of its own
-        below, indented, that starts with its name. A function that reads none has no Usage:
-        line with arguments. It is needed so that a caller knows what to pass, as a C function's
-        @param says it. It is used by check_functions() on every function with a comment.
+        A function that reads no arguments has no Usage: line that names any; the rest is in
+        docs/testing/check-docs.md. It is needed so that a caller knows what to pass, as a C
+        function's @param says it. It is used on every function with a comment.
 
         Args:
             number: the number of the function's line, counted from 1.
@@ -1821,9 +1718,8 @@ class BashSource(Source):
     def check_settings(self):
         """Checks that every setting of a PKGBUILD has a comment right above it.
 
-        A setting is a variable the PKGBUILD sets outside its functions, which makepkg reads, so
-        each is explained as a setting in a settings file is (.claude/rules/settings-files.md).
-        It is needed so that no setting goes unexplained. It runs on every PKGBUILD, after
+        A setting is a variable the PKGBUILD sets outside its functions. It is needed so that no
+        setting goes unexplained (.claude/rules/scripts.md). It runs on every PKGBUILD, after
         check_functions().
         """
         for number, line in enumerate(self.code_lines, 1):
@@ -1884,8 +1780,7 @@ def public_names(folders):
 def main(arguments):
     """Checks the files and folders given, and prints the findings.
 
-    A folder gives its files of every language checked here, sorted by name, but not its
-    subfolders. It is needed as the tool's entry point. It runs once, when the tool is started.
+    It is needed as the tool's entry point. It runs once, when the tool is started.
 
     Args:
         arguments: the command line's arguments, without the tool's name.

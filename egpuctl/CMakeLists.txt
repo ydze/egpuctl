@@ -1,11 +1,9 @@
-# The CMake file of egpuctl, the C23 root helper: its library, its program and the program's
-# install rule.
+# The CMake file of egpuctl, the C23 root helper: its library, its program and its install rule.
 #
-# It builds everything but main() into a static library, egpuctl_core, and the program from
-# main.c and that library, so that the tests link the very code the program runs. It needs
-# libpci, found through pkg-config, and takes the warning flags, and the hardening flags but PIE's,
-# from egpuctl_build_flags, in the top CMakeLists.txt. It is read by every configure, which the top
-# CMakeLists.txt passes on to this folder.
+# It builds everything but main() into a static library, egpuctl_core, and the program from main.c
+# and that library (docs/build/cmake.md). It is needed so that the tests link the very code the
+# program runs. It is read by every configure, which the top CMakeLists.txt passes on to this
+# folder.
 #
 # Author: Claude Code (Anthropic)
 # Reviewer: Yuriy Dzera
@@ -16,8 +14,7 @@ find_package(PkgConfig REQUIRED)
 # PkgConfig::LIBPCI; configuring stops if it isn't installed.
 pkg_check_modules(LIBPCI REQUIRED IMPORTED_TARGET libpci)
 
-# Everything but main(), so the tests link the same code the program runs. The headers are listed
-# too, as part of the library, one file per line.
+# The library: everything but main(). The headers are listed too, as part of it.
 add_library(egpuctl_core STATIC
     src/args.c
     src/args.h
@@ -65,8 +62,8 @@ add_library(egpuctl_core STATIC
 )
 # Its headers' folder, for the library and for whatever links it: the program and the tests.
 target_include_directories(egpuctl_core PUBLIC src)
-# libpci and the build flags. PRIVATE: pcie.c is the library's only source that includes libpci's
-# header. The programs still link libpci, as CMake passes a static library's own libraries on.
+# libpci and the build flags. PRIVATE, as pcie.c is the library's only source that includes libpci's
+# header; the programs still link libpci (docs/build/cmake.md).
 target_link_libraries(egpuctl_core PRIVATE PkgConfig::LIBPCI egpuctl_build_flags)
 
 # The program's version as a C string literal, quotes included, such as "1.0.0-dev".
@@ -86,5 +83,5 @@ add_executable(egpuctl src/main.c)
 target_link_libraries(egpuctl PRIVATE egpuctl_core egpuctl_build_flags)
 
 # /usr/bin/egpuctl, writable only by its owner, root once pacman installs it (S1). The mode is
-# spelled out rather than left to CMake's default, which is the same 0755.
+# spelled out rather than left to CMake's default.
 install(TARGETS egpuctl RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR} PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)

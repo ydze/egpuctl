@@ -1,16 +1,9 @@
 # The egpuctl package, built from the master branch of the repository this file is in.
 #
 # It tells makepkg how to make the package: its name, version and dependencies, how to build the
-# helper, test that build and install it into the package. Only what is committed on master goes
-# into it. It is needed so that pacman tracks every file the package installs, and
-# "pacman -R egpuctl" removes them all (docs/build/pkgbuild.md). makepkg reads it when
-# ./tools/package.sh runs makepkg on a copy of it in build/package, which installs nothing and
-# checks the package it made; the user then installs that file with the "sudo pacman -U ..." the
-# script gives. The copy is there because makepkg writes the version pkgver() gives into the
-# PKGBUILD it runs.
-#
-# This first package holds the helper alone; the tray's files, and its dependencies, join when the
-# tray is done (docs/build/pkgbuild.md).
+# helper, test that build and install it into the package (docs/build/pkgbuild.md). It is needed so
+# that pacman tracks every file the package installs, and can remove them all. makepkg reads it when
+# ./tools/package.sh runs makepkg on a copy of it in build/package.
 #
 # Author: Claude Code (Anthropic)
 # Reviewer: Yuriy Dzera
@@ -36,8 +29,7 @@ depends=(glibc pciutils coreutils kmod systemd nvidia-utils grub)
 optdepends=("update-grub: system --prepare and --restore rebuild the GRUB menu with it, else grub-mkconfig")
 # What building it takes.
 makedepends=(cmake ninja git)
-# Python, which runs the tests. They also need unprivileged user namespaces, which come with the
-# kernel, not with a package.
+# Python, which runs the tests.
 checkdepends=(python)
 # The repository this file is in, wherever makepkg runs it from (tools/package.sh: a copy in
 # build/package), at the last commit of its master branch.
@@ -47,12 +39,9 @@ sha256sums=(SKIP)
 
 # Gives the package's version: the program's own, then the commit it is built from.
 #
-# The program's version as CMakeLists.txt sets it, 1.0.0 and the suffix "-dev", without the
-# dash, which a package version can't have; then how many commits there are and the last one's
-# hash: 1.0.0dev.r21.g1a2b3c4. It is needed so that each build of master has a version of its
-# own: a later commit sorts higher, and all of them below the release, 1.0.0. makepkg runs it once
-# the source is cloned, before build(); tests/check_package.py checks its version against the one
-# the program gives.
+# Its form is in docs/build/pkgbuild.md. It is needed so that each build of master has a version of
+# its own, a later commit's sorting higher. makepkg runs it once the source is cloned, before
+# build().
 pkgver() {
     cd egpuctl
     local version suffix
@@ -65,10 +54,9 @@ pkgver() {
 
 # Builds the helper with makepkg's own flags.
 #
-# CMake with the build type None, as Arch builds CMake packages, so makepkg's flags are the only
-# ones besides egpuctl's own, and warnings aren't errors, so a newer compiler can't break the
-# build (C1). It is needed so that the program the package ships is built as the system's own
-# packages are. makepkg runs it after pkgver().
+# Warnings aren't errors here, so that a newer compiler can't break the build (C1). It is needed so
+# that the program the package ships is built as the system's own packages are
+# (docs/build/pkgbuild.md). makepkg runs it after pkgver().
 build() {
     cmake -S egpuctl -B build -G Ninja -DCMAKE_BUILD_TYPE=None -DCMAKE_INSTALL_PREFIX=/usr -DEGPUCTL_WERROR=OFF
     cmake --build build
@@ -76,19 +64,16 @@ build() {
 
 # Runs every test on the build the package ships.
 #
-# Every test, the comparison harness included, one at a time; they run egpuctl only on the fake
-# system, inside a namespace of its own. It is needed so that a build that fails a test never
-# becomes a package. makepkg runs it after build(), as tools/package.sh asks for it with --check.
+# It is needed so that a build that fails a test never becomes a package. makepkg runs it after
+# build(), as tools/package.sh asks for it with --check.
 check() {
     ctest --test-dir build --output-on-failure --no-tests=error --timeout 300
 }
 
 # Installs the helper and its documents into the package.
 #
-# cmake --install puts the program and the documents under /usr in the package, and the license
-# goes where Arch keeps licenses. It is needed so that the package holds exactly the installed
-# files (docs/build/installed.md). makepkg runs it last, under fakeroot, so every file in the
-# package is root's.
+# It is needed so that the package holds exactly the installed files (docs/build/installed.md).
+# makepkg runs it last, under fakeroot, so every file in the package is root's.
 package() {
     DESTDIR="$pkgdir" cmake --install build
     install -Dm644 egpuctl/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"

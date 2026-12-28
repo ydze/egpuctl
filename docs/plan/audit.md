@@ -1,6 +1,6 @@
 # The audit in progress
 
-Part 1, practices (`docs/plan/next.md`), one item at a time: English is done, the comments are in progress.
+Part 1, practices (`docs/plan/next.md`), one item at a time: English and the comments are done.
 After them come terminology, assumptions that hold on one machine alone, and structure.
 Before an item starts, the user agrees what it looks for, and its batches.
 
@@ -32,4 +32,4 @@ Batch 4 is the model for how deep the cuts go, as the user agreed: every block k
 | 10 | `check_lock.py`, `check_unlock.py` | 176 | Yes |
 | 11 | `check_harness.py`, `check_status.py`, `check_clock.py` | 179 | Yes |
 | 12 | The other checks in `tests/` | 182 | Yes |
-| 13 | `tools/`, `packaging/`, the CMake files, the settings files | 157 | |
+| 13 | `tools/`, `packaging/`, the CMake files, the settings files | 157 | Yes |

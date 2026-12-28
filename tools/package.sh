@@ -1,29 +1,18 @@
 #!/usr/bin/env bash
 # Builds the egpuctl package from the master branch, and checks it, for the user to install.
 #
-# It runs makepkg on packaging/PKGBUILD, which builds the package from master's last commit with
-# makepkg's own flags and runs every test on that build, then checks the package file itself. It
-# installs nothing: makepkg runs without -s, -r or -i, and the last line gives the command with
-# which the user installs the package. It is needed so that the package the user installs is
-# built as Arch builds packages, and checked as pacman will install it (docs/build/package-sh.md),
-# with nothing of makepkg's left in packaging/. It runs when the user is to install a new build,
-# and after a change to the PKGBUILD or to what is installed.
-#
-# The checks, in the order they run:
-#
-#   package    makepkg on packaging/PKGBUILD: the package built from master's last commit with
-#              makepkg's own flags, and its check(), every test on that build
-#   contents   the package file itself (tests/check_package.py): every file root's, with its mode
-#              (S1), exactly the files it should hold, what pacman learns from it, and the
-#              hardening test on the program in it
+# It runs makepkg on a copy of packaging/PKGBUILD, every test included, then checks the package
+# file itself, and installs nothing (docs/build/package-sh.md). It is needed so that the package the
+# user installs is built as Arch builds packages, and checked as pacman will install it, with
+# nothing of makepkg's left in packaging/. It runs when the user is to install a new build, and
+# after a change to the PKGBUILD or to what is installed.
 #
 # Usage: tools/package.sh
 #
-# Uncommitted changes aren't in the package. Everything goes to build/package, emptied first: a
-# copy of the PKGBUILD, as makepkg writes the version pkgver() gives into the PKGBUILD it runs;
-# makepkg's clone of the repository, its work and the package. The logs go to
-# build/logs/package.log and package-contents.log. One line per check, as in tools/check.sh.
-# Exits with 0 when both passed, 1 otherwise.
+# Uncommitted changes aren't in the package. Everything goes to build/package, emptied first, and
+# the logs to build/logs/package.log and package-contents.log. One line per check, as in
+# tools/check.sh, then the command that installs the package. Exits with 0 when both checks passed,
+# 1 otherwise.
 #
 # Author: Claude Code (Anthropic)
 # Reviewer: Yuriy Dzera
@@ -46,10 +35,9 @@ export PKGEXT=.pkg.tar.zst
 
 # Prints the line for one check, and below a failed one the lines of its log that tell why.
 #
-# A line per check, as in tools/check.sh, and under a failed one the first lines of its log
-# that match a pattern, which often make opening the log unneeded. It is needed so that both
-# checks report the same way, and count their failures in failed. It is called once per check,
-# after the check has run.
+# It also counts the failure in failed. It is needed so that both checks report the same way, as
+# those of tools/check.sh do, and a failure can often be understood without opening its log. It is
+# used once per check, after the check has run.
 #
 # Usage: report NAME PASSED DETAIL LOG [PATTERN]
 #   NAME     the check's name

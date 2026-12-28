@@ -2,12 +2,11 @@
 """Checks the brief against the rules of .claude/rules/docs.md that a program can check.
 
 The brief is CLAUDE.md and the Markdown files under docs/, .claude/rules and .claude/skills.
-It checks that every file under docs/ is in the map, docs/index.md, and that every file the map
-lists exists; that no file but the map is larger than 8 KB; that no text says "since step N" or
-"until step N"; that every path into the repository a file cites exists; and that no sentence is
-in two places. It is needed because these rules keep the brief cheap to read, current and free
-of duplicates, and they slip easily when text moves between files. It runs as part of
-./tools/check.sh, so a step can't be called done while the brief breaks one of them.
+It checks the map, docs/index.md, against the files there are, each file's size, the history in it
+and the paths it cites, and that no sentence is in two places. It is needed because these rules
+keep the brief cheap to read, current and free of duplicates, and they slip easily when text moves
+between files. It runs as part of ./tools/check.sh, so a step can't be called done while the brief
+breaks one of them.
 
 Usage: python3 -I tools/check_brief.py
 
@@ -28,8 +27,7 @@ ROOT = Path(__file__).resolve().parent.parent
 # skills. The folders inside them count too.
 FOLDERS = ("docs", ".claude/rules", ".claude/skills")
 
-# The map of the brief, which lists every other file under docs/, a row each: it grows with them, so
-# it has no size limit, and stays one file.
+# The map of the brief, the one file without a size limit (.claude/rules/docs.md).
 MAP = "docs/index.md"
 
 # The largest a file of the brief may be, in bytes: above it the file is split.
@@ -56,9 +54,8 @@ MIN_SENTENCE = 40
 def brief_files():
     """Returns the files of the brief, each as its path relative to ROOT.
 
-    Lists CLAUDE.md and every Markdown file in FOLDERS and in the folders inside them. It is
-    needed because every rule is checked on these files, and the map rule on those under docs/. It
-    is used once per run.
+    It is needed because every rule is checked on these files, and the map rule on those under
+    docs/. It is used once per run.
 
     Returns:
         The paths, sorted in each folder, as strings such as docs/index.md.
@@ -70,10 +67,8 @@ def brief_files():
 def check_map(files):
     """Returns the findings on the map: files it misses, files it lists that don't exist.
 
-    Compares the paths in the first column of the map's table with the files under docs/, except
-    the map itself. It is needed because a session looks for a file in the map, so a file the map
-    misses may never be read, and a file it lists that is gone sends a session to nothing. It is
-    used once per run.
+    It is needed because a session looks for a file in the map, so a file the map misses may never
+    be read, and a file it lists that is gone sends a session to nothing. It is used once per run.
 
     Args:
         files: the brief's files, as brief_files() gives them.
@@ -99,10 +94,8 @@ def check_map(files):
 def check_file(path, text):
     """Returns the findings on one file: its size, the history in it, the paths it cites.
 
-    Checks the file's size, unless it is the map, its history words, and every path into the
-    repository it cites. It is needed so that each file stays small enough to read whole, says
-    only what is true now, and sends no reader to a file that has moved or gone. It is used on
-    every file of the brief.
+    It is needed so that each file stays small enough to read whole, says only what is true now,
+    and sends no reader to a file that has moved or gone. It is used on every file of the brief.
 
     Args:
         path: the file's path, relative to ROOT.
@@ -130,10 +123,9 @@ def check_file(path, text):
 def check_sentences(texts):
     """Returns the findings on sentences that are in two places.
 
-    Compares every line of the brief without its list marker: with one sentence per line, each is
-    a sentence or a table's row. Headings, the line of dashes under a table's header and lines
-    shorter than MIN_SENTENCE are left out. It is needed because each fact is in one place, so
-    that a change to it can't leave a stale copy behind. It is used once per run.
+    Each line of the brief is a sentence or a table's row; headings and lines shorter than
+    MIN_SENTENCE are left out. It is needed because each fact is in one place, so that a change to
+    it can't leave a stale copy behind. It is used once per run.
 
     Args:
         texts: a dict of each file's path, relative to ROOT, and its text.
@@ -158,9 +150,8 @@ def check_sentences(texts):
 def main():
     """Prints every finding on the brief, and sums them up.
 
-    Runs every check on the brief's files and prints the findings, then how many there are, or
-    that there are none. It is needed so that ./tools/check.sh gets one result for the brief. It
-    runs when the tool is started.
+    It is needed so that ./tools/check.sh gets one result for the brief. It runs when the tool is
+    started.
 
     Returns:
         The exit code: 0 with no findings, 1 with findings.

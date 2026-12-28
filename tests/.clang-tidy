@@ -1,10 +1,9 @@
-# clang-tidy's checks for the tests: the helper's, from the .clang-tidy above, minus three that
-# don't fit test code.
+# clang-tidy's checks for the tests: the helper's, minus three that don't fit test code.
 #
-# clang-tidy reads each source in tests/ with the checks of the folder above, then leaves out
-# those below. It is needed because two of those flag what the tests do on purpose, and the third
-# flags reads in the fuzz targets that are right. It is read by the analyze preset, which runs
-# clang-tidy on the tests' sources too as it builds them, and by clangd in the editor.
+# It takes over the checks of the .clang-tidy in the folder above, and leaves out those below. It is
+# needed because two of those flag what the tests do on purpose, and the third flags reads in the
+# fuzz targets that are right. It is read by clang-tidy, which the analyze preset runs on the tests'
+# sources too as it builds them, and by clangd in the editor.
 #
 # Author: Claude Code (Anthropic)
 # Reviewer: Yuriy Dzera
@@ -16,12 +15,9 @@ InheritParentConfig: true
 Checks:
   # The tests print their results with printf and don't check that each call worked.
   - '-cert-err33-c'
-  # The tests open files as they need them: program_driver even leaves one open across exec on
+  # The tests open files as they need them, and program_driver leaves one open across exec on
   # purpose, to see that program.c closes it.
   - '-android-cloexec-*'
-  # Left to egpuctl's own code, whose buffers have fixed sizes. The fuzz targets keep their input
-  # in buffers the size of the input, and once memcpy() has filled one, the analyzer no longer
-  # knows where the NUL is in it, so every loop over such a string looks to it as if it could run
-  # past the end. AddressSanitizer checks each of those reads instead, in the sanitize preset and
-  # the fuzz preset.
+  # Left to egpuctl's own code: in the fuzz targets it flags every loop over a string of their
+  # input, which AddressSanitizer checks instead (docs/build/analysis.md).
   - '-clang-analyzer-security.ArrayBound'

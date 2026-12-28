@@ -1,11 +1,9 @@
-# clangd's settings for egpuctl: the compile commands it takes, and clang's checks of the Doxygen
-# comments added to them.
+# clangd's settings for egpuctl: how the editor compiles each source.
 #
-# clangd is the C language server VS Code's clangd extension runs: it compiles each source as it
-# is edited and marks errors, warnings and clang-tidy's findings (.clang-tidy) in place. This file
-# tells it how each source is built. It is needed so that the editor compiles a source with the
-# build's own flags and shows the same Doxygen warnings as the analyze build. It is read by clangd
-# whenever it opens a file of the project.
+# It names the compile commands clangd takes, and adds clang's checks of the Doxygen comments
+# (docs/build/analysis.md). It is needed so that the editor compiles a source with the build's own
+# flags and shows the same Doxygen warnings as the analyze build. It is read by clangd, which VS
+# Code's clangd extension runs, whenever it opens a file of the project.
 #
 # Author: Claude Code (Anthropic)
 # Reviewer: Yuriy Dzera

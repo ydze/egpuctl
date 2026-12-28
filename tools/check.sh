@@ -1,33 +1,17 @@
 #!/usr/bin/env bash
 # Runs every check a development step must pass before it is called done.
 #
-# It checks the documentation comments and the layout of the sources, and the brief, builds the
-# analyze preset from clean, so GCC's analyzer and clang-tidy see every source, then builds the
-# dev, sanitize and release presets and runs every test on all three at once. It is needed because
-# a step is done only when all of them pass (.claude/skills/step/SKILL.md), and running each by
-# hand, with its own command and log, is slow and easy to get wrong. It runs at the end of every
+# It checks the sources' comments and layout and the brief, builds the analyze preset, then builds
+# dev, sanitize and release and runs every test on all three (docs/testing/check.md). It is needed
+# because a step is done only when all of them pass (.claude/skills/step/SKILL.md), and running each
+# by hand, with its own command and log, is slow and easy to get wrong. It runs at the end of every
 # step, before the step is shown for review, and after any change that needs checking.
-#
-# The checks, in the order they run:
-#
-#   docs       the documentation comments and the layout of egpuctl/src, tools,
-#              packaging/PKGBUILD, tests (testlib.py, texts.py and the checks),
-#              tests/unit, tests/fuzz and tests/fakesystem, against .claude/rules/
-#              (tools/check_docs.py)
-#   brief      CLAUDE.md, docs/, .claude/rules and .claude/skills, against the rules of
-#              .claude/rules/docs.md that a program can check (tools/check_brief.py)
-#   analyze    the analyze preset, built from clean, so GCC's analyzer and clang-tidy see
-#              every source (also after a change to .clang-tidy, which isn't a build input),
-#              and clang checks the Doxygen comments
-#   dev        the dev, sanitize and release presets: each configured and built, one after
-#   sanitize   another, and then all the tests on the three builds at the same time
-#   release
 #
 # Usage: tools/check.sh
 #
 # Each check's whole output goes to build/logs/NAME.log. One line per check appears as it
-# finishes, those of the three presets in the order above, with the first problems below a failed
-# one, and a last line sums up. Exits with 0 when every check passed, 1 otherwise.
+# finishes, with the first problems below a failed one, and a last line sums up. Exits with 0 when
+# every check passed, 1 otherwise.
 #
 # Author: Claude Code (Anthropic)
 # Reviewer: Yuriy Dzera
@@ -39,10 +23,9 @@ failed=0
 
 # Prints the line for one check, and below a failed one the first problems in its log.
 #
-# A line per check, as each one finishes, shows how far the checks have got, and the first
-# errors under a failed one often make opening its log unneeded. It is needed so that every
-# check reports the same way, and counts its failure in failed. It is called once per check,
-# after the check has run.
+# It also counts the failure in failed. It is needed so that every check reports the same way, and
+# a failure can often be understood without opening its log. It is used once per check, after the
+# check has run.
 #
 # Usage: report NAME PASSED DETAIL
 #   NAME    the check's name, which also names its log, build/logs/NAME.log

@@ -2,17 +2,11 @@
     "$comment": [
         "The presets of egpuctl's build: each way it is configured, built and tested, by name.",
         "",
-        "A configure preset names a build folder, build/NAME, and the settings it is built with:",
-        "dev for development, with warnings as errors; sanitize, dev with AddressSanitizer and",
-        "UBSan; analyze, dev with GCC's analyzer and clang-tidy; release, an optimized build; and",
-        "fuzz, the fuzz targets with clang and libFuzzer. The build presets of the same names",
-        "build them, the test presets test all but analyze and fuzz, and the workflow presets do",
-        "it all in one command, as in 'cmake --workflow --preset dev'. It is needed so that each",
-        "build is made the same way every time. CMake and CTest read it when a command names a",
-        "preset, as those of tools/check.sh, tools/fuzz.sh and the user do; makepkg builds the",
-        "package without it.",
-        "A $comment field needs presets version 10, so CMake 3.31 or newer, and can't go among",
-        "the cache variables or the environment.",
+        "A configure preset names a build folder, build/NAME, and the settings it is built with;",
+        "the build, test and workflow presets of the same names build it, test it, or do it all",
+        "in one command (docs/build/presets.md). It is needed so that each build is made the same",
+        "way every time. CMake and CTest read it when a command names a preset, as those of",
+        "tools/check.sh, tools/fuzz.sh and the user do; makepkg builds the package without it.",
         "",
         "Author: Claude Code (Anthropic)",
         "Reviewer: Yuriy Dzera"
@@ -74,9 +68,8 @@
         {
             "$comment": [
                 "The fuzz targets as libFuzzer programs (EGPUCTL_FUZZ), built with clang,",
-                "AddressSanitizer and UBSan, for tools/fuzz.sh. It builds everything, so every",
-                "source is compiled by clang too, with its warnings as errors, apart from",
-                "tests/fuzz/replay.c, whose place libFuzzer takes."
+                "AddressSanitizer and UBSan, for tools/fuzz.sh. It builds everything, so that",
+                "clang's warnings cover the other sources too (docs/build/presets.md)."
             ],
             "name": "fuzz",
             "displayName": "Fuzz targets with clang, libFuzzer, AddressSanitizer and UBSan",
@@ -123,9 +116,7 @@
             "$comment": [
                 "What every test preset shares: a failed test's output is shown, finding no tests",
                 "is an error, and a test that runs over 300 seconds fails. Tests go on side by side,",
-                "on 8 cores in all, a third of the user's computer's 24, as tools/check.sh tests three",
-                "builds at once; a test that keeps more than one core busy counts as that many",
-                "(PROCESSORS in tests/CMakeLists.txt)."
+                "on 8 cores in all (docs/testing/parallel.md)."
             ],
             "name": "base",
             "hidden": true,

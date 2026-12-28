@@ -1,25 +1,21 @@
 #!/usr/bin/env python3
 """Claude Code's hooks for egpuctl: the shell rules enforced, and what a session loads logged.
 
-Claude Code runs it, as .claude/settings.json sets up, with the event as JSON on stdin. In the
-shell mode, before every Bash command, it refuses a command that breaks the rules of
-.claude/rules/shell.md: several commands in one call, a variable or a substitution, a loop, a
-here-document, a redirect into a file other than /dev/null, or a cd away from the project folder.
-In the log mode, it appends a line to build/logs/context.log for every instruction file Claude Code
-loads and every file the Read tool reads. It is needed because the user's permission rules match
-a command by its text, and a rule read at a session's start slips when the session moves fast,
-while a hook sees every command; and because what a session loaded and read shows whether the
-brief gives each task what it needs, and no more. It runs on every Bash command, every
-instruction file loaded and every Read.
+The shell mode refuses a Bash command that breaks one of the rules of .claude/rules/shell.md that
+RULES lists; the log mode appends a line to build/logs/context.log for every instruction file Claude
+Code loads and every file the Read tool reads. It is needed because the user's permission rules
+match a command by its text, and a rule read at a session's start slips when the session moves
+fast, while a hook sees every command; and because what a session loaded and read shows whether the
+brief gives each task what it needs, and no more. Claude Code runs it before every Bash command, and
+at every instruction file loaded and every Read, as .claude/settings.json sets up.
 
 Usage: python3 -I tools/claude_hooks.py shell|log
 
-In the shell mode, it answers a command that breaks a rule with JSON on stdout that makes Claude
-Code refuse it, and whose reason, a sentence per rule broken, Claude Code shows Claude; for any
-other command it prints nothing. The log mode prints nothing. Both exit with 0, and a wrong mode
-with 1. The tool never refuses by its exit code, as 2 would, because Python also exits with 2 when
-it can't open the script, which would refuse every command; .claude/settings.json turns any failure
-into 1, which Claude Code shows without refusing anything.
+The event comes as JSON on stdin. The shell mode refuses a command with JSON on stdout, which gives
+the reason, a sentence per rule broken; otherwise neither mode prints anything. Both exit with 0,
+and a wrong mode with 1. The tool never refuses by its exit code, as 2 would, because Python also
+exits with 2 when it can't open the script, which would refuse every command; .claude/settings.json
+turns any failure into 1, which Claude Code shows without refusing anything.
 
 Author: Claude Code (Anthropic)
 Reviewer: Yuriy Dzera
@@ -67,10 +63,9 @@ SEPARATORS = {"|", "||", "&&", ";", "&", "|&", ";;"}
 def broken_rules(command):
     """Returns the rules of .claude/rules/shell.md that a Bash command breaks, by name.
 
-    Reads the command as bash does, its quotes and backslashes included, so that a sign the quotes
-    make plain text, such as a semicolon in a grep pattern, breaks no rule; then looks at the word
-    that starts each command of a pipe. It is needed so that the shell mode refuses the commands the
-    rules forbid, and no other. It is used by main() on every Bash command.
+    A sign that quotes make plain text, such as a semicolon in a grep pattern, breaks no rule. It is
+    needed so that the shell mode refuses the commands the rules forbid, and no other. It is used on
+    every Bash command.
 
     Args:
         command: the command's text, as Claude sent it.
@@ -126,10 +121,8 @@ def broken_rules(command):
 def command_words(command):
     """Returns the word that starts each command of a Bash command line, with the word after it.
 
-    Splits the line into words as bash does, with shlex, and takes the first word and each word
-    after a pipe or another separator. It is needed because a loop, an assignment and a cd show
-    in a command's first word alone, as "for" inside a quoted message or a grep pattern is no
-    loop. It is used by broken_rules() on every Bash command.
+    It is needed because a loop, an assignment and a cd show in a command's first word alone, as
+    "for" inside a quoted message or a grep pattern is no loop. It is used on every Bash command.
 
     Args:
         command: the command's text, as Claude sent it.
@@ -153,10 +146,9 @@ def log_line(event):
 
     An instruction file loaded gives its path, why it loaded and, for a file loaded on demand,
     the file whose opening loaded it; a Read gives the file's path, with "part" where it asked for
-    only some of its lines. Paths in the project folder are written relative to it. It is needed so
-    that a session's log shows what entered its context through the brief and the Read tool, apart
-    from the skills, which Claude Code loads without either event. It is used by main() in the log
-    mode.
+    only some of its lines. It is needed so that a session's log shows what entered its context
+    through the brief and the Read tool, apart from the skills, which Claude Code loads without
+    either event. It is used in the log mode, on every event.
 
     Args:
         event: the event's JSON, as Claude Code sent it, decoded.
@@ -180,8 +172,8 @@ def log_line(event):
 def relative(path):
     """Returns a path relative to the project folder, or as it is when it lies outside.
 
-    It is needed so that the log stays short and reads the same on any machine. It is used by
-    log_line() on every path it writes.
+    It is needed so that the log stays short and reads the same on any machine. It is used on every
+    path the log gets.
 
     Args:
         path: an absolute path, as Claude Code gives it.
@@ -198,9 +190,8 @@ def relative(path):
 def main():
     """Runs the hook mode its argument names on the event on stdin.
 
-    In the shell mode, refuses a Bash command that breaks the shell rules, with a sentence per
-    rule; in the log mode, appends the event's line to LOG. It is needed so that one tool serves
-    both kinds of hook. It runs when Claude Code starts the tool.
+    It is needed so that one tool serves both kinds of hook. It runs when Claude Code starts the
+    tool.
 
     Returns:
         The exit code: 1 for a wrong mode, 0 otherwise.
