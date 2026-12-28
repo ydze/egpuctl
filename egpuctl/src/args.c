@@ -2,11 +2,10 @@
  * @file args.c
  * @brief The command table, the action table, and the parser that checks a command line (S3).
  *
- * @details Implements args.h: the table of commands with the options they take and their texts, the
- * table of the actions each command takes, and a parser that takes the arguments in turn and stops
- * at the first that doesn't fit. Keeping the grammar in tables is needed so that each command's
- * actions, options and texts are listed in one place, and the parser is the same for every command.
- * It runs at the start of every call of egpuctl.
+ * @details The grammar is in tables, of the commands, the options and the actions; the parser takes
+ * the arguments in turn and stops at the first that doesn't fit. Tables are needed so that each
+ * command's actions, options and texts are listed in one place, and the parser is the same for
+ * every command. It runs at the start of every call of egpuctl.
  *
  * @see args.h
  *
@@ -105,12 +104,7 @@ enum action_argument {
     TAKES_CLOCKS,
 };
 
-/**
- * @brief Every action, with the command that takes it.
- *
- * @details Each row gives the option that asks for the action, the word that names it after
- * --plan, and what follows it. A command's actions are its rows here.
- */
+/** @brief Every action, with the command that takes it: a command's actions are its rows here. */
 static const struct action_info {
     /** The command that takes it. */
     enum command command;
@@ -179,9 +173,9 @@ static const char *const clocks_names[] = {
 /**
  * @brief Tells whether @p arg asks for help: help, -h or --help.
  *
- * @details Compares @p arg with the three spellings of help. It is needed because help can be
- * asked for as the command, for the overview, or after a command, for that command's help. It is
- * used for the first argument and for each argument after it.
+ * @details It is needed because help can be asked for as the command, for the overview, or after a
+ * command, for that command's help. It is used for the first argument and for each argument after
+ * it.
  *
  * @param[in] arg  An argument.
  *
@@ -196,9 +190,8 @@ static bool is_help(const char *arg)
 /**
  * @brief Finds the command table's row for @p name.
  *
- * @details Looks @p name up in the command table, with -h and --help as other names for help. It
- * is needed to turn the first argument into a command. It is used once in every call that has an
- * argument, on the first one.
+ * @details -h and --help are other names for help. It is needed to turn the first argument into a
+ * command. It is used once in every call that has an argument.
  *
  * @param[in] name  The first argument.
  *
@@ -220,9 +213,9 @@ static bool is_help(const char *arg)
 /**
  * @brief Finds the option table's row for @p name.
  *
- * @details Looks @p name up among the options of every command; whether this command takes it is
- * checked separately. It is needed to tell an option from any other argument. It is used for each
- * argument that gives neither an action nor a plan.
+ * @details It finds an option of any command; whether this command takes it is for the caller to
+ * check. It is needed to tell an option from any other argument. It is used for each argument that
+ * gives neither an action nor a plan.
  *
  * @param[in] name  An argument.
  *
@@ -241,10 +234,9 @@ static bool is_help(const char *arg)
 /**
  * @brief Finds the action of @p info's command that @p arg names.
  *
- * @details Looks among the command's own rows of the action table for @p arg: as the action's
- * option, such as --lock, or, after --plan, as its word, such as lock. It is needed because two
- * commands can share an option that means something else for each, as link's and clock's --lock
- * do. It is used for each argument, and for the one after --plan.
+ * @details It is needed because two commands can share an option that means something else for
+ * each, as link's and clock's --lock do. It is used for each argument, and for the one after
+ * --plan.
  *
  * @param[in] info  The command's row.
  * @param[in] arg   An argument.
@@ -265,10 +257,9 @@ static bool is_help(const char *arg)
 /**
  * @brief Tells whether @p info's command has actions, and so needs one of them.
  *
- * @details Looks for the command in the action table. It is needed because link, clock and system
- * each need exactly one action, while for the other commands --plan is an argument they don't take.
- * It is used for each argument, to know whether --plan can stand there, and at the end, to check
- * that an action was given.
+ * @details It is needed because link, clock and system each need exactly one action, while for the
+ * other commands --plan is an argument they don't take. It is used for each argument, to know
+ * whether --plan can stand there, and at the end, to check that an action was given.
  *
  * @param[in] info  The command's row.
  *
@@ -288,9 +279,9 @@ static bool is_help(const char *arg)
 /**
  * @brief Parses GEN: one digit from 1 to 4.
  *
- * @details Accepts exactly `^[1-4]$`, the PCIe generations link --lock can lock the link at. It is
- * needed so that link --lock gets only a speed it can write into Link Control 2. It is used for
- * the argument after link's --lock, or after --plan lock.
+ * @details These are the PCIe generations link --lock can lock the link at. It is needed so that
+ * link --lock gets only a speed it can write into Link Control 2. It is used for the argument after
+ * link's --lock, or after --plan lock.
  *
  * @param[in]  arg  The argument.
  * @param[out] gen  Receives the generation; set only on success.
@@ -326,9 +317,8 @@ const char *args_clocks_name(enum clocks clocks)
 /**
  * @brief Tells whether @p c is a lowercase hexadecimal digit.
  *
- * @details Accepts 0-9 and a-f, but not A-F. It is needed because sysfs names devices in
- * lowercase, so an address in uppercase names no device. It is used for each hexadecimal position
- * of a PCI address that is checked.
+ * @details It is needed because sysfs names devices in lowercase, so an address in uppercase names
+ * no device. It is used for each hexadecimal position of a PCI address that is checked.
  *
  * @param[in] c  A character.
  *
@@ -357,12 +347,9 @@ bool args_is_pci_address(const char *text)
 /**
  * @brief Takes an action, or --plan and the action after it, and then the action's argument.
  *
- * @details Starts at the argument at @p i: @p action is the action it named, or nullptr for --plan,
- * after which the next argument must name one of the command's actions by its word. Then it takes
- * GEN or CLOCKS if the action needs one; a missing GEN gets the same error as a wrong one, whose
- * message says what GEN must be, and the same goes for CLOCKS. It is needed so that an action, its
- * plan and its argument are read the same way for every command. It is used for each argument that
- * is one of the command's actions or --plan.
+ * @details A missing GEN or CLOCKS gets the same error as a wrong one, as its message says what the
+ * argument must be. It is needed so that an action, its plan and its argument are read the same way
+ * for every command. It is used for each argument that is one of the command's actions or --plan.
  *
  * @param[in]     action  The action the argument named, or nullptr for --plan.
  * @param[in]     argc    Number of arguments.
@@ -377,7 +364,6 @@ bool args_is_pci_address(const char *text)
  */
 [[nodiscard]] static enum args_error parse_action(const struct action_info *action, int argc, char *const argv[], int *i, struct args *args)
 {
-    // --plan: the action to plan comes next.
     if (action == nullptr) {
         (*i)++;
         if (*i >= argc) {
@@ -395,8 +381,6 @@ bool args_is_pci_address(const char *text)
     if (action->argument == TAKES_NOTHING) {
         return ARGS_OK;
     }
-    // A missing GEN gets the same message as a wrong one, which says what GEN must be; the same
-    // goes for CLOCKS.
     const enum args_error bad = action->argument == TAKES_GEN ? ARGS_BAD_GEN : ARGS_BAD_CLOCKS;
     (*i)++;
     if (*i >= argc) {
@@ -427,7 +411,7 @@ enum args_error args_parse(int argc, char *const argv[], struct args *args)
     args->info = info;
     args->command = info->command;
 
-    // help, -h or --help after the command asks for its help; nothing else matters then.
+    // First, as nothing else on the line matters where help is asked for.
     for (int i = 2; i < argc; i++) {
         if (is_help(argv[i])) {
             args->command = COMMAND_HELP;
@@ -445,7 +429,7 @@ enum args_error args_parse(int argc, char *const argv[], struct args *args)
         }
     }
 
-    // The options seen so far, and what asked for the action: its option, or --plan.
+    // An option, and an action, may be given only once.
     unsigned given = 0;
     const char *action_given = nullptr;
     for (int i = 2; i < argc; i++) {
@@ -453,7 +437,6 @@ enum args_error args_parse(int argc, char *const argv[], struct args *args)
         // The argument at fault, if this one is wrong.
         args->bad_arg = arg;
 
-        // One of the command's actions, or --plan for one of them
         const bool plan = has_actions(info) && strcmp(arg, PLAN) == 0;
         const struct action_info *action = plan ? nullptr : find_action(info, arg, false);
         if (plan || action != nullptr) {

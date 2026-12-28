@@ -2,12 +2,10 @@
  * @file blocks.c
  * @brief Implementation of blocks.h: system --prepare and --restore.
  *
- * @details Implements blocks.h. Each change to the system has its function here, named after what
- * it does: a file put in place or removed, the parameters added or removed, the GRUB menu rebuilt.
- * Every step checks first, so that a second run changes nothing, except that restore always
- * rebuilds the GRUB menu; a plan takes the same path, but only says what it would do. The files are
- * read and written by files.c, the GRUB file edited by grub.c. It runs for system --prepare and
- * system --restore, and their plans.
+ * @details Each change to the system has its function here, and each checks first, so that a second
+ * run changes nothing but the GRUB menu, which restore always rebuilds. A plan takes the same path,
+ * which is needed so that it shows what the run would do and stops where the run would. It runs for
+ * system --prepare and system --restore, and their plans.
  *
  * @see blocks.h
  *
@@ -53,10 +51,8 @@ static void warn_error(const char *path, int error)
 /**
  * @brief Reads /etc/default/grub whole into grub, or stops egpuctl.
  *
- * @details Reads the file whole, or stops egpuctl with the reason: the file missing, longer than
- * FILES_SIZE, or a read that failed. It is needed because both commands edit the file, and a plan
- * shows the lines it would change. It is used by prepare and restore before the parameters
- * are added or removed.
+ * @details It is needed because both commands edit the file, and a plan shows the lines it would
+ * change. It is used by prepare and restore before the parameters are added or removed.
  *
  * @warning Stops egpuctl if the file is missing, too long or can't be read.
  */
@@ -134,11 +130,9 @@ static const struct modprobe_file SOFTDEP_FILE = {
 /**
  * @brief Writes a file in /etc/modprobe.d unless it already holds its text.
  *
- * @details Leaves a regular file alone where file->in_place() says it holds the text, and otherwise
- * writes the file whole, owned by root and 0644: "Created" where no regular file was there,
- * "Replaced" where one was that held anything else or couldn't be read. A plan says which it would
- * do. It is needed to put each file in place once, so that a second prepare changes nothing, and to
- * say when it overwrites a file. It is used by prepare, for the block file, then the softdep file.
+ * @details It says whether it created the file or replaced one, or for a plan which it would do. It
+ * is needed to put each file in place once, so that a second prepare changes nothing, and to say
+ * when it overwrites a file. It is used by prepare, for the block file, then the softdep file.
  *
  * @param[in] file  The file.
  * @param[in] plan  Whether only to say what it would do.
@@ -170,9 +164,8 @@ static void put_file(const struct modprobe_file *file, bool plan)
  * @brief For a plan, shows each line of the GRUB file that the edit would change, as it would
  * read.
  *
- * @details Both edits give one line for every line of the file, so the old file and edited are read
- * side by side; a line break that restore's edit adds at the end changes no line. Any byte that
- * isn't printable ASCII shows as '?', so no control code from the file reaches the terminal, and a
+ * @details A line break that restore's edit adds at the end changes no line. Any byte that isn't
+ * printable ASCII shows as '?', so that no control code from the file reaches the terminal, and a
  * line too long for a message is cut, and its message says so (C2). It is needed so that a plan
  * shows exactly what the edit would do. It is used by the plans of prepare and restore.
  *
@@ -187,6 +180,7 @@ static void show_changed_lines(size_t length)
     size_t line_length = 0;
     while (grub_next_line(edited, length, &pos, &line, &line_length)) {
         number++;
+        // Both edits give one line for every line of the file, so the two are read side by side.
         const char *old = nullptr;
         size_t old_length = 0;
         if (grub_next_line(grub.data, grub.length, &old_pos, &old, &old_length) && old_length == line_length && memcmp(old, line, line_length) == 0) {
@@ -206,11 +200,9 @@ static void show_changed_lines(size_t length)
 /**
  * @brief Adds the parameters to /etc/default/grub unless they are there, after a backup.
  *
- * @details Where the file doesn't have the parameters, it makes the backup, then writes the edited
- * file. The backup has the old file's bytes, owner, group, permissions and times, as cp -a makes
- * one. A plan says what it would add, the lines it would change and the backup it would make. It is
- * needed so that the next boot has the boot blacklist and thunderbolt.clx=0. It is used by prepare,
- * after the files in /etc/modprobe.d.
+ * @details The backup is a copy as cp -a makes one (docs/helper/files.md). It is needed so that the
+ * next boot has the boot blacklist and thunderbolt.clx=0. It is used by prepare, after the files in
+ * /etc/modprobe.d.
  *
  * @param[in] plan  Whether only to say what it would do.
  *
@@ -250,9 +242,8 @@ static void add_params(bool plan)
 /**
  * @brief Rebuilds the GRUB menu unless it has the parameters already.
  *
- * @details Looks for the parameters in the menu first, and rebuilds it only where they are
- * missing, as a rebuild takes seconds and rewrites a file in /boot. It is needed so that the
- * parameters take hold at the next boot. It is used last in prepare.
+ * @details A rebuild takes seconds and rewrites a file in /boot, so none is made without need. It
+ * is needed so that the parameters take hold at the next boot. It is used last in prepare.
  *
  * @param[in] plan  Whether only to say what it would do.
  */
@@ -293,10 +284,9 @@ void blocks_prepare(const struct args *args)
 /**
  * @brief Removes a file, or for a plan says it would; where it isn't there, says so.
  *
- * @details Removes the file, or a link to one at its path, and says so. Where no file is there,
- * or a folder or a device is, it says there is nothing to remove and leaves the path alone. It is
- * needed for each file restore takes away. It is used by restore, for the block file and the
- * softdep file.
+ * @details A link at the path is removed itself; a folder or a device there is left alone, as if
+ * nothing were there. It is needed to take away what prepare wrote. It is used by restore, for the
+ * block file, then the softdep file.
  *
  * @param[in] path  The file.
  * @param[in] plan  Whether only to say what it would do.
@@ -324,10 +314,8 @@ static void remove_file(const char *path, bool plan)
 /**
  * @brief Removes the parameters from /etc/default/grub where they are.
  *
- * @details Where the file has the parameters, removes them from every line and writes the file
- * back. A plan shows the lines it would change instead. It is needed so that the next boot has
- * neither the boot blacklist nor thunderbolt.clx=0. It is used by restore, after the files in
- * /etc/modprobe.d.
+ * @details It is needed so that the next boot has neither the boot blacklist nor thunderbolt.clx=0.
+ * It is used by restore, after the files in /etc/modprobe.d.
  *
  * @param[in] plan  Whether only to say what it would do.
  *

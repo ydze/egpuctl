@@ -5,16 +5,17 @@
  *
  * @details The input is a command line, the arguments after "egpuctl", split at its NUL bytes, each
  * in a buffer of exactly its size, so that a read past an argument's end shows. What args_parse()
- * makes of it is checked against the grammar of args.h, written out here a second time: help, -h or
- * --help after a command gives that command's help, whatever else is there; --json is seen even
- * when the command line is wrong, if the command takes it; otherwise a model walks the arguments as
- * the grammar reads them, the actions and --plan with them, and must find the same result, the same
- * argument at fault or none, and for a command line it takes the same action, GEN or CLOCKS, and
- * options. args_show() must keep the first 40 characters, each printable or '?', then "..." if
- * there are more; and args_is_pci_address() and args_parse_clocks() must agree with naive versions.
- * It is needed because the grammar keeps a command line egpuctl doesn't know from reaching any
- * action, which runs as root, and an argument no test thought of must neither overrun a buffer nor
- * be taken for another (S3, C5). It runs in the test fuzz and in tools/fuzz.sh, as fuzz.h says.
+ * makes of it is checked against the grammar of docs/helper/command-line.md, written out here a
+ * second time: help, -h or --help after a command gives that command's help, whatever else is
+ * there; --json is seen even when the command line is wrong, if the command takes it; otherwise a
+ * model walks the arguments as the grammar reads them, the actions and --plan with them, and must
+ * find the same result, the same argument at fault or none, and for a command line it takes the
+ * same action, GEN or CLOCKS, and options. args_show() must keep the first 40 characters, each
+ * printable or '?', then "..." if there are more; and args_is_pci_address() and args_parse_clocks()
+ * must agree with naive versions. It is needed because the grammar keeps a command line egpuctl
+ * doesn't know from reaching any action, which runs as root, and an argument no test thought of
+ * must neither overrun a buffer nor be taken for another (S3, C5). It runs in the test fuzz and in
+ * tools/fuzz.sh, as fuzz.h says.
  *
  * @see args.h
  *

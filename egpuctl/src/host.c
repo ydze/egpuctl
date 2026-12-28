@@ -3,13 +3,9 @@
  * @brief Implementation of host.h: the checks of the computer, made from sysfs, /proc,
  * /etc/modprobe.d and what systemctl and modprobe say.
  *
- * @details Implements host.h. The checks of the blocks use sysfs.c's safe reads and one buffer,
- * large enough for any kernel command line or block file; systemctl and modprobe run through
- * program.c, with short time limits. Judging what "modprobe --show-depends" printed is kept apart
- * from running it, so that the unit tests and the fuzzer can give it any output. Keeping the checks
- * of the computer in one file is needed so that every command judges the computer alike, and a
- * review finds each check in one place. It runs whenever a command checks the computer around the
- * eGPU.
+ * @details Keeping the checks of the computer in one file is needed so that every command judges
+ * the computer alike, and a review finds each check in one place. It runs whenever a command checks
+ * the computer around the eGPU.
  *
  * @see host.h
  *
@@ -54,8 +50,7 @@ static constexpr char BLOCK_LINE[] = "install nvidia /bin/false";
  * @brief Room for any /proc/cmdline and any block file someone would write.
  *
  * @details The boot loader's command line is 2 KB at most on x86, and a bootconfig, a file of 32 KB
- * at most, adds its own parameters to it. A file that doesn't fit counts as holding no block, as
- * does one that can't be read.
+ * at most, adds its own parameters to it.
  */
 static constexpr size_t FILE_SIZE = 65536;
 
@@ -79,8 +74,7 @@ void host_preflight(void)
     if (geteuid() != 0) {
         output_fail(RESULT_NOT_ROOT, TXT_PREFLIGHT_NOT_ROOT);
     }
-    // A lockdown file that can't be read doesn't stop it: a kernel without the lockdown module has
-    // none.
+    // A kernel without the lockdown module has no such file.
     char text[256];
     if (sysfs_read(LOCKDOWN, text, sizeof text) == SYSFS_OK && sysfs_lockdown_blocks_writes(text)) {
         output_fail(RESULT_LOCKDOWN, TXT_PREFLIGHT_LOCKDOWN);
@@ -110,10 +104,9 @@ bool host_block_text_blocks(const char *text)
 /**
  * @brief Tells whether a file holds exactly @p wanted.
  *
- * @details Compares the file's bytes with @p wanted byte for byte: the same length, the same bytes.
- * It is needed so that system --prepare leaves alone a file already in place, and writes a file
- * anew when it holds anything else, even an extra NUL byte or line break. It is used for the block
- * file and the softdep file.
+ * @details An extra NUL byte or line break makes it another text. It is needed so that system
+ * --prepare leaves alone a file already in place, and writes anew one that holds anything else. It
+ * is used for the block file and the softdep file.
  *
  * @param[in] text           The file's bytes; not NUL-terminated.
  * @param[in] length         How many there are.
@@ -177,9 +170,8 @@ bool host_warn_conflicts(void)
 /**
  * @brief Tells whether @p line starts with @p word.
  *
- * @details Compares the first bytes of the line, which isn't NUL-terminated, with the word. It is
- * needed to tell the kinds of lines kmod prints apart. It is used for each line of what
- * "modprobe --show-depends" printed.
+ * @details It is needed to tell the kinds of lines kmod prints apart. It is used for each line of
+ * what "modprobe --show-depends" printed.
  *
  * @param[in] line    The line; not NUL-terminated.
  * @param[in] length  Its length in bytes.
@@ -197,9 +189,9 @@ bool host_warn_conflicts(void)
 /**
  * @brief Gives the one of host_modules that a module's file or name names, or nullptr.
  *
- * @details A module's name is its file's up to the first '.', with '-' read as '_', as kmod reads
- * it (path_to_modname()). It is needed to tell whether a line of modprobe's loads one of the four
- * modules the block blocks. It is used for each insmod and builtin line.
+ * @details It reads the name as kmod does (docs/commands/block-check.md). It is needed to tell
+ * whether a line of modprobe's loads one of the four modules the block blocks. It is used for each
+ * insmod and builtin line.
  *
  * @param[in] name    The file's name, or the module's; not NUL-terminated.
  * @param[in] length  Its length in bytes.
@@ -224,10 +216,8 @@ bool host_warn_conflicts(void)
 /**
  * @brief Judges one line of what "modprobe --show-depends" printed.
  *
- * @details An insmod or builtin line loads its module, which matters only if it is one of the four;
- * an install line blocks the load only if it runs /bin/false, which fails; a line of any other kind
- * is one egpuctl can't judge. It is needed so that each kind of line kmod prints is judged by its
- * own rule. It is used for each line by host_parse_depends().
+ * @details It is needed so that each kind of line kmod prints is judged by its own rule
+ * (docs/commands/block-check.md). It is used for each line by host_parse_depends().
  *
  * @param[in]  line     The line; not NUL-terminated.
  * @param[in]  length   Its length in bytes.
@@ -264,7 +254,6 @@ bool host_warn_conflicts(void)
             verdict.depends = HOST_DEPENDS_LOADS;
         }
     } else if (starts_with(line, length, BUILTIN)) {
-        // "builtin NAME".
         verdict.module = nvidia_module(line + sizeof BUILTIN - 1, length - (sizeof BUILTIN - 1));
         if (length == sizeof BUILTIN - 1) {
             verdict.depends = HOST_DEPENDS_UNKNOWN;
@@ -319,10 +308,9 @@ struct host_depends_verdict host_parse_depends(const char *output, size_t length
 /**
  * @brief Tells whether the block file and the softdep file hold what system --prepare writes.
  *
- * @details Reads both files, following a link as modprobe does, and tests them as prepare does, so
- * true means that prepare would change neither. It is needed to say what would fix a block modprobe
- * gets past: prepare, or a look at what else gets past it. It is used when modprobe would load one
- * of the four modules.
+ * @details It tests both as prepare does, so true means that prepare would change neither. It is
+ * needed to say what would fix a block modprobe gets past: prepare, or a look at what else gets
+ * past it. It is used when modprobe would load one of the four modules.
  *
  * @retval true   Both hold what prepare writes.
  * @retval false  Either holds anything else, or can't be read.
@@ -338,9 +326,8 @@ struct host_depends_verdict host_parse_depends(const char *output, size_t length
  * @brief Warns about a line of what modprobe printed that egpuctl can't judge, or about no install
  * line at all.
  *
- * @details Shows the line as args_show() shows an argument, so that whatever it holds can't disturb
- * the terminal or the journal. It is needed so that the user sees what modprobe said. It is used
- * when host_parse_depends() found such a line.
+ * @details args_show() makes the line safe to show, whatever it holds. It is needed so that the
+ * user sees what modprobe said. It is used when host_parse_depends() couldn't judge the output.
  *
  * @param[in] module   The module asked for.
  * @param[in] verdict  The verdict, with the line that decided it.
@@ -372,8 +359,7 @@ enum host_block host_check_block(void)
     static struct program_result result;
     for (size_t i = 0; i < HOST_MODULES; i++) {
         const char *module = host_modules[i];
-        // Its stderr isn't read: kmod warns there about lines of its configuration it passes over,
-        // while what it would do goes to stdout.
+        // stdout alone, as kmod warns on stderr about lines of its configuration it passes over.
         (void)program_run(PROGRAM_MODPROBE, (const char *const[]){ "--show-depends", module, nullptr }, PROGRAM_STDOUT, SHOW_DEPENDS_LIMIT, &result);
         if (result.end != PROGRAM_EXITED) {
             output_warn(TXT_HOST_UNCHECKED_ENDED, module);

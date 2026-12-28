@@ -2,22 +2,12 @@
  * @file grub.h
  * @brief The kernel parameters in /etc/default/grub, and the GRUB menu built from it.
  *
- * @details Adds the parameters to /etc/default/grub's text and removes them, checks whether the
- * file and the menu have them, and rebuilds the menu. The parameters go at the start of
- * GRUB_CMDLINE_LINUX_DEFAULT, right after its opening quote; update-grub (or grub-mkconfig) builds
- * the menu, /boot/grub/grub.cfg, from that file, so the kernel gets them from the next boot on. The
- * text functions take a file's bytes, any bytes, and read them line by line as sed and awk do: a
- * line ends at a line break, and the last one may have none. They are needed so that egpuctl
- * changes only the parameters in a file the user also edits, and leaves every other byte as it was,
- * except that removing them also gives a last line without a line break one. They are used by
- * system --prepare and --restore, and their plans.
- *
- * @par The line on the user's computer
- * After system --prepare, in one line:
- * @verbatim
- *   GRUB_CMDLINE_LINUX_DEFAULT='modprobe.blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm
- *   thunderbolt.clx=0 quiet splash ...'
- * @endverbatim
+ * @details The parameters go at the start of GRUB_CMDLINE_LINUX_DEFAULT, and the menu is built from
+ * that file, so the kernel gets them from the next boot on (docs/hardware/driver-block.md). The
+ * text functions take a file's bytes, any bytes, and read them line by line as sed and awk do. They
+ * are needed so that egpuctl changes only the parameters in a file the user also edits, and leaves
+ * every other byte as it was, but for a line break that removing them adds to a last line without
+ * one. They are used by system --prepare and --restore, and their plans.
  *
  * @see grub.c
  *
@@ -37,8 +27,6 @@
 /**
  * @brief The kernel parameters: the boot blacklist for the driver, and USB4 low-power states (CLx)
  * off.
- *
- * @details Not in texts.h: it is what the files hold, which egpuctl looks for byte for byte.
  */
 constexpr char GRUB_PARAMS[] = "modprobe.blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm thunderbolt.clx=0";
 
@@ -79,9 +67,8 @@ constexpr size_t GRUB_EDITED_SIZE = 2 * FILES_SIZE;
 /**
  * @brief Tells whether @p text has the parameters anywhere.
  *
- * @details Looks for GRUB_PARAMS as one run of bytes, in any line and at any place in it. It is
- * needed so that prepare adds the parameters once, and restore removes them only where they are.
- * It is used by both on /etc/default/grub.
+ * @details It is needed so that prepare adds the parameters once, and restore removes them only
+ * where they are. It is used by both on /etc/default/grub.
  *
  * @param[in] text    The text; any bytes.
  * @param[in] length  Its length in bytes.
@@ -127,10 +114,10 @@ constexpr size_t GRUB_EDITED_SIZE = 2 * FILES_SIZE;
 /**
  * @brief Removes the parameters from every line.
  *
- * @details In every line, the first GRUB_PARAMS followed by a space goes with its space, as
- * prepare added them, or where there is none, the first GRUB_PARAMS alone; and every line ends
- * with a line break, the last one too. It is needed so that the next boot has neither the boot
- * blacklist nor thunderbolt.clx=0. It is used by system --restore and its plan.
+ * @details In every line the first that a space follows go with that space, as prepare added them,
+ * or where there are none, the first alone; every line then ends with a line break, the last one
+ * too. It is needed so that the next boot has neither the boot blacklist nor thunderbolt.clx=0. It
+ * is used by system --restore and its plan.
  *
  * @param[in]  text           The file's text; any bytes.
  * @param[in]  length         Its length in bytes.
@@ -146,9 +133,8 @@ constexpr size_t GRUB_EDITED_SIZE = 2 * FILES_SIZE;
 /**
  * @brief Tells whether the GRUB menu has the parameters.
  *
- * @details Looks for GRUB_PARAMS as one run of bytes anywhere in the menu, which it reads a chunk
- * at a time, as it may be longer than any buffer (files_contains()). It is needed so that prepare
- * rebuilds the menu only when it must. It is used by system --prepare and its plan.
+ * @details It is needed so that prepare rebuilds the menu only when it must. It is used by system
+ * --prepare and its plan.
  *
  * @retval true   The menu has them.
  * @retval false  It doesn't, or it can't be read.
@@ -158,11 +144,9 @@ constexpr size_t GRUB_EDITED_SIZE = 2 * FILES_SIZE;
 /**
  * @brief Rebuilds the GRUB menu.
  *
- * @details Runs update-grub or, where that is missing, grub-mkconfig -o /boot/grub/grub.cfg. Each
- * line it prints becomes a message once it has finished. It is needed so that the parameters
- * added or removed take hold at the next boot. It is used by system --prepare when the menu lacks
- * the parameters, and always by system --restore, so that the menu matches the GRUB file
- * whatever it held, a part of the parameters too, which grub_menu_has_params() doesn't see.
+ * @details What the tool printed becomes messages once it has finished (docs/commands/prepare.md).
+ * It is needed so that the parameters added or removed take hold at the next boot. It is used by
+ * system --prepare when the menu lacks the parameters, and always by system --restore.
  *
  * @param[in] plan  Whether only to say which it would run.
  *

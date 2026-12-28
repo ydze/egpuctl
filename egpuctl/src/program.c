@@ -3,13 +3,9 @@
  * @brief Implementation of program.h: programs started with pidfd_spawn(), and followed through
  * their process file descriptor.
  *
- * @details Implements program.h with glibc's pidfd_spawn(), poll() and waitid(). A run builds the
- * program's arguments in a buffer of its own, sets up its files, folder, session and signals, and
- * starts it; then it waits on the process's descriptor and on the pipe of its output together,
- * until the program ends or its time limit passes, when the program's process group is stopped
- * step by step. Keeping all of this in one file is needed so that a review finds the rules for
- * other programs, S4's and R1's, in one place, and no caller can start a program another way. It
- * runs whenever egpuctl runs a program.
+ * @details The rules it follows are in docs/helper/programs.md. Keeping all of this in one file is
+ * needed so that a review finds the rules for other programs, S4's and R1's, in one place, and no
+ * caller can start a program another way. It runs whenever egpuctl runs a program.
  *
  * @see program.h
  *
@@ -50,10 +46,6 @@ struct program_info {
 
 /**
  * @brief Every program egpuctl runs, by its absolute path (S4), one row per value of enum program.
- *
- * @details On Manjaro, /bin, /sbin and /usr/sbin all lead to /usr/bin. modprobe needs its name as
- * its first argument: /usr/bin/modprobe is a link to kmod, which acts by the name it was started
- * as.
  */
 static const struct program_info programs[] = {
     [PROGRAM_JOURNALCTL] = {
@@ -93,9 +85,8 @@ static_assert(ARRAY_SIZE(programs) == PROGRAM_COUNT, "a row for every program");
 
 /**
  * @name Environment
- * The whole environment of every program (S4). PATH is for the programs that are scripts:
- * update-grub runs grub-mkconfig, which runs many more. LC_ALL=C, so their messages and numbers
- * are the same whatever the system's language. pidfd_spawn() wants the strings writable.
+ * The whole environment of every program (S4, docs/helper/programs.md). pidfd_spawn() wants the
+ * strings writable.
  */
 /** @{ */
 static char path_variable[] = "PATH=/usr/bin";
@@ -126,9 +117,8 @@ static constexpr unsigned FINAL_READS = 256;
 /**
  * @brief Gives the time in milliseconds on the monotonic clock.
  *
- * @details Reads CLOCK_MONOTONIC, which a change of the system time doesn't move. It is needed so
- * that a time limit holds however the clock is set meanwhile. It is used to set and check the
- * deadlines of a run.
+ * @details A change of the system time doesn't move it. It is needed so that a time limit holds
+ * however the clock is set meanwhile. It is used to set and check the deadlines of a run.
  *
  * @return Milliseconds since an unspecified start, such as the boot.
  */
@@ -142,9 +132,9 @@ static constexpr unsigned FINAL_READS = 256;
 /**
  * @brief Builds the arguments of one run: the program's @p name, then @p args.
  *
- * @details Copies each argument into @p storage, because pidfd_spawn() wants them writable, and
- * ends the list with nullptr. It is needed so that the arguments are passed exactly as given, and
- * a list too long for its buffers is an error, not cut short (C2). It is used before each start.
+ * @details Each is copied into @p storage, as pidfd_spawn() wants them writable. It is needed so
+ * that the arguments are passed exactly as given, and a list too long for its buffers is an error,
+ * not cut short (C2). It is used before each start.
  *
  * @param[in]  name     The program's name, its first argument.
  * @param[in]  args     The arguments egpuctl passes, in a list that ends with nullptr.
@@ -176,12 +166,10 @@ static constexpr unsigned FINAL_READS = 256;
 }
 
 /**
- * @brief Sets up how the program starts, as the file block of program.h lists it.
+ * @brief Sets up how the program starts, as docs/helper/programs.md says.
  *
- * @details Sets its input to /dev/null; its output to the pipe or /dev/null, and its errors to
- * /dev/null or where its output goes, as @p output says; its folder to /; every other file
- * closed; no signal blocked and every one at its default; and a session of its own. It is needed
- * so that nothing egpuctl was started with reaches the program. It is used before each start.
+ * @details It is needed so that nothing egpuctl was started with reaches the program (S4). It is
+ * used before each start.
  *
  * @param[in,out] actions     The file actions to add to.
  * @param[in,out] attributes  The attributes to set.
@@ -194,7 +182,7 @@ static constexpr unsigned FINAL_READS = 256;
 [[nodiscard]] static int prepare(posix_spawn_file_actions_t *actions, posix_spawnattr_t *attributes, enum program_output output, int pipe_end)
 {
     int error = posix_spawn_file_actions_addopen(actions, STDIN_FILENO, DEV_NULL, O_RDONLY, 0);
-    // stdout: the pipe, or /dev/null. Then stderr: /dev/null, or where stdout goes.
+    // stdout before stderr, which can go where stdout does.
     if (error == 0) {
         error = output == PROGRAM_DISCARD ? posix_spawn_file_actions_addopen(actions, STDOUT_FILENO, DEV_NULL, O_WRONLY, 0) : posix_spawn_file_actions_adddup2(actions, pipe_end, STDOUT_FILENO);
     }
@@ -228,16 +216,14 @@ static constexpr unsigned FINAL_READS = 256;
 /**
  * @brief Starts the program, its output into a pipe unless it is discarded.
  *
- * @details Makes the pipe, with egpuctl's end not blocking and the program's end as programs
- * expect it, sets up the start with prepare(), and starts the program with pidfd_spawn(). It is
- * needed to get the process's file descriptor, through which egpuctl waits for the program and
- * signals it. It is used once per run, after build_argv().
+ * @details It is needed to get the process's file descriptor, through which egpuctl waits for the
+ * program and signals it. It is used once per run, after build_argv().
  *
  * @param[in]  info    The program's name and path.
  * @param[in]  argv    Its arguments, as build_argv() built them.
  * @param[in]  output  Where its output goes.
- * @param[out] out     Receives the pipe's end to read, or -1 when the output is discarded; set
- *                     only on success.
+ * @param[out] out     Receives the pipe's end to read, which doesn't block, or -1 when the output
+ *                     is discarded; set only on success.
  * @param[out] result  Receives in status the error number when the program didn't start.
  *
  * @return The process's file descriptor, or -1 if the program didn't start.
@@ -247,7 +233,7 @@ static constexpr unsigned FINAL_READS = 256;
     int ends[2] = { -1, -1 };
     const bool piped = output != PROGRAM_DISCARD;
     if (piped) {
-        // egpuctl's end doesn't block; the program's end stays as programs expect it.
+        // Not with O_NONBLOCK, which is for egpuctl's end alone: programs expect theirs to block.
         if (pipe2(ends, O_CLOEXEC) != 0) {
             result->status = errno;
             return -1;
@@ -303,10 +289,9 @@ enum reading {
 /**
  * @brief Keeps @p chunk of the program's output in @p result.
  *
- * @details Appends the chunk without its NUL bytes, as bash's $(...) drops them. What doesn't fit
- * is dropped too, and marked (C2). It is needed so that the output reads whole as a C string, no
- * NUL byte cutting it short, and a program can't overrun the buffer. It is used for every chunk
- * read.
+ * @details NUL bytes are dropped, as bash's $(...) drops them, and so is what doesn't fit, which is
+ * marked (C2). It is needed so that the output reads whole as a C string, and a program can't
+ * overrun the buffer. It is used for every chunk read.
  *
  * @param[in,out] result  Holds the output so far.
  * @param[in]     chunk   What was read.
@@ -329,10 +314,9 @@ static void keep(struct program_result *result, const char *chunk, size_t length
 /**
  * @brief Reads one chunk of the program's output.
  *
- * @details Reads what is in the pipe now and keeps it; @p out doesn't block, so neither does
- * this. It is needed so that egpuctl can read the output while it watches the time limit. It is
- * used whenever poll() says the pipe has something, and to read what is left once the program has
- * ended.
+ * @details It doesn't block, as @p out doesn't. It is needed so that egpuctl can read the output
+ * while it watches the time limit. It is used whenever poll() says the pipe has something, and to
+ * read what is left once the program has ended.
  *
  * @param[in]     out     The pipe's end to read.
  * @param[in,out] result  Holds the output so far.
@@ -360,10 +344,9 @@ static void keep(struct program_result *result, const char *chunk, size_t length
 /**
  * @brief Sends @p sig to the program's process group.
  *
- * @details Signals the program, and whatever it started that stayed in its group, through the
- * process's file descriptor. That there is nobody left (ESRCH) doesn't matter. It is needed so
- * that stopping a program stops what it started too. It is used past the time limit, and once the
- * program has ended.
+ * @details That there is nobody left (ESRCH) doesn't matter. It is needed so that stopping a
+ * program stops what it started too. It is used past the time limit, and once the program has
+ * ended.
  *
  * @param[in] pidfd  The process's file descriptor.
  * @param[in] sig    The signal.
@@ -376,10 +359,9 @@ static void signal_group(int pidfd, int sig)
 /**
  * @brief Finishes a run once the program has ended.
  *
- * @details Kills whatever the program left running in its group, so that it can't run on without
- * a time limit; then takes the exit status and what is left of the output. It is needed so that a
- * run leaves nothing behind and @p result says how it ended. It is used once the process's
- * descriptor says the program has ended.
+ * @details Whatever the program left running in its group is killed, so that it can't run on
+ * without a time limit. It is needed so that a run leaves nothing behind and @p result says how it
+ * ended. It is used once the process's descriptor says the program has ended.
  *
  * @param[in]  pidfd       The process's file descriptor.
  * @param[in]  out         The pipe's end to read, or -1.
@@ -414,11 +396,10 @@ static void ended(int pidfd, int out, bool past_limit, struct program_result *re
 /**
  * @brief Follows the program to its end, reading its output as it comes (R1).
  *
- * @details Waits on the process's descriptor and the pipe together. Past the time limit it sends
- * SIGTERM and SIGCONT, after TERM_GRACE SIGKILL, and after KILL_GRACE it gives up on a program
- * that waits in the kernel. It closes both descriptors at the end. It is needed so that no program
- * can hang egpuctl, and its output can't fill the pipe and stall it. It is used once per run, after
- * the program has started.
+ * @details Past the time limit it stops the program step by step, and gives up on one that waits in
+ * the kernel (docs/helper/programs.md). It closes both descriptors at the end. It is needed so that
+ * no program can hang egpuctl, and its output can't fill the pipe and stall it. It is used once per
+ * run, after the program has started.
  *
  * @param[in]  pidfd   The process's file descriptor.
  * @param[in]  out     The pipe's end to read, or -1.
@@ -443,8 +424,7 @@ static void follow(int pidfd, int out, unsigned limit, struct program_result *re
                 phase = KILLING;
                 deadline = now() + KILL_GRACE;
             } else {
-                // Still there after SIGKILL: it waits in the kernel, which ends it once that
-                // wait is over, if ever. egpuctl goes on without it.
+                // It waits in the kernel, where no signal reaches it: egpuctl goes on without it.
                 result->end = PROGRAM_ABANDONED;
                 break;
             }
@@ -485,9 +465,8 @@ static void follow(int pidfd, int out, unsigned limit, struct program_result *re
  * @brief Reports what egpuctl must say of a run (R1): that the program didn't start, or ran past
  * its limit.
  *
- * @details Warns with the program's name and the reason or the limit; how a program ended by
- * itself is for the caller to judge. It is needed so that every such run is reported the same
- * way, whoever ran it. It is used at the end of every run.
+ * @details How a program ended by itself is for the caller to judge. It is needed so that every
+ * such run is reported the same way, whoever ran it. It is used at the end of every run.
  *
  * @param[in] info    The program's name and path.
  * @param[in] result  How the run ended.
@@ -519,8 +498,8 @@ bool program_run(enum program program, const char *const args[], enum program_ou
     result->cut = false;
     result->length = 0;
 
-    // Had whoever started egpuctl ignored SIGCHLD, egpuctl would have inherited that, and the
-    // kernel would reap the program at once: egpuctl couldn't learn how it ended.
+    // Whoever started egpuctl may have left SIGCHLD ignored, and the kernel would then reap the
+    // program before egpuctl learns how it ended.
     struct sigaction default_action = {
         .sa_handler = SIG_DFL,
     };
@@ -541,7 +520,6 @@ bool program_run(enum program program, const char *const args[], enum program_ou
         follow(pidfd, out, limit, result);
     }
 
-    // The line breaks at its end go, as bash's $(...) removes them.
     while (result->length > 0 && result->output[result->length - 1] == '\n') {
         result->length--;
     }
@@ -600,8 +578,7 @@ void program_would_run(enum program program, const char *const args[])
 
 bool program_installed(enum program program)
 {
-    // As bash's "command -v": a regular file that egpuctl may execute. The kernel says no, too,
-    // when it lies on a file system mounted noexec.
+    // faccessat() says no, too, for a file on a file system mounted noexec.
     const char *path = programs[program].path;
     struct stat st;
     return stat(path, &st) == 0 && S_ISREG(st.st_mode) && faccessat(AT_FDCWD, path, X_OK, AT_EACCESS) == 0;

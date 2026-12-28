@@ -3,10 +3,9 @@
  * @brief Implementation of grub.h: the parameters added to /etc/default/grub and removed from it,
  * and the GRUB menu rebuilt.
  *
- * @details Implements grub.h. An edit is built line by line into a buffer the caller gives, and
- * every byte put into it is checked against its room, so that an edit that doesn't fit fails
- * whole instead of being cut (C2). The menu is rebuilt by update-grub or grub-mkconfig, run
- * through program.c with a time limit. It runs in system --prepare and --restore, and their plans.
+ * @details Every byte of an edit is checked against the room of the caller's buffer. That is needed
+ * so that an edit that doesn't fit fails whole instead of being cut (C2), as a GRUB file cut short
+ * could break the next boot. It runs in system --prepare and --restore, and their plans.
  *
  * @see grub.h
  *
@@ -61,11 +60,11 @@ bool grub_has_params(const char *text, size_t length)
 }
 
 /**
- * @brief Tells whether @p line is where the parameters go.
+ * @brief Tells whether @p line starts with GRUB_CMDLINE_LINUX_DEFAULT= and a quote, single or
+ * double.
  *
- * @details It is if it starts with GRUB_CMDLINE_LINUX_DEFAULT= and a quote, single or double. It
- * is needed so that the parameters go only into such a line. It is used by grub_has_cmdline() and
- * grub_add_params().
+ * @details It is needed so that the parameters go only into such a line. It is used to look for one
+ * before an edit, and for each line of the edit.
  *
  * @param[in] line    The line, without its line break.
  * @param[in] length  Its length in bytes.
@@ -106,9 +105,8 @@ struct edit {
 /**
  * @brief Puts @p length bytes at the end of the edit, if they fit.
  *
- * @details Once something didn't fit, nothing more is put in, so the edit fails whole. It is
- * needed so that no edit is ever cut short (C2). It is used for each piece of each line of an
- * edit.
+ * @details Once something didn't fit, nothing more is put in. It is needed so that no edit is ever
+ * cut short (C2). It is used for each piece of each line of an edit.
  *
  * @param[in,out] edit    The edit.
  * @param[in]     bytes   The bytes.
@@ -152,7 +150,6 @@ bool grub_add_params(const char *text, size_t length, char *edited, size_t size,
     const char *line = nullptr;
     size_t line_length = 0;
     while (grub_next_line(text, length, &pos, &line, &line_length)) {
-        // Where the rest of the line starts.
         size_t rest = 0;
         if (is_cmdline(line, line_length)) {
             // After the quote.
@@ -210,8 +207,7 @@ bool grub_remove_params(const char *text, size_t length, char *edited, size_t si
     const char *line = nullptr;
     size_t line_length = 0;
     while (grub_next_line(text, length, &pos, &line, &line_length)) {
-        // The first parameters that a space follows, with that space, or where there are none, the
-        // first parameters alone.
+        // With the space prepare put after them, where one follows.
         size_t cut = PARAMS_LENGTH + 1;
         const char *found = find_params(line, line_length, true);
         if (found == nullptr) {
@@ -225,7 +221,7 @@ bool grub_remove_params(const char *text, size_t length, char *edited, size_t si
             put(&edit, line, at);
             put(&edit, &found[cut], line_length - at - cut);
         }
-        // Every line ends with a line break, the last one too.
+        // The last line too, even where it had none.
         put(&edit, "\n", 1);
     }
     return finish(&edit, edited_length);
@@ -238,8 +234,7 @@ bool grub_menu_has_params(void)
 
 void grub_update_menu(bool plan)
 {
-    // update-grub is Manjaro's way to rebuild the menu; where it is missing, grub-mkconfig, which
-    // update-grub runs itself.
+    // update-grub is Manjaro's way to rebuild the menu, and runs grub-mkconfig itself.
     static const char *const update_grub[] = { nullptr };
     static const char *const grub_mkconfig[] = { "-o", GRUB_MENU, nullptr };
     enum program program = PROGRAM_UPDATE_GRUB;
@@ -256,8 +251,7 @@ void grub_update_menu(bool plan)
         return;
     }
 
-    // Its lines become messages once it has finished, so that they reach the journal and the
-    // JSON too; a message first says what takes the time.
+    // Its own lines come only once it has finished, so a message first says what takes the time.
     output_info(TXT_GRUB_UPDATING, program_name(program));
     // Static, as it is 64 KB.
     static struct program_result result;

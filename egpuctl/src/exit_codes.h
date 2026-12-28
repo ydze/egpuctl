@@ -2,11 +2,10 @@
  * @file exit_codes.h
  * @brief egpuctl's exit codes, part of its interface with egpuctl-tray.
  *
- * @details Names the two codes egpuctl exits with: one when the command did its job, the other
- * when it stopped. Fixing them is needed because the tray runs egpuctl through pkexec and must
- * tell egpuctl's outcome from pkexec's own: pkexec exits with 126 when the user closes the
- * password dialog and with 127 when the user isn't authorized or pkexec itself fails, so egpuctl
- * never uses those two. They are used whenever egpuctl exits.
+ * @details One code says that the command did its job, the other that it stopped
+ * (docs/interface/calling.md). Fixed codes are needed because the tray runs egpuctl through pkexec,
+ * and must tell egpuctl's outcome from pkexec's own codes, 126 and 127, which egpuctl never uses.
+ * They are used whenever egpuctl exits.
  *
  * @author Claude Code (Anthropic)
  * @par Reviewer

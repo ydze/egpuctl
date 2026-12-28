@@ -2,13 +2,11 @@
  * @file args.h
  * @brief The commands, actions and options egpuctl knows, and the parser of its command line (S3).
  *
- * @details Declares the command table's rows, the parsed command line, struct args, and
- * args_parse(), which checks every argument against the grammar before egpuctl does anything;
- * with them the checks of CLOCKS and of a PCI address, and args_show(), which makes any outside
- * text safe to show in a message. Checking the whole command line first is needed because
- * egpuctl runs as root: a command line that doesn't fit must stop it before it reads or changes
- * anything (S3). It is used at the start of every call, and later wherever a command looks at
- * what was asked for.
+ * @details args_parse() checks every argument against the grammar (docs/helper/command-line.md) and
+ * fills struct args; CLOCKS, a PCI address and any text from outside egpuctl have functions of
+ * their own, as other files need them too. Checking the whole command line first is needed because
+ * egpuctl runs as root: one that doesn't fit must stop it before it reads or changes anything (S3).
+ * It is used at the start of every call, and later wherever a command looks at what was asked for.
  *
  * @see args.c
  *
@@ -87,12 +85,7 @@ struct command_info {
 /** @brief Size of a full PCI address, such as 0000:03:00.0, with its NUL. */
 constexpr size_t PCI_ADDRESS_SIZE = sizeof "0000:03:00.0";
 
-/**
- * @brief CLOCKS: what clock --lock takes, and what the lock record and the clock record keep.
- *
- * @details clock --lock takes low or none, and the clock record keeps that. link --lock leaves
- * the clocks at the driver's defaults, so its lock record always says "none".
- */
+/** @brief CLOCKS: what clock --lock takes, and what the lock record and the clock record keep. */
 enum clocks {
     /** The driver's defaults. */
     CLOCKS_NONE,
@@ -105,10 +98,9 @@ enum clocks {
 /**
  * @brief Parses CLOCKS: "low" or "none".
  *
- * @details Accepts exactly one of the two names, `^(low|none)$`, and nothing else. It is needed so
- * that clock --lock gets only what it knows how to do, and status takes a clock record only with
- * what clock writes. It is used for the argument after clock's --lock, or after --plan lock, and
- * whenever a clock record is read.
+ * @details It is needed so that clock --lock gets only what it knows how to do, and status takes a
+ * clock record only with what clock writes. It is used for the argument after clock's --lock, or
+ * after --plan lock, and whenever a clock record is read.
  *
  * @param[in]  arg     NUL-terminated text to parse.
  * @param[out] clocks  Receives the value; set only on success.
@@ -121,9 +113,8 @@ enum clocks {
 /**
  * @brief Returns the name of a CLOCKS value: "low" or "none".
  *
- * @details Gives the name that args_parse_clocks() reads as the same value. It is needed so that
- * messages, JSON lines and the records spell CLOCKS alike. It is used whenever a CLOCKS value is
- * shown, written into a record, or compared with one read from a record.
+ * @details It is needed so that messages, JSON lines and the records spell CLOCKS alike. It is used
+ * whenever a CLOCKS value is shown, written into a record, or compared with one read from a record.
  *
  * @param[in] clocks  A CLOCKS value.
  *
@@ -134,12 +125,10 @@ enum clocks {
 /**
  * @brief Tells whether @p text is a full PCI address in lowercase, such as 0000:03:00.0.
  *
- * @details Checks @p text position by position against
- * `^[0-9a-f]{4}:[0-9a-f]{2}:[0-9a-f]{2}\.[0-7]$`, the form of a device's folder name in sysfs. It
- * is needed because an address becomes part of a path under /sys, so only text in the exact form of
- * a device's folder name may get that far. It is used whenever an address comes from outside the
- * code: the ADDRESS after --gpu, a folder name in /sys/bus/pci/devices or in a device's path, and
- * the GPU and the port in a record.
+ * @details The form is that of a device's folder name in sysfs (docs/helper/command-line.md). It is
+ * needed because an address becomes part of a path under /sys, so no other text may get that far.
+ * It is used whenever an address comes from outside the code: after --gpu, as a folder's name in
+ * sysfs, or in a record.
  *
  * @param[in] text  NUL-terminated text to check.
  *
@@ -206,33 +195,9 @@ enum args_error {
 /**
  * @brief Parses the whole command line into @p args, and checks it against the grammar.
  *
- * @details The command comes first. A command that has actions takes exactly one of them; the
- * action and the options come in any order, each at most once: link's --lock takes GEN as the next
- * argument, clock's --lock CLOCKS, --plan the action to plan and then that action's own argument,
- * and --gpu ADDRESS. help, -h or --help anywhere after a command asks for that command's help
- * instead, whatever else is there; anything else that doesn't fit is an error. Parsing the whole
- * line first is needed so that egpuctl, which runs as root, does nothing at all with a command line
- * that doesn't fit (S3). It is used once in every call, before any command runs.
- *
- * @par Grammar
- * Every command line args_parse() accepts, the action and the options in any order, and help after
- * a command also among other arguments, whatever they are; anything else is an error.
- * @verbatim
- *   egpuctl [help]                       -h and --help mean help
- *   egpuctl COMMAND help                 that command's help; -h and --help do the same
- *   egpuctl version [--json]
- *   egpuctl status [--json] [--gpu ADDRESS]
- *   egpuctl link ACTION [--json] [--gpu ADDRESS] [--force]
- *       ACTION   --lock GEN, --unlock, --plan lock GEN or --plan unlock
- *   egpuctl clock ACTION [--json] [--gpu ADDRESS]
- *       ACTION   --lock CLOCKS, --unlock, --plan lock CLOCKS or --plan unlock
- *   egpuctl system ACTION [--json]
- *       ACTION   --prepare, --restore, --plan prepare or --plan restore
- *
- *   GEN       1, 2, 3 or 4
- *   CLOCKS    low or none
- *   ADDRESS   a full PCI address in lowercase, such as 0000:03:00.0
- * @endverbatim
+ * @details Takes every command line of docs/helper/command-line.md, and nothing else. It is needed
+ * so that egpuctl, which runs as root, does nothing at all with a command line that doesn't fit
+ * (S3). It is used once in every call, before any command runs.
  *
  * @param[in]  argc  Number of arguments, the program's name included.
  * @param[in]  argv  The arguments.
@@ -253,11 +218,11 @@ constexpr size_t ARGS_SHOWN_SIZE = ARGS_SHOWN_MAX + sizeof "...";
 /**
  * @brief Copies @p arg into @p shown in a form that is safe to show in a message.
  *
- * @details Copies printable ASCII as it is and any other byte as '?', and after ARGS_SHOWN_MAX
- * characters puts only "...". It is needed because text from outside egpuctl can hold control
- * codes that would act on the terminal, and a long one would swamp the message. It is used where a
- * message of egpuctl's own quotes such text, such as a bad argument, the name of a driver, a value
- * read from a file, or a line of a program's output that egpuctl can't read.
+ * @details Any byte but printable ASCII becomes '?', and a text longer than ARGS_SHOWN_MAX is cut
+ * and ends with "...". It is needed because text from outside egpuctl can hold control codes that
+ * would act on the terminal, and a long one would swamp the message. It is used where a message of
+ * egpuctl's own quotes such text, such as a bad argument, the name of a driver, a value read from a
+ * file, or a line a program printed.
  *
  * @param[out] shown  Receives the text, NUL-terminated.
  * @param[in]  arg    NUL-terminated text to show.

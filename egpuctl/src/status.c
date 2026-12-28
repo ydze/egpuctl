@@ -2,10 +2,9 @@
  * @file status.c
  * @brief Implementation of status.h: the status command and its result line.
  *
- * @details Implements status.h. Each part of status has its function here: the records and
- * whether they still apply, the driver autoload blocks and nvidia-smi's numbers; the eGPU's link
- * is read and shown by link.c. What each part found is kept in one place, so that the result
- * line's JSON is written from it at the end. It runs for egpuctl status.
+ * @details Each part of status has its function here, but for the eGPU's link, which link.c reads
+ * and shows. What each part found is kept in one place, which is needed so that the result line's
+ * JSON can be written from it at the end. It runs for egpuctl status.
  *
  * @see status.h
  *
@@ -44,16 +43,9 @@ enum lock_state {
      * writes no record.
      */
     LOCK_FAILED,
-    /**
-     * The last link command locked the link, and the lock still applies; or the last clock command
-     * succeeded, and the GPU is still the same one.
-     */
+    /** The last link command locked the link, or the last clock command succeeded, and it holds. */
     LOCK_APPLIES,
-    /**
-     * The last link command locked the link, but since then the GPU has gone away or come back, or
-     * Link Control 2 of the port or the GPU no longer holds the lock or can't be read; or the last
-     * clock command succeeded, but the GPU has gone away or come back since.
-     */
+    /** The same, but it no longer holds, such as after a replug, or that can't be told. */
     LOCK_LOST,
     /** The last link command unlocked the link. */
     LOCK_UNLOCKED,
@@ -113,10 +105,8 @@ static struct program_result smi;
  * @brief Shows the lock record: what the last link command in this boot did, and whether its lock
  * still applies.
  *
- * @details Reads the lock record, says what that command did and, for a lock, checks with
- * record_applies() that the GPU, and Link Control 2 of the port and the GPU, are still as the lock
- * left them. It is needed so that the user sees whether the link is still locked. It is used first
- * in status.
+ * @details It is needed so that the user sees whether the link is still locked. It is used first in
+ * status.
  *
  * @param[out] record  Receives the record, when there is one that can be read.
  *
@@ -140,8 +130,7 @@ static struct program_result smi;
     }
     output_info(TXT_RECORD_DONE, record->text, record->uptime);
     if (record->unlock) {
-        // An unlock's record claims no lock, so there is none to check: the link's lines below show
-        // what Link Control 2 holds.
+        // An unlock's record claims no lock, so there is none to check.
         return LOCK_UNLOCKED;
     }
     const char *device = nullptr;
@@ -165,11 +154,9 @@ static struct program_result smi;
  * @brief Shows the clock record: what the last clock command in this boot set, and whether it
  * still applies.
  *
- * @details Reads the record and checks that the GPU is still the one the clocks were set on: a
- * replug brings the GPU back in a new sysfs folder, with the driver's defaults. Without a record
- * it shows nothing, as the lock's line says what the lock left the clocks at. It is needed so
- * that the user sees whether the clocks are still set. It is used in status, right after
- * show_lock().
+ * @details Without a record it shows nothing, as the lock's line says what the lock left the clocks
+ * at. It is needed so that the user sees whether the clocks are still set. It is used in status,
+ * right after show_lock().
  *
  * @param[out] record  Receives the record, when there is one that can be read.
  *
@@ -202,11 +189,8 @@ static struct program_result smi;
 /**
  * @brief Shows the "Driver autoload blocks", and whether the driver is loaded.
  *
- * @details Checks the boot blacklist, the block file and, where the file has its line, whether
- * modprobe runs it, as without the softdep file it skips the line for a module with a softdep; then
- * whether the nvidia module is loaded. What it finds goes in found. It is needed because the blocks
- * are what keep the driver from loading before the link is locked. It is used in status, after the
- * conflicts.
+ * @details What it finds goes in found. It is needed because the blocks are what keep the driver
+ * from loading before the link is locked. It is used in status, after the conflicts.
  */
 static void show_blocks(void)
 {
@@ -237,10 +221,9 @@ static void show_blocks(void)
 /**
  * @brief Shows nvidia-smi's numbers, status's last lines, when it is safe to run it.
  *
- * @details Runs nvidia-smi only for a GPU that answers and whose link is locked. Waking a GPU
- * whose link isn't locked can change the link's speed, which resets the computer, and one that
- * doesn't answer would keep nvidia-smi waiting; for either it says why instead. It is needed for
- * the link, P-state, clocks and power the driver reports. It is used last in status, when the
+ * @details Where the GPU doesn't answer or its link isn't locked, it says so instead: waking such a
+ * GPU could reset the computer, or keep nvidia-smi waiting (docs/commands/status.md). It is needed
+ * for the link, P-state, clocks and power the driver reports. It is used last in status, when the
  * driver is loaded and nvidia-smi is installed.
  */
 static void show_numbers(void)
@@ -258,7 +241,7 @@ static void show_numbers(void)
     found.has_numbers = exited_0 && nvidia_parse(smi.output, &found.numbers);
 }
 
-// ---- The result line's data (status.h).
+// ---- The result line's data (docs/interface/status-json.md).
 
 /**
  * @brief Adds a field of a register to the JSON, or null if the register couldn't be read.
@@ -283,8 +266,8 @@ static void add_field(struct json *json, const char *name, const struct link_reg
 /**
  * @brief Adds "lock" to the JSON: the lock record and what became of it.
  *
- * @details An unlock's record has neither a generation nor clocks, so both are null. It is needed
- * so that the tray can show the last link command. It is used first in add_found().
+ * @details It is needed so that the tray can show the last link command. It is used first in
+ * add_found().
  *
  * @param[in,out] json  The JSON being written.
  */
@@ -319,9 +302,8 @@ static void add_lock(struct json *json)
  * @brief Adds "clock" to the JSON: the clock record and what became of it, as "lock" has the
  * lock record.
  *
- * @details Only a record of clock --lock low holds the two clocks, those it locked or was to lock,
- * so memory and graphics are null for none. It is needed so that the tray can show the last clock
- * command. It is used in add_found(), after add_lock().
+ * @details It is needed so that the tray can show the last clock command. It is used in
+ * add_found(), after add_lock().
  *
  * @param[in,out] json  The JSON being written.
  */
@@ -377,7 +359,7 @@ static void add_port(struct json *json, const char *address, const struct link_d
 }
 
 /**
- * @brief Adds everything status found to the JSON, in the order status.h lists it.
+ * @brief Adds everything status found to the JSON, in the order of docs/interface/status-json.md.
  *
  * @details It is needed for the result line of status --json. It is used once, at the end of
  * status.

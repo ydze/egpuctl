@@ -2,12 +2,11 @@
  * @file main.c
  * @brief egpuctl's entry point: empties the environment, checks the arguments, runs one command.
  *
- * @details Holds main(), which empties the environment, parses and checks every argument, sets up
- * the output for the terminal or for JSON lines and then runs the one command asked for, and the
- * report of a command line that doesn't fit the grammar. It is needed as the one place where a call
- * of egpuctl becomes a command, so that nothing runs before the environment is empty (S2) and the
- * whole command line is known to be right (S3). It runs on every call of egpuctl, from a terminal
- * or the tray: as root, through sudo or pkexec, or as the user, for help and version.
+ * @details main() empties the environment, parses the command line, sets up the output and runs the
+ * one command asked for; a command line that doesn't fit the grammar is reported here too. It is
+ * needed as the one place where a call of egpuctl becomes a command, so that nothing runs before
+ * the environment is empty (S2) and the whole command line is known to be right (S3). It runs on
+ * every call of egpuctl: as root, through sudo or pkexec, or as the user, for help and version.
  *
  * @author Claude Code (Anthropic)
  * @par Reviewer
@@ -29,10 +28,10 @@
 /**
  * @brief Prints the help for one command, or the overview when there is none.
  *
- * @details Writes the command's help text, or the overview, TXT_HELP, with a line break. A write
- * error is ignored, as everywhere in output.c (R2). It is needed for egpuctl help and egpuctl
- * COMMAND help, and to show the usage above the error for a command line that doesn't fit. It is
- * used on stdout when help is asked for, and on stderr for a bad command line.
+ * @details A write error is ignored, as everywhere in output.c (R2). It is needed for egpuctl help
+ * and egpuctl COMMAND help, and to show how a command is used above the error for a command line
+ * that doesn't fit. It is used on stdout when help is asked for, and on stderr for a bad command
+ * line.
  *
  * @param[in] out    Where to print: stdout or stderr.
  * @param[in] topic  The command to explain, or nullptr for the overview.
@@ -45,13 +44,11 @@ static void print_help(FILE *out, const struct command_info *topic)
 /**
  * @brief Reports a command line that doesn't fit the grammar, then exits with EXIT_FAILED.
  *
- * @details An unknown command gets only the overview, on stderr, and leaves nothing in the
- * journal, as it names no command whose run could be recorded. Any other error is a failure like
- * any other, reported through output_fail(): on the terminal after the command's help, so that the
- * way to use it is right above what was wrong, and with --json as a result line with the result
- * code bad-arguments. It is needed so that a bad command line stops egpuctl before it reads or
- * changes anything (S3), with a message that says what is wrong. It is used right after the
- * command line is parsed, when args_parse() has found an error.
+ * @details An unknown command gets only the overview, on stderr, and leaves nothing in the journal;
+ * any other error is a failure like any other, on the terminal after the command's help
+ * (docs/helper/command-line.md). It is needed so that a bad command line stops egpuctl before it
+ * reads or changes anything (S3), with a message that says what is wrong. It is used when
+ * args_parse() has found an error.
  *
  * @param[in] error  What args_parse() found wrong.
  * @param[in] args   What args_parse() made of the command line: the command, and the argument at
@@ -59,15 +56,13 @@ static void print_help(FILE *out, const struct command_info *topic)
  */
 [[noreturn]] static void fail_args(enum args_error error, const struct args *args)
 {
-    // An unknown command gets only the overview, which lists the commands there are, and leaves
-    // nothing in the journal.
+    // It names no command whose run the journal could record, so nothing is logged.
     if (error == ARGS_UNKNOWN_COMMAND || error == ARGS_OK) {
         print_help(stderr, nullptr);
         exit(EXIT_FAILED);
     }
 
-    // Anything else is a failure like any other. On the terminal the command's help comes
-    // first, so that the failure's reason is the last line.
+    // The command's help comes first, so that the failure's reason is the last line.
     if (!args->json) {
         print_help(stderr, args->info);
     }
@@ -104,12 +99,9 @@ static void print_help(FILE *out, const struct command_info *topic)
 /**
  * @brief Runs egpuctl: empties the environment, checks the arguments, then runs one command.
  *
- * @details Empties the environment before anything else, parses every argument, sets up the
- * output for the terminal or for JSON lines, and runs the command asked for: help, version,
- * status, link, clock or system. A command that fails doesn't return here: it exits through
- * output_fail() with EXIT_FAILED. It is needed as the program's one way in, so that nothing runs
- * before the environment is empty (S2) and the whole command line is known to be right (S3). It
- * runs on every call of egpuctl.
+ * @details A command that fails doesn't return here: output_fail() ends the run with EXIT_FAILED.
+ * It is needed as the program's one way in, so that no command runs before the environment is empty
+ * (S2) and the whole command line is known to be right (S3). It runs on every call of egpuctl.
  *
  * @param[in] argc  Number of arguments, the program's name included.
  * @param[in] argv  The arguments, the program's name first.
@@ -119,10 +111,7 @@ static void print_help(FILE *out, const struct command_info *topic)
  */
 int main(int argc, char *argv[])
 {
-    // S2: egpuctl takes nothing from its environment. Its own code reads none, but its libraries
-    // would: libpci's pci_alloc() reads XDG_CACHE_HOME, and glibc's syslog() reads TZ for the
-    // time it writes. So the environment is emptied before anything else runs. The programs
-    // egpuctl starts get a fixed one of their own (program.c).
+    // S2: first of all, as egpuctl's libraries would read it (docs/requirements/inputs.md).
     if (clearenv() != 0) {
         (void)fprintf(stderr, "%s\n", TXT_ENVIRONMENT_NOT_CLEARED);
         return EXIT_FAILED;
@@ -155,7 +144,6 @@ int main(int argc, char *argv[])
         status_command(&args);
         return EXIT_DONE;
 
-    // --lock GEN or --unlock, or with --plan what either would do.
     case COMMAND_LINK:
         if (args.action == ACTION_UNLOCK) {
             unlock_command(&args);
@@ -164,7 +152,6 @@ int main(int argc, char *argv[])
         }
         return EXIT_DONE;
 
-    // --lock CLOCKS or --unlock, or with --plan what either would do.
     case COMMAND_CLOCK:
         clock_command(&args);
         return EXIT_DONE;

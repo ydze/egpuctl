@@ -2,12 +2,10 @@
  * @file files.c
  * @brief Implementation of files.h: files read whole or in chunks, written whole and removed.
  *
- * @details Implements files.h. A file is read only once it is open and known to be a regular file,
- * and opening it can't hang on a FIFO in its place. A file is written through a temporary file that
- * mkostemp() makes, filled, given its attributes and synced, then renamed over the old one, and the
- * folder synced after it. Every read and write goes on after EINTR, so a signal never cuts a file
- * short. This is needed because egpuctl writes files in /etc and /run as root. It runs in system
- * --prepare and --restore, in the block's check, and when a record is written.
+ * @details Opening a file can't hang on a FIFO in its place, and every read and write goes on after
+ * EINTR, so that a signal never cuts a file short. This care is needed because egpuctl writes files
+ * in /etc and /run as root. It runs in system --prepare and --restore, in the block's check, and
+ * when a record is written.
  *
  * @see files.h
  *
@@ -43,9 +41,8 @@ bool files_is_file(const char *path)
 /**
  * @brief Opens the regular file at @p path to read it, following a link at its end.
  *
- * @details Opens it with O_NONBLOCK, so a FIFO in the way can't make open() hang, then turns away
- * anything but a regular file. It is needed so that only a regular file is ever read. It is used
- * before a file is read whole or searched.
+ * @details O_NONBLOCK keeps a FIFO in the file's place from making open() hang. It is needed so
+ * that only a regular file is ever read. It is used before a file is read whole or searched.
  *
  * @param[in]  path  The file.
  * @param[out] st    Receives what fstat() says of it.
@@ -75,8 +72,7 @@ bool files_is_file(const char *path)
 /**
  * @brief Reads all of @p fd into @p file.
  *
- * @details Asking for one byte more than fits tells a file that just fits from a longer one. It
- * is needed so that a file too long is an error, never read in part (C2). It is used by
+ * @details It is needed so that a file too long is an error, never read in part (C2). It is used by
  * files_read().
  *
  * @param[in]  fd    The file, open to read.
@@ -90,6 +86,7 @@ bool files_is_file(const char *path)
 {
     size_t used = 0;
     for (;;) {
+        // Asking for one byte more than fits tells a file that just fits from a longer one.
         char extra;
         const bool full = used == sizeof file->data;
         const ssize_t n = read(fd, full ? &extra : &file->data[used], full ? 1 : sizeof file->data - used);
@@ -152,8 +149,8 @@ bool files_contains(const char *path, const char *text)
         return false;
     }
 
-    // A chunk at a time, after what is kept of the one before: its last LENGTH - 1 bytes, where
-    // TEXT could start and go on into this one.
+    // The last length - 1 bytes of each chunk are kept, as the text could start there and go on
+    // into the next one.
     char buffer[2 * FILES_CHUNK];
     size_t kept = 0;
     bool found = false;
@@ -162,7 +159,7 @@ bool files_contains(const char *path, const char *text)
         if (n < 0 && errno == EINTR) {
             continue;
         }
-        // The end, or a read that failed: as for grep, TEXT isn't found then.
+        // The end, or a read that failed: the text isn't found then.
         if (n <= 0) {
             break;
         }
@@ -181,8 +178,8 @@ bool files_contains(const char *path, const char *text)
 /**
  * @brief Writes all of @p data to @p fd.
  *
- * @details Goes on after a write that wrote part of it, or that a signal cut. It is needed because
- * write() may write less than asked. It is used to fill the temporary file.
+ * @details It is needed because write() may write less than asked, or be cut by a signal. It is
+ * used to fill the temporary file.
  *
  * @param[in] fd      The file, open to write.
  * @param[in] data    The bytes.
@@ -210,9 +207,8 @@ bool files_contains(const char *path, const char *text)
  * @brief Gives the temporary file at @p fd its data, owner, group, permissions and times, then
  * syncs it.
  *
- * @details The permissions are set after fchown(), which can clear the set-user-ID and
- * set-group-ID bits. It is needed so that the file is complete and on the disk before it is
- * renamed over the old one. It is used by files_write().
+ * @details It is needed so that the file is complete and on the disk before it is renamed over the
+ * old one. It is used by files_write().
  *
  * @param[in] fd          The temporary file.
  * @param[in] data        Its bytes.
@@ -227,6 +223,7 @@ bool files_contains(const char *path, const char *text)
     if (error == 0 && fchown(fd, attributes->owner, attributes->group) != 0) {
         error = errno;
     }
+    // After fchown(), which can clear the set-user-ID and set-group-ID bits.
     if (error == 0 && fchmod(fd, attributes->mode) != 0) {
         error = errno;
     }
@@ -262,7 +259,6 @@ bool files_contains(const char *path, const char *text)
 
 int files_write(const char *path, const char *data, size_t length, const struct files_attributes *attributes)
 {
-    // The folder the file is in, and the temporary file's name there.
     const char *slash = strrchr(path, '/');
     // egpuctl's paths are absolute.
     if (slash == nullptr) {
@@ -274,7 +270,7 @@ int files_write(const char *path, const char *data, size_t length, const struct 
         return ENAMETOOLONG;
     }
 
-    // mkostemp() makes a file of its own, with a name nobody else has, and never follows a link.
+    // mkostemp() never follows a link (S6).
     const int fd = mkostemp(temporary, O_CLOEXEC);
     if (fd < 0) {
         return errno;
@@ -283,7 +279,7 @@ int files_write(const char *path, const char *data, size_t length, const struct 
     if (close(fd) != 0 && error == 0) {
         error = errno;
     }
-    // rename() replaces a file that has the name, or a link itself, which it never follows.
+    // rename() replaces a link that has the name, instead of following it (S6).
     if (error == 0 && rename(temporary, path) != 0) {
         error = errno;
     }
