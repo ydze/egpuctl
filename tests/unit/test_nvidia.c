@@ -33,9 +33,9 @@ static struct nvidia_numbers numbers;
 /**
  * @brief Checks that nvidia_parse() of @p output gives @p want.
  *
- * @details The values are garbage at first, so that one nvidia_parse() doesn't clear shows. With @p
- * want nullptr, the parse must fail and leave every value empty. It is needed so that each output
- * is one line of the test. It is used through PARSE().
+ * @details The values are garbage at first, so that one nvidia_parse() doesn't clear shows. With
+ * @p want nullptr, the parse must fail and leave every value empty. It is needed so that each
+ * output is one line of the test. It is used through PARSE().
  *
  * @param[in] line    The test's line, which a failure names.
  * @param[in] output  What nvidia-smi printed, as program_run() keeps it.

@@ -3,29 +3,14 @@
  * @brief JSON in fixed-size buffers (C2): objects built for the output and the records, and one
  * flat object read back.
  *
- * @details Builds one JSON object at a time in a fixed buffer, member by member, with nested
- * objects and arrays, and reads back a flat object of the kind it writes. Strings are escaped, so
- * that the line is always valid JSON in plain ASCII; member names are egpuctl's own and are written
- * as they are. When something doesn't fit, or a member is added where it can't go, the object is
- * marked and json_end() fails, so that a broken line is never printed. A writer of its own is
- * needed because egpuctl links no JSON library and every buffer must have a fixed size; the
- * reader takes only the form the writer writes, so that a text of any other form, such as a record
- * cut short, is an error. It is used for every line --json prints, and whenever a lock record or a
- * clock record is written or read.
- *
- * @par Example
- * Building {"event":"info","path":["0000:03:00.0"]}, where the value in the array has no name:
- * @code
- *   struct json json;
- *   json_begin(&json);
- *   json_add_string(&json, "event", "info");
- *   json_begin_array(&json, "path");
- *   json_add_string(&json, nullptr, "0000:03:00.0");
- *   json_end_array(&json);
- *   if (json_end(&json)) {
- *       // json.text holds the object.
- *   }
- * @endcode
+ * @details Builds one JSON object at a time, member by member, with nested objects and arrays, and
+ * reads back a flat object of the kind it writes. Strings are escaped, so that the line is always
+ * valid JSON in plain ASCII (docs/interface/json.md); member names, which are egpuctl's own,
+ * aren't. An object that doesn't fit, or gets a member where none can go, is marked, and json_end()
+ * fails, so that a broken line is never printed. A writer of its own is needed because egpuctl
+ * links no JSON library and every buffer must have a fixed size; the reader takes only the form the
+ * writer writes, so that any other text, such as a record cut short, is an error. It is used for
+ * every line --json prints, and whenever a lock record or a clock record is written or read.
  *
  * @see json.c
  *
@@ -64,8 +49,8 @@ struct json {
 /**
  * @brief Begins a new object in @p json.
  *
- * @details Empties @p json and opens its outermost object. It is needed because a struct json is
- * reused from one line to the next. It is used at the start of every JSON line and every record.
+ * @details What @p json held before is gone. It is needed because a struct json is reused from one
+ * line to the next. It is used at the start of every JSON line and every record.
  *
  * @param[out] json  The object to begin.
  */
@@ -74,8 +59,7 @@ void json_begin(struct json *json);
 /**
  * @brief Adds a string member, or a string value in an array.
  *
- * @details Adds the name, if any, and @p value in quotes, with quotes, backslashes and control
- * codes escaped and every byte outside ASCII as U+FFFD. Escaping is needed because a value can
+ * @details @p value is escaped as docs/interface/json.md says. It is needed because a value can
  * hold anything, such as a driver's name or a message, and the line must stay valid JSON. It is
  * used for every text in a line or a record.
  *
@@ -88,9 +72,8 @@ void json_add_string(struct json *json, const char *name, const char *value);
 /**
  * @brief Adds an integer member, or an integer value in an array.
  *
- * @details Adds the name, if any, and @p value in decimal, as "%lld" writes it. It is needed for
- * numbers such as a step's number, a link's speed or a time. It is used whenever a line or a
- * record holds a number.
+ * @details It is needed for numbers, such as a step's number, a link's speed or a time. It is used
+ * whenever a line or a record holds one.
  *
  * @param[in,out] json   The object being built.
  * @param[in]     name   The member's name; nullptr in an array.
@@ -101,8 +84,8 @@ void json_add_int(struct json *json, const char *name, long long value);
 /**
  * @brief Adds a member that is true or false, or such a value in an array.
  *
- * @details Adds the name, if any, and true or false. It is needed for what is either so or not,
- * such as a result's "ok". It is used whenever a line or a record holds a yes or no.
+ * @details It is needed for what is either so or not, such as a result's "ok". It is used whenever
+ * a line or a record holds a yes or no.
  *
  * @param[in,out] json   The object being built.
  * @param[in]     name   The member's name; nullptr in an array.
@@ -113,9 +96,8 @@ void json_add_bool(struct json *json, const char *name, bool value);
 /**
  * @brief Adds a member that is null, or null in an array.
  *
- * @details Adds the name, if any, and null. It is needed for a value that couldn't be read, or
- * that doesn't apply, such as GEN for an unlock: an empty value would say something else. It is
- * used where status reports such a value.
+ * @details It is needed for a value that couldn't be read, or that doesn't apply, such as GEN for
+ * an unlock: an empty value would say something else. It is used where status reports such a value.
  *
  * @param[in,out] json  The object being built.
  * @param[in]     name  The member's name; nullptr in an array.
@@ -125,9 +107,9 @@ void json_add_null(struct json *json, const char *name);
 /**
  * @brief Opens a nested object, as a member or as a value in an array.
  *
- * @details Adds the name, if any, and opens the object; json_end_object() closes it. It is needed
- * for data that has parts, such as the lock, the link and each port in status. It is used where
- * a line groups members, up to JSON_DEPTH_MAX deep.
+ * @details It stays open until json_end_object(). It is needed for data that has parts, such as the
+ * lock, the link and each port in status. It is used where a line groups members, up to
+ * JSON_DEPTH_MAX deep.
  *
  * @param[in,out] json  The object being built.
  * @param[in]     name  The member's name; nullptr in an array.
@@ -137,9 +119,8 @@ void json_begin_object(struct json *json, const char *name);
 /**
  * @brief Closes the nested object json_begin_object() opened.
  *
- * @details Closes the innermost level, which must be a nested object, not an array and not the
- * outermost object; anything else marks @p json. It is needed to end a nested object. It is used
- * once its members are added.
+ * @details If the innermost level isn't a nested object, but an array or the outermost object,
+ * @p json is marked. It is needed to end a nested object. It is used once its members are added.
  *
  * @param[in,out] json  The object being built.
  */
@@ -148,9 +129,9 @@ void json_end_object(struct json *json);
 /**
  * @brief Opens an array, as a member or as a value in another array.
  *
- * @details Adds the name, if any, and opens the array; json_end_array() closes it. Values in an
- * array have no names. It is needed for lists, such as the PCI path from the GPU up to the root
- * port. It is used where a line holds a list, up to JSON_DEPTH_MAX deep.
+ * @details It stays open until json_end_array(), and the values in it have no names. It is needed
+ * for lists, such as the PCI path from the GPU up to the root port. It is used where a line holds a
+ * list, up to JSON_DEPTH_MAX deep.
  *
  * @param[in,out] json  The object being built.
  * @param[in]     name  The member's name; nullptr in an array.
@@ -160,8 +141,8 @@ void json_begin_array(struct json *json, const char *name);
 /**
  * @brief Closes the array json_begin_array() opened.
  *
- * @details Closes the innermost level, which must be an array; anything else marks @p json. It is
- * needed to end a list. It is used once its values are added.
+ * @details If the innermost level isn't an array, @p json is marked. It is needed to end a list. It
+ * is used once its values are added.
  *
  * @param[in,out] json  The object being built.
  */
@@ -170,10 +151,8 @@ void json_end_array(struct json *json);
 /**
  * @brief Closes the outermost object, and tells whether the object is whole.
  *
- * @details Closes the object and reports whether everything fit and went where it can go, and
- * nothing is left open. It is needed so that a broken line is never printed or written: the
- * caller prints or writes json->text only when it returns true. It is used at the end of every
- * line and every record.
+ * @details It is needed so that a broken line is never printed or written: the caller uses
+ * json->text only when it returns true. It is used at the end of every line and every record.
  *
  * @param[in,out] json  The object being built.
  *
@@ -205,7 +184,7 @@ enum json_type {
 
 /** @brief One member of a flat object, as json_read_member() read it. */
 struct json_member {
-    /** Its name. */
+    /** Its name, of lowercase letters, digits and '_'. */
     char name[JSON_NAME_SIZE];
     /** The type of its value. */
     enum json_type type;
@@ -241,10 +220,9 @@ struct json_reader {
 /**
  * @brief Starts reading @p text as one flat object, as json.c writes one.
  *
- * @details Checks that @p text opens an object and gets @p reader ready for json_read_member().
- * The object must be as json.c writes it: no white space, nothing nested, and values that are
- * strings, integers, true, false or null; after it, at most one line break. It is needed to read
- * back a record egpuctl wrote. It is used whenever a lock record or a clock record is read.
+ * @details The object must be as json.c writes it: no white space, nothing nested, and values that
+ * are strings, integers, true, false or null; after it, at most one line break. It is needed to
+ * read back a record egpuctl wrote. It is used whenever a lock record or a clock record is read.
  *
  * @param[out] reader  Receives where the reading starts.
  * @param[in]  text    NUL-terminated text to read.
@@ -254,11 +232,11 @@ void json_read_begin(struct json_reader *reader, const char *text);
 /**
  * @brief Reads the object's next member into @p member.
  *
- * @details Reads a name, of lowercase letters, digits and '_', and its value. Once the end or an
- * error is reached, it is returned again on every call. Only a text that reached JSON_READ_END is
- * such an object: until then, a member may come from a text that turns out to be broken further
- * on. It is needed to read a record member by member, so that the caller can check each one. It
- * is used in a loop after json_read_begin(), until it no longer returns JSON_READ_MEMBER.
+ * @details Once the end or an error is reached, it is returned again on every call. A member can
+ * come from a text that turns out to be broken further on, so only a text that reached
+ * JSON_READ_END is such an object. It is needed to read a record member by member, so that the
+ * caller can check each one. It is used in a loop after json_read_begin(), until it no longer
+ * returns JSON_READ_MEMBER.
  *
  * @param[in,out] reader  The object being read.
  * @param[out]    member  Receives the member.

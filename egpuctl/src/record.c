@@ -3,11 +3,9 @@
  * @brief Implementation of record.h: the lock record and the clock record, read strictly and
  * written whole.
  *
- * @details Implements record.h. A record's line is read member by member with json.c's reader;
- * each member the record knows is checked for its type and range as it is taken, the members
- * seen are kept as bits, and the record is taken only if the members that must come together do.
- * A record is written whole through files.c. Reading strictly is needed because status acts on
- * the record, and the tray shows it: a file that isn't quite a record must read as unreadable,
+ * @details Checks each member of a record's line as it is taken, then that the members that must
+ * come together do; writes a record whole through files.c. Reading strictly is needed because
+ * status acts on the record and shows it: a file that isn't quite a record must read as unreadable,
  * never as half a record. It runs when status reads the records, when link --lock, link --unlock
  * and clock write theirs, and when these check the GPU's sysfs inode (H1).
  *
@@ -191,8 +189,9 @@ static constexpr unsigned CLOCK_PAIR = BIT(CLOCK_MEMBER_MEMORY) | BIT(CLOCK_MEMB
 /**
  * @brief Tells whether @p text has a result code's form, such as "gpu-lost-after-retrain".
  *
- * @details A code is lowercase letters and hyphens. It is needed so that the tray, which reads
- * the code, gets one of that form. It is used for the code member of both records.
+ * @details A code is lowercase letters and hyphens. It is needed so that status, which passes a
+ * record's code on with --json, passes on only one of that form. It is used for the code member of
+ * both records.
  *
  * @param[in] text  The text, NUL-terminated.
  *
@@ -235,8 +234,8 @@ static constexpr unsigned CLOCK_PAIR = BIT(CLOCK_MEMBER_MEMORY) | BIT(CLOCK_MEMB
 /**
  * @brief Takes an integer member from @p min to @p max into @p value.
  *
- * @details It is needed for every number in a record. It is used for each integer member of both
- * records.
+ * @details It is needed so that a record with a number out of its range is refused. It is used for
+ * each integer member of both records.
  *
  * @param[in]  member  The member, as json.c read it.
  * @param[in]  min     The lowest value taken.
@@ -258,9 +257,8 @@ static constexpr unsigned CLOCK_PAIR = BIT(CLOCK_MEMBER_MEMORY) | BIT(CLOCK_MEMB
 /**
  * @brief Takes a text member, any string, into @p text.
  *
- * @details @p text has JSON_STRING_SIZE bytes, as any string read has, so it always fits. It is
- * needed for the result's text, which may be any message. It is used for the text member of both
- * records.
+ * @details It is needed for the result's text, which may be any message. It is used for the text
+ * member of both records.
  *
  * @param[in]  member  The member, as json.c read it.
  * @param[out] text    Receives the string; set only on success.
@@ -281,7 +279,8 @@ static constexpr unsigned CLOCK_PAIR = BIT(CLOCK_MEMBER_MEMORY) | BIT(CLOCK_MEMB
 /**
  * @brief Takes a boolean member into @p flag.
  *
- * @details It is needed for ok. It is used for the ok member of both records.
+ * @details It is needed so that a record whose ok is neither true nor false is refused. It is used
+ * for the ok member of both records.
  *
  * @param[in]  member  The member, as json.c read it.
  * @param[out] flag    Receives the value; set only on success.
@@ -301,10 +300,9 @@ static constexpr unsigned CLOCK_PAIR = BIT(CLOCK_MEMBER_MEMORY) | BIT(CLOCK_MEMB
 /**
  * @brief Takes @p member, the lock record's member @p which, into @p to, a struct record.
  *
- * @details Checks each member for its type and range: an address for gpu and port, 1 to 4 for
- * gen, none for clocks, as the lock leaves them at the driver's defaults, a 16-bit value for each
- * Link Control 2, lock or unlock for action. It is needed so that only a record of the right form
- * is taken. It is given to read_members() by parse().
+ * @details Each member has its type and its range (docs/interface/lock-record.md). It is needed so
+ * that only a record of the right form is taken. It is used by read_members() for each member of a
+ * lock record.
  *
  * @param[out] to      The struct record that receives the member.
  * @param[in]  which   The member, an enum member.
@@ -375,10 +373,9 @@ static constexpr unsigned CLOCK_PAIR = BIT(CLOCK_MEMBER_MEMORY) | BIT(CLOCK_MEMB
 /**
  * @brief Reads @p text, one JSON object as json.c writes it, member by member.
  *
- * @details Each member named in @p names goes to @p take_member with its index, which takes it
- * into @p record, or refuses it. A member with another name is passed over, as a later egpuctl
- * with the same interface may add some. It is needed so that both records are read the same way.
- * It is used by parse() and parse_clock_record().
+ * @details Each member named in @p names goes to @p take_member with its index; one with another
+ * name is passed over. It is needed so that both records are read the same way. It is used whenever
+ * a record is read.
  *
  * @param[in]  text         The line, NUL-terminated.
  * @param[in]  names        The members' names, by index.
@@ -406,7 +403,7 @@ static constexpr unsigned CLOCK_PAIR = BIT(CLOCK_MEMBER_MEMORY) | BIT(CLOCK_MEMB
         while (which < count && strcmp(member.name, names[which]) != 0) {
             which++;
         }
-        // One that a later egpuctl added.
+        // One that a later egpuctl with the same interface added.
         if (which == count) {
             continue;
         }
@@ -421,8 +418,8 @@ static constexpr unsigned CLOCK_PAIR = BIT(CLOCK_MEMBER_MEMORY) | BIT(CLOCK_MEMB
 /**
  * @brief Turns every control code in @p text but the line break into a '?'.
  *
- * @details status shows a record's text, so no control code in it may reach the terminal. It is
- * used last when either record is read.
+ * @details It is needed because status shows a record's text, so no control code in it may reach
+ * the terminal. It is used last when either record is read.
  *
  * @param[in,out] text  The text, NUL-terminated.
  */
@@ -439,11 +436,9 @@ static void clean_text(char *text)
  * @brief Reads @p text into @p record as record_parse() does, but may leave it half filled when
  * it fails.
  *
- * @details Reads the members, then checks those that must come together: every record's, the
- * GPU's, the two Link Control 2 values, which a run can only have written once it found the GPU,
- * and a lock's GEN and CLOCKS, which an unlock's record doesn't have. ok must be true exactly when
- * the code is "done", and a run that succeeded, a lock or an unlock, has written Link Control 2. It
- * is used by record_parse(), which empties the record when it fails.
+ * @details Takes each member, then checks that those that must come together do. It is needed so
+ * that every failure returns through one place, where the record is emptied. It is used by
+ * record_parse(), which is that place.
  *
  * @param[in]  text    The record's line, NUL-terminated.
  * @param[out] record  Receives the record.
@@ -498,9 +493,9 @@ bool record_parse(const char *text, struct record *record)
 /**
  * @brief Reads @p path, a record's file, into @p text.
  *
- * @details Only a regular file is read, not a link. @p text has the room for a record's line,
- * which json.c builds in JSON_SIZE bytes with its NUL, and its line break. It is needed so that
- * both records are read the same way. It is used by record_read() and clock_record_read().
+ * @details @p text has room for a record's line, which json.c builds in JSON_SIZE bytes with its
+ * NUL, and its line break. It is needed so that both records are read the same way. It is used by
+ * record_read() and clock_record_read().
  *
  * @param[in]  path  The record's file.
  * @param[out] text  Receives its line, without the line break.
@@ -615,8 +610,7 @@ enum record_verdict record_applies(const struct record *record, const char **dev
     *device = nullptr;
     now[0] = '\0';
 
-    // A replug brings the GPU back in a new sysfs folder, with a new inode number, and with its
-    // registers at their defaults: no lock.
+    // A new inode is a GPU that came back after a replug, its registers at their defaults: no lock.
     long long inode = 0;
     if (!record_inode(record->gpu, &inode) || inode != record->inode) {
         return RECORD_GPU_CHANGED;
@@ -653,9 +647,9 @@ enum record_verdict record_applies(const struct record *record, const char **dev
 /**
  * @brief Takes @p member, the clock record's member @p which, into @p to, a struct clock_record.
  *
- * @details Checks each member for its type and range: an address for gpu, low or none for clocks,
- * and 1 to NVIDIA_CLOCK_MAX for memory and graphics. It is needed so that only a record of the
- * right form is taken. It is given to read_members() by parse_clock_record().
+ * @details Each member has its type and its range (docs/interface/clock-record.md). It is needed so
+ * that only a record of the right form is taken. It is used by read_members() for each member of a
+ * clock record.
  *
  * @param[out] to      The struct clock_record that receives the member.
  * @param[in]  which   The member, an enum clock_member.
@@ -714,9 +708,9 @@ enum record_verdict record_applies(const struct record *record, const char **dev
  * @brief Reads @p text into @p record as clock_record_parse() does, but may leave it half filled
  * when it fails.
  *
- * @details Reads the members, then checks that every clock record's are there, that memory and
- * graphics come together exactly for low, and that ok is true exactly when the code is "done". It
- * is used by clock_record_parse(), which empties the record when it fails.
+ * @details Takes each member, then checks that those that must come together do. It is needed so
+ * that every failure returns through one place, where the record is emptied. It is used by
+ * clock_record_parse(), which is that place.
  *
  * @param[in]  text    The record's line, NUL-terminated.
  * @param[out] record  Receives the record.

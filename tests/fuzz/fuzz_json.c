@@ -3,20 +3,12 @@
  * @brief Fuzz target of json.c: the reader on the input as text, and the writer on the input as a
  * list of things to add, against a model with escapes of its own.
  *
- * @details The reader reads the input as one flat object. A member it gives has a name of the form
- * json.h describes and a string of bytes 0x01 to 0x7f. If the object reads to its end, and fits
- * JSON_SIZE once the writer has written its members back, they must read back the same; and since
- * json.c's escapes are the only ones the reader takes, the writer must give the input back byte for
- * byte, without its line break, unless it held json.c's escape for a byte outside ASCII (U+FFFD),
- * which reads as '?'. The writer gets the input as a list of things to add, strings and numbers of
- * its bytes, objects and arrays, some where they can't go. A model written here builds the line
- * they must give, with escapes of its own: json_end() must succeed exactly when the model's line is
- * valid and fits JSON_SIZE, and then give it byte for byte. A flat object it wrote must read back
- * as written, each byte outside ASCII as '?', unless a string is longer than the reader keeps. It
- * is needed because every line --json prints and every record is written by json.c, and every
- * record read back through it, so a text no test thought of must neither overrun a buffer, nor give
- * invalid JSON, nor read wrong (C2, C5). It runs in the test fuzz and in tools/fuzz.sh, as fuzz.h
- * says.
+ * @details The reader gets the input as text, and the writer must give back what it read; then the
+ * writer gets the input as a list of things to add, some where they can't go, and must do as a
+ * model written here does, with escapes of its own (docs/testing/fuzz-targets.md). It is needed
+ * because every line --json prints and every record is written by json.c, and every record read
+ * back through it, so a text no test thought of must neither overrun a buffer, nor give invalid
+ * JSON, nor read wrong (C2, C5). It runs in the test fuzz and in tools/fuzz.sh, as fuzz.h says.
  *
  * @see json.h
  *
@@ -72,9 +64,8 @@ static struct json_member other;
 /**
  * @brief Checks that a member the reader gave has the form json.h describes.
  *
- * @details Its name is lowercase letters, digits and '_', and fits; its string fits, holds only
- * bytes up to 0x7f, and is empty unless the member is a string. It is needed because the records'
- * readers rely on that form. It is used by check_reader() on each member.
+ * @details Its string must also be empty unless the member is one. It is needed because the
+ * records' readers rely on that form. It is used by check_reader() on each member.
  *
  * @param[in] m  The member.
  */
@@ -119,10 +110,10 @@ static void add_member(struct json *out, const struct json_member *m)
 /**
  * @brief Checks the reader on the input as text, and the writer on what it read.
  *
- * @details Reads the input as a flat object, checks each member's form, and writes the members
- * back. An object that reads to its end and fits JSON_SIZE written back must read back member by
- * member as the input did, and be the input byte for byte unless it held U+FFFD's escape. It is
- * needed because status reads the records this way. It runs first for each input.
+ * @details An object that reads to its end and fits JSON_SIZE written back must read back member by
+ * member as the input did, and be the input byte for byte, unless that held U+FFFD's escape, which
+ * reads as '?'. It is needed because status reads the records this way. It runs first for each
+ * input.
  *
  * @param[in] text  The input as text.
  */
@@ -191,7 +182,7 @@ static struct {
 /**
  * @brief Appends @p length bytes to the model's line if they all fit, and counts them either way.
  *
- * @details It is needed to build the model's line. It is used by every put_ function.
+ * @details It is needed to build the model's line. It is used by put_text() and put_string().
  *
  * @param[in] bytes   The bytes.
  * @param[in] length  How many.
@@ -219,9 +210,8 @@ static void put_text(const char *text)
 /**
  * @brief Appends a string to the model's line, quoted and escaped.
  *
- * @details Escapes '"', '\\', line breaks, carriage returns and tabs by their short forms, every
- * other control code and 0x7f as \\u00XX, and every byte outside ASCII as \\ufffd. It is needed
- * as the model of json.c's escapes. It is used by check_writer() for each string.
+ * @details Its escapes are those of docs/interface/json.md. It is needed as the model of json.c's
+ * escapes. It is used by check_writer() for each string.
  *
  * @param[in] value  The string.
  */
@@ -264,9 +254,8 @@ static void put_string(const char *value)
 /**
  * @brief Starts a member in the model: with a name in an object, without one in an array.
  *
- * @details A member with a name in an array, or without one in an object, or after the outermost
- * object closed, makes the line invalid. It is needed as the model of where a member can go. It
- * is used for each member and each object or array opened.
+ * @details A name in an array, or none in an object, makes the line invalid. It is needed as the
+ * model of where a member can go. It is used for each member and each object or array opened.
  *
  * @param[in] name  The member's name, or nullptr for none.
  */
@@ -337,7 +326,10 @@ struct op {
     char *string;
     /** For a number: the number. */
     long long number;
-    /** What to add, as check_writer() reads it. */
+    /**
+     * What to add: 0 a string, 1 a number, 2 a flag, 3 null, 4 and 5 an object opened and closed,
+     * 6 and 7 an array.
+     */
     unsigned kind;
     /** For a flag: the flag. */
     bool flag;
@@ -402,11 +394,10 @@ static const char *const names[] = { nullptr, "v", "event", "text", "ok", "port_
 /**
  * @brief Checks the writer on the input as things to add, against the model.
  *
- * @details Gives each thing to json.c and to the model alike: kind 0 a string, 1 a number, 2 a
- * flag, 3 null, 4 and 5 an object opened and closed, 6 and 7 an array. json_end() must succeed
- * exactly when the model's line is valid and fits, and then give it byte for byte; a flat object
- * must then read back as written. It is needed because the writer must never print a broken line,
- * whatever it is given. It runs for each input, after check_reader().
+ * @details json_end() must succeed exactly when the model's line is valid and fits, and then give
+ * it byte for byte; a flat object must then read back as written, unless a string is longer than
+ * the reader keeps. It is needed because the writer must never print a broken line, whatever it is
+ * given. It runs for each input, after check_reader().
  *
  * @param[in] data  The input.
  * @param[in] size  Its size in bytes.

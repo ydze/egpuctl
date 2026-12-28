@@ -25,7 +25,7 @@ Batch 4 is the model for how deep the cuts go, as the user agreed: every block k
 | 4 | `lock.*`, `link.*`, `clock.*`, `nvidia.*`, `kmsg.*`, `signals.*`, `runlock.*`, with their unit tests and fuzz targets | 172 | Yes |
 | 1 | Printed texts: `texts.h`, `tests/texts.py` | 95 | Yes |
 | 5 | `pcie.*`, `pcie_regs.h`, `egpu.*`, `sysfs.*`, with theirs and their drivers | 176 | Yes |
-| 6 | `record.*`, `json.*`, `output.*`, with theirs and the output driver | 206 | |
+| 6 | `record.*`, `json.*`, `output.*`, with theirs and the output driver | 206 | Yes |
 | 7 | `args.*`, `main.c`, `exit_codes.h`, `status.*`, `blocks.*`, `files.*`, `grub.*`, `host.*`, `program.*` | 166 | |
 | 8 | The unit tests and fuzz targets of batch 7, and the rest of `tests/unit/` and `tests/fuzz/` | 188 | |
 | 9 | `tests/fakesystem/`, `tests/testlib.py` | 151 | |

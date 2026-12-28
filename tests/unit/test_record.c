@@ -3,19 +3,14 @@
  * @brief Unit test of record.c: the lock record and the clock record read and written, every
  * member, its type and range, and what comes together.
  *
- * @details Gives record_parse() lock records built member by member: a run that succeeded, ones
- * that failed at each point, every member left out in turn, members that must come together,
- * members it doesn't know, a member twice, wrong types, values outside each range and at its ends,
- * and the text it shows; and has record_format() write records, which must read back as written,
- * with any byte in the text, some of which the reader turns into '?', and the longest text that
- * fits. The clock record gets the same, and isn't read as a lock record; the unlock's record, which
- * has "action" in place of gen and clocks, gets what sets it apart from a lock's. It is needed
+ * @details Gives the parsers records built member by member, right ones and wrong ones, and has the
+ * writers write records, which must read back as written (docs/testing/unit.md). It is needed
  * because status and the tray decide from these records what was done to the link and the clocks in
  * this boot and whether it still holds: a record read wrong could tell the user that a lock is in
  * place that isn't, and one that doesn't read back would tell them nothing of a lock that is. It
- * runs as CTest's test record; the check status reads records on fake systems and checks
- * whether their lock applies, and the checks lock, unlock and clock check the records link and
- * clock write there.
+ * runs as CTest's test record; the check status reads records on fake systems and checks whether
+ * their lock applies, and the checks lock, unlock and clock check the records link and clock write
+ * there.
  *
  * @see record.h
  *
@@ -78,9 +73,8 @@ static char text[8192];
  * @brief Builds a record of the @p count members of @p list, without those in @p skip, and with
  * @p more before its end.
  *
- * @details Writes the members in order, a comma between them, into text. It is needed to build
- * every record the test reads from the one that succeeded, a member left out or added at a time.
- * It is used by make(), make_unlock() and make_clock().
+ * @details It is needed to build every record the test reads from the one that succeeded, a member
+ * left out or added at a time. It is used by make(), make_unlock() and make_clock().
  *
  * @param[in] list   The members' texts, in order.
  * @param[in] count  How many there are.
@@ -126,9 +120,8 @@ static const char *make(unsigned skip, const char *more)
  * @brief Checks that record_parse() of @p record_text gives @p want, and after a failure leaves
  * the record empty.
  *
- * @details Fills the record with garbage first, so that a field a failure doesn't clear shows. A
- * failure prints the text and what it got. It is needed so that each record is one line of the
- * test. It is used through PARSE().
+ * @details The record holds garbage at first, so that a field a failure doesn't clear shows. It is
+ * needed so that each record is one line of the test. It is used through PARSE().
  *
  * @param[in] line         The test's line, which a failure names.
  * @param[in] record_text  The record's text.
@@ -174,8 +167,8 @@ static struct json line_written;
  * @brief Checks that record_format() of @p written fits, and that record_parse() gives it back as
  * @p want.
  *
- * @details A failure prints what was written. It is needed so that each round trip is one line
- * of the test. It is used through ROUND_TRIP().
+ * @details It is needed so that each round trip is one line of the test. It is used through
+ * ROUND_TRIP().
  *
  * @param[in] line     The test's line, which a failure names.
  * @param[in] written  The record to write.
@@ -197,11 +190,10 @@ static void check_round_trip(int line, const struct record *written, const struc
 /**
  * @brief Checks the lock record's writer.
  *
- * @details A run that succeeded writes record.h's line byte for byte; records without the GPU's
- * members or without Link Control 2 read back as written; and so does any text, apart from what the
- * reader turns into '?', a control code other than the line break, or a byte outside ASCII; and the
- * longest text, all escapes, still fits. It is needed because link --lock writes its record through
- * record_format(), and status reads it through record_parse(). It runs first in the test.
+ * @details A run that succeeded must give egpuctl's line byte for byte, and every record must read
+ * back as written, but for the bytes of its text that the reader turns into '?'. It is needed
+ * because link --lock writes its record through record_format(), and status reads it through
+ * record_parse(). It runs first in the test.
  */
 static void check_writer(void)
 {
@@ -312,14 +304,13 @@ static const char *make_unlock(unsigned skip, const char *more)
 /**
  * @brief Checks the unlock's record: written, read, and told apart from a lock's.
  *
- * @details Writes it as egpuctl does, byte for byte, and reads it back; then reads it with each
- * member left out in turn, with GEN or CLOCKS, as one that failed, with wrong actions, and a
- * lock's record with and without "action":"lock". It is needed because link --unlock writes its
- * record over the lock's, and status must tell which it reads. It runs after check_writer().
+ * @details Reads it whole, with members left out, added or wrong, and a lock's record with and
+ * without "action":"lock". It is needed because link --unlock writes its record over the lock's,
+ * and status must tell which it reads. It runs after check_writer().
  */
 static void check_unlock_record(void)
 {
-    // As egpuctl writes it: record.h's line byte for byte, and read back as written
+    // As egpuctl writes it, byte for byte, and read back as written
     static struct record written;
     written = (struct record){
         .version = "1.0.0-dev",
@@ -443,9 +434,8 @@ static const char *make_clock(unsigned skip, const char *more)
  * @brief Checks that clock_record_parse() of @p record_text gives @p want, and after a failure
  * leaves the record empty.
  *
- * @details Fills the record with garbage first, so that a field a failure doesn't clear shows. A
- * failure prints the text and what it got. It is needed so that each record is one line of the
- * test. It is used through CLOCK_PARSE().
+ * @details The record holds garbage at first, so that a field a failure doesn't clear shows. It is
+ * needed so that each record is one line of the test. It is used through CLOCK_PARSE().
  *
  * @param[in] line         The test's line, which a failure names.
  * @param[in] record_text  The record's text.
@@ -488,8 +478,8 @@ static bool clock_same(const struct clock_record *a, const struct clock_record *
  * @brief Checks that clock_record_format() of @p written fits, and that clock_record_parse()
  * gives it back as @p want.
  *
- * @details A failure prints what was written. It is needed so that each round trip is one line
- * of the test. It is used through CLOCK_ROUND_TRIP().
+ * @details It is needed so that each round trip is one line of the test. It is used through
+ * CLOCK_ROUND_TRIP().
  *
  * @param[in] line     The test's line, which a failure names.
  * @param[in] written  The record to write.
@@ -511,11 +501,10 @@ static void check_clock_round_trip(int line, const struct clock_record *written,
 /**
  * @brief Checks the clock record's writer.
  *
- * @details clock --lock low writes record.h's line byte for byte; one that failed, the ends of
- * the clocks' range, and none, which has no pair, read back as written; and so does any text, apart
- * from what the reader turns into '?'; and the longest text, all escapes, still fits. It is
- * needed because clock writes its record through clock_record_format(), and status reads it
- * through clock_record_parse(). It runs first in check_clock_record().
+ * @details clock --lock low and none must each give egpuctl's line byte for byte, and every record
+ * must read back as written, but for the bytes of its text that the reader turns into '?'. It is
+ * needed because clock writes its record through clock_record_format(), and status reads it through
+ * clock_record_parse(). It runs first in check_clock_record().
  */
 static void check_clock_writer(void)
 {
@@ -577,11 +566,8 @@ static void check_clock_writer(void)
 /**
  * @brief Checks the clock record: written, read, and never taken for a lock record.
  *
- * @details Checks the writer, then reads a record of low with each member left out in turn, one of
- * none without the pair of clocks, ones of none with the pair or half of it, a failure of each,
- * members in another order, unknown or twice, wrong types, values outside the ranges and at their
- * ends, and the text; and checks that a clock record isn't read as a lock record. It is needed
- * because status reads this record to show which clocks are locked. It runs after
+ * @details Reads records of low and of none, whole, with members left out, added or wrong. It is
+ * needed because status reads this record to show which clocks are locked. It runs after
  * check_unlock_record().
  */
 static void check_clock_record(void)
@@ -776,8 +762,7 @@ static void check_clock_record(void)
  * @brief Runs the test: the lock record's writer, the unlock's record, the clock record, then the
  * lock record's reader.
  *
- * @details Makes every check in turn and ends with check_summary(). It is needed as the test's
- * program. It runs as CTest's test record.
+ * @details It is the test's program, which CTest runs as its test record.
  *
  * @retval EXIT_SUCCESS  Every check passed.
  * @retval EXIT_FAILURE  At least one failed.

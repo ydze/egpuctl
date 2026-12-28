@@ -2,12 +2,11 @@
  * @file json.c
  * @brief Implementation of json.h: a JSON writer and a reader of what it writes, in fixed buffers.
  *
- * @details The writer appends to the object's buffer and marks the object, instead of writing
- * past it, when something doesn't fit or goes where it can't; it keeps one bit per level to know
- * whether an array or an object is open. The reader walks a flat object byte by byte and takes
- * exactly what the writer writes: its escapes, its integers, no white space. Both are needed in
- * one file so that what one writes, the other reads back, and nothing else. It runs for every
- * line --json prints, and whenever a record is written or read.
+ * @details The writer never writes past the object's buffer: what doesn't fit, or goes where it
+ * can't, marks the object instead. The reader takes exactly what the writer writes: its escapes,
+ * its integers, no white space. Both are needed in one file so that what one writes, the other
+ * reads back, and nothing else. It runs for every line --json prints, and whenever a record is
+ * written or read.
  *
  * @see json.h
  *
@@ -27,10 +26,9 @@
 /**
  * @brief Appends @p length bytes to the object, or marks it if they don't fit with the NUL.
  *
- * @details Copies the bytes after what is there and keeps the text NUL-terminated; once the
- * object is marked, it appends nothing more. It is needed as the one place that writes into the
- * buffer, so that nothing is ever written past it (C2). It is used for every piece of every
- * object.
+ * @details Once the object is marked, nothing more is appended. It is needed as the one place that
+ * writes into the buffer, so that nothing is ever written past it (C2). It is used for every piece
+ * of every object.
  *
  * @param[in,out] json    The object being built.
  * @param[in]     bytes   The bytes to append.
@@ -50,8 +48,8 @@ static void append(struct json *json, const char *bytes, size_t length)
 /**
  * @brief Appends a NUL-terminated text to the object, as it is.
  *
- * @details Appends @p text without escaping it. It is needed for what egpuctl writes itself and
- * needs no escapes: member names, true, false and null. It is used for each of those.
+ * @details It is needed for what egpuctl writes itself and needs no escapes. It is used for member
+ * names, true, false and null.
  *
  * @param[in,out] json  The object being built.
  * @param[in]     text  NUL-terminated text that needs no escapes.
@@ -64,9 +62,8 @@ static void append_text(struct json *json, const char *text)
 /**
  * @brief Appends @p value as a JSON string.
  *
- * @details Puts quotes around the value, escapes quotes, backslashes and control codes, and
- * writes every byte outside ASCII as U+FFFD. It is needed so that the result is valid JSON and
- * valid UTF-8, whatever @p value holds. It is used for every string value.
+ * @details Its escapes are those of docs/interface/json.md. It is needed so that the result is
+ * valid JSON and valid UTF-8, whatever @p value holds. It is used for every string value.
  *
  * @param[in,out] json   The object being built.
  * @param[in]     value  NUL-terminated text, of any bytes.
@@ -112,9 +109,8 @@ static void append_quoted(struct json *json, const char *value)
 /**
  * @brief Tells whether the innermost object or array that is open is an array.
  *
- * @details Reads the bit of the innermost level. It is needed because a member in an object has a
- * name and a value in an array has none. It is used before each member, and when a nested object
- * or array is closed.
+ * @details It is needed because a member in an object has a name and a value in an array has none.
+ * It is used before each member, and when a nested object or array is closed.
  *
  * @param[in] json  The object being built.
  *
@@ -129,10 +125,9 @@ static bool in_array(const struct json *json)
 /**
  * @brief Starts a member: the comma before it if one is needed, then "name": in an object.
  *
- * @details Writes the separator and, in an object, the quoted name and a colon. @p name must be
- * nullptr in an array and a name in an object; anything else, or a member after json_end(), marks
- * the object. It is needed so that every kind of value is placed the same way. It is used at the
- * start of every member.
+ * @details @p name must be nullptr in an array and a name in an object; anything else, or a member
+ * after json_end(), marks the object. It is needed so that every kind of value is placed the same
+ * way. It is used at the start of every member.
  *
  * @param[in,out] json  The object being built.
  * @param[in]     name  The member's name, or nullptr in an array.
@@ -140,7 +135,6 @@ static bool in_array(const struct json *json)
 static void append_name(struct json *json, const char *name)
 {
     if (json->depth == 0 || in_array(json) != (name == nullptr)) {
-        // After json_end(), or a name where none goes, or none where one must.
         json->overflow = true;
         return;
     }
@@ -158,9 +152,8 @@ static void append_name(struct json *json, const char *name)
 /**
  * @brief Opens a nested object, or an array, as the member @p name.
  *
- * @details Starts the member, opens it, and records whether the new level is an array; past
- * JSON_DEPTH_MAX it marks the object. It is needed so that objects and arrays open the same way.
- * It is used by json_begin_object() and json_begin_array().
+ * @details One past JSON_DEPTH_MAX marks the object. It is needed so that objects and arrays open
+ * the same way. It is used by json_begin_object() and json_begin_array().
  *
  * @param[in,out] json   The object being built.
  * @param[in]     name   The member's name, or nullptr in an array.
@@ -186,10 +179,9 @@ static void open_nested(struct json *json, const char *name, bool array)
 /**
  * @brief Closes the innermost object or array, which must be of the kind given.
  *
- * @details Closes the innermost level if it is of the kind given and not the outermost object,
- * which json_end() closes; anything else marks the object. It is needed so that a close that
- * doesn't match its open can't make broken JSON. It is used by json_end_object() and
- * json_end_array().
+ * @details One of the other kind marks the object, and so does the outermost object, which
+ * json_end() closes. It is needed so that a close that doesn't match its open can't make broken
+ * JSON. It is used by json_end_object() and json_end_array().
  *
  * @param[in,out] json   The object being built.
  * @param[in]     array  Whether an array is to be closed, instead of an object.
@@ -283,10 +275,9 @@ bool json_end(struct json *json)
 /**
  * @brief Tells whether the text ends right after the object, apart from at most one line break.
  *
- * @details Skips one line break, if there is one, and checks that the text ends there. It is
- * needed because nothing may follow a record's line but its file's line break, which sysfs_read()
- * removes but another caller may leave there. It is used where the object's closing brace has been
- * read.
+ * @details It is needed because nothing may follow a record's line but its file's line break, which
+ * sysfs_read() removes but another caller may leave there. It is used where the object's closing
+ * brace has been read.
  *
  * @param[in] p  The text right after the object.
  *
@@ -304,9 +295,8 @@ bool json_end(struct json *json)
 /**
  * @brief Returns the value of a hexadecimal digit, lowercase as json.c writes it.
  *
- * @details Accepts 0-9 and a-f only. It is needed to read the escapes the writer makes for
- * control codes: a backslash, u, 00 and two hexadecimal digits. It is used for the last two digits
- * of such an escape.
+ * @details It is needed to read the escapes json.c writes for control codes. It is used for the
+ * last two digits of such an escape.
  *
  * @param[in] c  A character.
  *
@@ -326,10 +316,9 @@ bool json_end(struct json *json)
 /**
  * @brief Reads a member's name in quotes, of lowercase letters, digits and '_'.
  *
- * @details Reads the name at @p at and moves @p at past its closing quote. A name of any other
- * characters, an empty one, or one too long for @p name is an error. It is needed because member
- * names are egpuctl's own, so anything else means the text isn't one of its records. It is used
- * at the start of every member.
+ * @details A name of any other characters, an empty one, or one too long for @p name is an error.
+ * It is needed because member names are egpuctl's own, so anything else means the text isn't one of
+ * its records. It is used at the start of every member.
  *
  * @param[in,out] at    Where the name's opening quote is; on success, right after its closing
  *                      quote.
@@ -363,12 +352,8 @@ bool json_end(struct json *json)
 /**
  * @brief Reads the escape that starts with the backslash at @p p, if it is one json.c writes.
  *
- * @details Takes the escapes json.c writes, a backslash and then: a quote, a backslash, n, r or t;
- * u and fffd, the code of U+FFFD, which gives '?' for a byte json.c couldn't keep; or u, 00 and
- * two hexadecimal digits, for the other control codes and DEL. Any other escape is an error, the
- * one for a NUL among them, as it would cut the string short. Taking only the writer's escapes is
- * needed so that a string reads back as it was written, or not at all. It is used for each
- * backslash in a string.
+ * @details Any other escape is an error. Taking only the writer's escapes is needed so that a
+ * string reads back as it was written, or not at all. It is used for each backslash in a string.
  *
  * @param[in]  p     The backslash.
  * @param[out] byte  Receives the byte the escape stands for.
@@ -418,11 +403,9 @@ bool json_end(struct json *json)
 /**
  * @brief Reads a string as json.c writes it: printable ASCII, with escapes.
  *
- * @details Reads from the opening quote at @p at to the closing one, undoing each escape, and
- * moves @p at past it. A control code, DEL or a byte outside ASCII that isn't escaped, an escape
- * json.c doesn't write, a missing closing quote, or a string too long for @p string is an error. It
- * is needed so that a string reads back exactly as it was written, but for its bytes outside ASCII,
- * which json.c couldn't keep. It is used for every string value.
+ * @details One that json.c wouldn't write, that has no closing quote, or that is too long for
+ * @p string is an error. It is needed so that a string reads back exactly as it was written, but
+ * for its bytes outside ASCII, which json.c couldn't keep. It is used for every string value.
  *
  * @param[in,out] at      Where the opening quote is; on success, right after the closing quote.
  * @param[out]    string  Receives the string, NUL-terminated.
@@ -467,11 +450,8 @@ bool json_end(struct json *json)
 /**
  * @brief Reads an integer as json.c writes it, "%lld": no leading zeros, no "-0", no fraction.
  *
- * @details Reads an optional minus and decimal digits and moves @p at past them; leading zeros,
- * "-0", and a number outside long long are errors. It counts down from 0, as a negative number
- * has room for LLONG_MIN and a positive one doesn't. It is needed so that a number reads back
- * exactly as it was written, and no overflow can happen while it is read. It is used for every
- * integer value.
+ * @details One outside long long is an error. It is needed so that a number reads back exactly as
+ * it was written, and no overflow can happen while it is read. It is used for every integer value.
  *
  * @param[in,out] at     Where the number starts; on success, right after it.
  * @param[out]    value  Receives the number.
@@ -515,10 +495,9 @@ bool json_end(struct json *json)
 /**
  * @brief Reads a member's value: a string, an integer, true, false or null.
  *
- * @details Tells the type from the first character, reads the value into @p member and moves
- * @p at past it; any other value, a nested object or array among them, is an error. It is needed
- * because a record is flat: anything nested means the text isn't one of egpuctl's records. It is
- * used for every member, after its name and colon.
+ * @details Any other value, a nested object or array among them, is an error. It is needed because
+ * a record is flat: anything nested means the text isn't one of egpuctl's records. It is used for
+ * every member, after its name and colon.
  *
  * @param[in,out] at      Where the value starts; on success, right after it.
  * @param[out]    member  Receives the value's type and the value.
@@ -550,7 +529,6 @@ bool json_end(struct json *json)
         member->type = JSON_NULL;
         p += 4;
     } else {
-        // Nested objects and arrays too.
         return false;
     }
     *at = p;

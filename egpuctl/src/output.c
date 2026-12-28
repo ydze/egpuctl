@@ -2,12 +2,10 @@
  * @file output.c
  * @brief Implementation of output.h: each message formatted once, then printed and logged.
  *
- * @details Formats each message into a fixed buffer, cut with a mark when it is too long (C2),
- * prints it on the terminal or as a JSON line, and logs it with syslog(), which the journal takes
- * in. Write errors on stdout and stderr are ignored on purpose, hence the (void) casts: the
- * journal keeps the record, and a run must finish even when its reader is gone (R2). Keeping
- * every format in this one file is needed so that every message of every command looks the same.
- * It runs for every message egpuctl gives.
+ * @details Logs through syslog(), which the journal takes in. Write errors on stdout and stderr are
+ * ignored on purpose, hence the (void) casts (docs/helper/output.md). Keeping every format in this
+ * one file is needed so that every message of every command looks the same. It runs for every
+ * message egpuctl gives.
  *
  * @see output.h
  *
@@ -120,12 +118,11 @@ void output_init(bool json)
 {
     json_mode = json;
 
-    // Line by line, so the tray sees each JSON line at once and a terminal shows stdout and
-    // stderr in the right order.
+    // So the tray gets each JSON line at once, and a terminal shows stdout and stderr in order.
     (void)setvbuf(stdout, nullptr, _IOLBF, 0);
 
-    // A reader that goes away (the tray, mid-run) makes writes fail instead of killing
-    // egpuctl, so the run finishes and the journal still gets everything (R2).
+    // A write to a reader that went away, such as the tray, then fails instead of ending the run
+    // (R2).
     struct sigaction ignore = {
         .sa_handler = SIG_IGN,
     };
@@ -138,10 +135,9 @@ void output_init(bool json)
 /**
  * @brief Formats a message into @p buffer, cut with a mark if it is too long.
  *
- * @details Formats with vsnprintf(). A message that doesn't fit ends with TXT_OUTPUT_CUT,
- * " [message cut]", and one that can't be formatted becomes TXT_OUTPUT_BAD_MESSAGE. It is needed
- * so that a message is never cut silently (C2), nor lost. It is used for every message: into the
- * shared buffer, or for a failure into its own.
+ * @details One that can't be formatted becomes TXT_OUTPUT_BAD_MESSAGE. It is needed so that a
+ * message is never cut silently (C2), nor lost. It is used for every message: into the shared
+ * buffer, or for a failure into its own.
  *
  * @param[out] buffer  Receives the message, NUL-terminated.
  * @param[in]  format  printf format of the message.
@@ -163,9 +159,8 @@ void output_init(bool json)
 /**
  * @brief Formats a message into the shared buffer, as format_into() does.
  *
- * @details Formats into the buffer that steps, information, warnings, closing texts and successes
- * share. It is needed because those messages are printed at once and never kept, so one buffer
- * serves them all; a failure has its own. It is used for every message but a failure.
+ * @details It is needed because these messages are printed at once and never kept, so one buffer
+ * serves them all. It is used for every message but a failure, which has a buffer of its own.
  *
  * @param[in] format  printf format of the message.
  * @param[in] ap      The format's arguments.
@@ -180,9 +175,8 @@ void output_init(bool json)
 /**
  * @brief Begins a JSON line with what every line starts with: the interface version and the event.
  *
- * @details Starts the object and adds "v" and "event". It is needed so that every line carries
- * the interface version, which the tray checks before it trusts a line. It is used for every JSON
- * line.
+ * @details It is needed so that every line carries the interface version, which the tray checks
+ * before it trusts a line. It is used for every JSON line.
  *
  * @param[out] json   The line to begin.
  * @param[in]  event  The event: "step", "info", "warn" or "result".
@@ -197,9 +191,8 @@ static void json_start(struct json *json, const char *event)
 /**
  * @brief Begins a result line: "ok", "code" and "text" after the version and the event.
  *
- * @details Adds "ok", true only for RESULT_DONE, the code's name and the text. It is needed so
- * that a success and a failure have the same result line. It is used for a failure, and for a
- * success before its data.
+ * @details It is needed so that a success and a failure have the same result line. It is used for a
+ * failure, and for a success before its data.
  *
  * @param[out] json  The line to begin.
  * @param[in]  code  The result code.
@@ -216,8 +209,8 @@ static void json_start_result(struct json *json, enum result_code code, const ch
 /**
  * @brief Prints a finished JSON line on stdout, with its line break.
  *
- * @details Writes the line and ignores a write error (R2). It is needed as the one place where
- * JSON reaches stdout. It is used for every JSON line, once it is ended.
+ * @details It is needed as the one place where JSON reaches stdout. It is used for every JSON line,
+ * once it is ended.
  *
  * @param[in] json  The finished line.
  */
@@ -230,9 +223,9 @@ static void print_json(const struct json *json)
 /**
  * @brief Ends and prints a step, info or warn line.
  *
- * @details If the line didn't fit, which can't happen with a single message, a short warn line,
- * TXT_OUTPUT_TOO_LONG, goes out instead. It is needed so that a reader never gets broken JSON. It
- * is used for every step, info and warn line.
+ * @details One that didn't fit, which can't happen with a single message, becomes a short warn
+ * line, TXT_OUTPUT_TOO_LONG. It is needed so that a reader never gets broken JSON. It is used for
+ * every step, info and warn line.
  *
  * @param[in,out] json  The line to end and print.
  */
@@ -249,9 +242,9 @@ static void print_event_line(struct json *json)
 /**
  * @brief Ends and prints a result line.
  *
- * @details If the line didn't fit, because a command added too much data, the result still goes
- * out, without the data and with TXT_OUTPUT_TOO_LONG as its text. It is needed so that a reader
- * always gets the result. It is used for every result line, on success and on failure.
+ * @details One that a command's data made too long goes out without the data, with
+ * TXT_OUTPUT_TOO_LONG as its text. It is needed so that a reader always gets the result. It is used
+ * for every result line, on success and on failure.
  *
  * @param[in,out] json  The line to end and print.
  * @param[in]     code  The result code, for the line without the data.
@@ -267,9 +260,8 @@ static void print_result_line(struct json *json, enum result_code code)
 
 void output_sync(void)
 {
-    // How journalctl and sync end doesn't matter: the sync only makes the record safer, and the
-    // command goes on either way. program_run() still reports one that couldn't start or ran past
-    // its time limit. The result is static: it's 64 KB.
+    // How they end doesn't matter, as they only make the record safer; program_run() still reports
+    // one that couldn't start or ran past its time limit. Static, as it is 64 KB.
     static struct program_result result;
     (void)program_run(PROGRAM_JOURNALCTL, (const char *const[]){ "--sync", nullptr }, PROGRAM_DISCARD, JOURNAL_SYNC_LIMIT, &result);
     (void)program_run(PROGRAM_SYNC, (const char *const[]){ nullptr }, PROGRAM_DISCARD, SYNC_LIMIT, &result);

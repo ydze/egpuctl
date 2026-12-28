@@ -3,14 +3,12 @@
  * @brief Unit test of json.c: the writer's members, nesting, escapes, size limit and overflow; then
  * the reader, on what the writer writes and on what it doesn't.
  *
- * @details Writes objects with every kind of member, every escape and every byte, nested as deep as
- * the writer goes and a level deeper, as long as the longest line that fits and a byte longer, and
- * members where they can't go, each of which must mark the object as failed; then reads back
- * lines as the writer writes them, many forms it doesn't write, the longest name and string kept
- * and ones a byte longer, and every byte the writer can be given. It is needed because every result
- * line and every record egpuctl writes goes through the writer, and the tray, status and the
- * records depend on lines that are whole and valid; and because the reader reads the records in
- * /run, which it must take exactly as written or refuse. It runs as CTest's test json.
+ * @details Writes objects of every kind, to the limits of their size and depth and past them, and
+ * with members where they can't go; then reads back lines as the writer writes them, and many it
+ * doesn't write (docs/testing/unit.md). It is needed because every result line and every record
+ * egpuctl writes goes through the writer, and the tray, status and the records depend on lines that
+ * are whole and valid; and because the reader reads the records in /run, which it must take exactly
+ * as written or refuse. It runs as CTest's test json.
  *
  * @see json.h
  *
@@ -39,9 +37,8 @@ static struct json_member member;
 /**
  * @brief Checks that json_end() reported @p want_ok and, if it did, that the line reads @p want.
  *
- * @details Compares the line, and checks that its length is the one the writer keeps. A failure
- * prints what it got and what it wanted. It is needed so that each object is one line of the test.
- * It is used through EXPECT() and EXPECT_OVERFLOW().
+ * @details The length the writer keeps must be the line's too. It is needed so that each object is
+ * one line of the test. It is used through EXPECT() and EXPECT_OVERFLOW().
  *
  * @param[in] line     The test's line, which a failure names.
  * @param[in] ok       What json_end() returned.
@@ -65,11 +62,10 @@ static void expect(int line, bool ok, bool want_ok, const char *want)
 /**
  * @brief Checks that the reader finds exactly @p want in @p text.
  *
- * @details Reads up to 64 members and writes each as a line "name=value": a string as s:...,
- * an integer as i:..., a boolean as b:1 or b:0, null as n; then "end" or "error" for how the read
- * ended, and checks that one more read ends the same way. A failure prints the text, what it got
- * and what it wanted. It is needed so that each text is one line of the test. It is used through
- * READ().
+ * @details @p want has a line "name=value" for each member, a string as s:..., an integer as i:...,
+ * a boolean as b:1 or b:0 and null as n; then "end" or "error" for how the read ended, which one
+ * more read must give again. It is needed so that each text is one line of the test. It is used
+ * through READ().
  *
  * @param[in] line  The test's line, which a failure names.
  * @param[in] text  The line to read.
@@ -116,8 +112,8 @@ static void check_read(int line, const char *text, const char *want)
 /**
  * @brief Writes {"s":"..."}, with @p piece @p count times in its string, into @p to.
  *
- * @details It is needed for strings too long to write out in the test: the longest one the reader
- * keeps, and one a byte longer. It is used for those strings, of plain bytes and of escapes.
+ * @details It is needed for strings too long to write out in the test. It is used for the longest
+ * one the reader keeps, and one a byte longer, of plain bytes and of escapes.
  *
  * @param[out] to     Receives the line, NUL-terminated.
  * @param[in]  size   Size of @p to, which must have room for the line.
@@ -136,8 +132,7 @@ static void one_string(char *to, size_t size, const char *piece, size_t count)
 /**
  * @brief Runs the test: the writer, nesting, then the reader.
  *
- * @details Makes every check in turn and ends with check_summary(). It is needed as the test's
- * program. It runs as CTest's test json.
+ * @details It is the test's program, which CTest runs as its test json.
  *
  * @retval EXIT_SUCCESS  Every check passed.
  * @retval EXIT_FAILURE  At least one failed.

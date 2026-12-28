@@ -5,61 +5,12 @@
  *
  * @details The lock record, /run/egpuctl/state.json, says what the last link --lock in this boot
  * did, or the last link --unlock; the clock record, /run/egpuctl/clocks.json, what the last clock
- * --lock or clock --unlock set. Each is one JSON object on one line, as json.c writes it, owned by
- * root and readable by all, as below. link --lock writes its record at its end, success or
- * failure, once it has got to step 1; link --unlock writes it once it has unlocked the link; clock
- * at its end, success or failure, once it has asked nvidia-smi to change a clock. A run that stops
- * before then leaves the record as it was, and has changed nothing, unless it is an unlock that got
- * to the port alone and couldn't put it back. A run that a signal ends, such as SIGKILL, or Ctrl+C
- * where link --lock doesn't hold it, leaves the record as it was too, whatever it had changed.
- * status reads both and checks that they still apply, and the tray reads them too. /run is emptied
- * at every boot, so a record is always of this boot. The records are needed so that status and the
- * tray can tell what was done to the link and the clocks in this boot, and whether it still holds.
- *
- * @par The lock record of link --lock
- * @verbatim
- *   {"v":1,"version":"1.0.0-dev","time":1795432251,"uptime":754,"gpu":"0000:03:00.0",
- *    "inode":9813,"port":"0000:02:00.0","gen":4,"clocks":"none","ok":true,"code":"done",
- *    "text":"Setup finished: Gen4 lock, clocks=none","port_lnkctl2":36,"gpu_lnkctl2":36}
- *
- *   v, version       the interface version, and egpuctl's
- *   time, uptime     when the run ended: Unix time, for the tray; seconds since boot, for status
- *   gpu, inode       the GPU, and the inode number of its sysfs folder, which a replug changes
- *   port             the port above the GPU, which the lock sets too
- *   gen, clocks      the run's GEN; "none", as the lock leaves the clocks at the driver's defaults
- *   ok, code, text   the run's result, as its result line gives it
- *   port_lnkctl2,    Link Control 2 of the port and of the GPU, as the run wrote it
- *   gpu_lnkctl2
- * @endverbatim
- * gpu, inode and port are there once the run has found the GPU; port_lnkctl2 and gpu_lnkctl2
- * once it has written the lock. A run that succeeded has them all.
- *
- * @par The lock record of link --unlock
- * @verbatim
- *   {"v":1,"version":"1.0.0-dev","time":1795433400,"uptime":1903,"gpu":"0000:03:00.0",
- *    "inode":9813,"port":"0000:02:00.0","action":"unlock","ok":true,"code":"done",
- *    "text":"Link unlocked: Link Control 2 back at the defaults on 0000:02:00.0 and 0000:03:00.0",
- *    "port_lnkctl2":4,"gpu_lnkctl2":5}
- *
- *   action           "unlock"; a lock's record is one without it, or with "lock"
- *   port_lnkctl2,    Link Control 2 as the unlock wrote it
- *   gpu_lnkctl2
- * @endverbatim
- * An unlock's record has every member but gen and clocks, and its ok is always true: only an
- * unlock that succeeded writes it.
- *
- * @par The clock record
- * @verbatim
- *   {"v":1,"version":"1.0.0-dev","time":1795433115,"uptime":1618,"gpu":"0000:03:00.0",
- *    "inode":9813,"clocks":"low","memory":405,"graphics":180,"ok":true,"code":"done",
- *    "text":"Clocks locked low: memory 405 MHz, graphics 180 MHz"}
- *
- *   v, version, time,   as in the lock record, for the clock command
- *   uptime, gpu, inode
- *   clocks              its CLOCKS: "low", or "none" for clock --lock none and clock --unlock
- *   memory, graphics    for low, and only for low: the clocks it locked, or was to lock, in MHz
- *   ok, code, text      its result, as its result line gives it
- * @endverbatim
+ * --lock or clock --unlock set. What they hold and how they are read is in
+ * docs/interface/lock-record.md and docs/interface/clock-record.md; when each is written, in
+ * docs/commands/lock-record.md, docs/commands/unlock.md and docs/commands/clock.md. The records are
+ * needed so that status and the tray can tell what was done to the link and the clocks in this
+ * boot, and whether it still holds. They are written at the end of link --lock, link --unlock and
+ * clock, and read by status and the tray.
  *
  * @see record.c
  *
@@ -89,7 +40,7 @@ constexpr char CLOCK_RECORD_FILE[] = "/run/egpuctl/clocks.json";
 /** @brief Size of the longest version, clocks and code kept, each with its NUL. */
 constexpr size_t RECORD_WORD_SIZE = 32;
 
-/** @brief The lock record, with the members record.h lists. */
+/** @brief The lock record, member by member (docs/interface/lock-record.md). */
 struct record {
     /** egpuctl's version. */
     char version[RECORD_WORD_SIZE];
@@ -138,8 +89,8 @@ enum record_status {
 /**
  * @brief Reads RECORD_FILE into @p record.
  *
- * @details Only a regular file is read, not a link, and only a record that record_parse() takes.
- * It is needed so that status can say what the last link command did. It is used by status.
+ * @details It is needed so that status can say what the last link command did. It is used by
+ * status.
  *
  * @param[out] record  Receives the record; empty unless it was read.
  *
@@ -152,10 +103,9 @@ enum record_status {
 /**
  * @brief Reads @p text, a record's line, into @p record.
  *
- * @details Every member must be there where record.h says so, of its type and in its range, and
- * only once. Members it doesn't know are passed over, so a later egpuctl with the same
- * interface can add some. It is needed so that status acts only on a record it understands. It is
- * used by record_read(), and by the unit tests and the fuzzer, which give it any text.
+ * @details Takes only what docs/interface/lock-record.md says a record is. It is needed so that
+ * status acts only on a record it understands. It is used by record_read(), and is apart from it so
+ * that the tests can give it any text.
  *
  * @param[in]  text    The record's line, NUL-terminated.
  * @param[out] record  Receives the record; empty when it fails.
@@ -168,10 +118,9 @@ enum record_status {
 /**
  * @brief Writes @p record as its line into @p json.
  *
- * @details The members come in the order record.h shows, with "v" this egpuctl's interface
- * version, those of has_gpu and has_lnkctl2 only if they are set, and for an unlock "action" in
- * place of gen and clocks. It is needed so that the record has one form, which record_parse()
- * reads. It is used by record_write(), and by the unit tests and the fuzzer.
+ * @details It is needed so that the record has one form, which record_parse() reads
+ * (docs/interface/lock-record.md). It is used by record_write(), and is apart from it so that the
+ * tests can have it write any record.
  *
  * @param[in]  record  The record.
  * @param[out] json    Receives its line.
@@ -212,11 +161,10 @@ enum record_verdict {
 /**
  * @brief Checks @p record, of a lock that succeeded, against the GPU and the registers now.
  *
- * @details Checks the GPU's sysfs inode first, as a replug brings the GPU back in a new folder, its
- * registers at their defaults, then Link Control 2 of the port and the GPU under the lock's mask,
- * in the order the lock was written. It is needed because a recorded lock can have been lost since,
- * by a replug, a reset or the driver. It is used by status, for the record of a lock that
- * succeeded.
+ * @details The GPU must be the same one, and then Link Control 2 of the port and of the GPU, in
+ * that order, must hold the lock (docs/interface/lock-record.md). It is needed because a recorded
+ * lock can have been lost since, by a replug, a reset or the driver. It is used by status, for the
+ * record of a lock that succeeded.
  *
  * @param[in]  record  The record, of a lock that succeeded.
  * @param[out] device  For RECORD_LNKCTL2_CHANGED, receives the record's port or GPU; nullptr
@@ -247,7 +195,7 @@ enum record_verdict {
 
 // ---- The clock record.
 
-/** @brief The clock record, with the members record.h lists. */
+/** @brief The clock record, member by member (docs/interface/clock-record.md). */
 struct clock_record {
     /** egpuctl's version. */
     char version[RECORD_WORD_SIZE];
@@ -276,8 +224,7 @@ struct clock_record {
 /**
  * @brief Reads CLOCK_RECORD_FILE into @p record, as record_read() does for the lock record.
  *
- * @details Only a regular file is read, not a link, and only a record that clock_record_parse()
- * takes. It is needed so that status can say what the last clock command did. It is used by
+ * @details It is needed so that status can say what the last clock command did. It is used by
  * status.
  *
  * @param[out] record  Receives the record; empty unless it was read.
@@ -292,10 +239,9 @@ struct clock_record {
  * @brief Reads @p text, a clock record's line, into @p record, as record_parse() does for the lock
  * record.
  *
- * @details Every member must be there, of its type and in its range, and only once; memory and
- * graphics exactly when clocks is "low", from 1 to NVIDIA_CLOCK_MAX; ok exactly when code is
- * "done". Members it doesn't know are passed over. It is needed so that status acts only on a
- * record it understands. It is used by clock_record_read(), and by the unit tests and the fuzzer.
+ * @details Takes only what docs/interface/clock-record.md says a record is. It is needed so that
+ * status acts only on a record it understands. It is used by clock_record_read(), and is apart from
+ * it so that the tests can give it any text.
  *
  * @param[in]  text    The record's line, NUL-terminated.
  * @param[out] record  Receives the record; empty when it fails.
@@ -308,9 +254,9 @@ struct clock_record {
 /**
  * @brief Writes @p record as its line into @p json, as record_format() does for the lock record.
  *
- * @details The members come in the order record.h shows, with memory and graphics only for low.
- * It is needed so that the record has one form, which clock_record_parse() reads. It is used by
- * clock_record_write(), and by the unit tests and the fuzzer.
+ * @details It is needed so that the record has one form, which clock_record_parse() reads
+ * (docs/interface/clock-record.md). It is used by clock_record_write(), and is apart from it so
+ * that the tests can have it write any record.
  *
  * @param[in]  record  The record.
  * @param[out] json    Receives its line.

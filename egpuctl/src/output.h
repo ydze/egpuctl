@@ -2,40 +2,12 @@
  * @file output.h
  * @brief egpuctl's messages: on the terminal, in the journal, and as JSON lines.
  *
- * @details Prints a command's steps, information, warnings and failure, each on the terminal, or
- * with --json as one JSON object per line on stdout, and each into the journal (R5); the result of
- * a success is a line of --json alone. One place for every message is needed so that the terminal
- * has one look, the tray gets a stream it can read line by line, and the journal keeps the record
- * of every run, even one whose reader went away. It is used by every command, from output_init()
- * at its start to its result at its end, but for help, and version without --json, which print
- * their text in main.c.
- *
- * @par On the terminal
- * The four kinds of message, where BULLET is TXT_OUTPUT_BULLET, a bullet and a space:
- * @verbatim
- *   step      a blank line, then BULLET "1/5 Title" or BULLET "Title"   stdout
- *   info      "  text"                                                  stdout
- *   warning   "  [!] text"                                              stderr
- *   failure   a blank line, then "[X] text"                             stderr
- * @endverbatim
- *
- * @par In the journal
- * The messages have the tag egpuctl and the facility user: a step reads BULLET "1/5 Title" or
- * BULLET "Title", and information "text", both at notice; a warning reads "WARN: text", at warning,
- * and a failure "FAIL: text", at err.
- *
- * @par With --json
- * stdout carries one JSON object per line instead, and nothing else:
- * @verbatim
- *   {"v":1,"event":"step","n":1,"total":5,"title":"..."}       n 0: a step without a number
- *   {"v":1,"event":"info","text":"..."}
- *   {"v":1,"event":"warn","text":"..."}
- *   {"v":1,"event":"result","ok":false,"code":"gen-too-high","text":"..."}
- * @endverbatim
- * "v" is the interface version. The result line always comes last, on success too
- * ("ok":true,"code":"done"), and a command that reports data adds its own members to it. Once the
- * result is out, any later message goes to the journal only. On the terminal the result is the
- * failure; a success prints none, but is out just the same.
+ * @details Gives a command's steps, information, warnings and failure on the terminal, or with
+ * --json as one JSON object per line on stdout, and each into the journal (R5). How each looks is
+ * in docs/helper/output.md and docs/interface/json.md. One place for every message is needed so
+ * that the terminal has one look, the tray gets a stream it can read line by line, and the journal
+ * keeps the record of every run, even one whose reader went away (R2). It is used by every command
+ * but help, and version without --json, which print their text in main.c.
  *
  * @see output.c
  *
@@ -52,9 +24,9 @@
 /**
  * @brief The code in the result line: done, or why the command stopped.
  *
- * @details One code for each reason a command can stop for; the comment on each quotes its message,
- * or the main ones of several, or says when it is given. A code may be added, but a name never
- * changes once it is out, as the tray acts on the names.
+ * @details One code for each reason a command can stop for, whose name the tray acts on
+ * (docs/interface/json.md). The comment on each quotes its message, or the main ones of several, or
+ * says when it is given.
  */
 enum result_code {
     /** done. */
@@ -142,9 +114,9 @@ enum result_code {
 /**
  * @brief Returns the name of a result code, as the result line gives it, such as "gen-too-high".
  *
- * @details Maps each code to its fixed name. It is needed because the tray and the records keep
- * and compare these names, so a name never changes once it is out. It is used for every result
- * line, and whenever a lock record or a clock record is written or read.
+ * @details It is needed because the tray and the records keep and compare these names, never the
+ * numbers. It is used for every result line, and whenever a lock record or a clock record is
+ * written or read.
  *
  * @param[in] code  A result code.
  *
@@ -152,23 +124,15 @@ enum result_code {
  */
 const char *result_name(enum result_code code);
 
-/**
- * @brief Size of the longest message, with its NUL.
- *
- * @details A longer message is cut and ends with " [message cut]", so that a cut is never silent
- * (C2).
- */
+/** @brief Size of the longest message, with its NUL; a longer one is cut, and says so (C2). */
 constexpr size_t OUTPUT_MESSAGE_SIZE = 2048;
 
 /**
  * @brief Sets up the output: messages or JSON lines, line buffering, SIGPIPE, and the journal.
  *
- * @details Chooses messages for the terminal or JSON lines, makes stdout line-buffered, ignores
- * SIGPIPE, and opens the journal with the tag egpuctl and the facility user. Line buffering is
- * needed so that the tray gets each JSON line at once and a terminal shows stdout and stderr in
- * order; ignoring SIGPIPE so that a reader that goes away makes writes fail instead of ending
- * egpuctl mid-run (R2). It is used once in every call of egpuctl, right after the command line is
- * parsed.
+ * @details It is needed before the first message, as it decides where each one goes, and so that a
+ * reader that goes away can't end a run (R2). It is used once in every call of egpuctl, right after
+ * the command line is parsed.
  *
  * @param[in] json  Whether to print JSON lines (--json) instead of messages for the terminal.
  */
@@ -177,10 +141,8 @@ void output_init(bool json);
 /**
  * @brief Gives a step's title: the bullet and "1/5 Title" on the terminal, a step line with --json.
  *
- * @details Formats the title and prints it on stdout after a blank line, or as a step line, and
- * writes it into the journal at notice. Steps are needed so that whoever follows a run, on the
- * terminal or in the tray, sees how far it got. It is used at the start of each step of a
- * command, and for a heading without a number.
+ * @details It is needed so that whoever follows a run, on the terminal or in the tray, sees how far
+ * it got. It is used at the start of each step of a command, and for a heading without a number.
  *
  * @param[in] n       The step's number, 1 to @p total; 0 for a step without a number.
  * @param[in] total   How many steps the command has.
@@ -192,10 +154,9 @@ void output_init(bool json);
 /**
  * @brief Gives a line of information: "  text" on the terminal, an info line with --json.
  *
- * @details Formats the text and prints it on stdout, indented by two spaces, or as an info line,
- * and writes it into the journal at notice. It is needed for what a command finds or does that
- * the user should see and that isn't a warning. It is used whenever a command reports a fact, a
- * value, or a change it makes or would make.
+ * @details It is needed for what a command finds or does that the user should see and that isn't a
+ * warning. It is used whenever a command reports a fact, a value, or a change it makes or would
+ * make.
  *
  * @param[in] format  printf format of the text.
  * @param[in] ...     The format's arguments.
@@ -205,9 +166,8 @@ void output_init(bool json);
 /**
  * @brief Gives a warning: "  [!] text" on stderr, a warn line with --json.
  *
- * @details Formats the text and prints it on stderr, or as a warn line, and writes it into the
- * journal at warning, after "WARN: ". It is needed for what the user should know about that
- * doesn't stop the command. It is used for every warning, in every command.
+ * @details It is needed for what the user should know about but that doesn't stop the command. It
+ * is used for every warning, in every command.
  *
  * @param[in] format  printf format of the text.
  * @param[in] ...     The format's arguments.
@@ -217,11 +177,9 @@ void output_init(bool json);
 /**
  * @brief Reports a failure, syncs the journal and exits with EXIT_FAILED.
  *
- * @details Formats the text, calls the function set with output_on_fail() if there is one, then
- * prints the failure on stderr after a blank line, "[X] text", or a result line with "ok":false
- * and @p code; writes it into the journal at err, after "FAIL: "; syncs the journal with
- * output_sync(); and exits. It is needed so that every failure ends a command the same way: the
- * reason shown, the record on the disk, exit code 1. It is used wherever a command must stop.
+ * @details Calls the function output_on_fail() set, if any, before it reports the failure. It is
+ * needed so that every failure ends a command the same way: the reason shown, the journal on the
+ * disk (R4), exit code 1. It is used wherever a command must stop.
  *
  * @param[in] code    Why the command stopped, for the result line.
  * @param[in] format  printf format of the message.
@@ -234,12 +192,11 @@ void output_init(bool json);
 /**
  * @brief Sets a function that output_fail() calls before it reports a failure.
  *
- * @details output_fail() calls @p hook with the failure's code and message before it prints them,
- * so that a warning the hook gives comes first; it calls it once at most, and not after the
- * result is out. The hook may give warnings, but must not fail. It is needed by a command that
- * must record how it ended before its failure is reported, as link --lock and clock do in their
- * records. It is used right before such a command's first change, and with nullptr once the
- * command has succeeded.
+ * @details @p hook gets the failure's code and message, once at most, and not after the result is
+ * out. It may give warnings, which come before the failure, but must not fail. It is needed by a
+ * command that must record how it ended before its failure is reported, as link --lock and clock do
+ * in their records. It is used right before such a command's first change, and with nullptr once
+ * the command has succeeded.
  *
  * @param[in] hook  The function to call, or nullptr for none.
  */
@@ -248,20 +205,18 @@ void output_on_fail(void (*hook)(enum result_code code, const char *text));
 /**
  * @brief Gets the journal onto the disk: journalctl --sync, then sync.
  *
- * @details Runs journalctl --sync, then sync, each with its time limit (R1). It is needed so that
- * a reset of the computer still leaves the record of the run in the journal (R4). It is used before
- * a change that could reset the computer, once a command has recorded how it ended, and on every
- * failure.
+ * @details Each has a time limit (R1). It is needed so that a reset of the computer still leaves
+ * the record of the run in the journal (R4). It is used before a change that could reset the
+ * computer, once a command has recorded how it ended, and on every failure.
  */
 void output_sync(void);
 
 /**
  * @brief Reports success: the result line with --json, nothing on the terminal.
  *
- * @details Prints the result line, with "ok":true, the code done and the formatted text; after it
- * the result is out. It is needed so that a reader of the JSON lines always gets a result line
- * last, on success as on failure. It is used at the end of a command that did its job and reports
- * no data.
+ * @details The result is out after it, on the terminal too. It is needed so that a reader of the
+ * JSON lines always gets a result line last, on success as on failure. It is used at the end of a
+ * command that did its job and reports no data.
  *
  * @param[in] format  printf format of the result's text.
  * @param[in] ...     The format's arguments.
@@ -271,8 +226,7 @@ void output_sync(void);
 /**
  * @brief Starts the result line of a success that reports data, and returns it.
  *
- * @details Begins the result line, with "ok":true, the code done and the formatted text, and
- * returns it so that the command can add its own members; output_done_end() then prints it. It is
+ * @details The command adds its own members to the line, and output_done_end() prints it. It is
  * needed by the commands that report data, version and status. It is used at the end of such a
  * command.
  *
@@ -286,20 +240,18 @@ void output_sync(void);
 /**
  * @brief Prints the result line output_done_begin() started.
  *
- * @details Ends the line and prints it with --json; on the terminal it prints nothing. Either way
- * the result is out after it. A line that its data makes too long still goes out, without the data.
- * It is needed to finish a success that reports data. It is used once the command has added its
- * members.
+ * @details On the terminal it prints nothing, but the result is out after it there too. A line that
+ * its data makes too long still goes out, without the data. It is needed to finish a success that
+ * reports data. It is used once the command has added its members.
  */
 void output_done_end(void);
 
 /**
  * @brief Prints a closing text, such as prepare's, the bullet and "Done. Reboot now. ...".
  *
- * @details Prints the text on stdout after a blank line, for the person at the terminal alone:
- * never into the journal, and nothing with --json or once the result is out. It is needed to tell
- * the user what to do next, which the journal's record doesn't need. It is used at the end of a
- * command, before its result.
+ * @details It is for the person at the terminal alone: it never goes into the journal, and nowhere
+ * with --json or once the result is out. It is needed to tell the user what to do next, which the
+ * journal's record doesn't need. It is used at the end of a command, before its result.
  *
  * @param[in] format  printf format of the text.
  * @param[in] ...     The format's arguments.

@@ -629,7 +629,7 @@ def supported_clocks():
 
 
 def clock_record(**changes):
-    """Makes a clock record's line, as egpuctl writes it (record.h).
+    """Makes a clock record's line, as egpuctl writes it (docs/interface/clock-record.md).
 
     clock --lock low on the reference's eGPU, with the changes given. It is needed so that the
     tests can put a clock record in /run, and know what one must hold. It is used by the tests
@@ -647,7 +647,7 @@ def clock_record(**changes):
 
 
 def record(**changes):
-    """Makes a lock record's line, as egpuctl writes it (record.h).
+    """Makes a lock record's line, as egpuctl writes it (docs/interface/lock-record.md).
 
     A run that locked the reference's eGPU at Gen4, with the changes given. It is needed so that
     the tests can put a lock record in /run, and know what one must hold. It is used by the
@@ -669,7 +669,7 @@ UNLOCKED_TEXT = "Link unlocked: Link Control 2 back at the defaults on 0000:02:0
 
 
 def unlock_record(**changes):
-    """Makes an unlock's record, as egpuctl writes it (record.h).
+    """Makes an unlock's record, as egpuctl writes it (docs/interface/lock-record.md).
 
     link --unlock that unlocked the reference's eGPU, with the changes given. It is needed so that
     the tests can put an unlock's record in /run, and know what one must hold. It is used by the

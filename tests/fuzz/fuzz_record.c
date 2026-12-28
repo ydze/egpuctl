@@ -3,18 +3,13 @@
  * @brief Fuzz target of record.c: the lock record and the clock record read from the input as a
  * line, and written from the input as members.
  *
- * @details Checks record_parse() and record_format() on the lock record, link --unlock's included,
- * which has "action" in place of gen and clocks, and clock_record_parse() and clock_record_format()
- * on the clock record. First the input is read as a line of each record: one the parser refuses
- * leaves the record empty, every member of it to the last byte of each array; one it takes keeps
- * every rule of the format (record.h, docs/interface/lock-record.md and
- * docs/interface/clock-record.md), and the formatter writes it as a line that reads back the same.
- * Then the input gives the members of a record of that format, filled as link or clock fills them:
- * the formatter must write every such record, and the parser read it back as written, with each
- * control code of its text but the line break, and each byte outside ASCII, as '?'. It is needed
- * because status and the tray decide from these records what was done to the link and the clocks in
- * this boot, and a record no test thought of, cut short or tampered with, must be refused or read
- * right, never half read (C5). It runs in the test fuzz and in tools/fuzz.sh, as fuzz.h says.
+ * @details The input is read as a line of each record: one the parser refuses leaves the record
+ * empty, and one it takes keeps every rule of the format and is written as a line that reads back
+ * the same. Then the input gives the members of a record as link or clock fills them, which must be
+ * written and read back as written (docs/testing/fuzz-targets.md). It is needed because status and
+ * the tray decide from these records what was done to the link and the clocks in this boot, and a
+ * record no test thought of, cut short or tampered with, must be refused or read right, never half
+ * read (C5). It runs in the test fuzz and in tools/fuzz.sh, as fuzz.h says.
  *
  * @see record.h
  *
@@ -146,12 +141,9 @@ static void check_text(const char *text, size_t size)
 /**
  * @brief Checks a record the parser took against every rule of the lock record's format.
  *
- * @details The version and the code are words; the times are not negative; the GPU's members come
- * together, and Link Control 2 only with them, and always in the record of a run that succeeded; an
- * unlock's record has neither GEN nor CLOCKS and is of an unlock that succeeded; any other has a
- * GEN, and "none" as its CLOCKS; ok exactly when the code is done; and the text as check_text()
- * checks it. It is needed so that whatever the parser takes is a record of the format, whole and
- * with every value in its range. It is used by check_parse().
+ * @details The rules are in docs/interface/lock-record.md. It is needed so that whatever the parser
+ * takes is a record of the format, whole and with every value in its range. It is used by
+ * check_parse().
  *
  * @param[in] r  The record.
  */
@@ -185,10 +177,9 @@ static void check_rules(const struct record *r)
 /**
  * @brief Checks record_parse() on the input as a lock record's line.
  *
- * @details Fills the record with garbage first, so that what it doesn't set shows. A record it
- * refuses must be empty; one it takes must keep the rules, and be written as a line that reads
- * back the same. It is needed because status reads the lock record this way. It runs first for each
- * input.
+ * @details A record the parser refuses must be empty; one it takes must keep the rules, and be
+ * written as a line that reads back the same. It is needed because status reads the lock record
+ * this way. It runs first for each input.
  *
  * @param[in] text  The input as text.
  */
@@ -244,11 +235,9 @@ static void check_parse(const char *text)
 /**
  * @brief Checks a record the parser took against every rule of the clock record's format.
  *
- * @details The version and the code are words; the times and the inode are not negative; the GPU
- * is an address; the clocks are "low", with a memory and a graphics clock in range, or "none",
- * without them; ok exactly when the code is done; and the text as check_text() checks it. It is
- * needed so that whatever the parser takes is a record of the format, whole and with every value in
- * its range. It is used by check_clock_parse().
+ * @details The rules are in docs/interface/clock-record.md. It is needed so that whatever the
+ * parser takes is a record of the format, whole and with every value in its range. It is used by
+ * check_clock_parse().
  *
  * @param[in] r  The record.
  */
@@ -305,8 +294,8 @@ struct bytes {
 /**
  * @brief Returns the next byte of the input, or 0 past its end.
  *
- * @details It is needed for every member made from the input. It is used by every next_
- * function.
+ * @details It is needed for every member made from the input. It is used by the other next_
+ * functions, and for the flags and GEN.
  *
  * @param[in,out] in  The input.
  *
@@ -370,8 +359,8 @@ static void set_word(char *to, size_t size, const char *word)
 /**
  * @brief Makes a word of the characters in @p allowed from the input, of 1 to @p size - 1 of them.
  *
- * @details The first byte gives its length, each next one a character. It is needed for the
- * version and a failure's code. It is used by check_written() and check_clock_written().
+ * @details It is needed for the version and a failure's code. It is used by check_written() and
+ * check_clock_written().
  *
  * @param[in,out] in       The input.
  * @param[out]    word     Receives the word.
@@ -391,8 +380,8 @@ static void next_word(struct bytes *in, char *word, size_t size, const char *all
 /**
  * @brief Makes a PCI address from the input.
  *
- * @details Each hex digit comes from a byte of the input; the function is 0 to 7. It is needed for
- * the GPU and the port. It is used by check_written() and check_clock_written().
+ * @details It is needed for the GPU and the port. It is used by check_written() and
+ * check_clock_written().
  *
  * @param[in,out] in       The input.
  * @param[out]    address  Receives the address.
@@ -454,11 +443,10 @@ static void clean(char *text)
  * @brief Checks a lock record made from the input as link fills one: it is written, and read
  * back as written.
  *
- * @details The flags byte decides what comes together: the GPU's members, which link always writes
- * but the format allows a record without, then Link Control 2 with them, then success with that,
- * then whether it is an unlock's record, which only an unlock that succeeded writes. A failure's
- * code is never done. It is needed because link writes every record through record_format(), and a
- * record it wrote must always read back. It runs for each input, after check_clock_parse().
+ * @details A byte of flags decides which of the members that come together are there, and never
+ * against docs/interface/lock-record.md. A failure's code is never done. It is needed because link
+ * writes every record through record_format(), and a record it wrote must always read back. It runs
+ * for each input, after check_clock_parse().
  *
  * @param[in] data  The input.
  * @param[in] size  Its size in bytes.
@@ -515,10 +503,9 @@ static void check_written(const uint8_t *data, size_t size)
  * @brief Checks a clock record made from the input as clock fills one: it is written, and read
  * back as written.
  *
- * @details The flags byte decides low or none, and success; low has a memory and a graphics clock
- * in range. A failure's code is never done. It is needed because clock writes every record through
- * clock_record_format(), and a record it wrote must always read back. It runs for each input,
- * last.
+ * @details A byte of flags decides low or none, and success. A failure's code is never done. It is
+ * needed because clock writes every record through clock_record_format(), and a record it wrote
+ * must always read back. It runs for each input, last.
  *
  * @param[in] data  The input.
  * @param[in] size  Its size in bytes.

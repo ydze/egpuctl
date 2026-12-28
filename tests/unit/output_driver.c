@@ -2,22 +2,19 @@
  * @file output_driver.c
  * @brief Prints each kind of message through output.c, for the check output.
  *
- * @details Prints every kind of message once, and a few awkward ones: two lines, quotes and a
- * backslash, a control code and UTF-8, and one too long for output.c's buffer. Then it ends the way
- * its second argument says: done, done with data, failed, or done and then more messages and a
- * failure, which must all go to the journal only. With hook, the failure has a hook
- * (output_on_fail()), which gives a warning of its own before it; unhooked sets one and takes it
- * away again; hook-late sets one, then ends as late does, so the hook must not run. It is needed
- * so that the check can compare what output.c prints on the terminal, as JSON lines and in the
- * journal with the messages as docs/helper/output.md has them, byte for byte. It runs only
- * from check_output.py, on a fake system whose journal the check reads, as CTest's test output.
+ * @details Prints every kind of message once, and a few awkward ones, then ends as its second
+ * argument says. done and data end it with a result, without or with data, and fail with a failure;
+ * late gives more messages and a failure after the result, which must all go to the journal only.
+ * With hook the failure has a hook (output_on_fail()), which gives a warning of its own; unhooked
+ * sets one and takes it away again; hook-late sets one, then ends as late does, so the hook must
+ * not run. It is needed so that the check can compare what output.c gives on the terminal, as JSON
+ * lines and in the journal with docs/helper/output.md, byte for byte. It runs only from
+ * check_output.py, on a fake system whose journal the check reads, as CTest's test output.
  *
  * @par Usage
  * @verbatim
  *   output_driver text|json done|data|fail|late|hook|unhooked|hook-late
  * @endverbatim
- * Exits with 0 after done or data, with 1 after a failure, as output_fail() exits, and with 2 on a
- * wrong number of arguments.
  *
  * @see output.h
  *
@@ -37,10 +34,9 @@ static char too_long[3000];
 /**
  * @brief The failure's hook: a warning that says what it was called with.
  *
- * @details Prints a warning with the failure's result code and text. It is needed to show that
- * the hook runs once, before the failure, and that a message it gives goes through the same
- * buffer as every other, leaving the failure's text as it was. It runs when the driver fails
- * after hook, and must not run after unhooked or hook-late.
+ * @details It is needed to show that the hook runs once, before the failure, and that a message it
+ * gives leaves the failure's text as it was. It runs when the driver fails after hook, and must not
+ * run after unhooked or hook-late.
  *
  * @param[in] code  The failure's result code.
  * @param[in] text  The failure's text.
@@ -53,9 +49,8 @@ static void hook(enum result_code code, const char *text)
 /**
  * @brief Prints every kind of message, then ends as asked.
  *
- * @details Sets up the output for the terminal or for JSON lines, prints the messages, and ends
- * with output_done(), output_done_begin(), or output_fail(), which exits. It is needed as the
- * driver's program. It runs once per case of the check output.
+ * @details A failure exits through output_fail(), with 1. It is needed as the driver's program. It
+ * runs once per case of the check output.
  *
  * @param[in] argc  Number of arguments, the program's name included.
  * @param[in] argv  "text" or "json", then how to end.
