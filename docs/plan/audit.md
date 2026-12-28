@@ -26,7 +26,7 @@ The docs and the printed texts go first, as they set the names; the batches keep
 | 5 | `pcie.*`, `pcie_regs.h`, `egpu.*`, `sysfs.*`, with theirs and their drivers | 163 | Yes |
 | 6 | `record.*`, `json.*`, `output.*`, with theirs and the output driver | 191 | Yes |
 | 7 | `args.*`, `main.c`, `exit_codes.h`, `status.*`, `blocks.*`, `files.*`, `grub.*`, `host.*`, `program.*` | 147 | Yes |
-| 8 | The unit tests and fuzz targets of batch 7, and the rest of `tests/unit/` and `tests/fuzz/` | 176 | |
+| 8 | The unit tests and fuzz targets of batch 7, and the rest of `tests/unit/` and `tests/fuzz/` | 176 | Yes |
 | 9 | `tests/fakesystem/`, `tests/testlib.py` | 143 | |
 | 10 | `check_lock.py`, `check_unlock.py` | 169 | |
 | 11 | `check_harness.py`, `check_status.py`, `check_clock.py` | 171 | |
