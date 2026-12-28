@@ -14,7 +14,7 @@ All were seen in the docs, and a macro is named without its `TXT_`.
 
 | ID | What clashes | Names or meanings, and where | Proposed |
 | --- | --- | --- | --- |
-| W32 | "run" | One run of egpuctl: `.claude/rules/docs.md`; one run of a program it starts, "every run has a time limit": `docs/helper/programs.md` | Only egpuctl's; "every program has a time limit" |
+| W32 | "run" | One run of egpuctl: `.claude/rules/docs.md`; one run of a program it starts, "every run has a time limit": `docs/helper/programs.md`, `program.h`, `program.c` | Only egpuctl's; "every program has a time limit" |
 | W33 | The time signals are held | "the hold": R3, `docs/commands/clock.md`, `docs/helper/programs.md`; "the window": `docs/commands/lock-signals.md`, which says "hold" too | "the hold"; a window is the tray's |
 | W34 | The computer without egpuctl's changes | "the normal setup": `RESTORE_DONE`; "the stock setup": `docs/commands/restore.md`, as `docs/architecture.md` says "close to stock" | "the stock setup" |
 | W35 | "driver" | The NVIDIA driver; the tests' small C programs, `pcie_driver` and four more: `docs/build/layout.md`, `docs/build/analysis.md`, and in `docs/testing/` `parts.md`, `fakesystem.md`, `fake-programs.md`, `tests.md`; `pcie.h`, `pcie_driver.c`, `egpu_driver.c`, `sysfs_driver.c`, `output_driver.c` | Another name for the programs, such as `pcie_probe` |

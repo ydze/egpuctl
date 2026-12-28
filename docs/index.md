@@ -32,6 +32,7 @@ The brief replaces the planning conversations of Oct–Nov 2026 and the original
 | `docs/plan/audit-04.md` | The clashes of names found in the lock, the link and the clocks, W44 to W53, each with the name to keep | When a batch of the terminology item is read, or its clashes are decided |
 | `docs/plan/audit-05.md` | The clashes of names found in the registers, the eGPU's search and sysfs, W54 to W58, each with the name to keep | When a batch of the terminology item is read, or its clashes are decided |
 | `docs/plan/audit-06.md` | The clashes of names found in the records, the JSON and the output, W59 to W70, each with the name to keep | When a batch of the terminology item is read, or its clashes are decided |
+| `docs/plan/audit-07.md` | The clashes of names found in the command line, status, the blocks and the programs, W71 to W80, each with the name to keep | When a batch of the terminology item is read, or its clashes are decided |
 | `docs/plan/tray-steps.md` | The tray's draft step list | At the tray's go-ahead |
 | `docs/plan/rollout.md` | The four rollout gates and their state; what to do when something goes wrong | When a gate comes up, or something goes wrong |
 | `docs/build/layout.md` | The repository's folders and files, `tests/` and `tools/` among them, the build folder, and what comes with the tray | When a step adds, moves or removes a folder, a tool, a settings file or a part of the fake system; for a test, only where a search finds the test's name in it |
